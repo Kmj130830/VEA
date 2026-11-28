@@ -468,6 +468,34 @@ Android uses injected `S5ApiBlockMatrix32KernelContext` and
 valid for its own process/ABI. The x64 function addresses above are analysis
 identifiers only and must never be called from the Android process.
 
+The focused decompilation of `FUN_1800a65f0` (BlockMatrix32 +0x30,
+32-row kernel) shows a strided matrix-vector product. For output row r,
+the weight at `weightOffset + feature * outputRows + r` multiplies
+`input[feature]`. The running accumulator is initialized from the existing
+output row. The +0x28 counterpart `FUN_1800a7e60` uses the same layout but
+starts its accumulator at zero. The 64/96 variants have the same operation
+with different output-row widths.
+
+The BlockMatrix16 +0x30 kernel `FUN_1800a6790` uses F16C
+`vcvtph2ps` on the weight vectors before applying the same accumulation.
+Its +0x28 counterpart `FUN_1800a7ff0` starts from zero. This confirms IEEE
+binary16-to-binary32 conversion on the read path. It does not yet prove the
+separate float-to-half encoding callback used by the mapped setter.
+
+Android now provides `S5ApiBlockMatrixPortableKernels`:
+- `float32Context()` supplies portable scalar kernels for vtable +0x28
+  (overwrite) and +0x30 (accumulate).
+- `float16Context()` supplies the same two semantics after IEEE binary16
+  decoding.
+- `S5ApiIeee754Half.toFloat()` handles normal, subnormal, signed-zero,
+  infinity and NaN bit patterns.
+
+The implementation uses the native feature-major-within-block offset and
+output row order. It is a mathematical scalar reference/fallback, not a
+bit-exact AVX2/SSE port; floating-point reduction order and FMA behavior can
+differ. Android can now execute the verified matrix-vector operation without
+borrowing the PC's CPUID profile or x64 function pointers.
+
 The actual math inside the selected target functions (including the full
 96-row and 32/64-row specializations) is now the next focused comparison.
 No multiplication/accumulation parity is claimed merely from this pointer
