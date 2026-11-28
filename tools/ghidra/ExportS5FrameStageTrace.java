@@ -181,7 +181,7 @@ public class ExportS5FrameStageTrace extends GhidraScript {
         return function;
     }
 
-    private ArrayList<Instruction> instructionsOf(Function function) {
+    private ArrayList<Instruction> instructionsOf(Function function) throws Exception {
         ArrayList<Instruction> instructions = new ArrayList<>();
         InstructionIterator iterator = currentProgram.getListing()
             .getInstructions(function.getBody(), true);
