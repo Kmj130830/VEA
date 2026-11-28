@@ -103,8 +103,11 @@ The `FUN_18005e120` type-4 branch supplies a second, separate numeric path.
 Its source array is read in feature-major order `[feature][row]`; the helper
 writes a row-major buffer with `rowStride = alignUp(featureWidth, 8)`.
 The descriptor fields are `featureWidth`, `rowCount`, and the padded row
-stride. `S5ApiFrameStageSideInput.fromNativeFeatureMajorNumericRows`
-implements this transpose and the float64-to-float32 conversion.
+stride. `S5ApiFrameSideInputLoader.loadNumericProperty` reads the fixed payload
+member from a stage-side-input object, then
+`S5ApiFrameStageSideInput.fromNativeFeatureMajorNumericRows` implements the
+transpose and float64-to-float32 conversion. `sliceRows` creates the contiguous
+per-stage descriptors from the parent matrix.
 
 The enclosing `FUN_180060270` constructor then uses a per-side-input starting
 row and row count to copy contiguous ranges into each stage's own side-input
