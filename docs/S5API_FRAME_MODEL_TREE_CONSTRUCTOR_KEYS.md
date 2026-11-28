@@ -30,10 +30,16 @@ lookup key. The Kotlin constants below follow that rule.
 |---|---|---|---|
 | `932ef94a406f2ac2793fd98a2fe2e008` | Root object | Passes the child object to `FUN_18001e360` for the initial operator bank | State `+0x1c` (with the associated operator count at `state[4]`) |
 | `72e89ef9aa4547f206cecfa2269de01b` | Root object, conditional | Passes a child object to `FUN_18001e360` when the pre-stage path is enabled | State `+0x30` |
-| `731aacbf65e8845bb02f662f0b402053` | Root object | Array of stage objects, traversed in stage order | Stage record array at state `+0x24`; stride `0x38`, count `state[2]` |
+| `60934ffa2a466aa4dea617defa78f36b` | Root object | Array of stage objects, traversed in stage order | Stage record array at state `+0x24`; stride `0x38`, count `state[2]` |
+| `731aacbf65e8845bb02f662f0b402053` | Root object | Numeric final-output vector width read by `FUN_180047990` and consumed by `FUN_180076080` | State `state[9]` |
 | `3d8a9ac90f7ac150415ce60a7b3aea38` | Each stage object | Child object passed to `FUN_18001e360` for that stage's inner operator bank | Stage record `+0x00` and companion slot `+0x08` |
 | `477aa7b96a1e0944307793fdd4f4a96b` | Each stage object, conditional | Child object passed to `FUN_18005e120` for side-input materialization | Stage record `+0x28` |
 | `88f599b6848cb38e980ea3467fbec4b6` | Each stage object | Child object passed to `FUN_18001e360` for the terminal operator | Stage record `+0x30`, which is an indirection slot |
+
+`FUN_180047990` reads the final-output vector width from the numeric root
+property `731aacbf65e8845bb02f662f0b402053`. Its helper accepts a scalar number
+or the first element of a numeric array and converts that double to an integer.
+This is not the stage-object array property.
 
 The initial and terminal operator objects are not flattened tensor arrays at
 this level. They are passed to the common factory `FUN_18001e360`, which then
@@ -103,6 +109,7 @@ edges without copying or dereferencing x64 pointers. It exposes:
 - the initial operator-bank object;
 - ordered stage objects;
 - the optional pre-stage operator object;
+- the final output-vector width;
 - each stage's inner operator-bank object, optional side-input object, and
   terminal-operator object.
 
