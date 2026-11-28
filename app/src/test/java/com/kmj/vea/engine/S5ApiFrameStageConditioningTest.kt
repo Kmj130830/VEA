@@ -1,0 +1,126 @@
+package com.kmj.vea.engine
+
+import org.junit.Assert.assertArrayEquals
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class S5ApiFrameStageConditioningTest {
+    private fun source(): S5ApiFrameStageSideInput =
+        S5ApiFrameStageSideInput.fromCompactNumericRows(
+            compactRows = floatArrayOf(
+                1f, 10f,
+                2f, 20f,
+                3f, 30f,
+                4f, 40f,
+                5f, 50f,
+                6f, 60f
+            ),
+            featureWidth = 2,
+            rowCount = 6
+        )
+
+    @Test
+    fun buildsPerRangeSideInputsAndComplementaryFloat32Matrix() {
+        val conditioning = S5ApiFrameStageConditioning.fromNativeRanges(
+            sourceRows = source(),
+            ranges = listOf(
+                S5ApiFrameSideInputRange(startRow = 1, rowCount = 2),
+                S5ApiFrameSideInputRange(startRow = 4, rowCount = 1)
+            ),
+            storagePrecision = S5ApiBlockMatrixStoragePrecision.FLOAT32
+        )
+
+        assertEquals(2, conditioning.sideInputs.size)
+        assertEquals(3, conditioning.intermediateColumnCount)
+        assertArrayEquals(intArrayOf(0, 3, 5), conditioning.copyUncoveredFrameIndices())
+
+        val matrix = conditioning.intermediateMatrix32!!
+        assertEquals(2, matrix.layout.rowCount)
+        assertEquals(3, matrix.layout.columnCount)
+        assertArrayEquals(floatArrayOf(1f, 4f, 6f), FloatArray(3) { matrix.valueAt(0, it) }, 0f)
+        assertArrayEquals(floatArrayOf(10f, 40f, 60f), FloatArray(3) { matrix.valueAt(1, it) }, 0f)
+
+        val firstSideRow = FloatArray(2)
+        val secondSideRow = FloatArray(2)
+        conditioning.sideInputs[0].addTo(firstSideRow, 0)
+        conditioning.sideInputs[0].addTo(secondSideRow, 1)
+        assertArrayEquals(floatArrayOf(2f, 20f), firstSideRow, 0f)
+        assertArrayEquals(floatArrayOf(3f, 30f), secondSideRow, 0f)
+
+        val lastSideRow = FloatArray(2)
+        conditioning.sideInputs[1].addTo(lastSideRow, 0)
+        assertArrayEquals(floatArrayOf(5f, 50f), lastSideRow, 0f)
+    }
+
+    @Test
+    fun buildsFloat16IntermediateUsingInjectedNativeSetterCallback() {
+        val conditioning = S5ApiFrameStageConditioning.fromNativeRanges(
+            sourceRows = source(),
+            ranges = listOf(S5ApiFrameSideInputRange(startRow = 2, rowCount = 2)),
+            storagePrecision = S5ApiBlockMatrixStoragePrecision.FLOAT16,
+            float16Encoder = S5ApiBlockMatrixFloat16Encoder { value ->
+                (value * 10f).toInt().toShort()
+            }
+        )
+
+        assertNull(conditioning.intermediateMatrix32)
+        val matrix = conditioning.intermediateMatrix16!!
+        assertEquals(2, matrix.layout.rowCount)
+        assertEquals(4, matrix.layout.columnCount)
+        assertEquals(10, matrix.rawBitsAt(0, 0).toInt())
+        assertEquals(40, matrix.rawBitsAt(0, 1).toInt())
+        assertEquals(60, matrix.rawBitsAt(1, 3).toInt())
+    }
+
+    @Test
+    fun returnsNoIntermediateMatrixWhenRangesCoverTheEntireTimeline() {
+        val conditioning = S5ApiFrameStageConditioning.fromNativeRanges(
+            sourceRows = source(),
+            ranges = listOf(S5ApiFrameSideInputRange(0, 2), S5ApiFrameSideInputRange(2, 4)),
+            storagePrecision = S5ApiBlockMatrixStoragePrecision.FLOAT32
+        )
+
+        assertEquals(0, conditioning.intermediateColumnCount)
+        assertTrue(conditioning.intermediateMatrix16 == null)
+        assertTrue(conditioning.intermediateMatrix32 == null)
+        assertNull(conditioning.createIntermediateOperator())
+        assertEquals(2, conditioning.sideInputs.size)
+    }
+
+    @Test
+    fun rejectsInvalidAndOverlappingRanges() {
+        assertThrows(IllegalArgumentException::class.java) {
+            S5ApiFrameStageConditioning.fromNativeRanges(
+                source(), listOf(S5ApiFrameSideInputRange(5, 2)),
+                S5ApiBlockMatrixStoragePrecision.FLOAT32
+            )
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            S5ApiFrameStageConditioning.fromNativeRanges(
+                source(), listOf(S5ApiFrameSideInputRange(1, 0)),
+                S5ApiBlockMatrixStoragePrecision.FLOAT32
+            )
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            S5ApiFrameStageConditioning.fromNativeRanges(
+                source(),
+                listOf(S5ApiFrameSideInputRange(1, 3), S5ApiFrameSideInputRange(3, 2)),
+                S5ApiBlockMatrixStoragePrecision.FLOAT32
+            )
+        }
+    }
+
+    @Test
+    fun requiresTheNativeFloat16ConversionCallback() {
+        assertThrows(IllegalArgumentException::class.java) {
+            S5ApiFrameStageConditioning.fromNativeRanges(
+                source(),
+                listOf(S5ApiFrameSideInputRange(1, 1)),
+                S5ApiBlockMatrixStoragePrecision.FLOAT16
+            )
+        }
+    }
+}
