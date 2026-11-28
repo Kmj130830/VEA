@@ -51,7 +51,8 @@ object S5ApiFrameStageSequenceExecutor {
         workspace: S5ApiFrameHistoryWorkspace,
         layout: S5ApiFrameHistoryWorkspaceLayout,
         preparedStageFrame: FloatArray,
-        stagePlans: List<S5ApiFrameStageScratchPlan>
+        stagePlans: List<S5ApiFrameStageScratchPlan>,
+        sideInputRowIndicesByStage: List<IntArray> = emptyList()
     ): S5ApiFrameStageSequenceResult {
         require(stagePlans.size == layout.stageCount) {
             "Expected ${layout.stageCount} native frame stages, got ${stagePlans.size}."
@@ -68,9 +69,23 @@ object S5ApiFrameStageSequenceExecutor {
             "Prepared first-stage frame contains a non-finite value."
         }
 
-        // Validate the entire plan before appending to persistent workspace state.
+        // An empty outer list is valid only when all stages have zero side inputs.
+        val frameSideInputRows = if (sideInputRowIndicesByStage.isEmpty()) {
+            List(layout.stageCount) { IntArray(0) }
+        } else {
+            require(sideInputRowIndicesByStage.size == layout.stageCount) {
+                "Expected side-input row-index arrays for all ${layout.stageCount} stages."
+            }
+            sideInputRowIndicesByStage.map { it.copyOf() }
+        }
+
+        // Validate the complete frame input before appending to persistent history.
         stagePlans.forEachIndexed { stageIndex, plan ->
             validateStagePlan(workspace, layout, stageIndex, plan)
+            require(frameSideInputRows[stageIndex].size == plan.sideInputCount) {
+                "Stage $stageIndex requires ${plan.sideInputCount} side-input row indices, " +
+                    "got ${frameSideInputRows[stageIndex].size}."
+            }
         }
 
         layout.appendInitialStageInput(workspace, preparedStageFrame)
@@ -81,7 +96,8 @@ object S5ApiFrameStageSequenceExecutor {
                 workspace = workspace,
                 layout = layout,
                 stageIndex = stageIndex,
-                plan = stagePlans[stageIndex]
+                plan = stagePlans[stageIndex],
+                sideInputRowIndices = frameSideInputRows[stageIndex]
             )
         }
         return S5ApiFrameStageSequenceResult(results)

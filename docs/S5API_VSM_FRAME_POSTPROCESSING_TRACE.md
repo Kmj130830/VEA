@@ -291,6 +291,19 @@ row, and retains the full padded backing store. The separate property-type-3 pat
 labels through the state callback at +0x208 and is not treated as numeric
 copying by this helper.
 
+### Per-frame side-input row indices — Android implementation
+
+The side-input descriptor stores matrix geometry and backing storage, but
+not the selected row. Native `FUN_180076080` receives the row-index array
+through its separate `param_5` argument for each frame call. Android now
+mirrors that lifetime: `S5ApiFrameStageSideInput` owns only feature width,
+row count, stride and matrix values; `execute()` takes one row index per
+side-input descriptor in `sideInputRowIndices`. The ordered stage executor
+takes one such array per stage in `sideInputRowIndicesByStage`. Consecutive
+frame tests reuse the same matrix while selecting different rows, and missing
+or out-of-range row selectors are rejected before persistent ring state is
+mutated.
+
 ### Per-stage scratch executor — Android implementation
 
 The completed caller trace confirmed that nested stage operators do not use the

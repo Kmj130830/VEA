@@ -39,13 +39,16 @@ class S5ApiFrameStageScratchExecutorTest {
                     sourceRows = floatArrayOf(10f, 20f, 30f, 40f),
                     featureWidth = 2,
                     rowCount = 2,
-                    rowIndex = 1,
                     rowStrideElements = 2
                 )
             )
         )
 
-        val result = S5ApiFrameStageScratchExecutor.execute(workspace, plan)
+        val result = S5ApiFrameStageScratchExecutor.execute(
+            workspace = workspace,
+            plan = plan,
+            sideInputRowIndices = intArrayOf(1)
+        )
 
         // History operators receive current frame 3 and frame 1 (step=2).
         assertArrayEquals(floatArrayOf(39f, 44f), result.copyPreActivationScratch(), 0f)
@@ -240,7 +243,6 @@ class S5ApiFrameStageScratchExecutorTest {
                 sourceRows = floatArrayOf(1f, 2f),
                 featureWidth = 2,
                 rowCount = 1,
-                rowIndex = 1,
                 rowStrideElements = 2
             )
         }
@@ -249,7 +251,6 @@ class S5ApiFrameStageScratchExecutorTest {
                 sourceRows = floatArrayOf(1f, 2f),
                 featureWidth = 3,
                 rowCount = 1,
-                rowIndex = 0,
                 rowStrideElements = 2
             )
         }
@@ -258,7 +259,6 @@ class S5ApiFrameStageScratchExecutorTest {
                 sourceRows = floatArrayOf(1f, 2f, 3f),
                 featureWidth = 2,
                 rowCount = 2,
-                rowIndex = 0,
                 rowStrideElements = 2
             )
         }
@@ -308,7 +308,7 @@ class S5ApiFrameStageScratchExecutorTest {
             rowIndex = 1
         )
         val destination = FloatArray(10)
-        sideInput.addTo(destination)
+        sideInput.addTo(destination, rowIndex = 1)
 
         assertArrayEquals(
             FloatArray(10) { index -> (11 + index).toFloat() },
@@ -326,7 +326,7 @@ class S5ApiFrameStageScratchExecutorTest {
             rowIndex = 0
         )
         val alignedOutput = FloatArray(8)
-        aligned.addTo(alignedOutput)
+        aligned.addTo(alignedOutput, rowIndex = 0)
         assertArrayEquals(floatArrayOf(1f,2f,3f,4f,5f,6f,7f,8f), alignedOutput, 0f)
 
         val single = S5ApiFrameStageSideInput.fromCompactNumericRows(
@@ -336,7 +336,7 @@ class S5ApiFrameStageScratchExecutorTest {
             rowIndex = 1
         )
         val singleOutput = FloatArray(1)
-        single.addTo(singleOutput)
+        single.addTo(singleOutput, rowIndex = 1)
         assertArrayEquals(floatArrayOf(10f), singleOutput, 0f)
     }
 
@@ -349,7 +349,7 @@ class S5ApiFrameStageScratchExecutorTest {
             rowIndex = 1
         )
         val output = FloatArray(2)
-        sideInput.addTo(output)
+        sideInput.addTo(output, rowIndex = 1)
         assertArrayEquals(floatArrayOf(3.75f, 4.125f), output, 0f)
 
         assertThrows(IllegalArgumentException::class.java) {
@@ -386,6 +386,60 @@ class S5ApiFrameStageScratchExecutorTest {
                 featureWidth = 1,
                 rowCount = 1,
                 rowIndex = 1
+            )
+        }
+    }
+
+    @Test
+    fun frameSideInputRowIndexIsSuppliedPerExecution() {
+        val workspace = S5ApiFrameHistoryWorkspace(
+            listOf(S5ApiFrameHistoryRingSpec(1, 1, 2))
+        )
+        val side = S5ApiFrameStageSideInput.fromCompactNumericRows(
+            compactRows = floatArrayOf(1f, 10f, 2f, 20f, 3f, 30f),
+            featureWidth = 2,
+            rowCount = 3
+        )
+        val plan = S5ApiFrameStageScratchPlan(
+            historyRingIndex = 0,
+            channels = 1,
+            delayStep = 1,
+            innerOperators = emptyList(),
+            sideInputs = listOf(side)
+        )
+        val firstFrame = S5ApiFrameStageScratchExecutor.execute(
+            workspace, plan, sideInputRowIndices = intArrayOf(1)
+        )
+        val secondFrame = S5ApiFrameStageScratchExecutor.execute(
+            workspace, plan, sideInputRowIndices = intArrayOf(2)
+        )
+        assertArrayEquals(floatArrayOf(2f, 20f), firstFrame.copyPreActivationScratch(), 0f)
+        assertArrayEquals(floatArrayOf(3f, 30f), secondFrame.copyPreActivationScratch(), 0f)
+    }
+
+    @Test
+    fun rejectsMissingOrOutOfRangeFrameSideInputRowIndices() {
+        val workspace = S5ApiFrameHistoryWorkspace(
+            listOf(S5ApiFrameHistoryRingSpec(1, 1, 2))
+        )
+        val side = S5ApiFrameStageSideInput.fromCompactNumericRows(
+            compactRows = floatArrayOf(1f, 2f),
+            featureWidth = 2,
+            rowCount = 1
+        )
+        val plan = S5ApiFrameStageScratchPlan(
+            historyRingIndex = 0,
+            channels = 1,
+            delayStep = 1,
+            innerOperators = emptyList(),
+            sideInputs = listOf(side)
+        )
+        assertThrows(IllegalArgumentException::class.java) {
+            S5ApiFrameStageScratchExecutor.execute(workspace, plan)
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            S5ApiFrameStageScratchExecutor.execute(
+                workspace, plan, sideInputRowIndices = intArrayOf(1)
             )
         }
     }

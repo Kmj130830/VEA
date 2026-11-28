@@ -113,6 +113,70 @@ class S5ApiFrameStageSequenceExecutorTest {
     }
 
     @Test
+    fun passesEachFramesParam5SideInputRowsToTheCorrespondingStage() {
+        val layout = S5ApiFrameHistoryWorkspaceLayout.fromNativeFrameState(
+            initialInputFeatureCount = 1,
+            initialOperatorCount = 1,
+            stageChannels = 1,
+            stageInnerOperatorCount = 1,
+            stageDelaySteps = intArrayOf(0)
+        )
+        val workspace = layout.createWorkspace()
+        val side = S5ApiFrameStageSideInput.fromCompactNumericRows(
+            compactRows = floatArrayOf(10f, 20f, 30f),
+            featureWidth = 1,
+            rowCount = 3
+        )
+        val plan = S5ApiFrameStageScratchPlan(
+            historyRingIndex = layout.historyRingIndexForStage(0),
+            channels = 1,
+            delayStep = layout.stageDelayStep(0),
+            innerOperators = emptyList(),
+            sideInputs = listOf(side)
+        )
+        val first = S5ApiFrameStageSequenceExecutor.execute(
+            workspace, layout, floatArrayOf(1f), listOf(plan),
+            sideInputRowIndicesByStage = listOf(intArrayOf(1))
+        )
+        val second = S5ApiFrameStageSequenceExecutor.execute(
+            workspace, layout, floatArrayOf(2f), listOf(plan),
+            sideInputRowIndicesByStage = listOf(intArrayOf(2))
+        )
+        assertArrayEquals(floatArrayOf(20f, 0f), first.finalStageResult().copyPreActivationScratch(), 0f)
+        assertArrayEquals(floatArrayOf(30f, 0f), second.finalStageResult().copyPreActivationScratch(), 0f)
+    }
+
+    @Test
+    fun rejectsWrongStageSideInputIndexCountsBeforeWorkspaceMutation() {
+        val layout = S5ApiFrameHistoryWorkspaceLayout.fromNativeFrameState(
+            initialInputFeatureCount = 1,
+            initialOperatorCount = 1,
+            stageChannels = 1,
+            stageInnerOperatorCount = 1,
+            stageDelaySteps = intArrayOf(0)
+        )
+        val workspace = layout.createWorkspace()
+        val side = S5ApiFrameStageSideInput.fromCompactNumericRows(
+            compactRows = floatArrayOf(5f),
+            featureWidth = 1,
+            rowCount = 1
+        )
+        val plan = S5ApiFrameStageScratchPlan(
+            historyRingIndex = layout.historyRingIndexForStage(0),
+            channels = 1,
+            delayStep = layout.stageDelayStep(0),
+            innerOperators = emptyList(),
+            sideInputs = listOf(side)
+        )
+        assertThrows(IllegalArgumentException::class.java) {
+            S5ApiFrameStageSequenceExecutor.execute(
+                workspace, layout, floatArrayOf(1f), listOf(plan)
+            )
+        }
+        assertArrayEquals(longArrayOf(0L, 0L), workspace.copyCursors())
+    }
+
+    @Test
     fun rejectsWrongStageCountAndPreparedInputWidthBeforeAppending() {
         val layout = S5ApiFrameHistoryWorkspaceLayout.fromNativeFrameState(
             initialInputFeatureCount = 2,

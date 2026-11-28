@@ -28,7 +28,6 @@ class S5ApiFrameStageSideInput(
     sourceRows: FloatArray,
     val featureWidth: Int,
     val rowCount: Int,
-    val rowIndex: Int,
     val rowStrideElements: Int
 ) {
     private val rows = sourceRows.copyOf()
@@ -39,9 +38,6 @@ class S5ApiFrameStageSideInput(
         }
         require(rowCount > 0) {
             "Stage side-input row count must be positive."
-        }
-        require(rowIndex in 0 until rowCount) {
-            "Stage side-input row index must be within the native row count."
         }
         require(rowStrideElements >= featureWidth) {
             "Stage side-input stride must be at least the copied feature width."
@@ -55,9 +51,13 @@ class S5ApiFrameStageSideInput(
         }
     }
 
-    internal fun addTo(scratch: FloatArray) {
+    /** Accumulates the row selected for this frame by the outer param_5 array. */
+    internal fun addTo(scratch: FloatArray, rowIndex: Int) {
         require(scratch.size == featureWidth) {
             "Stage side-input width $featureWidth does not match scratch width ${scratch.size}."
+        }
+        require(rowIndex in 0 until rowCount) {
+            "Frame side-input row index must be within 0 until $rowCount."
         }
         S5ApiFrameSideInputAccumulator.addSelectedRow(
             destination = scratch,
@@ -72,8 +72,7 @@ class S5ApiFrameStageSideInput(
         fun fromCompactNumericRows(
             compactRows: DoubleArray,
             featureWidth: Int,
-            rowCount: Int,
-            rowIndex: Int
+            rowCount: Int
         ): S5ApiFrameStageSideInput {
             require(compactRows.all { it.isFinite() }) {
                 "Compact numeric side-input contains a non-finite double."
@@ -87,19 +86,16 @@ class S5ApiFrameStageSideInput(
             return fromCompactNumericRows(
                 compactRows = converted,
                 featureWidth = featureWidth,
-                rowCount = rowCount,
-                rowIndex = rowIndex
+                rowCount = rowCount
             )
         }
 
         fun fromCompactNumericRows(
             compactRows: FloatArray,
             featureWidth: Int,
-            rowCount: Int,
-            rowIndex: Int
+            rowCount: Int
         ): S5ApiFrameStageSideInput {
             require(featureWidth > 0 && rowCount > 0)
-            require(rowIndex in 0 until rowCount)
             val expectedCount = featureWidth.toLong() * rowCount.toLong()
             require(expectedCount == compactRows.size.toLong()) {
                 "Compact side-input data must contain rowCount * featureWidth values."
@@ -128,7 +124,6 @@ class S5ApiFrameStageSideInput(
                 sourceRows = paddedRows,
                 featureWidth = featureWidth,
                 rowCount = rowCount,
-                rowIndex = rowIndex,
                 rowStrideElements = stride
             )
         }
@@ -209,8 +204,9 @@ class S5ApiFrameStageScratchPlan(
     internal fun intermediateInputOrNull(): FloatArray? =
         intermediateInputValues?.copyOf()
 
-    internal fun sideInput(index: Int): S5ApiFrameStageSideInput =
-        sideInputList[index]
+    internal fun addSideInputToScratch(index: Int, scratch: FloatArray, rowIndex: Int) {
+        sideInputList[index].addTo(scratch, rowIndex)
+    }
 }
 
 /** Copy-isolated result of the pre-terminal portion of one native stage. */
@@ -268,7 +264,8 @@ object S5ApiFrameStageScratchExecutor {
         workspace: S5ApiFrameHistoryWorkspace,
         layout: S5ApiFrameHistoryWorkspaceLayout,
         stageIndex: Int,
-        plan: S5ApiFrameStageScratchPlan
+        plan: S5ApiFrameStageScratchPlan,
+        sideInputRowIndices: IntArray = IntArray(0)
     ): S5ApiFrameStageScratchResult {
         require(stageIndex in 0 until layout.stageCount)
         val expectedInputRing = layout.historyRingIndexForStage(stageIndex)
@@ -288,7 +285,7 @@ object S5ApiFrameStageScratchExecutor {
             "Workspace ring count does not match the native frame-state layout."
         }
 
-        val result = execute(workspace, plan)
+        val result = execute(workspace, plan, sideInputRowIndices)
         val outputRingIndex = layout.outputHistoryRingIndexAfterStage(stageIndex)
         if (outputRingIndex != null) {
             require(layout.ringSpecs[outputRingIndex].elementCount == plan.channels) {
@@ -302,10 +299,15 @@ object S5ApiFrameStageScratchExecutor {
 
     fun execute(
         workspace: S5ApiFrameHistoryWorkspace,
-        plan: S5ApiFrameStageScratchPlan
+        plan: S5ApiFrameStageScratchPlan,
+        sideInputRowIndices: IntArray = IntArray(0)
     ): S5ApiFrameStageScratchResult {
         require(plan.historyRingIndex in 0 until workspace.ringCount) {
             "Stage input history ring index is outside the workspace."
+        }
+
+        require(sideInputRowIndices.size == plan.sideInputCount) {
+            "Expected ${plan.sideInputCount} frame side-input row indices, got ${sideInputRowIndices.size}."
         }
 
         val scratch = FloatArray(plan.scratchWidth)
@@ -339,7 +341,11 @@ object S5ApiFrameStageScratchExecutor {
         }
 
         for (sideInputIndex in 0 until plan.sideInputCount) {
-            plan.sideInput(sideInputIndex).addTo(scratch)
+            plan.addSideInputToScratch(
+                index = sideInputIndex,
+                scratch = scratch,
+                rowIndex = sideInputRowIndices[sideInputIndex]
+            )
         }
 
         val preActivation = scratch.copyOf()
