@@ -13,6 +13,7 @@ class S5ApiFrameStageConditioningLoaderTest {
         val root = S5ModelObjectTree.parseUtf8(
             """{
                 "${keys.INITIAL_OPERATOR_BANK}":{},
+                "${keys.FINAL_OUTPUT_VECTOR_WIDTH}":32,
                 "${keys.STAGE_OBJECT_ARRAY}":[
                     {
                         "${keys.STAGE_SIDE_INPUTS}":{
@@ -28,7 +29,7 @@ class S5ApiFrameStageConditioningLoaderTest {
     private fun stageWithoutSideInput(): S5ApiFrameModelTreeIndex.StageNode {
         val keys = S5ApiFrameModelPropertyKeys
         val root = S5ModelObjectTree.parseUtf8(
-            """{"${keys.INITIAL_OPERATOR_BANK}":{},"${keys.STAGE_OBJECT_ARRAY}":[{}]}"""
+            """{"${keys.INITIAL_OPERATOR_BANK}":{},"${keys.FINAL_OUTPUT_VECTOR_WIDTH}":32,"${keys.STAGE_OBJECT_ARRAY}":[{}]}"""
         )
         return S5ApiFrameModelTreeIndex.from(root).stages.single()
     }
