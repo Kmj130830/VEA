@@ -193,6 +193,26 @@ frame vector from `FUN_180076080`.
    `param_1 + 0xf8 == 1`.
 6. Copy the resulting output vector into the caller's final output buffer.
 
+
+### BlockMatrix virtual dispatch and native tile extents
+
+The focused constructor scan found two unnamed read-only pointer tables
+referenced at `0x18001e5a3` and `0x18001e5aa` inside
+`FUN_18001e360`. Their +0x30 entries resolve to
+`FUN_180072870` and `FUN_1800723b0`, respectively. Both are blockwise
+dispatch wrappers rather than standalone dense-dot kernels: the wrapper
+iterates 96-element extents and routes the trailing extent through specialized
+child-object virtual methods for widths 32, 64 or 96.
+
+Android now represents the verified extent schedule with
+`S5ApiBlockMatrixNativeDispatch.plan()`. It emits consecutive 96-wide
+main-loop extents followed by a 32- or 64-wide tail when present; a standalone
+or final 96-wide extent is also represented. The planner deliberately does
+not compute input/weight/output pointer offsets or claim GEMM semantics. The
+child vtable methods invoked by these wrappers still determine the true
+operator arithmetic and buffer ABI, so the existing stage executor continues
+to accept an injected operator until those methods are recovered.
+
 ## Native delayed-frame ring contract and Android port
 
 The history descriptors used by `FUN_180076080` share a compact ring
