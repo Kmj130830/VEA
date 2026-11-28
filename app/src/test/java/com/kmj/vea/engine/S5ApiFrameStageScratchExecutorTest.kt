@@ -110,6 +110,28 @@ class S5ApiFrameStageScratchExecutorTest {
     }
 
     @Test
+    fun preservesSignedNativeDelayStepInStagePlan() {
+        val workspace = S5ApiFrameHistoryWorkspace(
+            listOf(S5ApiFrameHistoryRingSpec(1, 1, 4))
+        )
+        repeat(4) { workspace.append(0, floatArrayOf((it + 1).toFloat())) }
+        val result = S5ApiFrameStageScratchExecutor.execute(
+            workspace,
+            S5ApiFrameStageScratchPlan(
+                historyRingIndex = 0,
+                channels = 1,
+                delayStep = -1,
+                innerOperators = listOf(
+                    S5ApiFrameStageInnerOperator { frame, scratch -> scratch[0] = frame[0] }
+                )
+            )
+        )
+        assertEquals(-1, result.delayStep)
+        assertArrayEquals(floatArrayOf(S5ApiFrameMath.nativeTanh(4f), 0f),
+            result.copyActivatedScratch(), 0f)
+    }
+
+    @Test
     fun rejectsNonFiniteOperatorOutputAndInvalidWorkspaceIndex() {
         val workspace = S5ApiFrameHistoryWorkspace(
             listOf(S5ApiFrameHistoryRingSpec(1, 1, 2))

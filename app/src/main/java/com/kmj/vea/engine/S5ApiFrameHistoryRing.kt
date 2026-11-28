@@ -96,9 +96,6 @@ class S5ApiFrameHistoryRing(
         require(operatorIndex >= 0) {
             "Frame history operator index cannot be negative."
         }
-        require(delayStep >= 0) {
-            "Frame history delay step cannot be negative."
-        }
         val age = operatorIndex.toLong() * delayStep.toLong()
         val slot = ((writeCursor - age - 1L) and mask.toLong()).toInt()
         val offset = slot * slotStride
@@ -193,7 +190,6 @@ class S5ApiFrameHistoryReadBatch internal constructor(
 
     init {
         require(writeSequence >= 0L)
-        require(delayStep >= 0)
         require(frames.all { it.all(Float::isFinite) }) {
             "Delayed frame snapshot contains a non-finite value."
         }

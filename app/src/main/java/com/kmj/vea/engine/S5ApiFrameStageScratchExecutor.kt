@@ -85,7 +85,6 @@ class S5ApiFrameStageScratchPlan(
     init {
         require(historyRingIndex >= 0)
         require(channels > 0)
-        require(delayStep >= 0)
         val width = channels.toLong() * 2L
         require(width <= Int.MAX_VALUE.toLong()) {
             "Stage scratch vector exceeds the Kotlin FloatArray size limit."
@@ -133,7 +132,7 @@ class S5ApiFrameStageScratchResult(
     init {
         require(preActivation.isNotEmpty() && preActivation.size == activated.size)
         require(preActivation.all { it.isFinite() } && activated.all { it.isFinite() })
-        require(delayStep >= 0 && innerOperatorCount >= 0 && sideInputCount >= 0)
+        require(innerOperatorCount >= 0 && sideInputCount >= 0)
     }
 
     val scratchWidth: Int

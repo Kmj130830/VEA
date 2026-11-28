@@ -213,8 +213,11 @@ source = ringData + slot * slotStride
 ```
 
 The first operator in either list sees the frame just written. For a nested
-stage, operator index one may skip multiple history slots; this delay step is
-not stored inside the 0x38-byte stage record. Zero-filled slots supply startup
+stage, operator index one may skip multiple history slots; this signed integer
+delay step is not stored inside the 0x38-byte stage record. The native cursor,
+selector and slot mask arithmetic is unsigned 32-bit arithmetic; Android
+retains the selector's sign and relies on the power-of-two mask's low-bit
+equivalence when calculating the slot. Zero-filled slots supply startup
 history until those older frames have been written.
 
 `S5ApiFrameHistoryRing` now ports this generic buffer behavior. Its
