@@ -56,6 +56,55 @@ class S5ApiBlockMatrixPortableKernelsTest {
     }
 
     @Test
+    fun float32BlockMatrixAdaptsToFrameVectorOperatorAndDropsPaddedRows() {
+        val matrix = S5ApiBlockMatrix32(rowCount = 3, columnCount = 2)
+        matrix.setValue(0, 0, 1f)
+        matrix.setValue(0, 1, 2f)
+        matrix.setValue(1, 0, 3f)
+        matrix.setValue(1, 1, 4f)
+        matrix.setValue(2, 0, -1f)
+        matrix.setValue(2, 1, 0.5f)
+
+        val operator = S5ApiFrameBlockMatrix32VectorOperator(
+            matrix = matrix,
+            vtableSlot = S5ApiBlockMatrixVtableSlot.OFFSET_30
+        )
+        assertEquals(2, operator.inputFeatures)
+        assertEquals(3, operator.outputFeatures)
+        assertEquals(
+            listOf(8f, 18f, -0.5f),
+            operator.project(floatArrayOf(2f, 3f)).toList()
+        )
+    }
+
+    @Test
+    fun float16BlockMatrixAdaptsToFrameVectorOperator() {
+        val matrix = S5ApiBlockMatrix16(rowCount = 2, columnCount = 2)
+        matrix.setRawBits(0, 0, 0x3c00.toShort()) // 1
+        matrix.setRawBits(0, 1, 0x4000.toShort()) // 2
+        matrix.setRawBits(1, 0, 0x4200.toShort()) // 3
+        matrix.setRawBits(1, 1, 0x4400.toShort()) // 4
+
+        val operator = S5ApiFrameBlockMatrix16VectorOperator(
+            matrix = matrix,
+            vtableSlot = S5ApiBlockMatrixVtableSlot.OFFSET_28
+        )
+        assertEquals(listOf(8f, 18f), operator.project(floatArrayOf(2f, 3f)).toList())
+    }
+
+    @Test
+    fun vectorOperatorRejectsWrongInputWidth() {
+        val matrix = S5ApiBlockMatrix32(rowCount = 1, columnCount = 2)
+        val operator = S5ApiFrameBlockMatrix32VectorOperator(
+            matrix = matrix,
+            vtableSlot = S5ApiBlockMatrixVtableSlot.OFFSET_28
+        )
+        org.junit.Assert.assertThrows(IllegalArgumentException::class.java) {
+            operator.project(floatArrayOf(1f))
+        }
+    }
+
+    @Test
     fun binary16ConversionMatchesNormalSubnormalSignedAndSpecialValues() {
         assertEquals(1f, S5ApiIeee754Half.toFloat(0x3c00.toShort()), 0f)
         assertEquals(-2f, S5ApiIeee754Half.toFloat(0xc000.toShort()), 0f)

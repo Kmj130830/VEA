@@ -496,6 +496,15 @@ bit-exact AVX2/SSE port; floating-point reduction order and FMA behavior can
 differ. Android can now execute the verified matrix-vector operation without
 borrowing the PC's CPUID profile or x64 function pointers.
 
+`S5ApiFrameBlockMatrix32VectorOperator` and
+`S5ApiFrameBlockMatrix16VectorOperator` adapt these storage/dispatch objects
+to the voicebank-neutral `S5ApiFrameVectorOperator` interface. They allocate
+the padded native output extent, invoke the selected +0x28/+0x30 operation,
+and return only the logical output rows. Thus they can be used by the existing
+projection stack when actual BlockMatrix weights and dimensions are supplied.
+No VTMG named-layer or frame-stage descriptor is auto-bound by these
+adapters; the constructor/loader mapping remains a distinct task.
+
 The actual math inside the selected target functions (including the full
 96-row and 32/64-row specializations) is now the next focused comparison.
 No multiplication/accumulation parity is claimed merely from this pointer
