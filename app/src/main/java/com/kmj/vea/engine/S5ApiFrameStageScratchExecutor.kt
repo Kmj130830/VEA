@@ -51,6 +51,29 @@ class S5ApiFrameStageSideInput(
         }
     }
 
+    /**
+     * Copies one contiguous row range into a descriptor, matching the
+     * per-stage side-input slicing in FUN_180060270. The enclosing state
+     * supplies each side input's starting row and row count separately.
+     */
+    fun sliceRows(startRow: Int, selectedRowCount: Int): S5ApiFrameStageSideInput {
+        require(startRow >= 0 && selectedRowCount > 0 &&
+            startRow.toLong() + selectedRowCount.toLong() <= rowCount.toLong()) {
+            "Selected side-input rows must be a non-empty range within the source matrix."
+        }
+        val startOffset = startRow.toLong() * rowStrideElements.toLong()
+        val endOffset = startOffset + selectedRowCount.toLong() * rowStrideElements.toLong()
+        require(endOffset <= rows.size.toLong() && endOffset <= Int.MAX_VALUE.toLong()) {
+            "Selected side-input row range exceeds the available storage."
+        }
+        return S5ApiFrameStageSideInput(
+            sourceRows = rows.copyOfRange(startOffset.toInt(), endOffset.toInt()),
+            featureWidth = featureWidth,
+            rowCount = selectedRowCount,
+            rowStrideElements = rowStrideElements
+        )
+    }
+
     /** Accumulates the row selected for this frame by the outer param_5 array. */
     internal fun addTo(scratch: FloatArray, rowIndex: Int) {
         require(scratch.size == featureWidth) {
