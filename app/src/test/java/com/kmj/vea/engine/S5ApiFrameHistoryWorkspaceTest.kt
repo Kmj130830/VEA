@@ -73,19 +73,32 @@ class S5ApiFrameHistoryWorkspaceTest {
     }
 
     @Test
-    fun signedNativeDelayStepIsAppliedBeforePowerOfTwoMasking() {
+    fun rejectsNegativeStageDelayStepsAndOperatorIndices() {
         val workspace = S5ApiFrameHistoryWorkspace(listOf(S5ApiFrameHistoryRingSpec(1, 1, 4)))
-        repeat(4) { workspace.append(0, floatArrayOf((it + 1).toFloat())) }
-        val snapshot = workspace.appendAndReadDelayedWithStep(0, floatArrayOf(5f), 3, -1)
-
-        assertEquals(-1, snapshot.delayStep)
-        assertArrayEquals(floatArrayOf(5f), snapshot.delayedFrame(0), 0f)
-        assertArrayEquals(floatArrayOf(2f), snapshot.delayedFrame(1), 0f)
-        assertArrayEquals(floatArrayOf(3f), snapshot.delayedFrame(2), 0f)
-
+        assertThrows(IllegalArgumentException::class.java) {
+            workspace.readDelayedWithStep(0, operatorIndex = 0, delayStep = -1)
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            workspace.appendAndReadDelayedWithStep(0, floatArrayOf(1f), 2, -1)
+        }
         assertThrows(IllegalArgumentException::class.java) {
             workspace.readDelayedWithStep(0, operatorIndex = -1, delayStep = 1)
         }
+    }
+
+    @Test
+    fun supportsNativeOneSlotHistoryWhenMaximumAgeIsZero() {
+        val workspace = S5ApiFrameHistoryWorkspace(listOf(S5ApiFrameHistoryRingSpec(2, 8, 1)))
+        val snapshot = workspace.appendAndReadDelayedWithStep(
+            ringIndex = 0,
+            frame = floatArrayOf(7f, 9f),
+            delayedFrameCount = 4,
+            delayStep = 0
+        )
+        repeat(4) { index ->
+            assertArrayEquals(floatArrayOf(7f, 9f), snapshot.delayedFrame(index), 0f)
+        }
+        assertEquals(1, workspace.ringSpec(0).historySlots)
     }
 
     @Test

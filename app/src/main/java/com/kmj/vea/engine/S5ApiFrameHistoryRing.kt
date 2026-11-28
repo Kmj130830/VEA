@@ -39,8 +39,8 @@ class S5ApiFrameHistoryRing(
         require(slotStride >= elementCount) {
             "Frame history slot stride must be at least elementCount."
         }
-        require(historySlots >= 2 && (historySlots and (historySlots - 1)) == 0) {
-            "Frame history slot count must be a power of two and at least two."
+        require(historySlots >= 1 && (historySlots and (historySlots - 1)) == 0) {
+            "Frame history slot count must be a positive power of two."
         }
         val storageSize = slotStride.toLong() * historySlots.toLong()
         require(storageSize <= Int.MAX_VALUE.toLong()) {
@@ -96,6 +96,9 @@ class S5ApiFrameHistoryRing(
         require(operatorIndex >= 0) {
             "Frame history operator index cannot be negative."
         }
+        require(delayStep >= 0) {
+            "Frame history delay step must be non-negative for a valid native ring."
+        }
         val age = operatorIndex.toLong() * delayStep.toLong()
         val slot = ((writeCursor - age - 1L) and mask.toLong()).toInt()
         val offset = slot * slotStride
@@ -131,6 +134,9 @@ class S5ApiFrameHistoryRing(
     ): S5ApiFrameHistoryReadBatch {
         require(delayedFrameCount >= 0) {
             "Delayed frame count cannot be negative."
+        }
+        require(delayStep >= 0) {
+            "Frame history delay step must be non-negative for a valid native ring."
         }
         val sequence = append(frame)
         val delayed = List(delayedFrameCount) { operatorIndex ->
@@ -187,6 +193,7 @@ class S5ApiFrameHistoryReadBatch internal constructor(
 
     init {
         require(writeSequence >= 0L)
+        require(delayStep >= 0)
         require(frames.all { it.all(Float::isFinite) }) {
             "Delayed frame snapshot contains a non-finite value."
         }

@@ -213,12 +213,12 @@ source = ringData + slot * slotStride
 ```
 
 The first operator in either list sees the frame just written. For a nested
-stage, operator index one may skip multiple history slots; this signed integer
-delay step is not stored inside the 0x38-byte stage record. The native cursor,
-selector and slot mask arithmetic is unsigned 32-bit arithmetic; Android
-retains the selector's sign and relies on the power-of-two mask's low-bit
-equivalence when calculating the slot. Zero-filled slots supply startup
-history until those older frames have been written.
+stage, operator index one may skip multiple history slots; the selector is a
+32-bit integer stored outside the 0x38-byte stage record. The native allocator
+uses it to size the history ring, so a valid ring requires a non-negative
+delay step; zero is valid and yields a one-slot ring. Android validates that
+constraint before allocating. Zero-filled slots supply startup history until
+older frames have been written.
 
 `S5ApiFrameHistoryRing` now ports this generic buffer behavior. Its
 `elementCount`, `slotStride`, and power-of-two `historySlots` explicitly
@@ -237,6 +237,31 @@ Neither helper invokes the native operator objects or runs the nested
 0x38-byte stage descriptors. Those remain separate stateful parts of
 `FUN_180076080`.
 
+
+
+### Native history workspace geometry — constructor trace
+
+The allocator `FUN_18005cba0` consumes the frame state constructed by
+`FUN_180060270`. Its inputs establish the workspace layout:
+
+- The first ring uses input width `FUN_18004d660()`, stride
+  `alignUp(width, 8)`, and capacity `nextPowerOfTwo(initialOperatorCount)`,
+  where `initialOperatorCount = state[4]`.
+- One subsequent ring is allocated per nested stage. Each uses element width
+  `state[5]`, stride `alignUp(state[5], 8)), and delay step from the
+  external integer array at `state + 0x26`.
+- For each stage ring, the maximum requested history age is
+  `(state[6] - 1) * delayStep`; capacity is
+  `nextPowerOfTwo(maximumAge + 1)`. When the maximum age is zero, the native
+  ring has exactly one slot (mask 0), not two.
+- The stage count is `state[2]`; the 0x38-byte stage-record array starts at
+  `state + 0x24). The delay selector array is allocated separately.
+
+Android now exposes `S5ApiFrameHistoryWorkspaceLayout.fromNativeFrameState()`
+to convert those explicit constructor values into an ordered list of ring
+specifications. Ring 0 is the initial input history; ring `stageIndex + 1`
+is the history used by that nested stage's inner operator list. The builder
+never reads native pointers or guesses the model's input width.
 
 ### Per-stage scratch executor — Android implementation
 

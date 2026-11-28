@@ -85,6 +85,9 @@ class S5ApiFrameStageScratchPlan(
     init {
         require(historyRingIndex >= 0)
         require(channels > 0)
+        require(delayStep >= 0) {
+            "A valid native stage history ring requires a non-negative delay step."
+        }
         val width = channels.toLong() * 2L
         require(width <= Int.MAX_VALUE.toLong()) {
             "Stage scratch vector exceeds the Kotlin FloatArray size limit."

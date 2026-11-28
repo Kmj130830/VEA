@@ -20,8 +20,8 @@ data class S5ApiFrameHistoryRingSpec(
         require(slotStride >= elementCount) {
             "Frame history slot stride must be at least elementCount."
         }
-        require(historySlots >= 2 && (historySlots and (historySlots - 1)) == 0) {
-            "Frame history slot count must be a power of two and at least two."
+        require(historySlots >= 1 && (historySlots and (historySlots - 1)) == 0) {
+            "Frame history slot count must be a positive power of two."
         }
         require(slotStride.toLong() * historySlots.toLong() <= Int.MAX_VALUE.toLong()) {
             "Frame history allocation exceeds the Kotlin FloatArray limit."
