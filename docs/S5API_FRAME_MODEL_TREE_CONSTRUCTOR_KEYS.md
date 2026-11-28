@@ -43,12 +43,35 @@ numeric-array data and packed typed payloads (including `*F32` and `*F16`
 forms); its caller supplies the dimensions and number of matrices. Those
 dimensions must not be guessed from the tree alone.
 
-The constructor also builds the stage intermediate operator at record
-`+0x20` directly as a `BlockMatrix16` or `BlockMatrix32`, using dimensions
-and values prepared from additional stage data. The exact property chain for
-that matrix, and the property chain for the stage residual enable/vector at
-`+0x0c` / `+0x18`, are not fully isolated in this trace. They are not
-silently assigned to any of the six keys above.
+The constructor also builds the stage intermediate matrix at record
+`+0x20` from the same per-stage side-input matrix materialized through
+`STAGE_SIDE_INPUTS`; it is not a seventh hashed model property. The range
+table passed to `FUN_180060270` at state `+0x44` contains
+`(startRow, rowCount)` pairs. For each pair, the constructor copies the
+corresponding source rows into one `+0x28` side-input descriptor. It then
+creates the `+0x20` BlockMatrix with:
+
+- rows = the full scratch width `2*C`;
+- columns = timeline row count minus the sum of all range row counts.
+
+For each timeline row not covered by any range, the constructor copies that
+source row into the next intermediate-matrix column, with matrix coordinate
+`(featureIndex, uncoveredColumnIndex)`. The native `BlockMatrix32`
+`+0x20` setter stores the float32 value directly
+(`FUN_1800788e0`); the `BlockMatrix16` `+0x20` setter converts through the
+render-context callback (`FUN_180078750`). During frame execution,
+`FUN_180076080` applies this matrix with vtable `+0x30` and accumulates its
+result into the stage scratch.
+
+`S5ApiFrameStageConditioning.fromNativeRanges` now constructs the range
+descriptors and the complementary `BlockMatrix16/32` using those rules.
+Overlapping or out-of-bounds ranges are rejected rather than producing a
+mis-sized matrix. When every timeline row is covered, it returns no
+intermediate operator, matching the frame loop's zero-column skip.
+
+The separate property chain for the stage residual enable/vector at
+`+0x0c` / `+0x18` is still unresolved. It is not silently assigned to any
+of the six keys above.
 
 ## Caller context
 
