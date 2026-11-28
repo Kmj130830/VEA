@@ -70,7 +70,8 @@ class S5ApiX64FrameStageDescriptorSnapshotTest {
         assertEquals(1536, snapshot.rowStrideElements)
         assertEquals(0x6666777788889999L, snapshot.dataPointerBits)
         assertEquals(0x18, snapshot.copyRawRecord().size)
-        assertArrayEquals(ByteArray(8) { 0x5a }, snapshot.copyRawRecord().copyOfRange(0, 8))
+        // +0x00/+0x04/+0x08 are populated; only the +0x0c dword remains opaque.
+        assertArrayEquals(ByteArray(4) { 0x5a }, snapshot.copyRawRecord().copyOfRange(0x0c, 0x10))
     }
 
     @Test
