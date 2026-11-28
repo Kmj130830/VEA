@@ -999,6 +999,101 @@ public class ExportS5RendererPath extends GhidraScript {
             }
             out.println();
 
+            // Retain the owners above the discovered frame wrappers. This
+            // follows the call chain upward without assuming that any wrapper
+            // itself constructs the 0x38-byte stage records.
+            String[] frameWrapperTargets = {
+                "18002dc20", "18002ced0", "18002b780", "18002ad50",
+                "18002b080", "180030730", "18005a980", "18005b9a0"
+            };
+            out.println("## Direct callers above the frame-wrapper layer");
+            out.println();
+            out.println("| Target | Direct caller | Call site |");
+            out.println("|---:|---|---:|");
+            for (String targetHex : frameWrapperTargets) {
+                Address targetAddress = toAddr(targetHex);
+                ReferenceIterator refs = currentProgram.getReferenceManager()
+                    .getReferencesTo(targetAddress);
+                while (refs.hasNext()) {
+                    monitor.checkCancelled();
+                    Reference ref = refs.next();
+                    if (!ref.getReferenceType().isCall()) continue;
+                    Function caller = currentProgram.getFunctionManager()
+                        .getFunctionContaining(ref.getFromAddress());
+                    if (caller == null) continue;
+                    out.printf("| %s | %s at %s | %s |%n",
+                        targetAddress, caller.getName(), caller.getEntryPoint(),
+                        ref.getFromAddress());
+                    if (!selected.containsKey(caller.getEntryPoint()) &&
+                        selected.size() < MAX_FUNCTIONS) {
+                        selected.put(caller.getEntryPoint(), caller);
+                        queue.addLast(new Work(caller, 0));
+                    }
+                }
+            }
+            // Include the wrapper helper itself as a direct decompilation seed
+            // even when it is not found in the bounded forward closure.
+            Function wrapper = currentProgram.getFunctionManager()
+                .getFunctionAt(toAddr("18002dc20"));
+            if (wrapper != null && !selected.containsKey(wrapper.getEntryPoint()) &&
+                selected.size() < MAX_FUNCTIONS) {
+                selected.put(wrapper.getEntryPoint(), wrapper);
+                queue.addLast(new Work(wrapper, 0));
+            }
+            out.println();
+
+            // FUN_18003be50 is a fast-exponential approximation. Its
+            // callsites are especially important inside the stage activation:
+            // one call has no explicit decompiler argument, and the XMM0 value
+            // at that call determines the scale multiplied into tanh output.
+            out.println("## Fast-exp activation callsite register windows");
+            out.println();
+            out.println("The instruction window around each call records the XMM0 setup so");
+            out.println("the no-explicit-argument invocation is not guessed as exp(0).");
+            out.println();
+            Address expTarget = toAddr("18003be50");
+            ReferenceIterator expRefs = currentProgram.getReferenceManager()
+                .getReferencesTo(expTarget);
+            int expCallCount = 0;
+            while (expRefs.hasNext()) {
+                monitor.checkCancelled();
+                Reference ref = expRefs.next();
+                if (!ref.getReferenceType().isCall()) continue;
+                Function caller = currentProgram.getFunctionManager()
+                    .getFunctionContaining(ref.getFromAddress());
+                if (caller == null) continue;
+                InstructionIterator instructions = currentProgram.getListing()
+                    .getInstructions(caller.getBody(), true);
+                ArrayList<Instruction> body = new ArrayList<>();
+                int callIndex = -1;
+                while (instructions.hasNext()) {
+                    Instruction instruction = instructions.next();
+                    body.add(instruction);
+                    if (instruction.getAddress().equals(ref.getFromAddress())) {
+                        callIndex = body.size() - 1;
+                    }
+                }
+                if (callIndex < 0) continue;
+                expCallCount++;
+                out.println("### " + caller.getName() + " at " + caller.getEntryPoint() +
+                    ", call " + ref.getFromAddress());
+                out.println();
+                out.println("| Address | Instruction |");
+                out.println("|---:|---|");
+                int begin = Math.max(0, callIndex - 12);
+                int end = Math.min(body.size(), callIndex + 4);
+                for (int i = begin; i < end; i++) {
+                    Instruction instruction = body.get(i);
+                    out.printf("| %s | `%s` |%n",
+                        instruction.getAddress(), instruction.toString());
+                }
+                out.println();
+            }
+            if (expCallCount == 0) {
+                out.println("- No direct calls to FUN_18003be50 were recovered.");
+                out.println();
+            }
+
             while (!queue.isEmpty() && selected.size() < MAX_FUNCTIONS) {
                 monitor.checkCancelled();
                 Work work = queue.removeFirst();
