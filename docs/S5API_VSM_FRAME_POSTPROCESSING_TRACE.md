@@ -132,6 +132,32 @@ construction path for these records remain unresolved. The x64 pointer values
 are process addresses in the inspected S5API build and are never portable
 Android model data.
 
+### Counts and per-stage selectors live in the enclosing state
+
+The same decompilation keeps the loop counts outside the 0x38-byte record:
+
+| Enclosing-state expression | Observed role |
+|---|---|
+| `param_1[2]` | Number of 0x38-byte stage records traversed |
+| `param_1[5]` | Base channel width; the per-stage scratch allocation is `2 * param_1[5]` float32 values |
+| `param_1[6]` | Number of delayed-history inner operators in each stage's `+0x00` operator array |
+| `param_1[8]` | Number of side-input descriptors in each stage's `+0x28` array |
+| `*(int *)(*(longlong *)(param_1 + 0x26) + stageIndex * 4)` | Per-stage integer selector used as the initial delay offset when reading the history slots for that stage |
+
+These values are not fields inside the 0x38-byte descriptor. The stage
+selector is stored in a separate integer array indexed by the stage-loop
+index; inner-operator and side-input counts are shared enclosing-state
+values. The Android snapshot class therefore intentionally exposes only the
+record's pointer/flag fields and does not invent per-record count properties.
+
+The function's stage body distinguishes the width domains: the stage scratch
+buffer is zeroed and processed as `2 * param_1[5]` floats, while the
+residual vector at record `+0x18` is added for `param_1[5]` floats.
+The side-input rows accumulate over the full `2 * param_1[5]` scratch
+width, using the external row-index array passed as `param_5`. The Android
+side-input helper therefore takes the destination width from the caller's
+actual scratch array rather than assuming it from the descriptor.
+
 ### Android evidence snapshot
 
 `S5ApiX64FrameStageDescriptorSnapshot` and
