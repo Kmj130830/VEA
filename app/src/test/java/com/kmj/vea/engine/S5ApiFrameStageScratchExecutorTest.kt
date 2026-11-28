@@ -20,7 +20,6 @@ class S5ApiFrameStageScratchExecutorTest {
             historyRingIndex = 0,
             channels = 1,
             delayStep = 2,
-            stageActivationScale = 1f,
             innerOperators = listOf(
                 S5ApiFrameStageInnerOperator { frame, scratch ->
                     scratch[0] += frame[0]
@@ -52,7 +51,7 @@ class S5ApiFrameStageScratchExecutorTest {
         assertArrayEquals(floatArrayOf(39f, 44f), result.copyPreActivationScratch(), 0f)
         // Only the first C=1 values receive the stage activation.
         assertArrayEquals(
-            floatArrayOf(S5ApiFrameMath.nativeTanh(39f), 44f),
+            floatArrayOf(S5ApiFrameMath.nativeStageActivation(39f), 44f),
             result.copyActivatedScratch(),
             0f
         )
@@ -72,7 +71,6 @@ class S5ApiFrameStageScratchExecutorTest {
             historyRingIndex = 0,
             channels = 1,
             delayStep = 1,
-            stageActivationScale = 1f,
             innerOperators = listOf(
                 S5ApiFrameStageInnerOperator { frame, scratch -> scratch[0] = frame[0] }
             ),
@@ -96,7 +94,6 @@ class S5ApiFrameStageScratchExecutorTest {
                 historyRingIndex = 0,
                 channels = 1,
                 delayStep = 1,
-                stageActivationScale = 1f,
                 innerOperators = emptyList(),
                 residual = floatArrayOf(1f)
             )
@@ -106,7 +103,6 @@ class S5ApiFrameStageScratchExecutorTest {
                 historyRingIndex = 0,
                 channels = 1,
                 delayStep = 1,
-                stageActivationScale = 1f,
                 innerOperators = emptyList(),
                 intermediateInput = floatArrayOf(1f)
             )
@@ -120,7 +116,6 @@ class S5ApiFrameStageScratchExecutorTest {
                 historyRingIndex = 0,
                 channels = 1,
                 delayStep = -1,
-                stageActivationScale = 1f,
                 innerOperators = emptyList()
             )
         }
@@ -136,7 +131,6 @@ class S5ApiFrameStageScratchExecutorTest {
             historyRingIndex = 0,
             channels = 1,
             delayStep = 1,
-            stageActivationScale = 1f,
             innerOperators = listOf(
                 S5ApiFrameStageInnerOperator { _, scratch ->
                     scratch[0] = Float.NaN
@@ -151,7 +145,6 @@ class S5ApiFrameStageScratchExecutorTest {
             historyRingIndex = 3,
             channels = 1,
             delayStep = 1,
-            stageActivationScale = 1f,
             innerOperators = emptyList()
         )
         assertThrows(IllegalArgumentException::class.java) {
@@ -179,7 +172,6 @@ class S5ApiFrameStageScratchExecutorTest {
                 historyRingIndex = layout.historyRingIndexForStage(0),
                 channels = 2,
                 delayStep = layout.stageDelayStep(0),
-                stageActivationScale = 1f,
                 innerOperators = listOf(
                     S5ApiFrameStageInnerOperator { frame, scratch ->
                         scratch[0] = frame[0] * 2f
@@ -204,7 +196,6 @@ class S5ApiFrameStageScratchExecutorTest {
                 historyRingIndex = layout.historyRingIndexForStage(1),
                 channels = 2,
                 delayStep = layout.stageDelayStep(1),
-                stageActivationScale = 1f,
                 innerOperators = listOf(
                     S5ApiFrameStageInnerOperator { frame, scratch ->
                         scratch[0] = frame[0]
@@ -236,7 +227,6 @@ class S5ApiFrameStageScratchExecutorTest {
                     historyRingIndex = 0,
                     channels = 1,
                     delayStep = 0,
-                    stageActivationScale = 1f,
                     innerOperators = listOf(S5ApiFrameStageInnerOperator { _, _ -> })
                 )
             )
@@ -275,7 +265,13 @@ class S5ApiFrameStageScratchExecutorTest {
     }
 
     @Test
-    fun appliesFastTanhOnlyToFirstChannelGroupAndUsesExplicitScale() {
+    fun stageActivationMatchesNativeSigmoidTimesTanhAndKeepsTailLinear() {
+        assertEquals(
+            1f / (S5ApiFrameMath.nativeFastExp(-2f) + 1f) *
+                S5ApiFrameMath.nativeTanh(2f),
+            S5ApiFrameMath.nativeStageActivation(2f),
+            0f
+        )
         val workspace = S5ApiFrameHistoryWorkspace(
             listOf(S5ApiFrameHistoryRingSpec(1, 1, 2))
         )
@@ -286,7 +282,6 @@ class S5ApiFrameStageScratchExecutorTest {
                 historyRingIndex = 0,
                 channels = 1,
                 delayStep = 1,
-                stageActivationScale = 0.25f,
                 innerOperators = listOf(
                     S5ApiFrameStageInnerOperator { _, scratch ->
                         scratch[0] = 2f
@@ -297,7 +292,7 @@ class S5ApiFrameStageScratchExecutorTest {
         )
         assertArrayEquals(floatArrayOf(2f, -3f), result.copyPreActivationScratch(), 0f)
         assertArrayEquals(
-            floatArrayOf(0.25f * S5ApiFrameMath.nativeTanh(2f), -3f),
+            floatArrayOf(S5ApiFrameMath.nativeStageActivation(2f), -3f),
             result.copyActivatedScratch(),
             0f
         )
@@ -315,7 +310,6 @@ class S5ApiFrameStageScratchExecutorTest {
                 historyRingIndex = 0,
                 channels = 1,
                 delayStep = 1,
-                stageActivationScale = 1f,
                 innerOperators = listOf(
                     S5ApiFrameStageInnerOperator { frame, scratch -> scratch[0] = frame[0] }
                 )

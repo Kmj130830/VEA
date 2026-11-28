@@ -46,6 +46,13 @@ object S5ApiFrameMath {
         return 2f / (exponential + 1f) - 1f
     }
 
+    /** FUN_180076080 activation: sigmoid(x) * tanh(x), using native fast-exp. */
+    fun nativeStageActivation(value: Float): Float {
+        require(value.isFinite()) { "Native stage activation input must be finite." }
+        val sigmoid = 1f / (nativeFastExp(-value) + 1f)
+        return sigmoid * nativeTanh(value)
+    }
+
     /** Platform/libm tanh form used by the separate FUN_18003e920 wrapper. */
     fun standardTanh(value: Float): Float {
         require(value.isFinite()) { "Tanh input must be finite." }

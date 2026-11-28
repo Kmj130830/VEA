@@ -322,6 +322,15 @@ polynomial, final integer conversion and float-bit reinterpretation. This is
 kept separate from the `tanhf` calls in `FUN_18003e920`, which use
 `S5ApiFrameMath.standardTanh()`.
 
+The focused machine-instruction window at `FUN_180076080`
+(`0x1800767fa` and `0x180076813`) further resolves its stage activation:
+the first fast-exp call receives the current scratch value with its sign bit
+flipped (`-x`), while the second receives the same value multiplied by
+`-2`. The result is therefore `sigmoid(x) * tanh(x)`. Only the first C
+values receive this transform; the trailing C values remain unchanged for the
+terminal operator. Android implements this in
+`S5ApiFrameMath.nativeStageActivation()`.
+
 The per-stage fast-exp activation is narrower than an element-wise
 tanh of the scratch vector. Inside the stage loop the function advances only
 `param_1[5]` (C) float positions, not the full `2*C` scratch width. For
