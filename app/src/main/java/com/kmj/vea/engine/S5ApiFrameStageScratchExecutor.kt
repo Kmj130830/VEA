@@ -74,6 +74,17 @@ class S5ApiFrameStageSideInput(
         )
     }
 
+    /** Reads one logical feature from one padded native row. */
+    internal fun valueAt(rowIndex: Int, featureIndex: Int): Float {
+        require(rowIndex in 0 until rowCount) {
+            "Stage side-input row index must be within 0 until $rowCount."
+        }
+        require(featureIndex in 0 until featureWidth) {
+            "Stage side-input feature index must be within 0 until $featureWidth."
+        }
+        return rows[rowIndex * rowStrideElements + featureIndex]
+    }
+
     /** Accumulates the row selected for this frame by the outer param_5 array. */
     internal fun addTo(scratch: FloatArray, rowIndex: Int) {
         require(scratch.size == featureWidth) {
