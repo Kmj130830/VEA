@@ -329,6 +329,50 @@ recovered. The single-stage `execute()` method stops before the mode-dependent
 terminal operator at `+0x30`. Its `executeAndAdvanceHistory()` companion
 performs the verified non-final history-ring write.
 
+### Native BlockMatrix16/32 storage and setter dispatch
+
+The focused vtable scan recovers two constructor-installed block-matrix
+tables. Their storage width and setters distinguish the classes:
+
+| Class | Vtable | +0x10 initialize | +0x18 setter | +0x20 setter | +0x28 operation | +0x30 operation |
+|---|---:|---|---|---|---|---|
+| BlockMatrix32 | `0x18019c1d8` | `FUN_18004f220` | mapped float32 `FUN_180078930` | direct float32 `FUN_1800788e0` | `FUN_180071f90` | `FUN_180072870` |
+| BlockMatrix16 | `0x18019c218` | `FUN_18004f0a0` | direct 16-bit `FUN_1800787d0` | mapped 16-bit `FUN_180078750` | `FUN_180071ac0` | `FUN_1800723b0` |
+
+The initialization methods share the same blocked row geometry. They store
+row count at object +0x08, column count at +0x0c, block count at +0x10,
+last-block base row at +0x14, final block width at +0x18, and backing
+storage at +0x20. Rows are grouped in blocks of 96. A partial tail is padded
+to 32 rows for 1..32 remaining rows, 64 for 33..64, and 96 for 65..95.
+An exact multiple of 96 uses a full 96-row final block.
+
+The native element offset for row r and column c is:
+
+```text
+blockIndex = r / 96
+rowWithinBlock = r % 96
+blockWidth = (blockIndex == lastBlock) ? lastBlockWidth : 96
+elementOffset = blockIndex * columnCount * 96
+              + rowWithinBlock + c * blockWidth
+```
+
+The 32-bit initializer allocates float32 storage; its direct setter writes
+four bytes. The 16-bit initializer allocates two-byte storage; its direct
+setter writes a raw 16-bit value and the mapped setter obtains that value
+through the render-context callback at +0xe8. The BlockMatrix32 mapped setter
+uses a separate callback at +0xf0. The actual conversion policy of those
+callbacks remains external, so Android exposes them as injected mappers and
+does not assume that +0xe8 is IEEE binary16 rounding.
+
+Android now provides `S5ApiBlockMatrixLayout`,
+`S5ApiBlockMatrix32`, and `S5ApiBlockMatrix16`. They mirror the exact
+96-row tiling and storage offset, allow direct or callback-mapped values,
+and preserve native block-ordered backing storage. The +0x28/+0x30
+per-block processing calls remain distinct injected DSP operations; their
+context vtables choose specialized full-block and 32/64/96-row tail kernels.
+This storage port does not yet execute those vendor DSP kernels or map a
+specific VTB2/VTMG tensor to a stage record.
+
 ### Ordered stage-chain execution
 
 `S5ApiFrameStageSequenceExecutor` accepts the prepared C-wide frame written

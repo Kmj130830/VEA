@@ -305,7 +305,6 @@ class S5ApiFrameStageScratchExecutorTest {
             compactRows = compact,
             featureWidth = 10,
             rowCount = 3,
-            rowIndex = 1
         )
         val destination = FloatArray(10)
         sideInput.addTo(destination, rowIndex = 1)
@@ -323,7 +322,6 @@ class S5ApiFrameStageScratchExecutorTest {
             compactRows = floatArrayOf(1f, 2f, 3f, 4f, 5f, 6f, 7f, 8f),
             featureWidth = 8,
             rowCount = 1,
-            rowIndex = 0
         )
         val alignedOutput = FloatArray(8)
         aligned.addTo(alignedOutput, rowIndex = 0)
@@ -333,7 +331,6 @@ class S5ApiFrameStageScratchExecutorTest {
             compactRows = floatArrayOf(9f, 10f),
             featureWidth = 1,
             rowCount = 2,
-            rowIndex = 1
         )
         val singleOutput = FloatArray(1)
         single.addTo(singleOutput, rowIndex = 1)
@@ -346,7 +343,6 @@ class S5ApiFrameStageScratchExecutorTest {
             compactRows = doubleArrayOf(1.25, 2.5, 3.75, 4.125),
             featureWidth = 2,
             rowCount = 2,
-            rowIndex = 1
         )
         val output = FloatArray(2)
         sideInput.addTo(output, rowIndex = 1)
@@ -357,7 +353,6 @@ class S5ApiFrameStageScratchExecutorTest {
                 compactRows = doubleArrayOf(Double.NaN),
                 featureWidth = 1,
                 rowCount = 1,
-                rowIndex = 0
             )
         }
         assertThrows(IllegalArgumentException::class.java) {
@@ -365,7 +360,6 @@ class S5ApiFrameStageScratchExecutorTest {
                 compactRows = doubleArrayOf(Double.MAX_VALUE),
                 featureWidth = 1,
                 rowCount = 1,
-                rowIndex = 0
             )
         }
     }
@@ -377,7 +371,6 @@ class S5ApiFrameStageScratchExecutorTest {
                 compactRows = floatArrayOf(1f, 2f, 3f),
                 featureWidth = 2,
                 rowCount = 2,
-                rowIndex = 0
             )
         }
         assertThrows(IllegalArgumentException::class.java) {
@@ -385,7 +378,6 @@ class S5ApiFrameStageScratchExecutorTest {
                 compactRows = floatArrayOf(1f),
                 featureWidth = 1,
                 rowCount = 1,
-                rowIndex = 1
             )
         }
     }
