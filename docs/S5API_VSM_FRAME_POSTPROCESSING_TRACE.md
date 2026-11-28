@@ -409,6 +409,43 @@ injected because their context-specific function pointers are initialized by
 `FUN_18004f2d0); that initializer and the actual SIMD/scalar kernel math are
 the next analysis target. The dispatcher does not claim native numeric parity.
 
+### Type-4 numeric property loading — FUN_18001e360
+
+A separate native loader branch accepts a type-4 property whose values are
+stored as doubles. It reads three dimensions from its arguments:
+`param_6` is the row count, `param_5` is the column count and `param_7`
+is the number of BlockMatrix objects in the bank. It allocates
+`param_7` matrices and calls each vtable +0x10 initializer with
+(rowCount=param_6, columnCount=param_5).
+
+The write loop visits rows, then columns, then source matrix values. The
+flattened source index is:
+
+```text
+sourceOffset = ((row * param_5) + column) * param_7 + sourceMatrixIndex
+```
+
+For each row/column cell, however, the destination BlockMatrix pointer
+walks from `param_7 - 1` down to zero. Thus source matrix index zero is
+written into destination matrix `param_7 - 1`, and the bank order is
+reversed. Each double is cast to float32 before dispatch through the
+matrix vtable +0x20 setter. BlockMatrix32 writes the float directly;
+BlockMatrix16 passes the float through the render-context +0xe8 conversion
+callback before storing the 16-bit value.
+
+Android now provides `S5ApiBlockMatrixBank` with two evidence-backed
+factories:
+- `fromNativeDoublePropertyFloat32()` reproduces the double-to-float32
+  conversion, [row][column][matrix] source order and reverse destination-bank
+  mapping for BlockMatrix32.
+- `fromNativeDoublePropertyFloat16()` performs the same traversal while
+  requiring the caller to inject the context-specific float-to-16-bit
+  conversion callback for BlockMatrix16.
+
+The generic loader supports the recovered type-4 numeric property contract.
+It does not imply that any particular VTB2/VTMG property key uses this branch,
+nor does it resolve the remaining model key-to-stage descriptor mapping.
+
 ### CPU-selected DSP context — FUN_18004f2d0
 
 The frame-state constructor calls `FUN_18004f2d0(state + 0x118)` before
