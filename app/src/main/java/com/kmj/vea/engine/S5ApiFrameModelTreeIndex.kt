@@ -45,8 +45,8 @@ class S5ApiFrameModelTreeIndex private constructor(
     stageNodes: List<S5ModelValue.ObjectValue>,
     val optionalPreStageOperatorNode: S5ModelValue.ObjectValue?
 ) {
-    val stages: List<StageNode> = stageNodes.mapIndexed { index, fields ->
-        StageNode(index, fields)
+    val stages: List<StageNode> = stageNodes.mapIndexed { index, stageObject ->
+        StageNode(index, stageObject.fields)
     }
 
     init {
