@@ -114,12 +114,19 @@ class S5ApiFrameStageConditioning private constructor(
             intermediateMatrix32 != null -> intermediateMatrix32.layout.columnCount
             else -> 0
         }
-        if (intermediateInput != null && intermediateInput.isNotEmpty()) {
+        if (expectedInputCount > 0) {
             require(intermediateOperator != null) {
-                "A non-empty intermediate input was supplied but this stage has no +0x20 matrix."
+                "A non-empty +0x20 matrix requires its native intermediate operator."
             }
-            require(intermediateInput.size == expectedInputCount) {
-                "Stage +0x20 input must contain exactly $expectedInputCount values."
+            require(intermediateInput != null && intermediateInput.size == expectedInputCount) {
+                "Stage +0x20 input must contain exactly $expectedInputCount frame-local values."
+            }
+            require(intermediateInput.all { it.isFinite() }) {
+                "Stage +0x20 input contains a non-finite value."
+            }
+        } else {
+            require(intermediateInput == null || intermediateInput.isEmpty()) {
+                "A frame-local +0x20 input was supplied when the stage has no intermediate matrix."
             }
         }
         return S5ApiFrameStageScratchPlan(
