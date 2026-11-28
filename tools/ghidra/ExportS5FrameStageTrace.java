@@ -32,7 +32,20 @@ public class ExportS5FrameStageTrace extends GhidraScript {
         "180013830", // DSP context subobject constructor
         "180013c00", // adjacent DSP context subobject constructor
         "180011680", // frame feature context subobject initializer
-        "180011e80"  // alternate frame feature context initializer
+        "180011e80", // alternate frame feature context initializer
+        "18003cbe0", // CPU capability selector used by the DSP context
+        // BlockMatrix32: vtable +0x30 (AVX2, SSE and scalar fallback families).
+        "1800a65f0", "1800a6c70", "1800a7790",
+        "180072b50", "180072b70", "180072b90",
+        "1800a4c80", "1800a4fe0", "1800a52e0",
+        // BlockMatrix32: vtable +0x28 (AVX2 and scalar fallback families).
+        "1800a7e60", "1800a81c0", "1800a87d0",
+        "1800735e0", "180073600", "180073620",
+        "1800a5370", "1800a5650", "1800a56c0",
+        // BlockMatrix16: vtable +0x30 (AVX2-family kernels).
+        "1800a6790", "1800a6f90", "1800a7c60",
+        // BlockMatrix16: vtable +0x28 (AVX2-family kernels).
+        "1800a7ff0", "1800a84d0", "1800a8c70"
     };
 
     private final LinkedHashMap<Address, Function> selected = new LinkedHashMap<>();
