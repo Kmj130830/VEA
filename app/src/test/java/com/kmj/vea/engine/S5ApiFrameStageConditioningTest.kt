@@ -121,4 +121,60 @@ class S5ApiFrameStageConditioningTest {
             )
         }
     }
+
+    @Test
+    fun buildsAFrameScratchPlanWithTheNativeIntermediateAndSideInputOperators() {
+        val conditioning = S5ApiFrameStageConditioning.fromNativeRanges(
+            sourceRows = source(),
+            ranges = listOf(S5ApiFrameSideInputRange(startRow = 1, rowCount = 2)),
+            storagePrecision = S5ApiBlockMatrixStoragePrecision.FLOAT32
+        )
+        val plan = conditioning.createScratchPlan(
+            historyRingIndex = 2,
+            channels = 1,
+            delayStep = 3,
+            innerOperators = listOf(S5ApiFrameStageInnerOperator { _, _ -> }),
+            intermediateInput = floatArrayOf(0.5f, 1.5f, 2.5f, 3.5f)
+        )
+
+        assertEquals(2, plan.historyRingIndex)
+        assertEquals(1, plan.channels)
+        assertEquals(3, plan.delayStep)
+        assertEquals(1, plan.innerOperatorCount)
+        assertEquals(1, plan.sideInputCount)
+        assertTrue(plan.intermediateOperator != null)
+        assertNull(plan.residualOrNull())
+        assertArrayEquals(
+            floatArrayOf(0.5f, 1.5f, 2.5f, 3.5f),
+            plan.intermediateInputOrNull()!!,
+            0f
+        )
+    }
+
+    @Test
+    fun validatesFrameLocalIntermediateInputAgainstTheMatrixColumnCount() {
+        val conditioning = S5ApiFrameStageConditioning.fromNativeRanges(
+            sourceRows = source(),
+            ranges = listOf(S5ApiFrameSideInputRange(startRow = 1, rowCount = 2)),
+            storagePrecision = S5ApiBlockMatrixStoragePrecision.FLOAT32
+        )
+        assertThrows(IllegalArgumentException::class.java) {
+            conditioning.createScratchPlan(
+                historyRingIndex = 0,
+                channels = 1,
+                delayStep = 0,
+                innerOperators = emptyList(),
+                intermediateInput = floatArrayOf(1f, 2f)
+            )
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            conditioning.createScratchPlan(
+                historyRingIndex = 0,
+                channels = 2,
+                delayStep = 0,
+                innerOperators = emptyList()
+            )
+        }
+    }
+
 }
