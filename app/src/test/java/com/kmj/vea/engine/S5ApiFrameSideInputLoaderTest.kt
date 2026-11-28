@@ -59,4 +59,65 @@ class S5ApiFrameSideInputLoaderTest {
             )
         }
     }
+
+    private class FixedDecoder(
+        private val decodedValues: FloatArray
+    ) : S5TypedTensorDecoder {
+        override fun decodeFloatArray(encoded: String): FloatArray {
+            require(encoded.startsWith("*F32") || encoded.startsWith("*F16"))
+            return decodedValues.copyOf()
+        }
+
+        override fun decodeInt32Array(encoded: String): IntArray =
+            throw UnsupportedOperationException("Side inputs are floating-point tensors.")
+    }
+
+    @Test
+    fun loadsTypedFloat32SideInputInNativeRowMajorOrder() {
+        val loaded = S5ApiFrameSideInputLoader.loadTypedStringProperty(
+            sideInputNode = node(S5ModelValue.StringValue("*F32packed")),
+            featureWidth = 3,
+            rowCount = 2,
+            tensorDecoder = FixedDecoder(floatArrayOf(1f, 10f, 100f, 2f, 20f, 200f))
+        )
+        val row0 = FloatArray(3)
+        val row1 = FloatArray(3)
+        loaded.addTo(row0, 0)
+        loaded.addTo(row1, 1)
+        assertArrayEquals(floatArrayOf(1f, 10f, 100f), row0, 0f)
+        assertArrayEquals(floatArrayOf(2f, 20f, 200f), row1, 0f)
+    }
+
+    @Test
+    fun expandsTypedFloat16SideInputThroughTheNativeTensorDecoder() {
+        val loaded = S5ApiFrameSideInputLoader.loadTypedStringProperty(
+            sideInputNode = node(S5ModelValue.StringValue("*F16packed")),
+            featureWidth = 2,
+            rowCount = 2,
+            tensorDecoder = FixedDecoder(floatArrayOf(1.5f, -2f, 3.25f, 4f))
+        )
+        val row0 = FloatArray(2)
+        val row1 = FloatArray(2)
+        loaded.addTo(row0, 0)
+        loaded.addTo(row1, 1)
+        assertArrayEquals(floatArrayOf(1.5f, -2f), row0, 0f)
+        assertArrayEquals(floatArrayOf(3.25f, 4f), row1, 0f)
+    }
+
+    @Test
+    fun rejectsUnknownTypedMarkersAndMismatchedDecodedSizes() {
+        assertThrows(IllegalArgumentException::class.java) {
+            S5ApiFrameSideInputLoader.loadTypedStringProperty(
+                node(S5ModelValue.StringValue("*S32unknown")),
+                1, 1, FixedDecoder(floatArrayOf(1f))
+            )
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            S5ApiFrameSideInputLoader.loadTypedStringProperty(
+                node(S5ModelValue.StringValue("*F32packed")),
+                2, 2, FixedDecoder(floatArrayOf(1f, 2f))
+            )
+        }
+    }
+
 }
