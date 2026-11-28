@@ -17,11 +17,11 @@ class S5ApiFrameModelTreeIndexTest {
                 "${keys.STAGE_OBJECT_ARRAY}":[
                     {
                         "${keys.STAGE_INNER_OPERATOR_BANK}":{"op0":{}},
-                        "${keys.STAGE_SIDE_INPUTS":{"rows":[[1,2]]},
+                        "${keys.STAGE_SIDE_INPUTS}":{"rows":[[1,2]]},
                         "${keys.STAGE_TERMINAL_OPERATOR}":{"projection":{}}
                     }
                 ]
-            }""".replace("${keys.STAGE_SIDE_INPUTS", "${keys.STAGE_SIDE_INPUTS}")
+            }"""
         )
 
         val index = S5ApiFrameModelTreeIndex.from(tree)
@@ -42,8 +42,7 @@ class S5ApiFrameModelTreeIndexTest {
         assertNull(S5ApiFrameModelTreeIndex.from(S5ModelObjectTree.parseUtf8(initial))
             .optionalPreStageOperatorNode)
 
-        val stage = """{"${keys.STAGE_INNER_OPERATOR_BANK}":{},"${keys.STAGE_SIDE_INPUTS":null,"${keys.STAGE_TERMINAL_OPERATOR}":{}}"""
-            .replace("${keys.STAGE_SIDE_INPUTS", "${keys.STAGE_SIDE_INPUTS}")
+        val stage = """{"${keys.STAGE_INNER_OPERATOR_BANK}":{},"${keys.STAGE_SIDE_INPUTS}":null,"${keys.STAGE_TERMINAL_OPERATOR}":{}}"""
         val withNull = """{"${keys.INITIAL_OPERATOR_BANK}":{},"${keys.STAGE_OBJECT_ARRAY}":[$stage]}"""
         assertNull(S5ApiFrameModelTreeIndex.from(S5ModelObjectTree.parseUtf8(withNull))
             .stages.single().sideInputNodeOrNull())
@@ -64,7 +63,8 @@ class S5ApiFrameModelTreeIndexTest {
                 )
             )
         }
-        val badStage = """{"${keys.STAGE_INNER_OPERATOR_BANK}":{},"${keys.STAGE_TERMINAL_OPERATOR}":[]}"""
+        val badStage =
+            """{"${keys.STAGE_INNER_OPERATOR_BANK}":{},"${keys.STAGE_SIDE_INPUTS}":[],"${keys.STAGE_TERMINAL_OPERATOR}":[]}"""
         val input = """{"${keys.INITIAL_OPERATOR_BANK}":{},"${keys.STAGE_OBJECT_ARRAY}":[$badStage]}"""
         val index = S5ApiFrameModelTreeIndex.from(S5ModelObjectTree.parseUtf8(input))
         assertThrows(IllegalArgumentException::class.java) {
