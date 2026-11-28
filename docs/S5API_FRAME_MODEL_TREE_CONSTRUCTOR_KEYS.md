@@ -80,6 +80,39 @@ dimensions, instantiate unverified `+0x20` operators, or claim final-spectrum
 output. Tests cover stage ordering, required-object validation, optional and
 null side inputs, and optional pre-stage operator handling.
 
+
+### Operator payload bridge
+
+`S5ApiFrameOperatorBankLoader` now reads the factory's fixed payload member
+`ff30815c30c164980a91f93843d58f61`. It supports numeric JSON arrays (the
+native type-4 path) and decoded `*F32` / `*F16` typed values (the native
+type-3 path), then delegates matrix storage and reverse bank ordering to
+`S5ApiBlockMatrixBank`.
+
+The adapter requires `rowCount`, `columnCount`, `matrixCount`, and the
+active storage precision as explicit inputs. It does not derive these values
+from the payload element count. A `*F32` payload routed to float16 storage
+also requires the render-context conversion callback; a `*F16` payload is
+accepted only for float16 storage. Synthetic JVM tests cover payload parsing,
+bank reversal, and the precision-specific routes.
+
+### Final output-vector activation
+
+The tail of `FUN_180076080` applies a second activation after the stage
+terminal sweep. This is separate from the per-stage
+`sigmoid(x) * tanh(x)` transform on the first C scratch values:
+
+| Enclosing-state field | Observed behavior |
+|---|---|
+| `state[0x3c] == 1` | Apply the native fast-exp tanh form to the final output vector |
+| `state[0x3c] != 1` | Apply leaky ReLU with slope `0.01` |
+| `state[0x3f] != 0` while leaky ReLU is selected | Cap the leaky-ReLU result at `4.0` (upper cap only) |
+
+`S5ApiFramePostStageActivation` ports this elementwise rule and selects it
+from those two native flags. It remains a standalone output-vector operation:
+it does not execute the stage terminal operators, resolve the final output
+buffer geometry, or create a spectrum.
+
 ## Remaining work before this becomes a live synthesis path
 
 1. Recover the stage-specific dimension and payload rules needed by
