@@ -132,9 +132,6 @@ class S5ApiFrameHistoryRing(
         require(delayedFrameCount >= 0) {
             "Delayed frame count cannot be negative."
         }
-        require(delayStep >= 0) {
-            "Frame history delay step cannot be negative."
-        }
         val sequence = append(frame)
         val delayed = List(delayedFrameCount) { operatorIndex ->
             readDelayedWithStep(operatorIndex, delayStep)
