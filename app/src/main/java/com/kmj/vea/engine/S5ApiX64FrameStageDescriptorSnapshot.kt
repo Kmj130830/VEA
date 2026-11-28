@@ -94,9 +94,9 @@ class S5ApiX64FrameStageDescriptorSnapshot(rawRecord: ByteArray) {
 
 /**
  * Read-only snapshot of one 0x18-byte side-input descriptor referenced by a
- * stage record. FUN_180076080 uses +0x08 as the row stride (in float elements)
- * and +0x10 as the base float-data pointer. The +0x00 qword and +0x0c dword
- * are not assigned semantics here.
+ * stage record. FUN_180060270 constructs +0x00 feature width, +0x04 row count,
+ * +0x08 padded row stride (float elements), and +0x10 the base float-data
+ * pointer. The +0x0c dword remains opaque.
  */
 class S5ApiX64FrameSideInputDescriptorSnapshot(rawRecord: ByteArray) {
     private val bytes = rawRecord.copyOf()
@@ -107,6 +107,17 @@ class S5ApiX64FrameSideInputDescriptorSnapshot(rawRecord: ByteArray) {
         }
     }
 
+    /** Number of feature elements copied into each row by the constructor. */
+    val featureWidth: Int
+        get() = ByteBuffer.wrap(bytes, 0, Int.SIZE_BYTES)
+            .order(ByteOrder.LITTLE_ENDIAN).int
+
+    /** Number of rows materialized for this side-input descriptor. */
+    val rowCount: Int
+        get() = ByteBuffer.wrap(bytes, 4, Int.SIZE_BYTES)
+            .order(ByteOrder.LITTLE_ENDIAN).int
+
+    /** Row stride in float elements; this includes native 8-float padding. */
     val rowStrideElements: Int
         get() = ByteBuffer.wrap(
             bytes,

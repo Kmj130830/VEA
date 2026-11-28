@@ -58,11 +58,15 @@ class S5ApiX64FrameStageDescriptorSnapshotTest {
     @Test
     fun readsSideInputRowStrideAndDataPointerWithoutAssigningOtherSlots() {
         val raw = ByteArray(S5ApiX64FrameStageDescriptorLayout.SIDE_INPUT_RECORD_SIZE_BYTES) { 0x5a }
+        putInt(raw, 0x00, 1024)
+        putInt(raw, 0x04, 64)
         putInt(raw, 0x08, 1536)
         putLong(raw, 0x10, 0x6666777788889999L)
         val snapshot = S5ApiX64FrameSideInputDescriptorSnapshot(raw)
         raw.fill(0)
 
+        assertEquals(1024, snapshot.featureWidth)
+        assertEquals(64, snapshot.rowCount)
         assertEquals(1536, snapshot.rowStrideElements)
         assertEquals(0x6666777788889999L, snapshot.dataPointerBits)
         assertEquals(0x18, snapshot.copyRawRecord().size)

@@ -97,9 +97,11 @@ records. For each side-input record, the current function reads:
 
 | Side-input byte offset | Observed use | Confidence / boundary |
 |---:|---|---|
-| `+0x08` | Row stride in float elements. The selected row is addressed as `rowIndex * rowStride + featureIndex`. | Directly observed |
-| `+0x10` | Base pointer to the float side-input matrix. | Directly observed |
-| `+0x00`, `+0x0c` | Not consumed by this function. | Opaque |
+| `+0x00` | Feature width copied into each row by the frame-state constructor. | Direct constructor store |
+| `+0x04` | Number of rows materialized in this side-input matrix. | Direct constructor store |
+| `+0x08` | Row stride in float elements, padded up to an 8-float boundary. The selected row is addressed as `rowIndex * rowStride + featureIndex`. | Direct constructor store and runtime read |
+| `+0x10` | Base pointer to the float side-input matrix. | Direct constructor store and runtime read |
+| `+0x0c` | Not consumed by the constructor or this frame-processing path. | Opaque |
 
 The selected row index comes from the caller-provided integer array at
 `param_5`; this trace does not infer what that index means semantically.
