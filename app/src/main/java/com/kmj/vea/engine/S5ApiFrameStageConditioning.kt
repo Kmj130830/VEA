@@ -24,6 +24,7 @@ data class S5ApiFrameSideInputRange(
  */
 class S5ApiFrameStageConditioning private constructor(
     sideInputs: List<S5ApiFrameStageSideInput>,
+    val featureWidth: Int,
     val intermediateMatrix16: S5ApiBlockMatrix16?,
     val intermediateMatrix32: S5ApiBlockMatrix32?,
     uncoveredFrameIndices: IntArray
@@ -33,6 +34,20 @@ class S5ApiFrameStageConditioning private constructor(
 
     val intermediateColumnCount: Int
         get() = uncoveredIndices.size
+
+    init {
+        require(featureWidth > 0)
+        require(sideInputs.all { it.featureWidth == featureWidth })
+        require(intermediateMatrix16 == null || (
+            intermediateMatrix16.layout.rowCount == featureWidth &&
+                intermediateMatrix16.layout.columnCount == intermediateColumnCount
+            ))
+        require(intermediateMatrix32 == null || (
+            intermediateMatrix32.layout.rowCount == featureWidth &&
+                intermediateMatrix32.layout.columnCount == intermediateColumnCount
+            ))
+        require(intermediateMatrix16 == null || intermediateMatrix32 == null)
+    }
 
     fun copyUncoveredFrameIndices(): IntArray = uncoveredIndices.copyOf()
 
@@ -63,6 +78,60 @@ class S5ApiFrameStageConditioning private constructor(
             return S5ApiFrameBlockMatrixStageAdapters.intermediate(vectorOperator)
         }
         return null
+    }
+
+    /**
+     * Creates the executor plan for one rendered frame from this stage's
+     * native conditioning descriptors. [intermediateInput] must be the
+     * frame-local vector consumed by the +0x20 operator; it is intentionally
+     * supplied by the caller because FUN_180076080 receives it from the
+     * enclosing render-frame buffers, not from the model JSON node.
+     *
+     * The FUN_180060270 constructor zeroes the +0x0c residual flag and
+     * +0x18 residual pointer for each 0x38-byte stage record, so this plan
+     * deliberately leaves [S5ApiFrameStageScratchPlan.residual] unset.
+     */
+    fun createScratchPlan(
+        historyRingIndex: Int,
+        channels: Int,
+        delayStep: Int,
+        innerOperators: List<S5ApiFrameStageInnerOperator>,
+        intermediateInput: FloatArray? = null,
+        float16KernelContext: S5ApiBlockMatrix16KernelContext =
+            S5ApiBlockMatrixPortableKernels.float16Context(),
+        float32KernelContext: S5ApiBlockMatrix32KernelContext =
+            S5ApiBlockMatrixPortableKernels.float32Context()
+    ): S5ApiFrameStageScratchPlan {
+        require(channels > 0 && channels.toLong() * 2L == featureWidth.toLong()) {
+            "Stage conditioning width must equal 2 * channels."
+        }
+        val intermediateOperator = createIntermediateOperator(
+            float16KernelContext = float16KernelContext,
+            float32KernelContext = float32KernelContext
+        )
+        val expectedInputCount = when {
+            intermediateMatrix16 != null -> intermediateMatrix16.layout.columnCount
+            intermediateMatrix32 != null -> intermediateMatrix32.layout.columnCount
+            else -> 0
+        }
+        if (intermediateInput != null && intermediateInput.isNotEmpty()) {
+            require(intermediateOperator != null) {
+                "A non-empty intermediate input was supplied but this stage has no +0x20 matrix."
+            }
+            require(intermediateInput.size == expectedInputCount) {
+                "Stage +0x20 input must contain exactly $expectedInputCount values."
+            }
+        }
+        return S5ApiFrameStageScratchPlan(
+            historyRingIndex = historyRingIndex,
+            channels = channels,
+            delayStep = delayStep,
+            innerOperators = innerOperators,
+            residual = null,
+            intermediateInput = intermediateInput,
+            intermediateOperator = intermediateOperator,
+            sideInputs = sideInputs
+        )
     }
 
     companion object {
@@ -119,6 +188,7 @@ class S5ApiFrameStageConditioning private constructor(
             if (uncovered.isEmpty()) {
                 return S5ApiFrameStageConditioning(
                     sideInputs = sideInputs,
+                    featureWidth = sourceRows.featureWidth,
                     intermediateMatrix16 = null,
                     intermediateMatrix32 = null,
                     uncoveredFrameIndices = uncovered
@@ -171,6 +241,7 @@ class S5ApiFrameStageConditioning private constructor(
 
             return S5ApiFrameStageConditioning(
                 sideInputs = sideInputs,
+                featureWidth = sourceRows.featureWidth,
                 intermediateMatrix16 = matrix16,
                 intermediateMatrix32 = matrix32,
                 uncoveredFrameIndices = uncovered
