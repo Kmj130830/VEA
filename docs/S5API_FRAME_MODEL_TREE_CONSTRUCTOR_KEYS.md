@@ -117,10 +117,13 @@ the external frame-side row-index array and accumulates it into the stage
 scratch. JVM tests cover the transpose, eight-float row padding, row slicing,
 and invalid ranges.
 
-The type-3 branch of `FUN_18005e120` accepts two exact four-byte marker
-values (compared at `0x18019b770` and `0x18019b778`). The marker bytes and
-their conversion semantics are being verified separately; the Kotlin port
-does not yet accept these string payloads.
+The type-3 markers are now confirmed from the read-only data bytes:
+`0x18019b770 = *F32` and `0x18019b778 = *F16`. Both typed branches are
+row-major and are copied into the same padded descriptor. The `*F16` branch
+uses the frame conversion callback at `param_1 + 0x208` to expand half
+values; `S5ApiFrameSideInputLoader.loadTypedStringProperty` delegates that
+expansion to the existing native typed-float decoder. The loader rejects any
+other marker and validates the decoded element count against explicit geometry.
 
 ### Final output-vector activation
 
