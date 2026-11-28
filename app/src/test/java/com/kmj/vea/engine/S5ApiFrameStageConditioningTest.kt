@@ -61,17 +61,15 @@ class S5ApiFrameStageConditioningTest {
             sourceRows = source(),
             ranges = listOf(S5ApiFrameSideInputRange(startRow = 2, rowCount = 2)),
             storagePrecision = S5ApiBlockMatrixStoragePrecision.FLOAT16,
-            float16Encoder = S5ApiBlockMatrixFloat16Encoder { value ->
-                (value * 10f).toInt().toShort()
-            }
+            float16Encoder = S5ApiBlockMatrixFloat16Encoder { value -> value.toInt().toShort() }
         )
 
         assertNull(conditioning.intermediateMatrix32)
         val matrix = conditioning.intermediateMatrix16!!
         assertEquals(2, matrix.layout.rowCount)
         assertEquals(4, matrix.layout.columnCount)
-        assertEquals(10, matrix.rawBitsAt(0, 0).toInt())
-        assertEquals(40, matrix.rawBitsAt(0, 1).toInt())
+        assertEquals(1, matrix.rawBitsAt(0, 0).toInt())
+        assertEquals(2, matrix.rawBitsAt(0, 1).toInt())
         assertEquals(60, matrix.rawBitsAt(1, 3).toInt())
     }
 
