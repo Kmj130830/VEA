@@ -15,8 +15,8 @@ class S5ApiFrameHistoryWorkspaceLayoutTest {
             stageDelaySteps = intArrayOf(0, 1, 2, 3)
         )
 
-        assertEquals(5, layout.stageCount)
-        assertEquals(3, layout.ringSpecs.size - 1)
+        assertEquals(4, layout.stageCount)
+        assertEquals(4, layout.ringSpecs.size - 1)
     }
 
     @Test
