@@ -70,6 +70,67 @@ The exact byte/element semantics of every descriptor member are not fully
 recovered. These offsets are retained as observations, not renamed into
 unverified semantic field names.
 
+## Partially recovered 0x38-byte stage-record layout
+
+A closer read of the stage loop in `FUN_180076080` narrows several record
+members beyond the earlier generic description. The offsets below are relative
+to one stage-record base; they are not offsets from the outer state object.
+
+| Record byte offset | Observed use in `FUN_180076080` | Confidence / boundary |
+|---:|---|---|
+| `+0x00` | Pointer to the inner operator pointer array. The loop reads `param_1[6]` entries and invokes each through vtable slot `+0x30`. | Directly observed |
+| `+0x0c` | Nonzero residual-enable flag. | Directly observed |
+| `+0x18` | Pointer to the residual vector added to the stage scratch vector when `+0x0c` is nonzero. | Directly observed |
+| `+0x20` | Intermediate operator object, called through vtable slot `+0x30` after residual addition when the selected input width is nonzero. | Directly observed |
+| `+0x28` | Pointer to the side-input descriptor array. The loop reads `param_1[8]` entries. | Directly observed |
+| `+0x30` | Pointer to an indirection slot yielding the terminal operator object. The terminal call uses vtable `+0x28` in mode 1 and vtable `+0x30` otherwise. | Directly observed; pointer is double-indirected |
+
+The descriptor stride is `0x38` bytes. The low dword at `+0x08` and the
+qword at `+0x10` are not assigned meanings from this function and remain
+opaque. The flag at `+0x0c` is the only member of the `+0x08` qword that this
+path reads.
+
+### Side-input record
+
+The pointer at stage-record `+0x28` addresses an array with `0x18)-byte
+records. For each side-input record, the current function reads:
+
+| Side-input byte offset | Observed use | Confidence / boundary |
+|---:|---|---|
+| `+0x08` | Row stride in float elements. The selected row is addressed as `rowIndex * rowStride + featureIndex`. | Directly observed |
+| `+0x10` | Base pointer to the float side-input matrix. | Directly observed |
+| `+0x00`, `+0x0c` | Not consumed by this function. | Opaque |
+
+The selected row index comes from the caller-provided integer array at
+`param_5`; this trace does not infer what that index means semantically.
+Side-input values are accumulated into the stage scratch vector.
+
+### Stage execution order confirmed by the same loop
+
+For each stage, the function zeroes a `2 * param_1[5])-float scratch vector,
+runs the delayed-history inner operators from `+0x00), conditionally adds the
+residual vector, runs the `+0x20) intermediate operator, accumulates the
+selected side-input rows, applies the native fast-tanh transform, and writes
+the intermediate vector to a workspace history ring when the stage is not the
+last stage. It then dispatches the terminal object reached through `+0x30)
+according to the mode described above.
+
+This is a partial layout, not a complete native structure definition:
+unread bytes, allocation ownership, exact operator vtable signatures, and the
+construction path for these records remain unresolved. The x64 pointer values
+are process addresses in the inspected S5API build and are never portable
+Android model data.
+
+### Android evidence snapshot
+
+`S5ApiX64FrameStageDescriptorSnapshot` and
+`S5ApiX64FrameSideInputDescriptorSnapshot` expose only the offsets above.
+They retain pointer values as opaque 64-bit bit patterns, preserve unknown
+bytes, require the exact `0x38` / `0x18) record sizes, and never dereference
+native addresses. They are evidence/layout helpers, not an execution bridge
+and not a claim that S5API's x64 pointers can be copied into an Android
+process.
+
 ## FUN_180077520: vector projection stack
 
 This function is a separate vector-to-vector stack which consumes the prepared
