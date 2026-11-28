@@ -70,6 +70,11 @@ public class ExportS5RendererPath extends GhidraScript {
             // its frame/history helpers. These are easy to lose when the
             // generic call closure reaches its function cap.
             String[] internalSeeds = {
+                // Direct callers of FUN_180076080 and FUN_180077520.
+                // These functions own separate frame-processing callsites;
+                // decompile them explicitly to trace who constructs/passes
+                // the 0x38-byte stage descriptors and their operator tables.
+                "18002ced0", "18002b780", "18002ad50", "18002b080", "180030730",
                 "1801361f0", "180131fa0", "1801269f0", "1801270a0",
                 "1801272b0", "180127120", "180127330", "180126c20",
                 "180126e30", "180126d40", "1801271a0",
