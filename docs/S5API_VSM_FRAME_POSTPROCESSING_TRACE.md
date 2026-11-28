@@ -445,6 +445,42 @@ factories:
 The generic loader supports the recovered type-4 numeric property contract.
 It does not imply that any particular VTB2/VTMG property key uses this branch,
 nor does it resolve the remaining model key-to-stage descriptor mapping.
+### Type-3 packed numeric properties — FUN_18001e360
+
+The type-3 branch is a different source representation from type 4. The
+four-byte format tags in S5API.dll read-only data are exactly `*F32`
+(`0x2a 0x46 0x33 0x32`) and `*F16`
+(`0x2a 0x46 0x31 0x36`). The bytes after the tag are packed values in
+the same `[row][column][matrixIndex]` order and are written to destination
+matrix pointers in reverse bank order.
+
+- `*F32`: reads one raw float32 value per element and calls BlockMatrix
+  vtable +0x20. If the active render context creates BlockMatrix32, this is
+  a direct float32 write. If it creates BlockMatrix16, the +0x20 method routes
+  through the context's float-to-16 conversion callback.
+- `*F16`: reads one raw 16-bit value per element and calls vtable +0x18.
+  The observed matching direct-storage path is BlockMatrix16, which writes
+  the raw short bits. Android rejects an *F16-to-BlockMatrix32 combination
+  rather than reinterpret raw half bits as a float or invent a conversion.
+
+The two data tags are distinct from the destination storage precision flag at
+render-context +0x220. The factory `FUN_180073c20` applies the same
+`(flag & 0xfffffffd) == 0` selection as the type-4 path: it constructs
+BlockMatrix16 when true and BlockMatrix32 otherwise. `FUN_180073cb0`
+allocates the pointer bank.
+
+Android now provides
+`S5ApiBlockMatrixBank.fromNativeType3PackedProperty()` for these tagged
+byte payloads. It validates the tag, exact payload size, dimensions and the
+supported source/destination precision combination. It retains the reverse
+bank mapping and requires the context conversion callback for *F32-to-16
+writes. Tests cover both tags, reverse order, callback conversion and rejected
+format combinations.
+
+The tags prove the type-3 storage format, not which Megpoid VTB2/VTMG key
+uses it. No singer tensor has been connected to this loader solely from its
+tag or element count.
+
 
 ### CPU-selected DSP context — FUN_18004f2d0
 

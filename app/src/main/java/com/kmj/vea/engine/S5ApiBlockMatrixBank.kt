@@ -1,5 +1,8 @@
 package com.kmj.vea.engine
 
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
+
 /**
  * A collection of BlockMatrix objects constructed from one native numeric
  * property. The native FUN_18001e360 type-4 branch creates param_7 matrices,
@@ -34,6 +37,126 @@ class S5ApiBlockMatrixBank private constructor(
     }
 
     companion object {
+        /**
+         * Native type-3 binary property tags found in S5API.dll .rdata.
+         * The four-byte prefix is followed by packed row/column/matrix values.
+         */
+        private val TYPE3_FLOAT32_TAG = byteArrayOf(0x2a, 0x46, 0x33, 0x32) // *F32
+        private val TYPE3_FLOAT16_TAG = byteArrayOf(0x2a, 0x46, 0x31, 0x36) // *F16
+
+        /**
+         * Parses the native type-3 packed numeric property used by
+         * FUN_18001e360. Source ordering is [row][column][matrix], and
+         * destination bank pointers are visited in reverse order.
+         *
+         * *F32 stores raw float32 values and calls vtable +0x20. In a
+         * BlockMatrix32 this is a direct float setter; in a BlockMatrix16 it
+         * is the context-mapped float-to-16 setter, hence [float16Encoder]
+         * is required for that storage mode.
+         *
+         * *F16 stores raw 16-bit values and calls vtable +0x18. The recovered
+         * compatible destination is BlockMatrix16, whose +0x18 method writes
+         * raw 16-bit bits. F16-to-BlockMatrix32 is rejected because the
+         * observed +0x18 BlockMatrix32 method is a mapped float setter, not
+         * this raw-short storage operation.
+         */
+        fun fromNativeType3PackedProperty(
+            encodedProperty: ByteArray,
+            rowCount: Int,
+            columnCount: Int,
+            matrixCount: Int,
+            storagePrecision: S5ApiBlockMatrixStoragePrecision,
+            float16Encoder: S5ApiBlockMatrixFloat16Encoder? = null
+        ): S5ApiBlockMatrixBank {
+            require(rowCount > 0 && columnCount > 0 && matrixCount > 0) {
+                "Native BlockMatrix bank dimensions must be positive."
+            }
+            val valueCount = rowCount.toLong() * columnCount.toLong() * matrixCount.toLong()
+            require(valueCount <= Int.MAX_VALUE.toLong()) {
+                "Native BlockMatrix numeric property exceeds the supported array limit."
+            }
+            require(encodedProperty.size >= 4) {
+                "Native type-3 property is missing its four-byte numeric format tag."
+            }
+
+            val isFloat32 = encodedProperty.copyOfRange(0, 4).contentEquals(TYPE3_FLOAT32_TAG)
+            val isFloat16 = encodedProperty.copyOfRange(0, 4).contentEquals(TYPE3_FLOAT16_TAG)
+            require(isFloat32 || isFloat16) {
+                "Native type-3 property tag must be *F32 or *F16."
+            }
+
+            return when {
+                isFloat32 && storagePrecision == S5ApiBlockMatrixStoragePrecision.FLOAT32 -> {
+                    val payloadBytes = valueCount * Float.SIZE_BYTES.toLong()
+                    require(payloadBytes == (encodedProperty.size - 4).toLong()) {
+                        "Native *F32 payload length does not match rowCount * columnCount * matrixCount."
+                    }
+                    val payload = ByteBuffer.wrap(encodedProperty, 4, payloadBytes.toInt())
+                        .slice()
+                        .order(ByteOrder.LITTLE_ENDIAN)
+                    val matrices = List(matrixCount) { S5ApiBlockMatrix32(rowCount, columnCount) }
+                    fillReverseBankOrder(rowCount, columnCount, matrixCount) { row, column, sourceBank ->
+                        val sourceIndex = sourceOffset(row, column, sourceBank, columnCount, matrixCount)
+                        val value = payload.getFloat(sourceIndex * Float.SIZE_BYTES)
+                        require(value.isFinite()) {
+                            "Native *F32 payload contains a non-finite value."
+                        }
+                        matrices[matrixCount - sourceBank - 1].setValue(row, column, value)
+                    }
+                    S5ApiBlockMatrixBank(rowCount, columnCount, matrixCount, matrices, null)
+                }
+
+                isFloat32 && storagePrecision == S5ApiBlockMatrixStoragePrecision.FLOAT16 -> {
+                    val encoder = requireNotNull(float16Encoder) {
+                        "Native *F32 to BlockMatrix16 requires the context's float16 conversion callback."
+                    }
+                    val payloadBytes = valueCount * Float.SIZE_BYTES.toLong()
+                    require(payloadBytes == (encodedProperty.size - 4).toLong()) {
+                        "Native *F32 payload length does not match rowCount * columnCount * matrixCount."
+                    }
+                    val payload = ByteBuffer.wrap(encodedProperty, 4, payloadBytes.toInt())
+                        .slice()
+                        .order(ByteOrder.LITTLE_ENDIAN)
+                    val matrices = List(matrixCount) { S5ApiBlockMatrix16(rowCount, columnCount) }
+                    fillReverseBankOrder(rowCount, columnCount, matrixCount) { row, column, sourceBank ->
+                        val sourceIndex = sourceOffset(row, column, sourceBank, columnCount, matrixCount)
+                        val value = payload.getFloat(sourceIndex * Float.SIZE_BYTES)
+                        require(value.isFinite()) {
+                            "Native *F32 payload contains a non-finite value."
+                        }
+                        matrices[matrixCount - sourceBank - 1].setMappedValue(
+                            rowIndex = row,
+                            columnIndex = column,
+                            value = value,
+                            encoder = encoder
+                        )
+                    }
+                    S5ApiBlockMatrixBank(rowCount, columnCount, matrixCount, null, matrices)
+                }
+
+                isFloat16 && storagePrecision == S5ApiBlockMatrixStoragePrecision.FLOAT16 -> {
+                    val payloadBytes = valueCount * Short.SIZE_BYTES.toLong()
+                    require(payloadBytes == (encodedProperty.size - 4).toLong()) {
+                        "Native *F16 payload length does not match rowCount * columnCount * matrixCount."
+                    }
+                    val payload = ByteBuffer.wrap(encodedProperty, 4, payloadBytes.toInt())
+                        .slice()
+                        .order(ByteOrder.LITTLE_ENDIAN)
+                    val matrices = List(matrixCount) { S5ApiBlockMatrix16(rowCount, columnCount) }
+                    fillReverseBankOrder(rowCount, columnCount, matrixCount) { row, column, sourceBank ->
+                        val sourceIndex = sourceOffset(row, column, sourceBank, columnCount, matrixCount)
+                        val bits = payload.getShort(sourceIndex * Short.SIZE_BYTES)
+                        matrices[matrixCount - sourceBank - 1].setRawBits(row, column, bits)
+                    }
+                    S5ApiBlockMatrixBank(rowCount, columnCount, matrixCount, null, matrices)
+                }
+
+                else -> throw IllegalArgumentException(
+                    "Native *F16 source values require BlockMatrix16 storage."
+                )
+            }
+        }
+
         /**
          * Mirrors the native numeric type-4 loader using BlockMatrix32:
          * each source double is cast to float32 and written with +0x20.
