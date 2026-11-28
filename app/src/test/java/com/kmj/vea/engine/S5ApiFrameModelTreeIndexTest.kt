@@ -7,26 +7,38 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class S5ApiFrameModelTreeIndexTest {
+    private val keys = S5ApiFrameModelPropertyKeys
+
+    private fun root(
+        stages: String = "[]",
+        outputWidth: String = "32",
+        initialOperator: String = "{}",
+        optionalPreStage: String? = null
+    ): String {
+        val optional = optionalPreStage?.let {
+            ",\"\${keys.OPTIONAL_PRE_STAGE_OPERATOR}\":$it"
+        } ?: ""
+        return """{"\${keys.INITIAL_OPERATOR_BANK}":$initialOperator,"\${keys.FINAL_OUTPUT_VECTOR_WIDTH}":$outputWidth,"\${keys.STAGE_OBJECT_ARRAY}":$stages$optional}"""
+    }
+
     @Test
     fun resolvesInitialOperatorStageAndOptionalOperatorObjects() {
-        val keys = S5ApiFrameModelPropertyKeys
-        val tree = S5ModelObjectTree.parseUtf8(
-            """{
-                "${keys.INITIAL_OPERATOR_BANK}":{"weights":"*F32AAAA"},
-                "${keys.OPTIONAL_PRE_STAGE_OPERATOR}":{"weights":"*F16BBBB"},
-                "${keys.STAGE_OBJECT_ARRAY}":[
-                    {
-                        "${keys.STAGE_INNER_OPERATOR_BANK}":{"op0":{}},
-                        "${keys.STAGE_SIDE_INPUTS}":{"rows":[[1,2]]},
-                        "${keys.STAGE_TERMINAL_OPERATOR}":{"projection":{}}
-                    }
-                ]
-            }"""
+        val stage = """{
+            "\${keys.STAGE_INNER_OPERATOR_BANK}":{"op0":{}},
+            "\${keys.STAGE_SIDE_INPUTS}":{"rows":[[1,2]]},
+            "\${keys.STAGE_TERMINAL_OPERATOR}":{"projection":{}}
+        }"""
+        val index = S5ApiFrameModelTreeIndex.from(
+            S5ModelObjectTree.parseUtf8(root(
+                stages = "[$stage]",
+                outputWidth = "32",
+                initialOperator = """{"weights":"*F32AAAA"}""",
+                optionalPreStage = """{"weights":"*F16BBBB"}"""
+            ))
         )
 
-        val index = S5ApiFrameModelTreeIndex.from(tree)
-
         assertEquals(1, index.stages.size)
+        assertEquals(32, index.finalOutputVectorWidth)
         assertTrue(index.initialOperatorBankNode.fields.containsKey("weights"))
         assertTrue(index.optionalPreStageOperatorNode!!.fields.containsKey("weights"))
         assertEquals(0, index.stages.single().index)
@@ -37,36 +49,46 @@ class S5ApiFrameModelTreeIndexTest {
 
     @Test
     fun acceptsMissingOrExplicitNullOptionalNodes() {
-        val keys = S5ApiFrameModelPropertyKeys
-        val initial = """{"${keys.INITIAL_OPERATOR_BANK}":{},"${keys.STAGE_OBJECT_ARRAY}":[]}"""
-        assertNull(S5ApiFrameModelTreeIndex.from(S5ModelObjectTree.parseUtf8(initial))
-            .optionalPreStageOperatorNode)
+        val stage = """{
+            "\${keys.STAGE_INNER_OPERATOR_BANK}":{},
+            "\${keys.STAGE_SIDE_INPUTS}":null,
+            "\${keys.STAGE_TERMINAL_OPERATOR}":{}
+        }"""
+        val withNull = S5ApiFrameModelTreeIndex.from(
+            S5ModelObjectTree.parseUtf8(root(stages = "[$stage]"))
+        )
+        assertNull(withNull.optionalPreStageOperatorNode)
+        assertNull(withNull.stages.single().sideInputNodeOrNull())
 
-        val stage = """{"${keys.STAGE_INNER_OPERATOR_BANK}":{},"${keys.STAGE_SIDE_INPUTS}":null,"${keys.STAGE_TERMINAL_OPERATOR}":{}}"""
-        val withNull = """{"${keys.INITIAL_OPERATOR_BANK}":{},"${keys.STAGE_OBJECT_ARRAY}":[$stage]}"""
-        assertNull(S5ApiFrameModelTreeIndex.from(S5ModelObjectTree.parseUtf8(withNull))
-            .stages.single().sideInputNodeOrNull())
+        val withOptional = S5ApiFrameModelTreeIndex.from(
+            S5ModelObjectTree.parseUtf8(root(optionalPreStage = "{}"))
+        )
+        assertTrue(withOptional.optionalPreStageOperatorNode != null)
     }
 
     @Test
     fun rejectsMissingOrWronglyTypedRequiredNodes() {
-        val keys = S5ApiFrameModelPropertyKeys
-        assertThrows(IllegalArgumentException::class.java) {
-            S5ApiFrameModelTreeIndex.from(
-                S5ModelObjectTree.parseUtf8("""{"${keys.STAGE_OBJECT_ARRAY}":[]}""")
-            )
-        }
         assertThrows(IllegalArgumentException::class.java) {
             S5ApiFrameModelTreeIndex.from(
                 S5ModelObjectTree.parseUtf8(
-                    """{"${keys.INITIAL_OPERATOR_BANK}":{},"${keys.STAGE_OBJECT_ARRAY}":{}}"""
+                    """{"\${keys.FINAL_OUTPUT_VECTOR_WIDTH}":32,"\${keys.STAGE_OBJECT_ARRAY}":[]}"""
                 )
             )
         }
-        val badStage =
-            """{"${keys.STAGE_INNER_OPERATOR_BANK}":{},"${keys.STAGE_SIDE_INPUTS}":[],"${keys.STAGE_TERMINAL_OPERATOR}":[]}"""
-        val input = """{"${keys.INITIAL_OPERATOR_BANK}":{},"${keys.STAGE_OBJECT_ARRAY}":[$badStage]}"""
-        val index = S5ApiFrameModelTreeIndex.from(S5ModelObjectTree.parseUtf8(input))
+        assertThrows(IllegalArgumentException::class.java) {
+            S5ApiFrameModelTreeIndex.from(
+                S5ModelObjectTree.parseUtf8(root(stages = "{}"))
+            )
+        }
+
+        val badStage = """{
+            "\${keys.STAGE_INNER_OPERATOR_BANK}":{},
+            "\${keys.STAGE_SIDE_INPUTS}":[],
+            "\${keys.STAGE_TERMINAL_OPERATOR}":[]
+        }"""
+        val index = S5ApiFrameModelTreeIndex.from(
+            S5ModelObjectTree.parseUtf8(root(stages = "[$badStage]"))
+        )
         assertThrows(IllegalArgumentException::class.java) {
             index.stages.single().terminalOperatorNode()
         }
@@ -77,13 +99,43 @@ class S5ApiFrameModelTreeIndexTest {
 
     @Test
     fun preservesStageOrderAndAllowsAnEmptyStageList() {
-        val keys = S5ApiFrameModelPropertyKeys
         val nodes = (0 until 3).joinToString(",") { """{"index":$it}""" }
-        val json = """{"${keys.INITIAL_OPERATOR_BANK}":{},"${keys.STAGE_OBJECT_ARRAY}":[$nodes]}"""
-        val index = S5ApiFrameModelTreeIndex.from(S5ModelObjectTree.parseUtf8(json))
+        val index = S5ApiFrameModelTreeIndex.from(
+            S5ModelObjectTree.parseUtf8(root(stages = "[$nodes]"))
+        )
         assertEquals(listOf(0, 1, 2), index.stages.map { it.index })
 
-        val empty = """{"${keys.INITIAL_OPERATOR_BANK}":{},"${keys.STAGE_OBJECT_ARRAY}":[]}"""
-        assertTrue(S5ApiFrameModelTreeIndex.from(S5ModelObjectTree.parseUtf8(empty)).stages.isEmpty())
+        val empty = S5ApiFrameModelTreeIndex.from(
+            S5ModelObjectTree.parseUtf8(root(stages = "[]"))
+        )
+        assertTrue(empty.stages.isEmpty())
+    }
+
+    @Test
+    fun readsFinalOutputVectorWidthUsingTheNativeNumericReader() {
+        val scalar = S5ApiFrameModelTreeIndex.from(
+            S5ModelObjectTree.parseUtf8(root(outputWidth = "64.9"))
+        )
+        assertEquals(64, scalar.finalOutputVectorWidth)
+
+        val firstArrayValue = S5ApiFrameModelTreeIndex.from(
+            S5ModelObjectTree.parseUtf8(root(outputWidth = "[48.8,96.0]"))
+        )
+        assertEquals(48, firstArrayValue.finalOutputVectorWidth)
+    }
+
+    @Test
+    fun rejectsMissingEmptyNonNumericAndNonPositiveFinalOutputWidths() {
+        val missing = """{"\${keys.INITIAL_OPERATOR_BANK}":{},"\${keys.STAGE_OBJECT_ARRAY}":[]}"""
+        assertThrows(IllegalArgumentException::class.java) {
+            S5ApiFrameModelTreeIndex.from(S5ModelObjectTree.parseUtf8(missing))
+        }
+        for (value in listOf("[]", "\"bad\"", "0", "-1", "1e100")) {
+            assertThrows(IllegalArgumentException::class.java) {
+                S5ApiFrameModelTreeIndex.from(
+                    S5ModelObjectTree.parseUtf8(root(outputWidth = value))
+                )
+            }
+        }
     }
 }
