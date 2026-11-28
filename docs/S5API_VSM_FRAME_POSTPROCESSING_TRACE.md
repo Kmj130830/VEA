@@ -406,6 +406,70 @@ injected because their context-specific function pointers are initialized by
 `FUN_18004f2d0); that initializer and the actual SIMD/scalar kernel math are
 the next analysis target. The dispatcher does not claim native numeric parity.
 
+### CPU-selected DSP context — FUN_18004f2d0
+
+The frame-state constructor calls `FUN_18004f2d0(state + 0x118)` before
+using its BlockMatrix operators. The function reads CPUID leaf 0 and leaf 1,
+conditionally reads leaf 7, calls `FUN_18003cbe0`, writes a profile tag at
+context +0x108, and populates function-pointer slots. The recovered profile
+tags are 0, 1 and 3. Their selection predicates include the leaf-7 EBX bit 5,
+leaf-1 returned-word bits 12/29, the leaf-1 returned-word bit 26, and the
+result of `FUN_18003cbe0`. These are recorded as literal predicates; this
+trace does not equate them to an Android CPU feature profile.
+
+The pointers used by the BlockMatrix wrappers map to these context slots:
+
+| BlockMatrix method | Context slot | Tail/function role |
+|---|---:|---|
+| 32-bit `+0x30` | `+0x08` | 32-row tail |
+| 32-bit `+0x30` | `+0x20` | 64-row tail |
+| 32-bit `+0x30` | `+0x28` | full 96-row block and 96-row final block |
+| 32-bit `+0x28` | `+0xa0` | 32-row tail |
+| 32-bit `+0x28` | `+0xa8` | 64-row tail |
+| 32-bit `+0x28` | `+0xb0` | full 96-row block and 96-row final block |
+| 16-bit `+0x30` | `+0x38` | 32-row tail |
+| 16-bit `+0x30` | `+0x68` | 64-row tail |
+| 16-bit `+0x30` | `+0x70` | full 96-row block and 96-row final block |
+| 16-bit `+0x28` | `+0xb8` | 32-row tail |
+| 16-bit `+0x28` | `+0xc0` | 64-row tail |
+| 16-bit `+0x28` | `+0xc8` | full 96-row block and 96-row final block |
+
+The context initializer's actual function assignments are:
+
+| BlockMatrix method | Context slot | Profile 0 | Profile 3 | Profile 1 |
+|---|---:|---|---|---|
+| 32-bit `+0x30`, 32 rows | `+0x08` | `FUN_1800a65f0` | `FUN_180072b50` | `FUN_1800a4c80` |
+| 32-bit `+0x30`, 64 rows | `+0x20` | `FUN_1800a6c70` | `FUN_180072b70` | `FUN_1800a4fe0` |
+| 32-bit `+0x30`, 96 rows | `+0x28` | `FUN_1800a7790` | `FUN_180072b90` | `FUN_1800a52e0` |
+| 32-bit `+0x28`, 32 rows | `+0xa0` | `FUN_1800a7e60` | `FUN_1800735e0` | `FUN_1800a5370` |
+| 32-bit `+0x28`, 64 rows | `+0xa8` | `FUN_1800a81c0` | `FUN_180073600` | `FUN_1800a5650` |
+| 32-bit `+0x28`, 96 rows | `+0xb0` | `FUN_1800a87d0` | `FUN_180073620` | `FUN_1800a56c0` |
+| 16-bit `+0x30`, 32 rows | `+0x38` | `FUN_1800a6790` | not assigned here | not assigned here |
+| 16-bit `+0x30`, 64 rows | `+0x68` | `FUN_1800a6f90` | not assigned here | not assigned here |
+| 16-bit `+0x30`, 96 rows | `+0x70` | `FUN_1800a7c60` | not assigned here | not assigned here |
+| 16-bit `+0x28`, 32 rows | `+0xb8` | `FUN_1800a7ff0` | not assigned here | zero |
+| 16-bit `+0x28`, 64 rows | `+0xc0` | `FUN_1800a84d0` | not assigned here | zero |
+| 16-bit `+0x28`, 96 rows | `+0xc8` | `FUN_1800a8c70` | not assigned here | zero |
+
+“Not assigned here” means only that this initializer branch does not write
+that slot; it does not prove the method is never called through another
+constructor or context. The native BlockMatrix16 mapped-float setter also
+uses context +0xe8, which this initializer sets to a code label only in
+profile 0 and leaves null in profiles 1 and 3. The float32 mapped setter uses
+context +0xf0, which is populated in all three branches by profile-specific
+code pointers.
+
+This establishes why one hard-coded CPU dispatch table would be incorrect.
+Android uses injected `S5ApiBlockMatrix32KernelContext` and
+`S5ApiBlockMatrix16KernelContext` instances; the caller must provide kernels
+valid for its own process/ABI. The x64 function addresses above are analysis
+identifiers only and must never be called from the Android process.
+
+The actual math inside the selected target functions (including the full
+96-row and 32/64-row specializations) is now the next focused comparison.
+No multiplication/accumulation parity is claimed merely from this pointer
+assignment trace.
+
 ### Ordered stage-chain execution
 
 `S5ApiFrameStageSequenceExecutor` accepts the prepared C-wide frame written
