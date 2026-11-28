@@ -131,7 +131,7 @@ class S5ApiFrameStageSequenceExecutorTest {
         }
         assertThrows(IllegalArgumentException::class.java) {
             S5ApiFrameStageSequenceExecutor.execute(
-                workspace, layout, floatArrayOf(1f), listOf(onlyPlan)
+                workspace, layout, floatArrayOf(1f, 2f), listOf(onlyPlan)
             )
         }
         assertArrayEquals(longArrayOf(0L, 0L), workspace.copyCursors())
