@@ -105,6 +105,62 @@ class S5ApiBlockMatrixPortableKernelsTest {
     }
 
     @Test
+    fun blockMatrix32AdapterAddsProjectionToExistingFrameStageScratch() {
+        val matrix = S5ApiBlockMatrix32(rowCount = 4, columnCount = 2)
+        for (row in 0 until 4) {
+            matrix.setValue(row, 0, (row + 1).toFloat())
+            matrix.setValue(row, 1, (row + 2).toFloat())
+        }
+        val vectorOperator = S5ApiFrameBlockMatrix32VectorOperator(
+            matrix,
+            S5ApiBlockMatrixVtableSlot.OFFSET_30
+        )
+        val adapter = S5ApiFrameBlockMatrixStageAdapters.inner(vectorOperator)
+        val scratch = FloatArray(4) { 10f }
+
+        adapter.applyToScratch(floatArrayOf(2f, 3f), scratch)
+
+        assertTrue(scratch.contentEquals(floatArrayOf(18f, 23f, 28f, 33f)))
+    }
+
+    @Test
+    fun blockMatrix32IntermediateAdapterAddsIntoSameScratchContract() {
+        val matrix = S5ApiBlockMatrix32(rowCount = 4, columnCount = 2)
+        for (row in 0 until 4) {
+            matrix.setValue(row, 0, (row + 1).toFloat())
+            matrix.setValue(row, 1, (row + 2).toFloat())
+        }
+        val vectorOperator = S5ApiFrameBlockMatrix32VectorOperator(
+            matrix,
+            S5ApiBlockMatrixVtableSlot.OFFSET_30
+        )
+        val adapter = S5ApiFrameBlockMatrixStageAdapters.intermediate(vectorOperator)
+        val scratch = FloatArray(4)
+
+        adapter.applyToScratch(floatArrayOf(1f, 2f), scratch)
+
+        assertTrue(scratch.contentEquals(floatArrayOf(5f, 8f, 11f, 14f)))
+    }
+
+    @Test
+    fun blockMatrixStageAdaptersRejectIncompleteScratchWidth() {
+        val matrix = S5ApiBlockMatrix32(rowCount = 3, columnCount = 2)
+        val vectorOperator = S5ApiFrameBlockMatrix32VectorOperator(
+            matrix,
+            S5ApiBlockMatrixVtableSlot.OFFSET_30
+        )
+        val inner = S5ApiFrameBlockMatrixStageAdapters.inner(vectorOperator)
+        val intermediate = S5ApiFrameBlockMatrixStageAdapters.intermediate(vectorOperator)
+
+        assertThrows(IllegalArgumentException::class.java) {
+            inner.applyToScratch(floatArrayOf(1f, 2f), FloatArray(4))
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            intermediate.applyToScratch(floatArrayOf(1f, 2f), FloatArray(4))
+        }
+    }
+
+    @Test
     fun binary16ConversionMatchesNormalSubnormalSignedAndSpecialValues() {
         assertEquals(1f, S5ApiIeee754Half.toFloat(0x3c00.toShort()), 0f)
         assertEquals(-2f, S5ApiIeee754Half.toFloat(0xc000.toShort()), 0f)

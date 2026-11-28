@@ -528,6 +528,23 @@ it is invoked through vtable +0x30 with the activated scratch vector,
 frame-width scalar, stage delay selector and output-history descriptor.
 Those object-specific signatures and output rings remain separate work.
 
+### BlockMatrix adapters for stateful frame stages
+
+`S5ApiFrameBlockMatrix32VectorOperator` and
+`S5ApiFrameBlockMatrix16VectorOperator` can now be wrapped as
+`S5ApiFrameStageInnerOperator` or
+`S5ApiFrameStageIntermediateOperator` by
+`S5ApiFrameBlockMatrixStageAdapters`. The adapter requires output width to
+equal the complete 2*C scratch vector and adds the projected output into that
+scratch. It uses the injected BlockMatrix vtable +0x30 path already recovered
+for inner/intermediate operations. This makes the CPU matrix-vector kernels
+usable inside the existing frame-stage executor when callers provide a
+verified matrix, dimensions and input-history frame.
+
+The adapter does not build the 0x38-byte descriptor, resolve its native raw
+pointer fields, or bind a VTB2/VTMG tensor to an operator. Those constructor
+and weight-association tasks remain separate.
+
 ## Android implementation added
 
 The native first/hidden projection helper `FUN_18007a0a0` was also
