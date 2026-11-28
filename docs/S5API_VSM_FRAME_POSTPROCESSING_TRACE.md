@@ -367,11 +367,24 @@ does not assume that +0xe8 is IEEE binary16 rounding.
 Android now provides `S5ApiBlockMatrixLayout`,
 `S5ApiBlockMatrix32`, and `S5ApiBlockMatrix16`. They mirror the exact
 96-row tiling and storage offset, allow direct or callback-mapped values,
-and preserve native block-ordered backing storage. The +0x28/+0x30
-per-block processing calls remain distinct injected DSP operations; their
-context vtables choose specialized full-block and 32/64/96-row tail kernels.
-This storage port does not yet execute those vendor DSP kernels or map a
-specific VTB2/VTMG tensor to a stage record.
+and preserve native block-ordered backing storage.
+
+The native matrix methods at vtable +0x28 and +0x30 have now also been
+recovered as block dispatchers. For both storage widths they pass each
+complete 96-row matrix block to one context function pointer, then select a
+dedicated 32-row or 64-row tail function pointer (or reuse the 96-row
+function for a full-size tail). The pointer arithmetic is:
+`weightOffset = blockIndex * columnCount * 96` elements and
+`outputOffset = blockIndex * 96` float elements. The input vector and
+column-count argument are shared across all blocks.
+
+Android now exposes these exact dispatch boundaries via
+`S5ApiBlockMatrix32KernelContext` / `S5ApiBlockMatrix16KernelContext`.
+The contexts keep the two native virtual slots separate and select the
+full-block or tail kernel by the verified row count. The kernels remain
+injected because their context-specific function pointers are initialized by
+`FUN_18004f2d0); that initializer and the actual SIMD/scalar kernel math are
+the next analysis target. The dispatcher does not claim native numeric parity.
 
 ### Ordered stage-chain execution
 

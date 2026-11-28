@@ -153,6 +153,26 @@ class S5ApiBlockMatrix32(
     fun valueAt(rowIndex: Int, columnIndex: Int): Float =
         storage[layout.elementOffset(rowIndex, columnIndex)]
 
+    /**
+     * Runs the native block iteration for either BlockMatrix32 virtual
+     * operation (+0x28 or +0x30). The selected kernel context supplies the
+     * corresponding full-block and 32/64-row tail function pointers.
+     */
+    fun dispatch(
+        input: FloatArray,
+        output: FloatArray,
+        slot: S5ApiBlockMatrixVtableSlot,
+        kernelContext: S5ApiBlockMatrix32KernelContext
+    ) {
+        S5ApiBlockMatrixBlockDispatcher.dispatchFloat32(
+            layout = layout,
+            weightStorage = storage,
+            input = input,
+            output = output,
+            kernels = kernelContext.forVtable(slot)
+        )
+    }
+
     /** Returns the exact block-ordered float32 backing data. */
     fun copyStorage(): FloatArray = storage.copyOf()
 }
@@ -190,6 +210,26 @@ class S5ApiBlockMatrix16(
 
     fun rawBitsAt(rowIndex: Int, columnIndex: Int): Short =
         storage[layout.elementOffset(rowIndex, columnIndex)]
+
+    /**
+     * Runs the native block iteration for either BlockMatrix16 virtual
+     * operation (+0x28 or +0x30). The selected kernel context supplies the
+     * corresponding full-block and 32/64-row tail function pointers.
+     */
+    fun dispatch(
+        input: FloatArray,
+        output: FloatArray,
+        slot: S5ApiBlockMatrixVtableSlot,
+        kernelContext: S5ApiBlockMatrix16KernelContext
+    ) {
+        S5ApiBlockMatrixBlockDispatcher.dispatchFloat16(
+            layout = layout,
+            weightStorage = storage,
+            input = input,
+            output = output,
+            kernels = kernelContext.forVtable(slot)
+        )
+    }
 
     /** Returns the exact block-ordered raw 16-bit backing data. */
     fun copyStorage(): ShortArray = storage.copyOf()
