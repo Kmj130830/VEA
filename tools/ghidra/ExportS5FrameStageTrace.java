@@ -27,7 +27,12 @@ public class ExportS5FrameStageTrace extends GhidraScript {
         "18004d660", // initial frame feature width
         "18003be50", // fast-exp approximation
         "180076080", // frame-state preparation
-        "180077520"  // branch-indexed vector projection
+        "180077520", // branch-indexed vector projection
+        "18004f2d0", // initialize BlockMatrix DSP callback context
+        "180013830", // DSP context subobject constructor
+        "180013c00", // adjacent DSP context subobject constructor
+        "180011680", // frame feature context subobject initializer
+        "180011e80"  // alternate frame feature context initializer
     };
 
     private final LinkedHashMap<Address, Function> selected = new LinkedHashMap<>();
