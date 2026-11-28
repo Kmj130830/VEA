@@ -177,4 +177,40 @@ class S5ApiFrameStageConditioningTest {
         }
     }
 
+
+    @Test
+    fun runsConditioningMatrixAndSideInputThroughTheExistingScratchExecutor() {
+        val conditioning = S5ApiFrameStageConditioning.fromNativeRanges(
+            sourceRows = source(),
+            ranges = listOf(S5ApiFrameSideInputRange(startRow = 1, rowCount = 1)),
+            storagePrecision = S5ApiBlockMatrixStoragePrecision.FLOAT32
+        )
+        val workspace = S5ApiFrameHistoryWorkspace(
+            listOf(S5ApiFrameHistoryRingSpec(elementCount = 1, slotStride = 1, historySlots = 2))
+        )
+        val plan = conditioning.createScratchPlan(
+            historyRingIndex = 0,
+            channels = 1,
+            delayStep = 0,
+            innerOperators = emptyList(),
+            intermediateInput = floatArrayOf(4f, 5f)
+        )
+
+        val result = S5ApiFrameStageScratchExecutor.execute(
+            workspace = workspace,
+            plan = plan,
+            sideInputRowIndices = intArrayOf(0)
+        )
+
+        // Complement rows are [1, 10] and [3, 30]:
+        // [1, 3; 10, 30] * [4, 5] = [19, 190].
+        // The selected side-input row [2, 20] is then accumulated.
+        assertArrayEquals(floatArrayOf(21f, 210f), result.copyPreActivationScratch(), 0f)
+        assertArrayEquals(
+            floatArrayOf(S5ApiFrameMath.nativeStageActivation(21f), 210f),
+            result.copyActivatedScratch(),
+            0f
+        )
+    }
+
 }
