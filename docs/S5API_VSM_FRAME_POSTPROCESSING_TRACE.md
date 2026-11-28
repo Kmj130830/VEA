@@ -234,6 +234,32 @@ Neither helper invokes the native operator objects or runs the nested
 0x38-byte stage descriptors. Those remain separate stateful parts of
 `FUN_180076080`.
 
+
+### Per-stage scratch executor — Android implementation
+
+The completed caller trace confirmed that nested stage operators do not use the
+unit-step delay rule of the first operator list. Their enclosing-state selector
+is loaded from the integer array at `param_1 + 0x26`, and operator index `i`
+reads delay age `i * stageDelayStep`. The history ring/workspace now exposes
+`readDelayedWithStep()` and atomic `appendAndReadDelayedWithStep()` while
+preserving the old unit-step APIs for the initial list.
+
+Android also adds `S5ApiFrameStageScratchExecutor` for the recovered portion
+of one 0x38-byte stage:
+- allocate a zeroed scratch vector of `2 * channels`;
+- call each injected inner operator in list order with its stepped history row
+  and the shared scratch vector;
+- add the optional full-width residual at record `+0x18`;
+- invoke the optional `+0x20` operator only when its input vector is non-empty;
+- accumulate each externally selected, strided side-input row;
+- apply `S5ApiFrameMath.nativeTanh()` element-wise.
+
+The operator callbacks remain injected because the native vtable object
+construction, signatures, and VTB2/VTMG parameter mapping have not been
+recovered. This executor intentionally stops before the mode-dependent
+terminal operator at `+0x30` and before the stage-specific workspace-ring
+write; neither is approximated here.
+
 ## Android implementation added
 
 The native first/hidden projection helper `FUN_18007a0a0` was also
