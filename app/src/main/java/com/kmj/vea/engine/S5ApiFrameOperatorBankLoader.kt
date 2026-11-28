@@ -103,7 +103,7 @@ object S5ApiFrameOperatorBankLoader {
         val output = ByteBuffer.allocate(4 + values.size * Float.SIZE_BYTES)
             .order(ByteOrder.LITTLE_ENDIAN)
         output.put(byteArrayOf(0x2a, 0x46, 0x33, 0x32))
-        values.forEach(output::putFloat)
+        values.forEach { output.putFloat(it) }
         return output.array()
     }
 
