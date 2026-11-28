@@ -16,6 +16,7 @@ import java.io.PrintWriter;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.ArrayDeque;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
@@ -1012,11 +1013,11 @@ public class ExportS5RendererPath extends GhidraScript {
             out.println("|---:|---|---:|");
             for (String targetHex : frameWrapperTargets) {
                 Address targetAddress = toAddr(targetHex);
-                ReferenceIterator refs = currentProgram.getReferenceManager()
+                ReferenceIterator wrapperRefs = currentProgram.getReferenceManager()
                     .getReferencesTo(targetAddress);
-                while (refs.hasNext()) {
+                while (wrapperRefs.hasNext()) {
                     monitor.checkCancelled();
-                    Reference ref = refs.next();
+                    Reference ref = wrapperRefs.next();
                     if (!ref.getReferenceType().isCall()) continue;
                     Function caller = currentProgram.getFunctionManager()
                         .getFunctionContaining(ref.getFromAddress());
