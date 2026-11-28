@@ -68,6 +68,57 @@ class S5ApiFrameStageSideInput(
     }
 
     companion object {
+        /**
+         * Mirrors FUN_18005e120's type-4 property branch.
+         *
+         * The JSON numeric source is feature-major [feature][row]. The native
+         * constructor writes a row-major [row][feature] buffer with each row
+         * padded to alignUp(featureWidth, 8) floats. This is the layout later
+         * consumed by the 0x18-byte frame side-input descriptors.
+         */
+        fun fromNativeFeatureMajorNumericRows(
+            featureMajorValues: DoubleArray,
+            featureWidth: Int,
+            rowCount: Int
+        ): S5ApiFrameStageSideInput {
+            require(featureWidth > 0 && rowCount > 0) {
+                "Native side-input feature width and row count must be positive."
+            }
+            val expectedCount = featureWidth.toLong() * rowCount.toLong()
+            require(expectedCount <= Int.MAX_VALUE.toLong() &&
+                expectedCount == featureMajorValues.size.toLong()) {
+                "Native feature-major side-input must contain featureWidth * rowCount values."
+            }
+            require(featureMajorValues.all { it.isFinite() }) {
+                "Native feature-major side-input contains a non-finite double."
+            }
+
+            val strideLong = (featureWidth.toLong() + 7L) and -8L
+            val outputCount = strideLong * rowCount.toLong()
+            require(strideLong <= Int.MAX_VALUE.toLong() &&
+                outputCount <= Int.MAX_VALUE.toLong()) {
+                "Native padded side-input exceeds the Kotlin array limit."
+            }
+            val stride = strideLong.toInt()
+            val paddedRows = FloatArray(outputCount.toInt())
+            for (feature in 0 until featureWidth) {
+                val sourceOffset = feature * rowCount
+                for (row in 0 until rowCount) {
+                    val value = featureMajorValues[sourceOffset + row].toFloat()
+                    require(value.isFinite()) {
+                        "Native side-input double overflows float32 conversion."
+                    }
+                    paddedRows[row * stride + feature] = value
+                }
+            }
+            return S5ApiFrameStageSideInput(
+                sourceRows = paddedRows,
+                featureWidth = featureWidth,
+                rowCount = rowCount,
+                rowStrideElements = stride
+            )
+        }
+
         /** Mirrors the type-4 property branch's native double-to-float32 conversion. */
         fun fromCompactNumericRows(
             compactRows: DoubleArray,
