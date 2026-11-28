@@ -157,8 +157,8 @@ class S5ApiFrameStageSequenceExecutorTest {
         )
         val workspace = layout.createWorkspace()
         val side = S5ApiFrameStageSideInput.fromCompactNumericRows(
-            compactRows = floatArrayOf(5f),
-            featureWidth = 1,
+            compactRows = floatArrayOf(5f, 0f),
+            featureWidth = 2,
             rowCount = 1
         )
         val plan = S5ApiFrameStageScratchPlan(
