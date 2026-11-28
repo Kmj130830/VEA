@@ -127,7 +127,7 @@ class S5ApiFrameStageScratchExecutorTest {
             )
         )
         assertEquals(-1, result.delayStep)
-        assertArrayEquals(floatArrayOf(S5ApiFrameMath.nativeTanh(4f), 0f),
+        assertArrayEquals(floatArrayOf(S5ApiFrameMath.nativeTanh(3f), 0f),
             result.copyActivatedScratch(), 0f)
     }
 
