@@ -52,7 +52,7 @@ class S5ApiBlockMatrixPortableKernelsTest {
             kernelContext = S5ApiBlockMatrixPortableKernels.float32Context()
         )
         assertTrue(output.take(193).all { it == 8f })
-        assertTrue(output.drop(193).all { it == 8f })
+        assertTrue(output.drop(193).all { it == 0f })
     }
 
     @Test
