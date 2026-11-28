@@ -175,6 +175,14 @@ class S5ApiFrameStageConditioningTest {
                 innerOperators = emptyList()
             )
         }
+        assertThrows(IllegalArgumentException::class.java) {
+            conditioning.createScratchPlan(
+                historyRingIndex = 0,
+                channels = 1,
+                delayStep = 0,
+                innerOperators = emptyList()
+            )
+        }
     }
 
 
