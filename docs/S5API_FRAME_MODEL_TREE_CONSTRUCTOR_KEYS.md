@@ -69,9 +69,17 @@ Overlapping or out-of-bounds ranges are rejected rather than producing a
 mis-sized matrix. When every timeline row is covered, it returns no
 intermediate operator, matching the frame loop's zero-column skip.
 
-The separate property chain for the stage residual enable/vector at
-`+0x0c` / `+0x18` is still unresolved. It is not silently assigned to any
-of the six keys above.
+The per-stage residual pair is not a separate model property on this
+constructor path. When `FUN_180060270` allocates its `0x38`-byte stage
+records, it zeroes the qword at record `+0x08` (which includes the
+`+0x0c` residual-enable flag) and the qword at `+0x18`. The later stage
+setup writes the inner operator pointers, the `+0x20` intermediate matrix,
+the `+0x28` side-input descriptor, and the `+0x30` terminal operator, but
+does not write `+0x0c` or `+0x18`. The frame executor only adds the residual
+when `+0x0c` is nonzero. Therefore residual addition is disabled and the
+residual pointer remains null for records created by this constructor. Other
+native construction paths may populate these fields; this conclusion is
+specific to `FUN_180060270`.
 
 ## Caller context
 
@@ -98,10 +106,14 @@ edges without copying or dereferencing x64 pointers. It exposes:
 - each stage's inner operator-bank object, optional side-input object, and
   terminal-operator object.
 
-It deliberately does not decode the factory's matrix payload, invent matrix
-dimensions, instantiate unverified `+0x20` operators, or claim final-spectrum
-output. Tests cover stage ordering, required-object validation, optional and
-null side inputs, and optional pre-stage operator handling.
+The tree index itself only resolves the object hierarchy. The subsequent
+operator-bank adapter decodes a payload only when row count, column count,
+matrix count, storage precision, and any required conversion callback are
+provided explicitly. The conditioning adapter builds the verified
+`+0x20` complement matrix and `+0x28` side-input descriptors from the stage
+node plus the caller-supplied native range table. It does not infer unknown
+operator geometry from array length or claim that the generic graph is already
+the Megpoid acoustic head.
 
 
 ### Operator payload bridge
@@ -148,6 +160,23 @@ values; `S5ApiFrameSideInputLoader.loadTypedStringProperty` delegates that
 expansion to the existing native typed-float decoder. The loader rejects any
 other marker and validates the decoded element count against explicit geometry.
 
+
+### Stage-plan bridge and residual default
+
+`S5ApiFrameStageConditioning.createScratchPlan` now bridges the loaded
+`+0x28` side-input descriptors and the `+0x20` operator into the existing
+`S5ApiFrameStageScratchExecutor` plan. It verifies that the descriptor width
+is `2 * channels` and that a supplied frame-local `+0x20` input has exactly
+the intermediate matrix's column count. That frame-local vector remains an
+explicit caller input because the native frame executor receives it from the
+enclosing render-frame buffers, not from the model tree.
+
+For the `FUN_180060270` constructor path the bridge never synthesizes a
+residual vector: the native stage record is zero-initialized at `+0x0c` and
+`+0x18`, so the residual branch is disabled. Tests cover plan creation,
+side-input wiring, input geometry validation, and the disabled residual
+default.
+
 ### Final output-vector activation
 
 The tail of `FUN_180076080` applies a second activation after the stage
@@ -167,15 +196,14 @@ buffer geometry, or create a spectrum.
 
 ## Remaining work before this becomes a live synthesis path
 
-1. Recover the stage-specific dimension and payload rules needed by
-   `FUN_18001e360`, including the operator bank's matrix count and the
-   distinction between its primary and companion outputs.
-2. Recover the exact intermediate `+0x20` matrix source and the residual
-   `+0x0c` / `+0x18` source.
+1. Recover the stage-specific dimensions and payload rules needed by
+   `FUN_18001e360`, including the inner-operator bank count and the terminal
+   matrix geometry. Do not infer these from payload length alone.
+2. Complete and test both terminal dispatch modes in `FUN_180076080`:
+   mode 1 calls terminal vtable `+0x28` with no explicit arguments before
+   copying its prepared output; the other mode calls terminal vtable `+0x30`
+   with the stage scratch and output-frame buffer.
 3. Verify the decoded graph against an actual Megpoid model payload and the
    known VTMG tensors; matching key shape alone is not proof of model identity.
-4. Complete and test both terminal dispatch modes in `FUN_180076080`. The
-   current Android stage sequence executor intentionally stops before this
-   terminal operation.
-5. Only after those steps, connect the verified graph to the acoustic
-   feature-to-spectrum path and then implement the final spectrum-to-PCM path.
+4. Connect the verified terminal output to the acoustic feature-to-spectrum
+   path and then implement the final spectrum-to-PCM path.
