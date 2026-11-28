@@ -322,6 +322,25 @@ polynomial, final integer conversion and float-bit reinterpretation. This is
 kept separate from the `tanhf` calls in `FUN_18003e920`, which use
 `S5ApiFrameMath.standardTanh()`.
 
+The per-stage fast-exp activation is narrower than an element-wise
+tanh of the scratch vector. Inside the stage loop the function advances only
+`param_1[5]` (C) float positions, not the full `2*C` scratch width. For
+each of those first-C values it evaluates:
+
+```text
+scale = 1 / (fastExp(XMM0_before_noarg_call) + 1)
+activated[i] = scale * (2 / (fastExp(-2 * scratch[i]) + 1) - 1)
+```
+
+The trailing C values remain unchanged. The no-explicit-argument call to
+`FUN_18003be50()` leaves its XMM0 source to be established from machine
+instructions; Android must not silently assume it is zero. The stage plan
+therefore takes the activation multiplier as `stageActivationScale`, applies
+it to the first C entries, and preserves the trailing C entries for terminal
+operator dispatch. This is separate from the full-vector
+`FUN_180077520` activation and the final post-stage activation controlled by
+state +0x3c/+0x3f.
+
 Two reusable components now port the arithmetic around this stateful
 frame path:
 

@@ -81,6 +81,12 @@ class S5ApiFrameStageScratchPlan(
     val historyRingIndex: Int,
     val channels: Int,
     val delayStep: Int,
+    /**
+     * Per-stage multiplier recovered as 1 / (fastExp(XMM0) + 1).
+     * The no-explicit-argument native call's XMM0 source is unresolved,
+     * so callers must supply this value instead of assuming a default.
+     */
+    val stageActivationScale: Float,
     innerOperators: List<S5ApiFrameStageInnerOperator>,
     residual: FloatArray? = null,
     intermediateInput: FloatArray? = null,
@@ -105,6 +111,9 @@ class S5ApiFrameStageScratchPlan(
         require(channels > 0)
         require(delayStep >= 0) {
             "A valid native stage history ring requires a non-negative delay step."
+        }
+        require(stageActivationScale.isFinite()) {
+            "Native stage activation scale must be finite."
         }
         val width = channels.toLong() * 2L
         require(width <= Int.MAX_VALUE.toLong()) {
@@ -176,7 +185,9 @@ class S5ApiFrameStageScratchResult(
  * 3. add the optional +0x18 residual;
  * 4. call the optional +0x20 intermediate operator when input is non-empty;
  * 5. add each selected strided side-input row;
- * 6. apply the native fast-tanh transform element-wise.
+ * 6. apply the native fast-tanh transform to the first C values only,
+ *    multiply those values by the explicit activation scale, and preserve
+ *    the trailing C values unchanged for the terminal operator.
  *
  * The terminal operator at +0x30 and workspace history-ring write are
  * intentionally left to the caller: their mode-specific vtable signatures
@@ -270,8 +281,13 @@ object S5ApiFrameStageScratchExecutor {
         }
 
         val preActivation = scratch.copyOf()
-        val activated = FloatArray(scratch.size) { index ->
-            S5ApiFrameMath.nativeTanh(scratch[index])
+        // FUN_180076080 iterates only C values here, not the full 2*C
+        // scratch width. The trailing C values remain linear for terminal
+        // operator dispatch.
+        val activated = scratch.copyOf()
+        for (index in 0 until plan.channels) {
+            activated[index] =
+                plan.stageActivationScale * S5ApiFrameMath.nativeTanh(scratch[index])
         }
         require(activated.all { it.isFinite() }) {
             "Stage fast-tanh activation produced a non-finite value."
