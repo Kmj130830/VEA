@@ -81,11 +81,38 @@ class S5ApiFrameHistoryWorkspace(
         return rings[ringIndex].appendAndReadDelayed(frame, delayedFrameCount)
     }
 
+    /** Append and snapshot a nested stage list using its external delay step. */
+    @Synchronized
+    fun appendAndReadDelayedWithStep(
+        ringIndex: Int,
+        frame: FloatArray,
+        delayedFrameCount: Int,
+        delayStep: Int
+    ): S5ApiFrameHistoryReadBatch {
+        requireRingIndex(ringIndex)
+        return rings[ringIndex].appendAndReadDelayedWithStep(
+            frame = frame,
+            delayedFrameCount = delayedFrameCount,
+            delayStep = delayStep
+        )
+    }
+
     /** Read one delayed frame: 0 is newest, 1 is previous, etc. */
     @Synchronized
     fun readDelayed(ringIndex: Int, operatorIndex: Int): FloatArray {
         requireRingIndex(ringIndex)
         return rings[ringIndex].readDelayed(operatorIndex)
+    }
+
+    /** Read one delayed frame using a nested stage's operator delay step. */
+    @Synchronized
+    fun readDelayedWithStep(
+        ringIndex: Int,
+        operatorIndex: Int,
+        delayStep: Int
+    ): FloatArray {
+        requireRingIndex(ringIndex)
+        return rings[ringIndex].readDelayedWithStep(operatorIndex, delayStep)
     }
 
     /** Read one physical ring slot, independent of the write cursor. */

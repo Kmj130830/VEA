@@ -150,13 +150,15 @@ index; inner-operator and side-input counts are shared enclosing-state
 values. The Android snapshot class therefore intentionally exposes only the
 record's pointer/flag fields and does not invent per-record count properties.
 
-The function's stage body distinguishes the width domains: the stage scratch
-buffer is zeroed and processed as `2 * param_1[5]` floats, while the
-residual vector at record `+0x18` is added for `param_1[5]` floats.
-The side-input rows accumulate over the full `2 * param_1[5]` scratch
-width, using the external row-index array passed as `param_5`. The Android
-side-input helper therefore takes the destination width from the caller's
-actual scratch array rather than assuming it from the descriptor.
+The stage scratch buffer is zeroed and processed as
+`2 * param_1[5]` floats; the optional stage residual at record `+0x18`
+is also added across that full width. This differs from the earlier,
+pre-stage residual at outer-state `param_1 + 0x22`, which is added to the
+first-chain output across `param_1[5]` floats. Side-input rows accumulate
+over the full `2 * param_1[5]` scratch width, using the external row-index
+array passed as `param_5`. The Android side-input helper therefore takes the
+destination width from the caller's actual scratch array rather than assuming
+it from the descriptor.
 
 ### Android evidence snapshot
 
@@ -201,9 +203,19 @@ slot = (writeCursor - operatorIndex - 1) & slotMask
 source = ringData + slot * slotStride
 ```
 
-Thus operator index zero sees the frame just written, index one sees the
-previous frame, and the ring's zero-filled allocation supplies startup history
-until those older frames have been written.
+The nested stage operator lists read the following workspace ring using the
+per-stage integer delay step stored in the enclosing state at
+`param_1 + 0x26`:
+
+```text
+slot = (writeCursor - operatorIndex * stageDelayStep - 1) & slotMask
+source = ringData + slot * slotStride
+```
+
+The first operator in either list sees the frame just written. For a nested
+stage, operator index one may skip multiple history slots; this delay step is
+not stored inside the 0x38-byte stage record. Zero-filled slots supply startup
+history until those older frames have been written.
 
 `S5ApiFrameHistoryRing` now ports this generic buffer behavior. Its
 `elementCount`, `slotStride`, and power-of-two `historySlots` explicitly
@@ -247,7 +259,9 @@ Two reusable components now port the arithmetic around this stateful
 frame path:
 
 - `S5ApiFrameHistoryRing.kt` ports the native append and delayed-slot read
-  contract for a power-of-two vector ring.
+  contract for a power-of-two vector ring. Its `readDelayedWithStep()` and
+  `appendAndReadDelayedWithStep()` methods model the nested stage-list
+  selector; unit-step behavior remains the default for the initial operator list.
 - `S5ApiFramePreProjectionChain.kt` implements the two
   `FUN_18007a0a0` projection calls from `FUN_18003e920`, including the
   separate residual vector and tanh after each projection. It then appends
@@ -333,7 +347,7 @@ slots remain zero-filled. The snapshot owns its arrays, preventing a
 caller/operator from modifying either the ring or another operator's input.
 The workspace also resets all ring cursors together at an utterance boundary.
 
-This is the verified buffer orchestration boundary only. It does not decode
-the nested 0x38-byte stage descriptors, execute their vtable operators, or
-map their parameters to the nine VTMG layers. Those mappings remain required
-before this workspace can be used as a complete `FUN_180076080` port.
+The workspace preserves both delayed-index modes: unit-step reads for the
+initial operator list and stage-specific stepped reads for nested lists. It
+remains buffer orchestration only; it does not execute the vtable operators or
+map their parameters to the nine VTMG layers.

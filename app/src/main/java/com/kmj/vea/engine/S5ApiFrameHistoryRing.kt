@@ -11,13 +11,17 @@ package com.kmj.vea.engine
  * - word +4: slot mask (capacity - 1);
  * - word +6: ring data pointer.
  *
- * The native read expression after the append is:
+ * The initial operator list uses a unit delay step:
  *   ((writeCursor - operatorIndex - 1) & mask) * slotStride
- * Therefore operator index zero reads the vector just appended; index one
- * reads the immediately preceding frame, and so on.
  *
- * This class only owns the ring data contract. It does not execute the
- * vtable-backed operators or infer their model weights.
+ * The nested 0x38-byte stage records instead obtain a stage-specific delay
+ * step from an integer array in the enclosing state. Their operator list
+ * reads:
+ *   ((writeCursor - operatorIndex * stageDelayStep - 1) & mask) * slotStride
+ *
+ * [readDelayed] and [appendAndReadDelayed] retain the initial/unit-step
+ * behavior. The explicit *WithStep methods cover the nested stage path.
+ * This class does not execute vtable-backed operators or infer model weights.
  */
 class S5ApiFrameHistoryRing(
     val elementCount: Int,
@@ -79,11 +83,24 @@ class S5ApiFrameHistoryRing(
      * zero-initialized ring allocation.
      */
     @Synchronized
-    fun readDelayed(operatorIndex: Int): FloatArray {
+    fun readDelayed(operatorIndex: Int): FloatArray =
+        readDelayedWithStep(operatorIndex, delayStep = 1)
+
+    /**
+     * Reads a native delayed slot where source age advances by [delayStep]
+     * for each operator in the list:
+     * slot = (writeCursor - operatorIndex * delayStep - 1) & slotMask.
+     */
+    @Synchronized
+    fun readDelayedWithStep(operatorIndex: Int, delayStep: Int): FloatArray {
         require(operatorIndex >= 0) {
             "Frame history operator index cannot be negative."
         }
-        val slot = ((writeCursor - operatorIndex.toLong() - 1L) and mask.toLong()).toInt()
+        require(delayStep >= 0) {
+            "Frame history delay step cannot be negative."
+        }
+        val age = operatorIndex.toLong() * delayStep.toLong()
+        val slot = ((writeCursor - age - 1L) and mask.toLong()).toInt()
         val offset = slot * slotStride
         return storage.copyOfRange(offset, offset + elementCount)
     }
@@ -105,11 +122,27 @@ class S5ApiFrameHistoryRing(
         require(delayedFrameCount >= 0) {
             "Delayed frame count cannot be negative."
         }
+        return appendAndReadDelayedWithStep(frame, delayedFrameCount, delayStep = 1)
+    }
+
+    /** Appends and snapshots a nested stage list with its per-stage delay step. */
+    @Synchronized
+    fun appendAndReadDelayedWithStep(
+        frame: FloatArray,
+        delayedFrameCount: Int,
+        delayStep: Int
+    ): S5ApiFrameHistoryReadBatch {
+        require(delayedFrameCount >= 0) {
+            "Delayed frame count cannot be negative."
+        }
+        require(delayStep >= 0) {
+            "Frame history delay step cannot be negative."
+        }
         val sequence = append(frame)
         val delayed = List(delayedFrameCount) { operatorIndex ->
-            readDelayed(operatorIndex)
+            readDelayedWithStep(operatorIndex, delayStep)
         }
-        return S5ApiFrameHistoryReadBatch(sequence, delayed)
+        return S5ApiFrameHistoryReadBatch(sequence, delayed, delayStep)
     }
 
     /** Reads a physical ring slot by index, independent of the current cursor. */
@@ -153,12 +186,14 @@ class S5ApiFrameHistoryRing(
  */
 class S5ApiFrameHistoryReadBatch internal constructor(
     val writeSequence: Long,
-    delayedFrames: List<FloatArray>
+    delayedFrames: List<FloatArray>,
+    val delayStep: Int = 1
 ) {
     private val frames = delayedFrames.map(FloatArray::copyOf)
 
     init {
         require(writeSequence >= 0L)
+        require(delayStep >= 0)
         require(frames.all { it.all(Float::isFinite) }) {
             "Delayed frame snapshot contains a non-finite value."
         }
