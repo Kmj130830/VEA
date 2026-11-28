@@ -42,6 +42,18 @@ public class ExportS5FrameStageTrace extends GhidraScript {
         "180073cb0", // BlockMatrix bank-array allocator
         "18005e120", // stage side-input materializer
         "1800656e0", // stage subobject/descriptor helper
+        "180054b50", // native typed half/float conversion and row layout helper
+        "18000f5f0", // typed tensor payload decoder
+        "18004f220", // BlockMatrix16 initialization vtable target
+        "180078930", // BlockMatrix16 operator vtable +0x18
+        "1800788e0", // BlockMatrix16 operator vtable +0x20
+        "180071f90", // BlockMatrix16 operator vtable +0x28
+        "180072870", // BlockMatrix16 operator vtable +0x30
+        "18004f0a0", // BlockMatrix32 initialization vtable target
+        "1800787d0", // BlockMatrix32 operator vtable +0x18
+        "180078750", // BlockMatrix32 operator vtable +0x20
+        "180071ac0", // BlockMatrix32 operator vtable +0x28
+        "1800723b0", // BlockMatrix32 operator vtable +0x30
         "18004d660", // initial frame feature width
         "18003be50", // fast-exp approximation
         "180076080", // frame-state preparation
