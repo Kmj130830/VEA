@@ -33,8 +33,9 @@ class S5ApiFrameHistoryWorkspaceLayoutTest {
 
         assertEquals(8, layout.ringSpecs[1].slotStride)
         assertEquals(1, layout.ringSpecs[1].historySlots)
-        assertEquals(1, layout.ringSpecs[2].historySlots)
-        assertEquals(4, layout.ringSpecs[3].historySlots)
+        // capacity = nextPowerOfTwo((innerOperatorCount - 1) * delayStep + 1)
+        assertEquals(4, layout.ringSpecs[2].historySlots)
+        assertEquals(8, layout.ringSpecs[3].historySlots)
 
         assertEquals(0, layout.stageDelayStep(0))
         assertEquals(1, layout.stageDelayStep(1))
