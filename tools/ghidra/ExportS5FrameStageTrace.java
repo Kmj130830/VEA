@@ -18,6 +18,10 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 
 public class ExportS5FrameStageTrace extends GhidraScript {
+    // Exact four-byte type-3 markers compared by FUN_18005e120 and FUN_1800656e0.
+    private static final String[] TYPE3_MARKER_ADDRESSES = {
+        "18019b770", "18019b778"
+    };
     private static final String[] TARGETS = {
         "180060270", // frame-state and stage-record constructor
         "180056d60", // VSM phone-feature layout and nested frame-state setup
@@ -83,6 +87,32 @@ public class ExportS5FrameStageTrace extends GhidraScript {
             out.println("- Image base: " + currentProgram.getImageBase());
             out.println();
 
+            out.println("## Type-3 side-input marker bytes");
+            out.println();
+            out.println("These four-byte constants are compared by FUN_18005e120 and FUN_1800656e0");
+            out.println("before selecting their typed-string conversion branch.");
+            out.println();
+            out.println("| Address | Bytes (hex) | ASCII |");
+            out.println("|---:|---|---|");
+            for (String hex : TYPE3_MARKER_ADDRESSES) {
+                monitor.checkCancelled();
+                byte[] marker = new byte[4];
+                StringBuilder hexBytes = new StringBuilder();
+                StringBuilder ascii = new StringBuilder();
+                try {
+                    currentProgram.getMemory().getBytes(toAddr(hex), marker);
+                    for (int i = 0; i < marker.length; i++) {
+                        if (i > 0) hexBytes.append(' ');
+                        int value = marker[i] & 0xff;
+                        hexBytes.append(String.format("%02x", value));
+                        ascii.append(value >= 0x20 && value <= 0x7e ? (char)value : '.');
+                    }
+                    out.println("| " + hex + " | `" + hexBytes + "` | `" + ascii + "` |");
+                } catch (Exception exception) {
+                    out.println("| " + hex + " | unreadable | " + exception.getMessage() + " |");
+                }
+            }
+            out.println();
             out.println("## Target functions");
             out.println();
             out.println("| Address | Function | Body bytes |");
