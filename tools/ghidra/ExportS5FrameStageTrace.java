@@ -135,6 +135,58 @@ public class ExportS5FrameStageTrace extends GhidraScript {
             }
             if (expCalls == 0) out.println("- No direct fast-exp call references recovered.\n");
 
+            out.println("## S5 BlockMatrix virtual tables");
+            out.println();
+            out.println("The constructor FUN_18001e360 installs these vftables on the");
+            out.println("model-backed stage operator objects. Slots are listed by byte offset.");
+            out.println();
+            out.println("| Class | Vtable | Slot | Target | Function |");
+            out.println("|---|---:|---:|---:|---|");
+            int matrixVtableCount = 0;
+            ghidra.program.model.symbol.SymbolIterator symbols =
+                currentProgram.getSymbolTable().getAllSymbols(true);
+            while (symbols.hasNext()) {
+                monitor.checkCancelled();
+                ghidra.program.model.symbol.Symbol symbol = symbols.next();
+                String symbolName = symbol.getName();
+                if (!symbolName.contains("BlockMatrix16") &&
+                    !symbolName.contains("BlockMatrix32")) continue;
+                if (!symbolName.contains("vftable")) continue;
+                matrixVtableCount++;
+                Address vtableAddress = symbol.getAddress();
+                out.println("### " + symbolName + " at " + vtableAddress);
+                out.println();
+                for (int offset = 0; offset <= 0x50; offset += 8) {
+                    try {
+                        long pointer = currentProgram.getMemory().getLong(
+                            vtableAddress.add(offset));
+                        Address targetAddress = toAddr(Long.toHexString(pointer));
+                        Function targetFunction = currentProgram.getFunctionManager()
+                            .getFunctionAt(targetAddress);
+                        if (targetFunction == null) {
+                            targetFunction = currentProgram.getFunctionManager()
+                                .getFunctionContaining(targetAddress);
+                        }
+                        String targetName = targetFunction == null
+                            ? "not recovered" : targetFunction.getName();
+                        out.printf("| %s | %s | +0x%02x | %s | %s |%n",
+                            symbolName, vtableAddress, offset, targetAddress, targetName);
+                        if (targetFunction != null &&
+                            !selected.containsKey(targetFunction.getEntryPoint())) {
+                            selected.put(targetFunction.getEntryPoint(), targetFunction);
+                        }
+                    } catch (Exception exception) {
+                        out.printf("| %s | %s | +0x%02x | unreadable | %s |%n",
+                            symbolName, vtableAddress, offset, exception.getMessage());
+                    }
+                }
+                out.println();
+            }
+            if (matrixVtableCount == 0) {
+                out.println("- No named BlockMatrix16/32 vftable symbols were recovered.");
+                out.println();
+            }
+
             DecompInterface decompiler = new DecompInterface();
             decompiler.setOptions(new DecompileOptions());
             decompiler.openProgram(currentProgram);
