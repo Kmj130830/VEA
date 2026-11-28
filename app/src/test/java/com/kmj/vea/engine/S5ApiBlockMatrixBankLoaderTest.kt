@@ -47,10 +47,10 @@ class S5ApiBlockMatrixBankLoaderTest {
         )
 
         assertEquals(2, bank.matrixCount)
-        assertEquals(1.25f, S5ApiIeee754Half.toFloat(bank.float16Matrix(1).rawBitsAt(0, 0)), 0f)
-        assertEquals(2.5f, S5ApiIeee754Half.toFloat(bank.float16Matrix(0).rawBitsAt(0, 0)), 0f)
-        assertEquals(3.75f, S5ApiIeee754Half.toFloat(bank.float16Matrix(1).rawBitsAt(0, 1)), 0f)
-        assertEquals(5f, S5ApiIeee754Half.toFloat(bank.float16Matrix(0).rawBitsAt(0, 1)), 0f)
+        assertEquals(125.toShort(), bank.float16Matrix(1).rawBitsAt(0, 0))
+        assertEquals(250.toShort(), bank.float16Matrix(0).rawBitsAt(0, 0))
+        assertEquals(375.toShort(), bank.float16Matrix(1).rawBitsAt(0, 1))
+        assertEquals(500.toShort(), bank.float16Matrix(0).rawBitsAt(0, 1))
         assertEquals(listOf(1.25f, 2.5f, 3.75f, 5f), seen)
     }
 
