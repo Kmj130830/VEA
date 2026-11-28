@@ -80,4 +80,44 @@ class S5ApiFrameStageSideInputNativeTransformTest {
             )
         }
     }
+
+    @Test
+    fun slicesContiguousStageRowsUsingTheNativeRowStride() {
+        val source = S5ApiFrameStageSideInput.fromNativeFeatureMajorNumericRows(
+            featureMajorValues = doubleArrayOf(
+                10.0, 20.0, 30.0, 40.0,
+                50.0, 60.0, 70.0, 80.0
+            ),
+            featureWidth = 2,
+            rowCount = 4
+        )
+        val selected = source.sliceRows(startRow = 1, selectedRowCount = 2)
+
+        assertEquals(2, selected.featureWidth)
+        assertEquals(2, selected.rowCount)
+        assertEquals(8, selected.rowStrideElements)
+
+        val first = FloatArray(2)
+        val second = FloatArray(2)
+        selected.addTo(first, 0)
+        selected.addTo(second, 1)
+        assertArrayEquals(floatArrayOf(20f, 60f), first, 0f)
+        assertArrayEquals(floatArrayOf(30f, 70f), second, 0f)
+    }
+
+    @Test
+    fun rejectsSideInputSlicesOutsideTheSourceRange() {
+        val source = S5ApiFrameStageSideInput.fromNativeFeatureMajorNumericRows(
+            featureMajorValues = doubleArrayOf(1.0, 2.0, 3.0),
+            featureWidth = 1,
+            rowCount = 3
+        )
+        assertThrows(IllegalArgumentException::class.java) {
+            source.sliceRows(startRow = 2, selectedRowCount = 2)
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            source.sliceRows(startRow = 0, selectedRowCount = 0)
+        }
+    }
+
 }
