@@ -250,41 +250,37 @@ public class ExportS5FrameStageTrace extends GhidraScript {
                 out.println();
             }
 
-            out.println("## Dynamic terminal-vtable callsite instruction windows");
+            out.println("## All callsite instruction windows in FUN_180076080");
             out.println();
-            out.println("Calls through stage terminal vtable offsets +0x28 and +0x30 in");
-            out.println("FUN_180076080 are listed with their surrounding argument setup.");
+            out.println("Every call instruction is preserved because optimized x64 code may");
+            out.println("load a vtable slot into a register before issuing the indirect call.");
             out.println();
             Function frameExecutor = functionAt("180076080");
-            int terminalCallCount = 0;
+            int frameCallCount = 0;
             if (frameExecutor != null) {
                 ArrayList<Instruction> instructions = instructionsOf(frameExecutor);
                 for (int i = 0; i < instructions.size(); i++) {
                     monitor.checkCancelled();
                     Instruction instruction = instructions.get(i);
-                    String rendered = instruction.toString().toLowerCase();
-                    if (!rendered.contains("call") ||
-                        !(rendered.contains("+0x28") || rendered.contains("+0x30"))) {
+                    if (!"CALL".equalsIgnoreCase(instruction.getMnemonicString())) {
                         continue;
                     }
-                    terminalCallCount++;
-                    out.println("### Candidate " + terminalCallCount + " at " +
-                        instruction.getAddress());
+                    frameCallCount++;
+                    out.println("### Call " + frameCallCount + " at " + instruction.getAddress());
                     out.println();
                     out.println("| Address | Instruction |");
                     out.println("|---:|---|");
-                    int begin = Math.max(0, i - 20);
-                    int end = Math.min(instructions.size(), i + 5);
-                    for (int j = begin; j < end; j++) {
+                    int begin = Math.max(0, i - 24);
+                    int finish = Math.min(instructions.size(), i + 5);
+                    for (int j = begin; j < finish; j++) {
                         Instruction item = instructions.get(j);
-                        out.printf("| %s | `%s` |%n",
-                            item.getAddress(), item.toString());
+                        out.printf("| %s | `%s` |%n", item.getAddress(), item.toString());
                     }
                     out.println();
                 }
             }
-            if (terminalCallCount == 0) {
-                out.println("- No matching indirect terminal-vtable call instructions recovered.");
+            if (frameCallCount == 0) {
+                out.println("- No call instructions recovered for FUN_180076080.");
                 out.println();
             }
 
