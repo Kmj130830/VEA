@@ -397,6 +397,9 @@ function for a full-size tail). The pointer arithmetic is:
 `weightOffset = blockIndex * columnCount * 96` elements and
 `outputOffset = blockIndex * 96` float elements. The input vector and
 column-count argument are shared across all blocks.
+The output pointer must have capacity for the padded row extent
+(`lastBlockBaseRow + lastBlockWidth`), not merely the logical row count:
+the final specialized kernel writes its full 32-, 64- or 96-row tile.
 
 Android now exposes these exact dispatch boundaries via
 `S5ApiBlockMatrix32KernelContext` / `S5ApiBlockMatrix16KernelContext`.

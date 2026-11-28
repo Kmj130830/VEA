@@ -203,8 +203,9 @@ internal object S5ApiBlockMatrixBlockDispatcher {
         require(input.size == layout.columnCount) {
             "BlockMatrix input must contain exactly ${layout.columnCount} float values."
         }
-        require(output.size >= layout.rowCount) {
-            "BlockMatrix output must contain at least ${layout.rowCount} float values."
+        val paddedOutputRows = layout.lastBlockBaseRow + layout.lastBlockWidth
+        require(output.size >= paddedOutputRows) {
+            "BlockMatrix output must contain the padded row extent of $paddedOutputRows float values."
         }
         require(weightCount == layout.allocatedElements) {
             "BlockMatrix backing storage does not match its allocated geometry."

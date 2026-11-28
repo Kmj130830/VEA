@@ -130,7 +130,7 @@ class S5ApiBlockMatrixTest {
                 tail64 = kernel(slot30Calls)
             )
         )
-        val output = FloatArray(193)
+        val output = FloatArray(224)
         matrix.dispatch(
             input = floatArrayOf(3f, 4f),
             output = output,
@@ -190,7 +190,7 @@ class S5ApiBlockMatrixTest {
             vtable28 = S5ApiBlockMatrixFloat16KernelSet(direct, direct, direct),
             vtable30 = S5ApiBlockMatrixFloat16KernelSet(mapped, mapped, mapped)
         )
-        val output = FloatArray(97)
+        val output = FloatArray(128)
         matrix.dispatch(floatArrayOf(4f), output, S5ApiBlockMatrixVtableSlot.OFFSET_28, context)
         assertEquals(2, slot28)
         assertEquals(0, slot30)
@@ -220,12 +220,30 @@ class S5ApiBlockMatrixTest {
         assertThrows(IllegalArgumentException::class.java) {
             matrix.dispatch(
                 input = floatArrayOf(1f, 2f),
-                output = FloatArray(7),
+                output = FloatArray(31),
                 slot = S5ApiBlockMatrixVtableSlot.OFFSET_28,
                 kernelContext = context
             )
         }
         assertFalse(called)
+    }
+
+    @Test
+    fun requiresOutputCapacityForThePaddedFinalBlock() {
+        val matrix = S5ApiBlockMatrix32(rowCount = 97, columnCount = 1)
+        val kernel = S5ApiBlockMatrixFloat32Kernel { }
+        val context = S5ApiBlockMatrix32KernelContext(
+            vtable28 = S5ApiBlockMatrixFloat32KernelSet(kernel, kernel, kernel),
+            vtable30 = S5ApiBlockMatrixFloat32KernelSet(kernel, kernel, kernel)
+        )
+        assertThrows(IllegalArgumentException::class.java) {
+            matrix.dispatch(
+                input = floatArrayOf(1f),
+                output = FloatArray(97),
+                slot = S5ApiBlockMatrixVtableSlot.OFFSET_28,
+                kernelContext = context
+            )
+        }
     }
 
     @Test
