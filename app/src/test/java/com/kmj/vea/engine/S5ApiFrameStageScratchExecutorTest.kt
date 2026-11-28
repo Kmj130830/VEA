@@ -341,6 +341,36 @@ class S5ApiFrameStageScratchExecutorTest {
     }
 
     @Test
+    fun numericDoubleRowsUseNativeFloat32ConversionAndPaddedStride() {
+        val sideInput = S5ApiFrameStageSideInput.fromCompactNumericRows(
+            compactRows = doubleArrayOf(1.25, 2.5, 3.75, 4.125),
+            featureWidth = 2,
+            rowCount = 2,
+            rowIndex = 1
+        )
+        val output = FloatArray(2)
+        sideInput.addTo(output)
+        assertArrayEquals(floatArrayOf(3.75f, 4.125f), output, 0f)
+
+        assertThrows(IllegalArgumentException::class.java) {
+            S5ApiFrameStageSideInput.fromCompactNumericRows(
+                compactRows = doubleArrayOf(Double.NaN),
+                featureWidth = 1,
+                rowCount = 1,
+                rowIndex = 0
+            )
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            S5ApiFrameStageSideInput.fromCompactNumericRows(
+                compactRows = doubleArrayOf(Double.MAX_VALUE),
+                featureWidth = 1,
+                rowCount = 1,
+                rowIndex = 0
+            )
+        }
+    }
+
+    @Test
     fun rejectsMalformedCompactSideInputDimensions() {
         assertThrows(IllegalArgumentException::class.java) {
             S5ApiFrameStageSideInput.fromCompactNumericRows(

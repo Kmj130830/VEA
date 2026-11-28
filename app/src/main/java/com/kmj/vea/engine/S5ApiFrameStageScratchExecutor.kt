@@ -69,6 +69,33 @@ class S5ApiFrameStageSideInput(
          * numeric-array branch. Input is compact row-major [row][feature];
          * native output uses alignUp(featureWidth, 8) float elements per row.
          */
+        /**
+         * Mirrors the type-4 property branch's native double-to-float
+         * conversion in FUN_1800656e0.
+         */
+        fun fromCompactNumericRows(
+            compactRows: DoubleArray,
+            featureWidth: Int,
+            rowCount: Int,
+            rowIndex: Int
+        ): S5ApiFrameStageSideInput {
+            require(compactRows.all { it.isFinite() }) {
+                "Compact numeric side-input contains a non-finite double."
+            }
+            val converted = FloatArray(compactRows.size) { index ->
+                compactRows[index].toFloat()
+            }
+            require(converted.all { it.isFinite() }) {
+                "Compact numeric side-input overflows float32 conversion."
+            }
+            return fromCompactNumericRows(
+                compactRows = converted,
+                featureWidth = featureWidth,
+                rowCount = rowCount,
+                rowIndex = rowIndex
+            )
+        }
+
         fun fromCompactNumericRows(
             compactRows: FloatArray,
             featureWidth: Int,

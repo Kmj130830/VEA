@@ -284,9 +284,10 @@ array with explicit row and feature counts, casts each double to float32,
 and writes each row using `alignUp(featureWidth, 8)` as its stride. This
 agrees with the side-input descriptor fields at +0x00/+0x04/+0x08/+0x10.
 Android's `S5ApiFrameStageSideInput.fromCompactNumericRows()` now mirrors
-that layout for already-decoded compact row-major float input. It pads each
-row to an eight-float boundary, selects the requested row, and retains the
-full padded backing store. The separate property-type-3 path maps encoded
+that layout for already-decoded compact row-major input. Its `DoubleArray`
+overload also reproduces the native double-to-float32 conversion before
+padding. It pads each row to an eight-float boundary, selects the requested
+row, and retains the full padded backing store. The separate property-type-3 path maps encoded
 labels through the state callback at +0x208 and is not treated as numeric
 copying by this helper.
 
