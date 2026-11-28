@@ -1005,8 +1005,45 @@ public class ExportS5RendererPath extends GhidraScript {
             // itself constructs the 0x38-byte stage records.
             String[] frameWrapperTargets = {
                 "18002dc20", "18002ced0", "18002b780", "18002ad50",
-                "18002b080", "180030730", "18005a980", "18005b9a0"
+                "18002b080", "180030730", "18005a980", "18005b9a0",
+                // The actual frame-state constructor and the workspace allocator.
+                "180060270", "18005cba0",
+                // Frame-stage property/object constructors called from the frame-state builder.
+                "18001e360", "18005e120", "1800656e0",
+                // Feature width, model-state scalar setup, and property conversion helpers.
+                "18004d660", "18004f2d0", "180047990", "180047820"
             };
+            out.println("## Direct callers of VSM frame-state construction helpers");
+            out.println();
+            out.println("| Target | Direct caller | Call site |");
+            out.println("|---:|---|---:|");
+            String[] frameConstructionTargets = {
+                "180060270", "18005cba0", "18001e360",
+                "18005e120", "1800656e0", "18004d660"
+            };
+            for (String targetHex : frameConstructionTargets) {
+                Address targetAddress = toAddr(targetHex);
+                ReferenceIterator constructionRefs = currentProgram.getReferenceManager()
+                    .getReferencesTo(targetAddress);
+                while (constructionRefs.hasNext()) {
+                    monitor.checkCancelled();
+                    Reference ref = constructionRefs.next();
+                    if (!ref.getReferenceType().isCall()) continue;
+                    Function caller = currentProgram.getFunctionManager()
+                        .getFunctionContaining(ref.getFromAddress());
+                    if (caller == null) continue;
+                    out.printf("| %s | %s at %s | %s |%n",
+                        targetAddress, caller.getName(), caller.getEntryPoint(),
+                        ref.getFromAddress());
+                    if (!selected.containsKey(caller.getEntryPoint()) &&
+                        selected.size() < MAX_FUNCTIONS) {
+                        selected.put(caller.getEntryPoint(), caller);
+                        queue.addLast(new Work(caller, 0));
+                    }
+                }
+            }
+            out.println();
+
             out.println("## Direct callers above the frame-wrapper layer");
             out.println();
             out.println("| Target | Direct caller | Call site |");
