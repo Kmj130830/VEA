@@ -180,8 +180,13 @@ class S5ApiFrameStageConditioningTest {
 
     @Test
     fun runsConditioningMatrixAndSideInputThroughTheExistingScratchExecutor() {
+        val sourceRows = S5ApiFrameStageSideInput.fromCompactNumericRows(
+            compactRows = floatArrayOf(1f, 10f, 2f, 20f, 3f, 30f),
+            featureWidth = 2,
+            rowCount = 3
+        )
         val conditioning = S5ApiFrameStageConditioning.fromNativeRanges(
-            sourceRows = source(),
+            sourceRows = sourceRows,
             ranges = listOf(S5ApiFrameSideInputRange(startRow = 1, rowCount = 1)),
             storagePrecision = S5ApiBlockMatrixStoragePrecision.FLOAT32
         )
