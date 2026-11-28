@@ -105,6 +105,17 @@ The selected row index comes from the caller-provided integer array at
 `param_5`; this trace does not infer what that index means semantically.
 Side-input values are accumulated into the stage scratch vector.
 
+The native side-input accumulation is a straight strided-row gather/add. For
+each side-input descriptor, the caller-supplied row index selects the row and
+the descriptor's +0x08 stride is measured in float elements. The stage scratch
+vector determines the consumed feature count; values beyond that width in the
+selected source row are not read. Android now provides
+`S5ApiFrameSideInputAccumulator.addSelectedRow()` for this arithmetic. It
+validates row geometry and all selected values before mutating the destination,
+and tests cover non-tight row strides, multiple side inputs, invalid indices,
+non-finite values and overflow. The helper accepts Android-owned arrays only;
+it does not dereference the x64 data pointer snapshot.
+
 ### Stage execution order confirmed by the same loop
 
 For each stage, the function zeroes a scratch vector of `2 * param_1[5]` floats,
