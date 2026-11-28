@@ -78,6 +78,11 @@ public class ExportS5FrameStageTrace extends GhidraScript {
         "1800a7ff0", "1800a84d0", "1800a8c70"
     };
 
+    private static final String[] MATRIX_FACTORY_CALLS = {
+        "1800617fc", "180061a82", "180061dff",
+        "1800626d4", "1800630a3", "180063520"
+    };
+
     private final LinkedHashMap<Address, Function> selected = new LinkedHashMap<>();
 
     @Override
@@ -208,6 +213,80 @@ public class ExportS5FrameStageTrace extends GhidraScript {
                 out.println();
             }
             if (expCalls == 0) out.println("- No direct fast-exp call references recovered.\n");
+
+            out.println("## Matrix-factory callsite instruction windows");
+            out.println();
+            out.println("These windows preserve register and stack-argument setup before each call");
+            out.println("to FUN_18001e360 inside FUN_180060270.");
+            out.println();
+            for (String hex : MATRIX_FACTORY_CALLS) {
+                monitor.checkCancelled();
+                Function caller = functionAt("180060270");
+                ArrayList<Instruction> instructions = instructionsOf(caller);
+                int callIndex = -1;
+                Address callAddress = toAddr(hex);
+                for (int i = 0; i < instructions.size(); i++) {
+                    if (instructions.get(i).getAddress().equals(callAddress)) {
+                        callIndex = i;
+                        break;
+                    }
+                }
+                out.println("### Call " + hex);
+                out.println();
+                if (callIndex < 0) {
+                    out.println("- Call instruction not found at requested address.");
+                    out.println();
+                    continue;
+                }
+                out.println("| Address | Instruction |");
+                out.println("|---:|---|");
+                int begin = Math.max(0, callIndex - 28);
+                int end = Math.min(instructions.size(), callIndex + 3);
+                for (int i = begin; i < end; i++) {
+                    Instruction instruction = instructions.get(i);
+                    out.printf("| %s | `%s` |%n",
+                        instruction.getAddress(), instruction.toString());
+                }
+                out.println();
+            }
+
+            out.println("## Dynamic terminal-vtable callsite instruction windows");
+            out.println();
+            out.println("Calls through stage terminal vtable offsets +0x28 and +0x30 in");
+            out.println("FUN_180076080 are listed with their surrounding argument setup.");
+            out.println();
+            Function frameExecutor = functionAt("180076080");
+            int terminalCallCount = 0;
+            if (frameExecutor != null) {
+                ArrayList<Instruction> instructions = instructionsOf(frameExecutor);
+                for (int i = 0; i < instructions.size(); i++) {
+                    monitor.checkCancelled();
+                    Instruction instruction = instructions.get(i);
+                    String rendered = instruction.toString().toLowerCase();
+                    if (!rendered.contains("call") ||
+                        !(rendered.contains("+0x28") || rendered.contains("+0x30"))) {
+                        continue;
+                    }
+                    terminalCallCount++;
+                    out.println("### Candidate " + terminalCallCount + " at " +
+                        instruction.getAddress());
+                    out.println();
+                    out.println("| Address | Instruction |");
+                    out.println("|---:|---|");
+                    int begin = Math.max(0, i - 20);
+                    int end = Math.min(instructions.size(), i + 5);
+                    for (int j = begin; j < end; j++) {
+                        Instruction item = instructions.get(j);
+                        out.printf("| %s | `%s` |%n",
+                            item.getAddress(), item.toString());
+                    }
+                    out.println();
+                }
+            }
+            if (terminalCallCount == 0) {
+                out.println("- No matching indirect terminal-vtable call instructions recovered.");
+                out.println();
+            }
 
             out.println("## BlockMatrix vtable candidates from constructor references");
             out.println();
