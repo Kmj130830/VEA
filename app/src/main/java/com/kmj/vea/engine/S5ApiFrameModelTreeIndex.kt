@@ -15,8 +15,11 @@ object S5ApiFrameModelPropertyKeys {
     /** Object passed to FUN_18001e360 for the initial operator bank. */
     const val INITIAL_OPERATOR_BANK = "932ef94a406f2ac2793fd98a2fe2e008"
 
-    /** Array of per-stage objects; each element describes one 0x38-byte record. */
-    const val STAGE_OBJECT_ARRAY = "731aacbf65e8845bb02f662f0b402053"
+    /** Root array of per-stage objects; each element describes one 0x38-byte record. */
+    const val STAGE_OBJECT_ARRAY = "60934ffa2a466aa4dea617defa78f36b"
+
+    /** Numeric final-output vector width consumed by FUN_180076080. */
+    const val FINAL_OUTPUT_VECTOR_WIDTH = "731aacbf65e8845bb02f662f0b402053"
 
     /** Optional object passed to FUN_18001e360 as the pre-stage operator. */
     const val OPTIONAL_PRE_STAGE_OPERATOR = "72e89ef9aa4547f206cecfa2269de01b"
@@ -43,7 +46,8 @@ object S5ApiFrameModelPropertyKeys {
 class S5ApiFrameModelTreeIndex private constructor(
     val initialOperatorBankNode: S5ModelValue.ObjectValue,
     stageNodes: List<S5ModelValue.ObjectValue>,
-    val optionalPreStageOperatorNode: S5ModelValue.ObjectValue?
+    val optionalPreStageOperatorNode: S5ModelValue.ObjectValue?,
+    val finalOutputVectorWidth: Int
 ) {
     val stages: List<StageNode> = stageNodes.mapIndexed { index, stageObject ->
         StageNode(index, stageObject.fields)
@@ -147,6 +151,19 @@ class S5ApiFrameModelTreeIndex private constructor(
                 }
             }
 
+            val outputWidthNode = root[S5ApiFrameModelPropertyKeys.FINAL_OUTPUT_VECTOR_WIDTH]
+                ?: throw IllegalArgumentException(
+                    "Missing final output vector width property " +
+                        "'${S5ApiFrameModelPropertyKeys.FINAL_OUTPUT_VECTOR_WIDTH}'."
+                )
+            val finalOutputVectorWidth = nativeIntegerProperty(
+                outputWidthNode,
+                S5ApiFrameModelPropertyKeys.FINAL_OUTPUT_VECTOR_WIDTH
+            )
+            require(finalOutputVectorWidth > 0) {
+                "Final output vector width must be positive."
+            }
+
             val optionalPreStageNode =
                 root[S5ApiFrameModelPropertyKeys.OPTIONAL_PRE_STAGE_OPERATOR]
             val optionalPreStageObject = when (optionalPreStageNode) {
@@ -164,8 +181,31 @@ class S5ApiFrameModelTreeIndex private constructor(
             return S5ApiFrameModelTreeIndex(
                 initialOperatorBankNode = initialOperatorObject,
                 stageNodes = stageNodes,
-                optionalPreStageOperatorNode = optionalPreStageObject
+                optionalPreStageOperatorNode = optionalPreStageObject,
+                finalOutputVectorWidth = finalOutputVectorWidth
             )
         }
+        /**
+         * Mirrors FUN_180047990: accept a number or an array whose first
+         * element is numeric, then truncate the finite double toward zero.
+         */
+        private fun nativeIntegerProperty(value: S5ModelValue, key: String): Int {
+            val numeric = when (value) {
+                is S5ModelValue.NumberValue -> value.value
+                is S5ModelValue.ArrayValue -> {
+                    val first = value.values.firstOrNull()
+                        ?: throw IllegalArgumentException("Numeric property '$key' must not be empty.")
+                    val number = first as? S5ModelValue.NumberValue
+                        ?: throw IllegalArgumentException("Numeric property '$key' element zero must be a number.")
+                    number.value
+                }
+                else -> throw IllegalArgumentException("Numeric property '$key' must be a number or numeric array.")
+            }
+            require(numeric.isFinite() && numeric >= Int.MIN_VALUE.toDouble() && numeric <= Int.MAX_VALUE.toDouble()) {
+                "Numeric property '$key' is outside the supported Int range."
+            }
+            return numeric.toInt()
+        }
+
     }
 }
