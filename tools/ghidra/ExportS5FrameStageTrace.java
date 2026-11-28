@@ -20,6 +20,18 @@ import java.util.LinkedHashMap;
 public class ExportS5FrameStageTrace extends GhidraScript {
     private static final String[] TARGETS = {
         "180060270", // frame-state and stage-record constructor
+        "180056d60", // VSM phone-feature layout and nested frame-state setup
+        "180056f40", // optional VSM frame-state side preparation
+        "180057880", // nested VSM frame-state constructor
+        "18004f660", // top-level frame runtime setup
+        "180025d60", // model property-key resolver used by the render initializer
+        "180021ea0", // model property-key resolver used by the frame initializer
+        "180023760", // model property-key resolver used by the frame initializer
+        "180023a20", // frame feature callback/state factory
+        "180047990", // typed scalar property reader
+        "180047820", // indexed scalar property reader
+        "18004d0d0", // nested frame option/descriptor loader
+        "18001acc0", // hashed model-key formatter
         "18005cba0", // history-ring workspace allocator
         "18001e360", // nested descriptor/operator constructor helper
         "180073c20", // typed-array BlockMatrix16/32 factory
