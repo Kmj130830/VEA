@@ -27,7 +27,7 @@ class S5ApiFrameOperatorBankLoaderTest {
         val bank = S5ApiFrameOperatorBankLoader.load(
             operatorNode = node(
                 S5ModelValue.ArrayValue(
-                    listOf(1.0, 2.0, 3.0, 4.0).map(S5ModelValue::NumberValue)
+                    listOf(1.0, 2.0, 3.0, 4.0).map { S5ModelValue.NumberValue(it) }
                 )
             ),
             rowCount = 1,
