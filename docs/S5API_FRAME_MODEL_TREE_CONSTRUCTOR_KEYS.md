@@ -96,6 +96,29 @@ also requires the render-context conversion callback; a `*F16` payload is
 accepted only for float16 storage. Synthetic JVM tests cover payload parsing,
 bank reversal, and the precision-specific routes.
 
+
+### Numeric side-input materialization
+
+The `FUN_18005e120` type-4 branch supplies a second, separate numeric path.
+Its source array is read in feature-major order `[feature][row]`; the helper
+writes a row-major buffer with `rowStride = alignUp(featureWidth, 8)`.
+The descriptor fields are `featureWidth`, `rowCount`, and the padded row
+stride. `S5ApiFrameStageSideInput.fromNativeFeatureMajorNumericRows`
+implements this transpose and the float64-to-float32 conversion.
+
+The enclosing `FUN_180060270` constructor then uses a per-side-input starting
+row and row count to copy contiguous ranges into each stage's own side-input
+descriptor. `S5ApiFrameStageSideInput.sliceRows` mirrors that range selection.
+At execution time, `FUN_180076080` chooses one row from each descriptor using
+the external frame-side row-index array and accumulates it into the stage
+scratch. JVM tests cover the transpose, eight-float row padding, row slicing,
+and invalid ranges.
+
+The type-3 branch of `FUN_18005e120` accepts two exact four-byte marker
+values (compared at `0x18019b770` and `0x18019b778`). The marker bytes and
+their conversion semantics are being verified separately; the Kotlin port
+does not yet accept these string payloads.
+
 ### Final output-vector activation
 
 The tail of `FUN_180076080` applies a second activation after the stage
