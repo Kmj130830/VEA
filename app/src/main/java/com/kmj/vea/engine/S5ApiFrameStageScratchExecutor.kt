@@ -162,6 +162,50 @@ class S5ApiFrameStageScratchResult(
  * and per-stage workspace ownership have not yet been fully ported.
  */
 object S5ApiFrameStageScratchExecutor {
+    /**
+     * Executes one stage and applies the native non-terminal history write.
+     *
+     * FUN_180076080 writes only the first C floats from the activated 2*C
+     * scratch vector to the following stage ring, then skips this write for
+     * the final stage.
+     */
+    @Synchronized
+    fun executeAndAdvanceHistory(
+        workspace: S5ApiFrameHistoryWorkspace,
+        layout: S5ApiFrameHistoryWorkspaceLayout,
+        stageIndex: Int,
+        plan: S5ApiFrameStageScratchPlan
+    ): S5ApiFrameStageScratchResult {
+        require(stageIndex in 0 until layout.stageCount)
+        val expectedInputRing = layout.historyRingIndexForStage(stageIndex)
+        require(plan.historyRingIndex == expectedInputRing) {
+            "Stage $stageIndex must read workspace ring $expectedInputRing."
+        }
+        require(plan.channels == layout.ringSpecs[expectedInputRing].elementCount) {
+            "Stage $stageIndex channel width does not match its native history ring."
+        }
+        require(plan.delayStep == layout.stageDelayStep(stageIndex)) {
+            "Stage $stageIndex delay step does not match the native frame-state selector."
+        }
+        require(plan.innerOperatorCount == layout.stageInnerOperatorCount) {
+            "Stage $stageIndex inner-operator count does not match the native frame state."
+        }
+        require(workspace.ringCount == layout.ringSpecs.size) {
+            "Workspace ring count does not match the native frame-state layout."
+        }
+
+        val result = execute(workspace, plan)
+        val outputRingIndex = layout.outputHistoryRingIndexAfterStage(stageIndex)
+        if (outputRingIndex != null) {
+            require(layout.ringSpecs[outputRingIndex].elementCount == plan.channels) {
+                "The following stage history ring must store exactly C values."
+            }
+            val activated = result.copyActivatedScratch()
+            workspace.append(outputRingIndex, activated.copyOfRange(0, plan.channels))
+        }
+        return result
+    }
+
     fun execute(
         workspace: S5ApiFrameHistoryWorkspace,
         plan: S5ApiFrameStageScratchPlan

@@ -153,6 +153,87 @@ class S5ApiFrameStageScratchExecutorTest {
     }
 
     @Test
+    fun executesStageChainAndWritesFirstChannelsToTheNextHistoryRing() {
+        val layout = S5ApiFrameHistoryWorkspaceLayout.fromNativeFrameState(
+            initialInputFeatureCount = 2,
+            initialOperatorCount = 1,
+            stageChannels = 2,
+            stageInnerOperatorCount = 1,
+            stageDelaySteps = intArrayOf(0, 0)
+        )
+        val workspace = layout.createWorkspace()
+        layout.appendInitialStageInput(workspace, floatArrayOf(1f, 2f))
+
+        val first = S5ApiFrameStageScratchExecutor.executeAndAdvanceHistory(
+            workspace,
+            layout,
+            stageIndex = 0,
+            plan = S5ApiFrameStageScratchPlan(
+                historyRingIndex = layout.historyRingIndexForStage(0),
+                channels = 2,
+                delayStep = layout.stageDelayStep(0),
+                innerOperators = listOf(
+                    S5ApiFrameStageInnerOperator { frame, scratch ->
+                        scratch[0] = frame[0] * 2f
+                        scratch[1] = frame[1] * 3f
+                        scratch[2] = 100f
+                        scratch[3] = 200f
+                    }
+                )
+            )
+        )
+        assertArrayEquals(
+            first.copyActivatedScratch().copyOfRange(0, 2),
+            workspace.readDelayed(layout.historyRingIndexForStage(1), 0),
+            0f
+        )
+
+        val second = S5ApiFrameStageScratchExecutor.executeAndAdvanceHistory(
+            workspace,
+            layout,
+            stageIndex = 1,
+            plan = S5ApiFrameStageScratchPlan(
+                historyRingIndex = layout.historyRingIndexForStage(1),
+                channels = 2,
+                delayStep = layout.stageDelayStep(1),
+                innerOperators = listOf(
+                    S5ApiFrameStageInnerOperator { frame, scratch ->
+                        scratch[0] = frame[0]
+                        scratch[1] = frame[1]
+                    }
+                )
+            )
+        )
+        assertEquals(4, second.scratchWidth)
+        assertEquals(null, layout.outputHistoryRingIndexAfterStage(1))
+    }
+
+    @Test
+    fun rejectsStageExecutionWhenLayoutAndPlanDoNotMatch() {
+        val layout = S5ApiFrameHistoryWorkspaceLayout.fromNativeFrameState(
+            initialInputFeatureCount = 1,
+            initialOperatorCount = 1,
+            stageChannels = 1,
+            stageInnerOperatorCount = 1,
+            stageDelaySteps = intArrayOf(0)
+        )
+        val workspace = layout.createWorkspace()
+        assertThrows(IllegalArgumentException::class.java) {
+            S5ApiFrameStageScratchExecutor.executeAndAdvanceHistory(
+                workspace,
+                layout,
+                stageIndex = 0,
+                plan = S5ApiFrameStageScratchPlan(
+                    historyRingIndex = 0,
+                    channels = 1,
+                    delayStep = 0,
+                    innerOperators = listOf(S5ApiFrameStageInnerOperator { _, _ -> })
+                )
+            )
+        }
+    }
+
+    @Test
     fun resultOwnsItsVectors() {
         val workspace = S5ApiFrameHistoryWorkspace(
             listOf(S5ApiFrameHistoryRingSpec(1, 1, 2))

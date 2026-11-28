@@ -42,6 +42,9 @@ class S5ApiFrameHistoryWorkspaceLayoutTest {
         assertEquals(1, layout.historyRingIndexForStage(0))
         assertEquals(2, layout.historyRingIndexForStage(1))
         assertEquals(3, layout.historyRingIndexForStage(2))
+        assertEquals(2, layout.outputHistoryRingIndexAfterStage(0))
+        assertEquals(3, layout.outputHistoryRingIndexAfterStage(1))
+        assertEquals(null, layout.outputHistoryRingIndexAfterStage(2))
     }
 
     @Test

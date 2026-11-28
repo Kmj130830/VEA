@@ -250,14 +250,25 @@ The allocator `FUN_18005cba0` consumes the frame state constructed by
   `alignUp(width, 8)`, and capacity `nextPowerOfTwo(initialOperatorCount)`,
   where `initialOperatorCount = state[4]`.
 - One subsequent ring is allocated per nested stage. Each uses element width
-  `state[5]`, stride `alignUp(state[5], 8)), and delay step from the
+  `state[5]`, stride `alignUp(state[5], 8), and delay step from the
   external integer array at `state + 0x26`.
 - For each stage ring, the maximum requested history age is
   `(state[6] - 1) * delayStep`; capacity is
   `nextPowerOfTwo(maximumAge + 1)`. When the maximum age is zero, the native
   ring has exactly one slot (mask 0), not two.
 - The stage count is `state[2]`; the 0x38-byte stage-record array starts at
-  `state + 0x24). The delay selector array is allocated separately.
+  `state + 0x24`. The delay selector array is allocated separately.
+
+The same stage loop establishes the history flow. Before the nested loop, the
+pre-stage residual output is appended to stage ring 0. Stage `i` reads ring
+`i`; after scratch activation, if it is not the final stage, the first `C`
+floats of its `2*C` activated scratch vector are appended to ring `i+1`.
+The terminal operator still receives the complete scratch vector. In the
+combined Android workspace, these are indices `i+1` and `i+2` because
+ring zero is the separate initial input history. The final stage has no next
+history ring. `appendInitialStageInput()` and
+`S5ApiFrameStageScratchExecutor.executeAndAdvanceHistory()` now implement
+these transfers.
 
 Android now exposes `S5ApiFrameHistoryWorkspaceLayout.fromNativeFrameState()`
 to convert those explicit constructor values into an ordered list of ring

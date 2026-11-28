@@ -42,9 +42,31 @@ class S5ApiFrameHistoryWorkspaceLayout private constructor(
         return delaySteps[stageIndex]
     }
 
+    /** Combined-workspace index read by the stage's inner operator list. */
     fun historyRingIndexForStage(stageIndex: Int): Int {
         require(stageIndex in 0 until stageCount)
         return stageIndex + 1
+    }
+
+    /**
+     * Combined-workspace ring that receives the stage's activated first-C
+     * values. The final stage has no following ring and returns null.
+     */
+    fun outputHistoryRingIndexAfterStage(stageIndex: Int): Int? {
+        require(stageIndex in 0 until stageCount)
+        return if (stageIndex + 1 < stageCount) stageIndex + 2 else null
+    }
+
+    /** FUN_180076080 appends its pre-stage residual output to stage ring zero. */
+    fun appendInitialStageInput(
+        workspace: S5ApiFrameHistoryWorkspace,
+        frame: FloatArray
+    ): Long {
+        require(stageCount > 0) { "The native frame state has no nested stages." }
+        require(workspace.ringCount == ringSpecs.size) {
+            "Workspace ring count does not match the native frame-state layout."
+        }
+        return workspace.append(historyRingIndexForStage(0), frame)
     }
 
     fun copyStageDelaySteps(): IntArray = delaySteps.copyOf()
