@@ -131,7 +131,7 @@ class S5ApiFrameStageSequenceExecutorTest {
             historyRingIndex = layout.historyRingIndexForStage(0),
             channels = 1,
             delayStep = layout.stageDelayStep(0),
-            innerOperators = emptyList(),
+            innerOperators = listOf(S5ApiFrameStageInnerOperator { _, _ -> }),
             sideInputs = listOf(side)
         )
         val first = S5ApiFrameStageSequenceExecutor.execute(

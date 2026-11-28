@@ -240,7 +240,7 @@ class S5ApiFrameStageScratchExecutorTest {
     fun validatesNativeSideInputWidthRowCountAndStorage() {
         assertThrows(IllegalArgumentException::class.java) {
             S5ApiFrameStageSideInput(
-                sourceRows = floatArrayOf(1f, 2f),
+                sourceRows = floatArrayOf(1f),
                 featureWidth = 2,
                 rowCount = 1,
                 rowStrideElements = 2
@@ -370,15 +370,16 @@ class S5ApiFrameStageScratchExecutorTest {
             S5ApiFrameStageSideInput.fromCompactNumericRows(
                 compactRows = floatArrayOf(1f, 2f, 3f),
                 featureWidth = 2,
-                rowCount = 2,
+                rowCount = 2
             )
         }
+        val oneRow = S5ApiFrameStageSideInput.fromCompactNumericRows(
+            compactRows = floatArrayOf(1f),
+            featureWidth = 1,
+            rowCount = 1
+        )
         assertThrows(IllegalArgumentException::class.java) {
-            S5ApiFrameStageSideInput.fromCompactNumericRows(
-                compactRows = floatArrayOf(1f),
-                featureWidth = 1,
-                rowCount = 1,
-            )
+            oneRow.addTo(FloatArray(1), rowIndex = 1)
         }
     }
 
