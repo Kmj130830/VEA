@@ -276,6 +276,20 @@ specifications. Ring 0 is the initial input history; ring `stageIndex + 1`
 is the history used by that nested stage's inner operator list. The builder
 never reads native pointers or guesses the model's input width.
 
+### Numeric side-input row materialization
+
+The constructor trace also identifies `FUN_1800656e0` as a second numeric
+side-input path. For property type 4, it reads a two-dimensional numeric
+array with explicit row and feature counts, casts each double to float32,
+and writes each row using `alignUp(featureWidth, 8)` as its stride. This
+agrees with the side-input descriptor fields at +0x00/+0x04/+0x08/+0x10.
+Android's `S5ApiFrameStageSideInput.fromCompactNumericRows()` now mirrors
+that layout for already-decoded compact row-major float input. It pads each
+row to an eight-float boundary, selects the requested row, and retains the
+full padded backing store. The separate property-type-3 path maps encoded
+labels through the state callback at +0x208 and is not treated as numeric
+copying by this helper.
+
 ### Per-stage scratch executor — Android implementation
 
 The completed caller trace confirmed that nested stage operators do not use the

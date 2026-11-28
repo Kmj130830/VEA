@@ -299,6 +299,68 @@ class S5ApiFrameStageScratchExecutorTest {
     }
 
     @Test
+    fun numericSideInputRowsArePaddedToEightFloatStride() {
+        val compact = FloatArray(3 * 10) { (it + 1).toFloat() }
+        val sideInput = S5ApiFrameStageSideInput.fromCompactNumericRows(
+            compactRows = compact,
+            featureWidth = 10,
+            rowCount = 3,
+            rowIndex = 1
+        )
+        val destination = FloatArray(10)
+        sideInput.addTo(destination)
+
+        assertArrayEquals(
+            FloatArray(10) { index -> (11 + index).toFloat() },
+            destination,
+            0f
+        )
+    }
+
+    @Test
+    fun numericSideInputBuilderHandlesAlreadyAlignedAndOneElementRows() {
+        val aligned = S5ApiFrameStageSideInput.fromCompactNumericRows(
+            compactRows = floatArrayOf(1f, 2f, 3f, 4f, 5f, 6f, 7f, 8f),
+            featureWidth = 8,
+            rowCount = 1,
+            rowIndex = 0
+        )
+        val alignedOutput = FloatArray(8)
+        aligned.addTo(alignedOutput)
+        assertArrayEquals(floatArrayOf(1f,2f,3f,4f,5f,6f,7f,8f), alignedOutput, 0f)
+
+        val single = S5ApiFrameStageSideInput.fromCompactNumericRows(
+            compactRows = floatArrayOf(9f, 10f),
+            featureWidth = 1,
+            rowCount = 2,
+            rowIndex = 1
+        )
+        val singleOutput = FloatArray(1)
+        single.addTo(singleOutput)
+        assertArrayEquals(floatArrayOf(10f), singleOutput, 0f)
+    }
+
+    @Test
+    fun rejectsMalformedCompactSideInputDimensions() {
+        assertThrows(IllegalArgumentException::class.java) {
+            S5ApiFrameStageSideInput.fromCompactNumericRows(
+                compactRows = floatArrayOf(1f, 2f, 3f),
+                featureWidth = 2,
+                rowCount = 2,
+                rowIndex = 0
+            )
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            S5ApiFrameStageSideInput.fromCompactNumericRows(
+                compactRows = floatArrayOf(1f),
+                featureWidth = 1,
+                rowCount = 1,
+                rowIndex = 1
+            )
+        }
+    }
+
+    @Test
     fun resultOwnsItsVectors() {
         val workspace = S5ApiFrameHistoryWorkspace(
             listOf(S5ApiFrameHistoryRingSpec(1, 1, 2))

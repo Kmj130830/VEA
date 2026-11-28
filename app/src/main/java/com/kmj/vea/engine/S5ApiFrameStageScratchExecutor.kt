@@ -62,6 +62,54 @@ class S5ApiFrameStageSideInput(
             rowStrideElements = rowStrideElements
         )
     }
+
+    companion object {
+        /**
+         * Builds the padded side-input storage produced by FUN_1800656e0's
+         * numeric-array branch. Input is compact row-major [row][feature];
+         * native output uses alignUp(featureWidth, 8) float elements per row.
+         */
+        fun fromCompactNumericRows(
+            compactRows: FloatArray,
+            featureWidth: Int,
+            rowCount: Int,
+            rowIndex: Int
+        ): S5ApiFrameStageSideInput {
+            require(featureWidth > 0 && rowCount > 0)
+            require(rowIndex in 0 until rowCount)
+            val expectedCount = featureWidth.toLong() * rowCount.toLong()
+            require(expectedCount == compactRows.size.toLong()) {
+                "Compact side-input data must contain rowCount * featureWidth values."
+            }
+            require(compactRows.all { it.isFinite() }) {
+                "Compact side-input data contains a non-finite value."
+            }
+
+            val alignedStrideLong = (featureWidth.toLong() + 7L) and -8L
+            val outputCount = alignedStrideLong * rowCount.toLong()
+            require(alignedStrideLong <= Int.MAX_VALUE.toLong() &&
+                outputCount <= Int.MAX_VALUE.toLong()) {
+                "Padded side-input storage exceeds the Kotlin array limit."
+            }
+            val stride = alignedStrideLong.toInt()
+            val paddedRows = FloatArray(outputCount.toInt())
+            for (row in 0 until rowCount) {
+                compactRows.copyInto(
+                    destination = paddedRows,
+                    destinationOffset = row * stride,
+                    startIndex = row * featureWidth,
+                    endIndex = (row + 1) * featureWidth
+                )
+            }
+            return S5ApiFrameStageSideInput(
+                sourceRows = paddedRows,
+                featureWidth = featureWidth,
+                rowCount = rowCount,
+                rowIndex = rowIndex,
+                rowStrideElements = stride
+            )
+        }
+    }
 }
 
 /**
