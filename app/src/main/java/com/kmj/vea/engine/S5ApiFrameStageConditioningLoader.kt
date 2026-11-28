@@ -8,8 +8,8 @@ object S5ApiFrameStageConditioningLoader {
     /**
      * Loads one stage's optional side-input object.
      *
-     * Numeric arrays use the native feature-major transpose; typed *F32/*F16
-     * strings use the recovered row-major typed path. [timelineRowCount] is
+     * Numeric arrays use the native feature-major transpose; typed strings marked
+     * F32 or F16 use the recovered row-major typed path. [timelineRowCount] is
      * the full row count passed to FUN_18005e120 after the frame-state prefix
      * has been included.
      *
