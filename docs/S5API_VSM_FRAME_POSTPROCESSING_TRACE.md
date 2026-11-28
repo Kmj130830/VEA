@@ -308,13 +308,31 @@ of one 0x38-byte stage:
 - add the optional full-width residual at record `+0x18`;
 - invoke the optional `+0x20` operator only when its input vector is non-empty;
 - accumulate each externally selected, strided side-input row;
-- apply `S5ApiFrameMath.nativeTanh()` element-wise.
+- apply `S5ApiFrameMath.nativeStageActivation()` to the first C values and preserve the trailing C values unchanged.
 
 The operator callbacks remain injected because the native vtable object
 construction, signatures, and VTB2/VTMG parameter mapping have not been
-recovered. This executor intentionally stops before the mode-dependent
-terminal operator at `+0x30` and before the stage-specific workspace-ring
-write; neither is approximated here.
+recovered. The single-stage `execute()` method stops before the mode-dependent
+terminal operator at `+0x30`. Its `executeAndAdvanceHistory()` companion
+performs the verified non-final history-ring write.
+
+### Ordered stage-chain execution
+
+`S5ApiFrameStageSequenceExecutor` accepts the prepared C-wide frame written
+to the first nested-stage history ring after the initial input-ring and
+operator path. It validates every stage plan before changing persistent
+workspace state, then executes the nested scratch stages in order. Each
+non-final stage writes the activated first-C values to the following stage
+ring. The final result retains the full 2*C scratch vector, including the
+linear trailing C values consumed by its terminal operator.
+
+The sequence executor does not reset the workspace between frames; its owner
+resets it at utterance boundaries. It still stops before the per-stage +0x30
+terminal-object dispatch. In native mode 1 that object is invoked through
+vtable +0x28 and the routine copies its separate output ring. In other modes
+it is invoked through vtable +0x30 with the activated scratch vector,
+frame-width scalar, stage delay selector and output-history descriptor.
+Those object-specific signatures and output rings remain separate work.
 
 ## Android implementation added
 
@@ -346,24 +364,13 @@ values receive this transform; the trailing C values remain unchanged for the
 terminal operator. Android implements this in
 `S5ApiFrameMath.nativeStageActivation()`.
 
-The per-stage fast-exp activation is narrower than an element-wise
-tanh of the scratch vector. Inside the stage loop the function advances only
-`param_1[5]` (C) float positions, not the full `2*C` scratch width. For
-each of those first-C values it evaluates:
-
-```text
-scale = 1 / (fastExp(XMM0_before_noarg_call) + 1)
-activated[i] = scale * (2 / (fastExp(-2 * scratch[i]) + 1) - 1)
-```
-
-The trailing C values remain unchanged. The no-explicit-argument call to
-`FUN_18003be50()` leaves its XMM0 source to be established from machine
-instructions; Android must not silently assume it is zero. The stage plan
-therefore takes the activation multiplier as `stageActivationScale`, applies
-it to the first C entries, and preserves the trailing C entries for terminal
-operator dispatch. This is separate from the full-vector
-`FUN_180077520` activation and the final post-stage activation controlled by
-state +0x3c/+0x3f.
+The instruction window also establishes the first fast-exp input: the native
+call receives the current scratch value with its sign bit flipped, so the
+factor is sigmoid(x) = 1 / (fastExp(-x) + 1), not an unknown external scale.
+Android's `nativeStageActivation()` combines that sigmoid factor with
+`nativeTanh(x)`. This stage activation remains distinct from the
+full-vector `FUN_180077520` activation and the final post-stage activation
+controlled by state +0x3c/+0x3f.
 
 Two reusable components now port the arithmetic around this stateful
 frame path:
