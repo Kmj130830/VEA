@@ -135,31 +135,73 @@ public class ExportS5FrameStageTrace extends GhidraScript {
             }
             if (expCalls == 0) out.println("- No direct fast-exp call references recovered.\n");
 
-            out.println("## S5 BlockMatrix virtual tables");
+            out.println("## BlockMatrix vtable candidates from constructor references");
             out.println();
-            out.println("The constructor FUN_18001e360 installs these vftables on the");
-            out.println("model-backed stage operator objects. Slots are listed by byte offset.");
+            out.println("The constructor decompiler names BlockMatrix16/32 vftables, but those");
+            out.println("vftables may not have named symbols. This scan follows data references");
+            out.println("from FUN_18001e360 and keeps only read-only tables with multiple");
+            out.println("entries that resolve to executable functions.");
             out.println();
-            out.println("| Class | Vtable | Slot | Target | Function |");
-            out.println("|---|---:|---:|---:|---|");
-            int matrixVtableCount = 0;
-            ghidra.program.model.symbol.SymbolIterator symbols =
-                currentProgram.getSymbolTable().getAllSymbols(true);
-            while (symbols.hasNext()) {
+            out.println("| Vtable candidate | Reference site | Read-only block | Executable entries |");
+            out.println("|---:|---:|---|---:|");
+            java.util.LinkedHashMap<Address, Address> vtableCandidates =
+                new java.util.LinkedHashMap<>();
+            Function matrixConstructor = functionAt("18001e360");
+            if (matrixConstructor != null) {
+                InstructionIterator matrixInstructions = currentProgram.getListing()
+                    .getInstructions(matrixConstructor.getBody(), true);
+                while (matrixInstructions.hasNext()) {
+                    monitor.checkCancelled();
+                    Instruction instruction = matrixInstructions.next();
+                    for (Reference reference : instruction.getReferencesFrom()) {
+                        Address target = reference.getToAddress();
+                        if (target == null || !currentProgram.getMemory().contains(target)) continue;
+                        ghidra.program.model.mem.MemoryBlock block =
+                            currentProgram.getMemory().getBlock(target);
+                        if (block == null || block.isExecute()) continue;
+                        int executablePointers = 0;
+                        for (int offset = 0; offset <= 0x50; offset += 8) {
+                            try {
+                                long pointer = currentProgram.getMemory().getLong(target.add(offset));
+                                if (pointer == 0L) continue;
+                                Address functionAddress = toAddr(Long.toHexString(pointer));
+                                Function function = currentProgram.getFunctionManager()
+                                    .getFunctionAt(functionAddress);
+                                if (function == null) {
+                                    function = currentProgram.getFunctionManager()
+                                        .getFunctionContaining(functionAddress);
+                                }
+                                if (function != null) executablePointers++;
+                            } catch (Exception ignored) {
+                                // Non-pointer data is expected for most referenced constants.
+                            }
+                        }
+                        if (executablePointers >= 3 &&
+                            !vtableCandidates.containsKey(target)) {
+                            vtableCandidates.put(target, instruction.getAddress());
+                        }
+                    }
+                }
+            }
+
+            int candidateNumber = 0;
+            for (java.util.Map.Entry<Address, Address> candidate :
+                    vtableCandidates.entrySet()) {
                 monitor.checkCancelled();
-                ghidra.program.model.symbol.Symbol symbol = symbols.next();
-                String symbolName = symbol.getName();
-                if (!symbolName.contains("BlockMatrix16") &&
-                    !symbolName.contains("BlockMatrix32")) continue;
-                if (!symbolName.contains("vftable")) continue;
-                matrixVtableCount++;
-                Address vtableAddress = symbol.getAddress();
-                out.println("### " + symbolName + " at " + vtableAddress);
-                out.println();
+                Address vtableAddress = candidate.getKey();
+                Address referenceSite = candidate.getValue();
+                ghidra.program.model.symbol.Symbol vtableSymbol =
+                    currentProgram.getSymbolTable().getPrimarySymbol(vtableAddress);
+                String name = vtableSymbol == null ? "unnamed" : vtableSymbol.getName();
+                ghidra.program.model.mem.MemoryBlock block =
+                    currentProgram.getMemory().getBlock(vtableAddress);
+                out.printf("| %s (%s) | %s | %s | ", vtableAddress, name,
+                    referenceSite, block == null ? "unknown" : block.getName());
+                int executablePointers = 0;
                 for (int offset = 0; offset <= 0x50; offset += 8) {
                     try {
-                        long pointer = currentProgram.getMemory().getLong(
-                            vtableAddress.add(offset));
+                        long pointer = currentProgram.getMemory().getLong(vtableAddress.add(offset));
+                        if (pointer == 0L) continue;
                         Address targetAddress = toAddr(Long.toHexString(pointer));
                         Function targetFunction = currentProgram.getFunctionManager()
                             .getFunctionAt(targetAddress);
@@ -169,21 +211,24 @@ public class ExportS5FrameStageTrace extends GhidraScript {
                         }
                         String targetName = targetFunction == null
                             ? "not recovered" : targetFunction.getName();
-                        out.printf("| %s | %s | +0x%02x | %s | %s |%n",
-                            symbolName, vtableAddress, offset, targetAddress, targetName);
+                        if (targetFunction != null) executablePointers++;
+                        out.printf("%n| %s | %s | +0x%02x | %s | %s |",
+                            name, vtableAddress, offset, targetAddress, targetName);
                         if (targetFunction != null &&
                             !selected.containsKey(targetFunction.getEntryPoint())) {
                             selected.put(targetFunction.getEntryPoint(), targetFunction);
                         }
                     } catch (Exception exception) {
-                        out.printf("| %s | %s | +0x%02x | unreadable | %s |%n",
-                            symbolName, vtableAddress, offset, exception.getMessage());
+                        out.printf("%n| %s | %s | +0x%02x | unreadable | %s |",
+                            name, vtableAddress, offset, exception.getMessage());
                     }
                 }
                 out.println();
+                out.println();
+                candidateNumber++;
             }
-            if (matrixVtableCount == 0) {
-                out.println("- No named BlockMatrix16/32 vftable symbols were recovered.");
+            if (candidateNumber == 0) {
+                out.println("- No pointer table was recovered from read-only data references.");
                 out.println();
             }
 
