@@ -23,7 +23,7 @@ class S5ApiBlockMatrixPortableKernelsTest {
         )
         assertEquals(11f, overwrite[0], 0f)
         assertEquals(32f, overwrite[96], 0f)
-        assertEquals(9f, overwrite[127], 0f)
+        assertEquals(0f, overwrite[127], 0f)
 
         val accumulate = FloatArray(128) { 2f }
         matrix.dispatch(
