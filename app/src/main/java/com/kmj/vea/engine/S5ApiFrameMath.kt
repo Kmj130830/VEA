@@ -8,9 +8,10 @@ package com.kmj.vea.engine
  * as float before evaluating:
  *   tanh(x) = 2 / (exp(-2*x) + 1) - 1
  *
- * FUN_180076080/FUN_180077520 call this helper rather than the platform expf
- * for their vector activation path. Keep it separate from the conventional
- * tanh used by FUN_18003e920.
+ * FUN_180076080 uses the fast-exp polynomial for sigmoid(x) * tanh(x) on
+ * the first C values of each stage scratch vector. FUN_180077520 uses it for
+ * its branch-selected tanh/leaky-ReLU vector path. Keep this separate from
+ * the platform tanh used by FUN_18003e920.
  */
 object S5ApiFrameMath {
     fun nativeFastExp(value: Float): Float {

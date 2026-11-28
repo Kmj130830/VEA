@@ -19,6 +19,10 @@ fun interface S5ApiFrameStageIntermediateOperator {
 /**
  * One side-input matrix plus the row selector supplied separately by the
  * caller through FUN_180076080's param_5 integer array.
+ *
+ * The numeric property branch stores compact input rows as float32 values,
+ * pads each native row to eight floats, and keeps the selected row index
+ * separate from the matrix data descriptor.
  */
 class S5ApiFrameStageSideInput(
     sourceRows: FloatArray,
@@ -64,15 +68,7 @@ class S5ApiFrameStageSideInput(
     }
 
     companion object {
-        /**
-         * Builds the padded side-input storage produced by FUN_1800656e0's
-         * numeric-array branch. Input is compact row-major [row][feature];
-         * native output uses alignUp(featureWidth, 8) float elements per row.
-         */
-        /**
-         * Mirrors the type-4 property branch's native double-to-float
-         * conversion in FUN_1800656e0.
-         */
+        /** Mirrors the type-4 property branch's native double-to-float32 conversion. */
         fun fromCompactNumericRows(
             compactRows: DoubleArray,
             featureWidth: Int,
@@ -254,9 +250,10 @@ class S5ApiFrameStageScratchResult(
  * 6. apply sigmoid(x) * tanh(x) to the first C values only; preserve the
  *    trailing C values unchanged for the terminal operator.
  *
- * The terminal operator at +0x30 and workspace history-ring write are
- * intentionally left to the caller: their mode-specific vtable signatures
- * and per-stage workspace ownership have not yet been fully ported.
+ * The terminal operator at +0x30 remains caller-injected because its
+ * mode-dependent vtable signatures are unresolved. The execute() method
+ * returns the pre-terminal scratch result; executeAndAdvanceHistory() also
+ * performs the observed non-terminal ring write through the checked layout.
  */
 object S5ApiFrameStageScratchExecutor {
     /**

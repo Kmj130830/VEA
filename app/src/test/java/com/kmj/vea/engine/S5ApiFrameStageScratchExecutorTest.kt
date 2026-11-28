@@ -8,7 +8,7 @@ import org.junit.Test
 
 class S5ApiFrameStageScratchExecutorTest {
     @Test
-    fun executesDelayedOperatorsResidualIntermediateSideInputsThenFastTanh() {
+    fun executesDelayedOperatorsResidualIntermediateSideInputsThenStageActivation() {
         val workspace = S5ApiFrameHistoryWorkspace(
             listOf(S5ApiFrameHistoryRingSpec(elementCount = 1, slotStride = 1, historySlots = 8))
         )
