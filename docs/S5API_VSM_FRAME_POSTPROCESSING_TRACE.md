@@ -92,7 +92,7 @@ path reads.
 
 ### Side-input record
 
-The pointer at stage-record `+0x28` addresses an array with `0x18)-byte
+The pointer at stage-record `+0x28` addresses an array with `0x18`-byte
 records. For each side-input record, the current function reads:
 
 | Side-input byte offset | Observed use | Confidence / boundary |
@@ -107,12 +107,12 @@ Side-input values are accumulated into the stage scratch vector.
 
 ### Stage execution order confirmed by the same loop
 
-For each stage, the function zeroes a `2 * param_1[5])-float scratch vector,
-runs the delayed-history inner operators from `+0x00), conditionally adds the
-residual vector, runs the `+0x20) intermediate operator, accumulates the
+For each stage, the function zeroes a scratch vector of `2 * param_1[5]` floats,
+runs the delayed-history inner operators from `+0x00`, conditionally adds the
+residual vector, runs the `+0x20` intermediate operator, accumulates the
 selected side-input rows, applies the native fast-tanh transform, and writes
 the intermediate vector to a workspace history ring when the stage is not the
-last stage. It then dispatches the terminal object reached through `+0x30)
+last stage. It then dispatches the terminal object reached through `+0x30`
 according to the mode described above.
 
 This is a partial layout, not a complete native structure definition:
@@ -126,7 +126,7 @@ Android model data.
 `S5ApiX64FrameStageDescriptorSnapshot` and
 `S5ApiX64FrameSideInputDescriptorSnapshot` expose only the offsets above.
 They retain pointer values as opaque 64-bit bit patterns, preserve unknown
-bytes, require the exact `0x38` / `0x18) record sizes, and never dereference
+bytes, require the exact `0x38` / `0x18` record sizes, and never dereference
 native addresses. They are evidence/layout helpers, not an execution bridge
 and not a claim that S5API's x64 pointers can be copied into an Android
 process.
