@@ -22,6 +22,8 @@ public class ExportS5FrameStageTrace extends GhidraScript {
         "180060270", // frame-state and stage-record constructor
         "18005cba0", // history-ring workspace allocator
         "18001e360", // nested descriptor/operator constructor helper
+        "180073c20", // typed-array BlockMatrix16/32 factory
+        "180073cb0", // BlockMatrix bank-array allocator
         "18005e120", // stage side-input materializer
         "1800656e0", // stage subobject/descriptor helper
         "18004d660", // initial frame feature width
