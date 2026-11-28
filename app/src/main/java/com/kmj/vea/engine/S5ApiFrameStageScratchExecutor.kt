@@ -22,21 +22,39 @@ fun interface S5ApiFrameStageIntermediateOperator {
  */
 class S5ApiFrameStageSideInput(
     sourceRows: FloatArray,
+    val featureWidth: Int,
+    val rowCount: Int,
     val rowIndex: Int,
     val rowStrideElements: Int
 ) {
     private val rows = sourceRows.copyOf()
 
     init {
-        require(rowIndex >= 0) { "Stage side-input row index must be non-negative." }
-        require(rowStrideElements > 0) { "Stage side-input row stride must be positive." }
-        require(rows.isNotEmpty()) { "Stage side-input source storage cannot be empty." }
+        require(featureWidth > 0) {
+            "Stage side-input feature width must be positive."
+        }
+        require(rowCount > 0) {
+            "Stage side-input row count must be positive."
+        }
+        require(rowIndex in 0 until rowCount) {
+            "Stage side-input row index must be within the native row count."
+        }
+        require(rowStrideElements >= featureWidth) {
+            "Stage side-input stride must be at least the copied feature width."
+        }
+        val requiredStorage = rowCount.toLong() * rowStrideElements.toLong()
+        require(requiredStorage == rows.size.toLong()) {
+            "Stage side-input storage must contain exactly rowCount * rowStrideElements values."
+        }
         require(rows.all { it.isFinite() }) {
             "Stage side-input source storage contains a non-finite value."
         }
     }
 
     internal fun addTo(scratch: FloatArray) {
+        require(scratch.size == featureWidth) {
+            "Stage side-input width $featureWidth does not match scratch width ${scratch.size}."
+        }
         S5ApiFrameSideInputAccumulator.addSelectedRow(
             destination = scratch,
             sourceRows = rows,
@@ -106,6 +124,9 @@ class S5ApiFrameStageScratchPlan(
         require(intermediateInputValues == null ||
             intermediateInputValues.isEmpty() || intermediateOperator != null) {
             "A non-empty intermediate input requires the +0x20 stage operator."
+        }
+        require(sideInputList.all { it.featureWidth == scratchWidth }) {
+            "Every stage side-input descriptor must match the full 2 * channels scratch width."
         }
     }
 

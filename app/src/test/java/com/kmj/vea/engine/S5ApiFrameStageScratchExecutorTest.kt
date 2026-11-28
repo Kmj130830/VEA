@@ -37,6 +37,8 @@ class S5ApiFrameStageScratchExecutorTest {
             sideInputs = listOf(
                 S5ApiFrameStageSideInput(
                     sourceRows = floatArrayOf(10f, 20f, 30f, 40f),
+                    featureWidth = 2,
+                    rowCount = 2,
                     rowIndex = 1,
                     rowStrideElements = 2
                 )
@@ -229,6 +231,37 @@ class S5ApiFrameStageScratchExecutorTest {
                     delayStep = 0,
                     innerOperators = listOf(S5ApiFrameStageInnerOperator { _, _ -> })
                 )
+            )
+        }
+    }
+
+    @Test
+    fun validatesNativeSideInputWidthRowCountAndStorage() {
+        assertThrows(IllegalArgumentException::class.java) {
+            S5ApiFrameStageSideInput(
+                sourceRows = floatArrayOf(1f, 2f),
+                featureWidth = 2,
+                rowCount = 1,
+                rowIndex = 1,
+                rowStrideElements = 2
+            )
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            S5ApiFrameStageSideInput(
+                sourceRows = floatArrayOf(1f, 2f),
+                featureWidth = 3,
+                rowCount = 1,
+                rowIndex = 0,
+                rowStrideElements = 2
+            )
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            S5ApiFrameStageSideInput(
+                sourceRows = floatArrayOf(1f, 2f, 3f),
+                featureWidth = 2,
+                rowCount = 2,
+                rowIndex = 0,
+                rowStrideElements = 2
             )
         }
     }
