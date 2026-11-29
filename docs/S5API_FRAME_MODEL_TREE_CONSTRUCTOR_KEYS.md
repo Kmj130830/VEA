@@ -188,6 +188,42 @@ side-input wiring, input geometry validation, and the disabled residual
 default.
 
 
+
+### Initial input history and operator bank
+
+The root initial operator bank uses the same factory payload format as the
+nested stage banks, but its dimensions differ. In
+`FUN_180060270`, the initial input-ring width is obtained from
+`FUN_18004d660` and stored in state `state[3]`. The root numeric property
+`ef4928c63827675d1571ae534aed78f7` is read into `state[4]`, the initial
+operator count. The root numeric property
+`b757c801247e226d2220030394d22b2e` is read into `state[5]`, the output
+width of the initial operator bank and the channel count `C) used by the
+following stage history.
+
+The initial `FUN_18001e360` callsite passes
+`param5 = state[3]` (input feature width),
+`param6 = state[5]` (output width), and
+`param7 = state[4]` (matrix count). The factory initializes each matrix
+as `rows = outputFeatures`, `columns = inputFeatures`. In
+`FUN_180076080`, the current input frame is first appended to history ring
+zero; initial operators are then invoked in order with delayed ages
+`0, 1, ...`, each accumulating through vtable `+0x30` into the same
+zero-initialized `C)-wide output vector. If the enclosing initial residual
+flag is enabled, its separately stored residual vector is added afterward.
+That completed vector is then appended to the first nested-stage history ring.
+
+`S5ApiFrameInitialOperatorBankLoader` now loads this root matrix bank using
+the two explicit state dimensions and operator count. 
+`S5ApiFrameInitialInputExecutor` appends the incoming frame to ring zero,
+reads the correct delayed slot for each operator, sums their projections,
+and optionally adds the caller-supplied initial residual. The resulting
+`C)-wide vector is passed unchanged to
+`S5ApiFrameStageSequenceExecutor`, which advances the first nested-stage
+ring exactly once. Tests cover bank loading, startup zero history, delayed
+operator order, residual addition, and a single model-tree-to-terminal
+execution across the initial and nested-stage paths.
+
 ### Inner-operator bank and complete stage plan
 
 For each stage, the inner-operator factory call uses
