@@ -153,6 +153,52 @@ class S5ApiFrameStageSideInput(
             )
         }
 
+        /**
+         * Float32 counterpart used by the native type-3 *F32 and *F16
+         * side-input branches after typed decoding. The encoded source is
+         * still feature-major [feature][row]; only the destination descriptor
+         * is row-major [row][feature] with eight-float row alignment.
+         */
+        fun fromNativeFeatureMajorFloatRows(
+            featureMajorValues: FloatArray,
+            featureWidth: Int,
+            rowCount: Int
+        ): S5ApiFrameStageSideInput {
+            require(featureWidth > 0 && rowCount > 0) {
+                "Native side-input feature width and row count must be positive."
+            }
+            val expectedCount = featureWidth.toLong() * rowCount.toLong()
+            require(expectedCount <= Int.MAX_VALUE.toLong() &&
+                expectedCount == featureMajorValues.size.toLong()) {
+                "Native feature-major side-input must contain featureWidth * rowCount values."
+            }
+            require(featureMajorValues.all { it.isFinite() }) {
+                "Native feature-major side-input contains a non-finite float."
+            }
+
+            val strideLong = (featureWidth.toLong() + 7L) and -8L
+            val outputCount = strideLong * rowCount.toLong()
+            require(strideLong <= Int.MAX_VALUE.toLong() &&
+                outputCount <= Int.MAX_VALUE.toLong()) {
+                "Native padded side-input exceeds the Kotlin array limit."
+            }
+            val stride = strideLong.toInt()
+            val paddedRows = FloatArray(outputCount.toInt())
+            for (feature in 0 until featureWidth) {
+                val sourceOffset = feature * rowCount
+                for (row in 0 until rowCount) {
+                    paddedRows[row * stride + feature] =
+                        featureMajorValues[sourceOffset + row]
+                }
+            }
+            return S5ApiFrameStageSideInput(
+                sourceRows = paddedRows,
+                featureWidth = featureWidth,
+                rowCount = rowCount,
+                rowStrideElements = stride
+            )
+        }
+
         /** Mirrors the type-4 property branch's native double-to-float32 conversion. */
         fun fromCompactNumericRows(
             compactRows: DoubleArray,
