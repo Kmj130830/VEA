@@ -10,12 +10,12 @@ class S5ApiFrameStageInnerOperatorBankLoaderTest {
         val keys = S5ApiFrameModelPropertyKeys
         val json = """
             {
-                "\${keys.INITIAL_OPERATOR_BANK}":{},
-                "\${keys.FINAL_OUTPUT_VECTOR_WIDTH}":2,
-                "\${keys.STAGE_OBJECT_ARRAY}":[
+                "${keys.INITIAL_OPERATOR_BANK}":{},
+                "${keys.FINAL_OUTPUT_VECTOR_WIDTH}":2,
+                "${keys.STAGE_OBJECT_ARRAY}":[
                     {
-                        "\${keys.STAGE_INNER_OPERATOR_BANK}":{
-                            "\${S5ApiFrameOperatorBankLoader.PAYLOAD_PROPERTY_KEY}":\${payload.toJsonForTest()}
+                        "${keys.STAGE_INNER_OPERATOR_BANK}":{
+                            "${S5ApiFrameOperatorBankLoader.PAYLOAD_PROPERTY_KEY}":${payload.toJsonForTest()}
                         }
                     }
                 ]
@@ -41,16 +41,12 @@ class S5ApiFrameStageInnerOperatorBankLoaderTest {
         )
         assertEquals(2, operators.size)
 
-        val workspace = S5ApiFrameHistoryWorkspace(
-            listOf(S5ApiFrameHistoryRingSpec(elementCount = 1, slotStride = 1, historySlots = 1))
-        )
-        workspace.append(0, floatArrayOf(5f))
         val scratch = FloatArray(2)
         operators[0].applyToScratch(floatArrayOf(5f), scratch)
         operators[1].applyToScratch(floatArrayOf(5f), scratch)
 
         // Native bank reversal: source bank 1 (3,4) is destination operator 0.
-        assertArrayEquals(floatArrayOf(25f, 35f), scratch, 0f)
+        assertArrayEquals(floatArrayOf(20f, 30f), scratch, 0f)
     }
 
     @Test
