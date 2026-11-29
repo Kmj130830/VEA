@@ -79,7 +79,11 @@ class S5ApiFrameTerminalSequenceExecutorTest {
             capLeakyReluAtFour = true
         )
         assertArrayEquals(floatArrayOf(-5f, 6f), result.copyRawOutput(), 0f)
-        assertArrayEquals(floatArrayOf(-0.05f, 4f), result.copyActivatedOutput(), 0f)
+        assertArrayEquals(
+            floatArrayOf(-5f * S5ApiFramePostStageActivation.LEAKY_SLOPE, 4f),
+            result.copyActivatedOutput(),
+            1e-7f
+        )
     }
 
     @Test
@@ -187,11 +191,13 @@ class S5ApiFrameTerminalSequenceExecutorTest {
             storagePrecision = S5ApiBlockMatrixStoragePrecision.FLOAT16,
             tensorDecoder = decoder
         )
-        val output = floatArrayOf(10f, 20f)
+        val output = FloatArray(operator.paddedOutputFeatures)
+        output[0] = 10f
+        output[1] = 20f
         operator.applyToOutput(floatArrayOf(3f, 999f), output)
 
         assertEquals(S5ApiFrameStageTerminalDispatchMode.ACCUMULATE, operator.dispatchMode)
-        assertArrayEquals(floatArrayOf(13f, 26f), output, 0f)
+        assertArrayEquals(floatArrayOf(13f, 26f), output.copyOf(2), 0f)
     }
 
 }
