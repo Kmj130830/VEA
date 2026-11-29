@@ -1,0 +1,151 @@
+package com.kmj.vea.engine
+
+import org.junit.Assert.assertArrayEquals
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertThrows
+import org.junit.Test
+
+class S5ApiFrameModelFrameExecutorTest {
+    private fun model(): S5ApiFrameModelTreeIndex {
+        val keys = S5ApiFrameModelPropertyKeys
+        val json = """{
+            "\${keys.INITIAL_OPERATOR_BANK}":{
+                "\${S5ApiFrameOperatorBankLoader.PAYLOAD_PROPERTY_KEY}":[2.0,3.0]
+            },
+            "\${keys.FINAL_OUTPUT_VECTOR_WIDTH}":2,
+            "\${keys.STAGE_OBJECT_ARRAY}":[
+                {
+                    "\${keys.STAGE_INNER_OPERATOR_BANK}":{
+                        "\${S5ApiFrameOperatorBankLoader.PAYLOAD_PROPERTY_KEY}":[1.0,2.0]
+                    },
+                    "\${keys.STAGE_TERMINAL_OPERATOR}":{
+                        "\${S5ApiFrameOperatorBankLoader.PAYLOAD_PROPERTY_KEY}":[5.0,6.0]
+                    }
+                }
+            ]
+        }"""
+        return S5ApiFrameModelTreeIndex.from(S5ModelObjectTree.parseUtf8(json))
+    }
+
+    private fun layout() = S5ApiFrameHistoryWorkspaceLayout.fromNativeFrameState(
+        initialInputFeatureCount = 2,
+        initialOperatorCount = 1,
+        stageChannels = 1,
+        stageInnerOperatorCount = 1,
+        stageDelaySteps = intArrayOf(0)
+    )
+
+    private fun stagePlan(
+        model: S5ApiFrameModelTreeIndex,
+        layout: S5ApiFrameHistoryWorkspaceLayout
+    ) = S5ApiFrameStageRuntimePlanLoader.load(
+        stage = model.stages.single(),
+        historyRingIndex = layout.historyRingIndexForStage(0),
+        channels = 1,
+        delayStep = layout.stageDelayStep(0),
+        innerOperatorCount = layout.stageInnerOperatorCount,
+        timelineRowCount = 1,
+        sideInputRanges = emptyList(),
+        nativeMode = 1,
+        finalOutputVectorWidth = model.finalOutputVectorWidth,
+        storagePrecision = S5ApiBlockMatrixStoragePrecision.FLOAT32
+    )
+
+    @Test
+    fun executesOneFrameFromRootInitialBankToFinalTerminalVector() {
+        val model = model()
+        val layout = layout()
+        val workspace = layout.createWorkspace()
+        val initialOperators = S5ApiFrameInitialOperatorBankLoader.load(
+            modelTree = model,
+            inputFeatures = 2,
+            outputFeatures = 1,
+            initialOperatorCount = 1,
+            storagePrecision = S5ApiBlockMatrixStoragePrecision.FLOAT32
+        )
+        val plan = stagePlan(model, layout)
+
+        val result = S5ApiFrameModelFrameExecutor.execute(
+            modelTree = model,
+            workspace = workspace,
+            layout = layout,
+            inputFrame = floatArrayOf(5f, 7f),
+            initialOperators = initialOperators,
+            stagePlans = listOf(plan),
+            nativeMode = 1,
+            initialTerminalOutput = floatArrayOf(0f, 0f)
+        )
+
+        assertArrayEquals(floatArrayOf(31f), result.copyInitialStageFrame(), 0f)
+        assertEquals(1, result.stageSequence.stageCount)
+        val expectedRaw = floatArrayOf(
+            S5ApiFrameMath.nativeStageActivation(31f) * 5f,
+            62f * 6f
+        )
+        assertArrayEquals(expectedRaw, result.terminalSequence.copyRawOutput(), 0f)
+        assertEquals(1L, workspace.cursor(0))
+        assertEquals(1L, workspace.cursor(1))
+    }
+
+    @Test
+    fun maintainsBothHistoryRingsAcrossConsecutiveFrameTicks() {
+        val model = model()
+        val layout = layout()
+        val workspace = layout.createWorkspace()
+        val initialOperators = S5ApiFrameInitialOperatorBankLoader.load(
+            model, 2, 1, 1, S5ApiBlockMatrixStoragePrecision.FLOAT32
+        )
+        val plan = stagePlan(model, layout)
+
+        val first = S5ApiFrameModelFrameExecutor.execute(
+            model, workspace, layout, floatArrayOf(5f, 7f), initialOperators,
+            listOf(plan), 1, floatArrayOf(0f, 0f)
+        )
+        val second = S5ApiFrameModelFrameExecutor.execute(
+            model, workspace, layout, floatArrayOf(1f, 2f), initialOperators,
+            listOf(plan), 1, floatArrayOf(0f, 0f)
+        )
+
+        assertArrayEquals(floatArrayOf(31f), first.copyInitialStageFrame(), 0f)
+        assertArrayEquals(floatArrayOf(8f), second.copyInitialStageFrame(), 0f)
+        assertEquals(2L, workspace.cursor(0))
+        assertEquals(2L, workspace.cursor(1))
+    }
+
+    @Test
+    fun rejectsMismatchedRootStageCountAndInitialOperatorGeometry() {
+        val model = model()
+        val layout = layout()
+        val workspace = layout.createWorkspace()
+        val operators = S5ApiFrameInitialOperatorBankLoader.load(
+            model, 2, 1, 1, S5ApiBlockMatrixStoragePrecision.FLOAT32
+        )
+        val plan = stagePlan(model, layout)
+        assertThrows(IllegalArgumentException::class.java) {
+            S5ApiFrameModelFrameExecutor.execute(
+                modelTree = model,
+                workspace = workspace,
+                layout = S5ApiFrameHistoryWorkspaceLayout.fromNativeFrameState(
+                    2, 1, 1, 1, intArrayOf(0, 0)
+                ),
+                inputFrame = floatArrayOf(1f, 2f),
+                initialOperators = operators,
+                stagePlans = listOf(plan),
+                nativeMode = 1,
+                initialTerminalOutput = floatArrayOf(0f, 0f)
+            )
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            S5ApiFrameModelFrameExecutor.execute(
+                modelTree = model,
+                workspace = workspace,
+                layout = layout,
+                inputFrame = floatArrayOf(1f, 2f),
+                initialOperators = emptyList(),
+                stagePlans = listOf(plan),
+                nativeMode = 1,
+                initialTerminalOutput = floatArrayOf(0f, 0f)
+            )
+        }
+    }
+}
