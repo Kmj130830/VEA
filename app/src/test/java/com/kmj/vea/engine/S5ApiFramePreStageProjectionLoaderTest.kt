@@ -31,6 +31,7 @@ class S5ApiFramePreStageProjectionLoaderTest {
         )
         val projection = S5ApiFramePreStageProjectionLoader.loadOrNull(
             modelTree = tree,
+            preStageEnabled = true,
             inputFeatures = 3,
             outputFeatures = 2,
             storagePrecision = S5ApiBlockMatrixStoragePrecision.FLOAT32
@@ -38,8 +39,8 @@ class S5ApiFramePreStageProjectionLoaderTest {
 
         val output = projection.projectNativeFrameInput(
             prefixFeatures = floatArrayOf(10f),
-            historyFrameMajor = floatArrayOf(1f, 2f, 3f, 5f, 6f, 7f),
-            historyFrameWidth = 3,
+            historyFrameMajor = floatArrayOf(1f, 2f, 5f, 6f),
+            historyFrameWidth = 2,
             frameIndex = 0,
             param8 = 1f,
             param9 = 0.5f
@@ -68,6 +69,7 @@ class S5ApiFramePreStageProjectionLoaderTest {
         }
         val projection = S5ApiFramePreStageProjectionLoader.loadOrNull(
             modelTree = tree,
+            preStageEnabled = true,
             inputFeatures = 1,
             outputFeatures = 2,
             storagePrecision = S5ApiBlockMatrixStoragePrecision.FLOAT16,
@@ -89,6 +91,7 @@ class S5ApiFramePreStageProjectionLoaderTest {
         assertNull(
             S5ApiFramePreStageProjectionLoader.loadOrNull(
                 modelTree = modelTree(),
+                preStageEnabled = false,
                 inputFeatures = 3,
                 outputFeatures = 2,
                 storagePrecision = S5ApiBlockMatrixStoragePrecision.FLOAT32
@@ -102,7 +105,7 @@ class S5ApiFramePreStageProjectionLoaderTest {
             """{"\${S5ApiFrameOperatorBankLoader.PAYLOAD_PROPERTY_KEY}":[1,2,3,4,5,6]}"""
         )
         val projection = S5ApiFramePreStageProjectionLoader.loadOrNull(
-            tree, 3, 2, S5ApiBlockMatrixStoragePrecision.FLOAT32
+            tree, true, 3, 2, S5ApiBlockMatrixStoragePrecision.FLOAT32
         )!!
         assertThrows(IllegalArgumentException::class.java) {
             projection.projectNativeFrameInput(
@@ -116,7 +119,7 @@ class S5ApiFramePreStageProjectionLoaderTest {
         }
         assertThrows(IllegalArgumentException::class.java) {
             S5ApiFramePreStageProjectionLoader.loadOrNull(
-                tree, 0, 2, S5ApiBlockMatrixStoragePrecision.FLOAT32
+                tree, true, 0, 2, S5ApiBlockMatrixStoragePrecision.FLOAT32
             )
         }
     }
