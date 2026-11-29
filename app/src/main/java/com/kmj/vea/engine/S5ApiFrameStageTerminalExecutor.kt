@@ -199,7 +199,7 @@ object S5ApiFrameTerminalSequenceExecutor {
         capLeakyReluAtFour: Boolean = false
     ): S5ApiFrameTerminalSequenceResult {
         require(terminalOperators.size == stageSequence.stageCount) {
-            "Expected \${stageSequence.stageCount} terminal operators, got \${terminalOperators.size}."
+            "Expected ${stageSequence.stageCount} terminal operators, got ${terminalOperators.size}."
         }
         require(terminalOperators.isNotEmpty())
         val dispatchMode = S5ApiFrameStageTerminalDispatchMode.fromNativeMode(nativeMode)
@@ -208,7 +208,7 @@ object S5ApiFrameTerminalSequenceExecutor {
             "Terminal operator dispatch mode does not match native mode $nativeMode."
         }
         require(initialOutputFrame.size == first.outputFeatures) {
-            "Initial terminal output must contain exactly \${first.outputFeatures} logical values."
+            "Initial terminal output must contain exactly ${first.outputFeatures} logical values."
         }
         require(initialOutputFrame.all { it.isFinite() }) {
             "Initial terminal output contains a non-finite value."
