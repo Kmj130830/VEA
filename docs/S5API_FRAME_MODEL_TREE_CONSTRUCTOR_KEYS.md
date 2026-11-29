@@ -187,6 +187,26 @@ residual vector: the native stage record is zero-initialized at `+0x0c` and
 side-input wiring, input geometry validation, and the disabled residual
 default.
 
+
+### Inner-operator bank and complete stage plan
+
+For each stage, the inner-operator factory call uses
+`rowCount = 2 * channels`, `columnCount = channels`, and the
+inner-operator count from the enclosing frame state. Each matrix is bound to
+BlockMatrix vtable `+0x30`, which accumulates its projection into the shared
+`2*C` scratch. The bank loader preserves the factory's reverse destination
+pointer order before adapting each matrix to
+`S5ApiFrameStageInnerOperator`.
+
+`S5ApiFrameStageInnerOperatorBankLoader` and
+`S5ApiFrameStageRuntimePlanLoader` now connect the stage model node through
+the inner bank, optional side-input conditioning, intermediate matrix, and
+terminal matrix. The latter returns a scratch plan and terminal operator ready
+for the existing frame-history and terminal sequence executors. The native
+inner-operator count, delay step, timeline range table, and frame-local
+intermediate vector remain explicit runtime inputs; they are not inferred from
+matrix payload sizes.
+
 ### Terminal operator and final output-vector bridge
 
 The final terminal operator is constructed through the same
@@ -216,9 +236,11 @@ that initial output rather than allocating a fresh zero vector.
 stage node and constructs the one-matrix BlockMatrix with the explicit
 `channels` and final output width. `S5ApiFrameTerminalSequenceExecutor`
 then applies the terminal matrices in stage order using the native overwrite
-or accumulate slot and runs the final elementwise activation after the stage
-sweep. JVM tests cover both dispatch modes, caller-initialized output,
-terminal model-node loading, and F16/F32 storage.
+or accumulate slot and selects the final elementwise activation directly
+from `state[0]` and `state[0x3f]`. JVM tests cover both dispatch modes,
+caller-initialized output, terminal model-node loading, and F16/F32 storage.
+The integrated stage runtime test carries a model-backed inner matrix through
+the history/scratch executor and terminal projection to one final feature vector.
 
 ### Final output-vector activation
 
@@ -242,9 +264,10 @@ conversion.
 
 ## Remaining work before this becomes a live synthesis path
 
-1. Recover the stage-specific dimensions and payload rules needed by
-   `FUN_18001e360`, including the inner-operator bank count and the terminal
-   matrix geometry. Do not infer these from payload length alone.
+1. Bind the remaining enclosing frame-state scalars (inner-operator count,
+   delay selectors, feature widths, and range-table offsets) to their proven
+   model properties or caller state. Keep these values explicit until each
+   key and conversion rule is independently established.
 2. Recover the complete initial-input/pre-stage projection path and verify
    how its output is prepared before the nested stage history rings are fed.
 3. Verify the decoded graph and terminal matrices against an actual Megpoid
