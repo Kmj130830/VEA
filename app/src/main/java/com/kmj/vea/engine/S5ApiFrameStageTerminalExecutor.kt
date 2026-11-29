@@ -196,7 +196,7 @@ object S5ApiFrameTerminalSequenceExecutor {
         terminalOperators: List<S5ApiFrameStageTerminalOperator>,
         nativeMode: Int,
         initialOutputFrame: FloatArray,
-        finalActivation: S5ApiFramePostStageActivation
+        capLeakyReluAtFour: Boolean = false
     ): S5ApiFrameTerminalSequenceResult {
         require(terminalOperators.size == stageSequence.stageCount) {
             "Expected \${stageSequence.stageCount} terminal operators, got \${terminalOperators.size}."
@@ -241,6 +241,10 @@ object S5ApiFrameTerminalSequenceExecutor {
             "Terminal stage sweep produced a non-finite output value."
         }
         val raw = output.copyOf(first.outputFeatures)
+        val finalActivation = S5ApiFramePostStageActivation.fromNativeStateFlags(
+            tanhModeSelector = nativeMode,
+            capLeakyReluAtFour = capLeakyReluAtFour
+        )
         val activated = finalActivation.apply(raw)
         return S5ApiFrameTerminalSequenceResult(
             rawOutput = raw,
