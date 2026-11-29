@@ -149,11 +149,9 @@ class S5ApiFrameInitialInputExecutorTest {
 
         // Initial projection: [5,7] * [2,3] = 31.
         // Inner bank: [31] -> [31,62]. Only the first C value is stage-activated.
-        val preActivation = floatArrayOf(31f, 62f)
-        val rawExpected = floatArrayOf(
-            S5ApiFrameMath.nativeStageActivation(preActivation[0]) * 5f,
-            preActivation[1] * 6f
-        )
+        // The terminal operator consumes that first C-wide slice for every output row.
+        val terminalInput = S5ApiFrameMath.nativeStageActivation(31f)
+        val rawExpected = floatArrayOf(terminalInput * 5f, terminalInput * 6f)
         assertArrayEquals(rawExpected, terminal.copyRawOutput(), 0f)
         assertEquals(1L, workspace.cursor(0))
         assertEquals(1L, workspace.cursor(1))
