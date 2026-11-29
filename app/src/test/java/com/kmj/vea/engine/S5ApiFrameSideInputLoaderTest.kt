@@ -78,7 +78,7 @@ class S5ApiFrameSideInputLoaderTest {
             sideInputNode = node(S5ModelValue.StringValue("*F32packed")),
             featureWidth = 3,
             rowCount = 2,
-            tensorDecoder = FixedDecoder(floatArrayOf(1f, 10f, 100f, 2f, 20f, 200f))
+            tensorDecoder = FixedDecoder(floatArrayOf(1f, 2f, 10f, 20f, 100f, 200f))
         )
         val row0 = FloatArray(3)
         val row1 = FloatArray(3)
@@ -94,7 +94,7 @@ class S5ApiFrameSideInputLoaderTest {
             sideInputNode = node(S5ModelValue.StringValue("*F16packed")),
             featureWidth = 2,
             rowCount = 2,
-            tensorDecoder = FixedDecoder(floatArrayOf(1.5f, -2f, 3.25f, 4f))
+            tensorDecoder = FixedDecoder(floatArrayOf(1.5f, 3.25f, -2f, 4f))
         )
         val row0 = FloatArray(2)
         val row1 = FloatArray(2)
