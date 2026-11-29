@@ -53,6 +53,7 @@ class S5ApiFramePreStageProjection internal constructor(
 object S5ApiFramePreStageProjectionLoader {
     fun loadOrNull(
         modelTree: S5ApiFrameModelTreeIndex,
+        preStageEnabled: Boolean,
         inputFeatures: Int,
         outputFeatures: Int,
         storagePrecision: S5ApiBlockMatrixStoragePrecision,
@@ -63,7 +64,9 @@ object S5ApiFramePreStageProjectionLoader {
         float32KernelContext: S5ApiBlockMatrix32KernelContext =
             S5ApiBlockMatrixPortableKernels.float32Context()
     ): S5ApiFramePreStageProjection? {
-        val node = modelTree.optionalPreStageOperatorNode ?: return null
+        if (!preStageEnabled) return null
+        val node = modelTree.optionalPreStageOperatorNode
+            ?: throw IllegalArgumentException("Native pre-stage mode is enabled but its model object is missing.")
         require(inputFeatures > 0 && outputFeatures > 0) {
             "Pre-stage operator geometry must be positive."
         }
