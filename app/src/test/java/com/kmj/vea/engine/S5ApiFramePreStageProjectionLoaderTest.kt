@@ -12,12 +12,12 @@ class S5ApiFramePreStageProjectionLoaderTest {
     ): S5ApiFrameModelTreeIndex {
         val keys = S5ApiFrameModelPropertyKeys
         val optional = optionalPreStage?.let {
-            ",\"\${keys.OPTIONAL_PRE_STAGE_OPERATOR}\":$it"
+            ",\"${keys.OPTIONAL_PRE_STAGE_OPERATOR}\":$it"
         } ?: ""
         val json = """{
-            "\${keys.INITIAL_OPERATOR_BANK}":{},
-            "\${keys.FINAL_OUTPUT_VECTOR_WIDTH}":2,
-            "\${keys.STAGE_OBJECT_ARRAY}":[]
+            "${keys.INITIAL_OPERATOR_BANK}":{},
+            "${keys.FINAL_OUTPUT_VECTOR_WIDTH}":2,
+            "${keys.STAGE_OBJECT_ARRAY}":[]
             $optional
         }"""
         return S5ApiFrameModelTreeIndex.from(S5ModelObjectTree.parseUtf8(json))
@@ -27,7 +27,7 @@ class S5ApiFramePreStageProjectionLoaderTest {
     fun loadsOneMatrixAndProjectsPrefixPlusInterpolatedHistory() {
         val keys = S5ApiFrameModelPropertyKeys
         val tree = modelTree(
-            """{"\${S5ApiFrameOperatorBankLoader.PAYLOAD_PROPERTY_KEY}":[1,2,3,4,5,6]}"""
+            """{"${S5ApiFrameOperatorBankLoader.PAYLOAD_PROPERTY_KEY}":[1,2,3,4,5,6]}"""
         )
         val projection = S5ApiFramePreStageProjectionLoader.loadOrNull(
             modelTree = tree,
@@ -57,7 +57,7 @@ class S5ApiFramePreStageProjectionLoaderTest {
     fun supportsTypedHalfWeightsAndUsesTheNativeOverwriteSlot() {
         val keys = S5ApiFrameModelPropertyKeys
         val tree = modelTree(
-            """{"\${S5ApiFrameOperatorBankLoader.PAYLOAD_PROPERTY_KEY}":"*F16packed"}"""
+            """{"${S5ApiFrameOperatorBankLoader.PAYLOAD_PROPERTY_KEY}":"*F16packed"}"""
         )
         val decoder = object : S5TypedTensorDecoder {
             override fun decodeFloatArray(encoded: String): FloatArray {
@@ -102,7 +102,7 @@ class S5ApiFramePreStageProjectionLoaderTest {
     @Test
     fun rejectsInputWidthMismatchAndNonPositiveGeometry() {
         val tree = modelTree(
-            """{"\${S5ApiFrameOperatorBankLoader.PAYLOAD_PROPERTY_KEY}":[1,2,3,4,5,6]}"""
+            """{"${S5ApiFrameOperatorBankLoader.PAYLOAD_PROPERTY_KEY}":[1,2,3,4,5,6]}"""
         )
         val projection = S5ApiFramePreStageProjectionLoader.loadOrNull(
             tree, true, 3, 2, S5ApiBlockMatrixStoragePrecision.FLOAT32
