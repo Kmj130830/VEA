@@ -6,8 +6,9 @@ package com.kmj.vea.engine
  * row count and feature width independently of the JSON payload.
  *
  * The type-3 path is supported for the recovered *F32 and *F16 markers.
- * Both typed paths are row-major; *F16 is expanded by the existing native
- * typed-tensor decoder before the padded row copy.
+ * All three input forms are feature-major [feature][row]. The native
+ * descriptor is transposed to padded row-major [row][feature]; *F16 is
+ * expanded by the existing native typed-tensor decoder before the transpose.
  */
 object S5ApiFrameSideInputLoader {
     fun loadNumericProperty(
@@ -43,9 +44,9 @@ object S5ApiFrameSideInputLoader {
      * Loads the typed-string branches of FUN_18005e120.
      *
      * Ghidra recovered the exact four-byte tags: *F32 and *F16. Both branches
-     * copy row-major values into the padded [row][feature] descriptor. The
-     * injected decoder expands *F16 values to Float32 using the existing S5
-     * conversion path.
+     * read feature-major [feature][row] values and write a padded
+     * [row][feature] descriptor. The injected decoder expands *F16 values
+     * to Float32 using the existing S5 conversion path.
      */
     fun loadTypedStringProperty(
         sideInputNode: S5ModelValue.ObjectValue,
@@ -78,10 +79,8 @@ object S5ApiFrameSideInputLoader {
             "Decoded typed side-input contains a non-finite value."
         }
 
-        // Unlike the numeric JSON array branch, the native typed-string branch
-        // already stores values row-major, so it does not require a transpose.
-        return S5ApiFrameStageSideInput.fromCompactNumericRows(
-            compactRows = decoded,
+        return S5ApiFrameStageSideInput.fromNativeFeatureMajorFloatRows(
+            featureMajorValues = decoded,
             featureWidth = featureWidth,
             rowCount = rowCount
         )
