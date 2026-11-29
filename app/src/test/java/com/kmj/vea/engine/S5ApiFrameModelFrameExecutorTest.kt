@@ -78,10 +78,8 @@ class S5ApiFrameModelFrameExecutorTest {
 
         assertArrayEquals(floatArrayOf(31f), result.copyInitialStageFrame(), 0f)
         assertEquals(1, result.stageSequence.stageCount)
-        val expectedRaw = floatArrayOf(
-            S5ApiFrameMath.nativeStageActivation(31f) * 5f,
-            62f * 6f
-        )
+        val terminalInput = S5ApiFrameMath.nativeStageActivation(31f)
+        val expectedRaw = floatArrayOf(terminalInput * 5f, terminalInput * 6f)
         assertArrayEquals(expectedRaw, result.terminalSequence.copyRawOutput(), 0f)
         assertEquals(1L, workspace.cursor(0))
         assertEquals(1L, workspace.cursor(1))
