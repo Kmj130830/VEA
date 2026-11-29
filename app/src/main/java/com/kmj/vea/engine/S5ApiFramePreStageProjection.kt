@@ -1,0 +1,95 @@
+package com.kmj.vea.engine
+
+/**
+ * Optional root pre-stage projection at native state +0x30.
+ *
+ * The native constructor calls FUN_18001e360 with one matrix. Its input and
+ * output dimensions are caller-state values: the matrix factory receives
+ * columns as param_5 and rows as param_6. This loader requires both dimensions
+ * explicitly and never infers them from the flattened model payload.
+ */
+class S5ApiFramePreStageProjection internal constructor(
+    private val operator: S5ApiFrameVectorOperator
+) {
+    val inputFeatures: Int get() = operator.inputFeatures
+    val outputFeatures: Int get() = operator.outputFeatures
+
+    /**
+     * Builds FUN_180076080's prefix+history vector and applies the pre-stage
+     * BlockMatrix through native vtable +0x28 (overwrite semantics).
+     */
+    fun projectNativeFrameInput(
+        prefixFeatures: FloatArray,
+        historyFrameMajor: FloatArray,
+        historyFrameWidth: Int,
+        frameIndex: Int,
+        param8: Float,
+        param9: Float
+    ): FloatArray {
+        val input = S5ApiFrameRenderInputBuilder.build(
+            prefixFeatures = prefixFeatures,
+            historyFrameMajor = historyFrameMajor,
+            historyFrameWidth = historyFrameWidth,
+            frameIndex = frameIndex,
+            param8 = param8,
+            param9 = param9
+        )
+        require(input.size == inputFeatures) {
+            "Pre-stage input vector contains \${input.size} values; native matrix expects $inputFeatures."
+        }
+        val output = operator.project(input)
+        require(output.size == outputFeatures) {
+            "Pre-stage operator returned an unexpected output width."
+        }
+        return output
+    }
+}
+
+/**
+ * Optional pre-stage model-node loader. A missing optional node yields null;
+ * a present node is loaded as exactly one BlockMatrix with explicitly supplied
+ * geometry. The native +0x28 call overwrites the destination frame.
+ */
+object S5ApiFramePreStageProjectionLoader {
+    fun loadOrNull(
+        modelTree: S5ApiFrameModelTreeIndex,
+        inputFeatures: Int,
+        outputFeatures: Int,
+        storagePrecision: S5ApiBlockMatrixStoragePrecision,
+        float16Encoder: S5ApiBlockMatrixFloat16Encoder? = null,
+        tensorDecoder: S5TypedTensorDecoder = NativeS5TypedTensorDecoder,
+        float16KernelContext: S5ApiBlockMatrix16KernelContext =
+            S5ApiBlockMatrixPortableKernels.float16Context(),
+        float32KernelContext: S5ApiBlockMatrix32KernelContext =
+            S5ApiBlockMatrixPortableKernels.float32Context()
+    ): S5ApiFramePreStageProjection? {
+        val node = modelTree.optionalPreStageOperatorNode ?: return null
+        require(inputFeatures > 0 && outputFeatures > 0) {
+            "Pre-stage operator geometry must be positive."
+        }
+        val bank = S5ApiFrameOperatorBankLoader.load(
+            operatorNode = node,
+            rowCount = outputFeatures,
+            columnCount = inputFeatures,
+            matrixCount = 1,
+            storagePrecision = storagePrecision,
+            float16Encoder = float16Encoder,
+            tensorDecoder = tensorDecoder
+        )
+        val operator: S5ApiFrameVectorOperator =
+            if (bank.isFloat16) {
+                S5ApiFrameBlockMatrix16VectorOperator(
+                    matrix = bank.float16Matrix(0),
+                    vtableSlot = S5ApiBlockMatrixVtableSlot.OFFSET_28,
+                    kernelContext = float16KernelContext
+                )
+            } else {
+                S5ApiFrameBlockMatrix32VectorOperator(
+                    matrix = bank.float32Matrix(0),
+                    vtableSlot = S5ApiBlockMatrixVtableSlot.OFFSET_28,
+                    kernelContext = float32KernelContext
+                )
+            }
+        return S5ApiFramePreStageProjection(operator)
+    }
+}
