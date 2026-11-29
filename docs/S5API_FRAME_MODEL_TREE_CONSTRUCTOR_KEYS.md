@@ -160,12 +160,15 @@ scratch. JVM tests cover the transpose, eight-float row padding, row slicing,
 and invalid ranges.
 
 The type-3 markers are now confirmed from the read-only data bytes:
-`0x18019b770 = *F32` and `0x18019b778 = *F16`. Both typed branches are
-row-major and are copied into the same padded descriptor. The `*F16` branch
-uses the frame conversion callback at `param_1 + 0x208` to expand half
-values; `S5ApiFrameSideInputLoader.loadTypedStringProperty` delegates that
-expansion to the existing native typed-float decoder. The loader rejects any
-other marker and validates the decoded element count against explicit geometry.
+`0x18019b770 = *F32` and `0x18019b778 = *F16`. Like the numeric JSON-array
+branch, both typed sources are feature-major `[feature][row]`; the native
+materializer writes the padded destination as row-major `[row][feature]`.
+`S5ApiFrameSideInputLoader.loadTypedStringProperty` therefore applies the
+same transpose after typed decoding. The `*F16` branch first expands half
+values through the frame conversion callback at `param_1 + 0x208`; the Android
+adapter delegates that expansion to the existing native typed-float decoder.
+The loader rejects any other marker and validates the decoded element count
+against explicit geometry.
 
 
 ### Stage-plan bridge and residual default
