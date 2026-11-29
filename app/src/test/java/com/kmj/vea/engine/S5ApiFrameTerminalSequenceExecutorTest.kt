@@ -37,12 +37,15 @@ class S5ApiFrameTerminalSequenceExecutorTest {
             ),
             nativeMode = 1,
             initialOutputFrame = floatArrayOf(99f, 99f),
-            finalActivation = S5ApiFramePostStageActivation.LEAKY_RELU_001
         )
 
         assertEquals(S5ApiFrameStageTerminalDispatchMode.OVERWRITE, result.dispatchMode)
         assertArrayEquals(floatArrayOf(6f, 8f), result.copyRawOutput(), 0f)
-        assertArrayEquals(floatArrayOf(6f, 8f), result.copyActivatedOutput(), 0f)
+        assertArrayEquals(
+            floatArrayOf(S5ApiFrameMath.nativeTanh(6f), S5ApiFrameMath.nativeTanh(8f)),
+            result.copyActivatedOutput(),
+            0f
+        )
     }
 
     @Test
@@ -57,7 +60,6 @@ class S5ApiFrameTerminalSequenceExecutorTest {
             ),
             nativeMode = 0,
             initialOutputFrame = floatArrayOf(10f, 10f),
-            finalActivation = S5ApiFramePostStageActivation.LEAKY_RELU_001
         )
 
         assertEquals(S5ApiFrameStageTerminalDispatchMode.ACCUMULATE, result.dispatchMode)
@@ -74,7 +76,7 @@ class S5ApiFrameTerminalSequenceExecutorTest {
             ),
             nativeMode = 2,
             initialOutputFrame = floatArrayOf(0f, 0f),
-            finalActivation = S5ApiFramePostStageActivation.LEAKY_RELU_001_CAP_4
+            capLeakyReluAtFour = true
         )
         assertArrayEquals(floatArrayOf(-5f, 6f), result.copyRawOutput(), 0f)
         assertArrayEquals(floatArrayOf(-0.05f, 4f), result.copyActivatedOutput(), 0f)
@@ -89,8 +91,7 @@ class S5ApiFrameTerminalSequenceExecutorTest {
                 listOf(terminal(floatArrayOf(1f, 2f), S5ApiFrameStageTerminalDispatchMode.OVERWRITE)),
                 nativeMode = 0,
                 initialOutputFrame = floatArrayOf(0f, 0f),
-                finalActivation = S5ApiFramePostStageActivation.LEAKY_RELU_001
-            )
+                )
         }
         assertThrows(IllegalArgumentException::class.java) {
             S5ApiFrameTerminalSequenceExecutor.execute(
@@ -98,8 +99,7 @@ class S5ApiFrameTerminalSequenceExecutorTest {
                 emptyList(),
                 nativeMode = 1,
                 initialOutputFrame = floatArrayOf(0f, 0f),
-                finalActivation = S5ApiFramePostStageActivation.LEAKY_RELU_001
-            )
+                )
         }
         assertThrows(IllegalArgumentException::class.java) {
             S5ApiFrameTerminalSequenceExecutor.execute(
@@ -107,8 +107,7 @@ class S5ApiFrameTerminalSequenceExecutorTest {
                 listOf(terminal(floatArrayOf(1f, 2f), S5ApiFrameStageTerminalDispatchMode.OVERWRITE)),
                 nativeMode = 1,
                 initialOutputFrame = floatArrayOf(0f),
-                finalActivation = S5ApiFramePostStageActivation.LEAKY_RELU_001
-            )
+                )
         }
     }
 
