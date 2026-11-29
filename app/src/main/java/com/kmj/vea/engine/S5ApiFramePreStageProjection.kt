@@ -35,7 +35,7 @@ class S5ApiFramePreStageProjection internal constructor(
             param9 = param9
         )
         require(input.size == inputFeatures) {
-            "Pre-stage input vector contains \${input.size} values; native matrix expects $inputFeatures."
+            "Pre-stage input vector contains ${input.size} values; native matrix expects $inputFeatures."
         }
         val output = operator.project(input)
         require(output.size == outputFeatures) {
