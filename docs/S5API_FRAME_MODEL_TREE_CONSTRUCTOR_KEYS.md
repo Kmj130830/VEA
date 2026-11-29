@@ -187,33 +187,69 @@ residual vector: the native stage record is zero-initialized at `+0x0c` and
 side-input wiring, input geometry validation, and the disabled residual
 default.
 
+### Terminal operator and final output-vector bridge
+
+The final terminal operator is constructed through the same
+`FUN_18001e360` factory, with one matrix whose native dimensions are
+`rows = finalOutputVectorWidth`, `columns = channels`, and
+`matrixCount = 1`. The corresponding terminal object is written to each
+stage record at `+0x30`. This follows the final factory callsite's stack
+arguments: `param_5 = channels`, `param_6 = finalOutputVectorWidth`, and
+`param_7 = 1`.
+
+The final loop in `FUN_180076080` selects the vtable slot from the enclosing
+mode field at `state[0]`:
+
+| Native mode | Terminal vtable | Operation |
+|---|---|---|
+| `state[0] == 1` | `+0x28` | Overwrite the caller-initialized output frame |
+| `state[0] != 1` | `+0x30` | Accumulate into the caller-initialized output frame |
+
+Both callsites use the same register/stack argument setup. The terminal
+operator consumes the first `C` values of the stage's activated `2*C`
+scratch vector; the trailing `C` values are not part of this terminal input.
+The destination output buffer is initialized from the enclosing render-frame
+input before the stage sweep. Therefore the accumulating mode must preserve
+that initial output rather than allocating a fresh zero vector.
+
+`S5ApiFrameStageTerminalOperatorLoader` reads the terminal payload from each
+stage node and constructs the one-matrix BlockMatrix with the explicit
+`channels` and final output width. `S5ApiFrameTerminalSequenceExecutor`
+then applies the terminal matrices in stage order using the native overwrite
+or accumulate slot and runs the final elementwise activation after the stage
+sweep. JVM tests cover both dispatch modes, caller-initialized output,
+terminal model-node loading, and F16/F32 storage.
+
 ### Final output-vector activation
 
 The tail of `FUN_180076080` applies a second activation after the stage
 terminal sweep. This is separate from the per-stage
-`sigmoid(x) * tanh(x)` transform on the first C scratch values:
+`sigmoid(x) * tanh(x)` transform on the first C scratch values. The selector
+is the enclosing mode field `state[0]`, while `state[0x3f]` enables the
+leaky-ReLU upper cap:
 
 | Enclosing-state field | Observed behavior |
 |---|---|
-| `state[0x3c] == 1` | Apply the native fast-exp tanh form to the final output vector |
-| `state[0x3c] != 1` | Apply leaky ReLU with slope `0.01` |
+| `state[0] == 1` | Apply the native fast-exp tanh form to the final output vector |
+| `state[0] != 1` | Apply leaky ReLU with slope `0.01` |
 | `state[0x3f] != 0` while leaky ReLU is selected | Cap the leaky-ReLU result at `4.0` (upper cap only) |
 
-`S5ApiFramePostStageActivation` ports this elementwise rule and selects it
-from those two native flags. It remains a standalone output-vector operation:
-it does not execute the stage terminal operators, resolve the final output
-buffer geometry, or create a spectrum.
+`S5ApiFramePostStageActivation` ports this elementwise rule using the native
+mode and cap flags. It is now called by the terminal sequence executor. The
+result is still a final feature vector; this does not yet prove which two
+feature planes represent the spectrum input or perform spectrum-to-PCM
+conversion.
 
 ## Remaining work before this becomes a live synthesis path
 
 1. Recover the stage-specific dimensions and payload rules needed by
    `FUN_18001e360`, including the inner-operator bank count and the terminal
    matrix geometry. Do not infer these from payload length alone.
-2. Complete and test both terminal dispatch modes in `FUN_180076080`:
-   mode 1 calls terminal vtable `+0x28` with no explicit arguments before
-   copying its prepared output; the other mode calls terminal vtable `+0x30`
-   with the stage scratch and output-frame buffer.
-3. Verify the decoded graph against an actual Megpoid model payload and the
-   known VTMG tensors; matching key shape alone is not proof of model identity.
-4. Connect the verified terminal output to the acoustic feature-to-spectrum
-   path and then implement the final spectrum-to-PCM path.
+2. Recover the complete initial-input/pre-stage projection path and verify
+   how its output is prepared before the nested stage history rings are fed.
+3. Verify the decoded graph and terminal matrices against an actual Megpoid
+   model payload and the known VTMG tensors; matching key shape alone is not
+   proof of model identity.
+4. Map the terminal feature vector's planes to the confirmed Megpoid spectrum
+   representation, then connect the existing inverse-FFT/overlap-add session
+   to the live render path.
