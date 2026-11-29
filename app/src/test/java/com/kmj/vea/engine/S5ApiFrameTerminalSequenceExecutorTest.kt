@@ -119,4 +119,80 @@ class S5ApiFrameTerminalSequenceExecutorTest {
         op.applyToOutput(floatArrayOf(4f, 1000f), output)
         assertArrayEquals(floatArrayOf(8f, 12f), output.copyOf(2), 0f)
     }
+
+    @Test
+    fun loadsTerminalMatrixFromTheStageTerminalModelNode() {
+        val keys = S5ApiFrameModelPropertyKeys
+        val json = """{
+            "${keys.INITIAL_OPERATOR_BANK}":{},
+            "${keys.FINAL_OUTPUT_VECTOR_WIDTH}":2,
+            "${keys.STAGE_OBJECT_ARRAY}":[
+                {
+                    "${keys.STAGE_TERMINAL_OPERATOR}":{
+                        "${S5ApiFrameOperatorBankLoader.PAYLOAD_PROPERTY_KEY}":[3.0,4.0]
+                    }
+                }
+            ]
+        }"""
+        val stage = S5ApiFrameModelTreeIndex.from(
+            S5ModelObjectTree.parseUtf8(json)
+        ).stages.single()
+
+        val operator = S5ApiFrameStageTerminalOperatorLoader.load(
+            stage = stage,
+            channels = 1,
+            finalOutputVectorWidth = 2,
+            nativeMode = 1,
+            storagePrecision = S5ApiBlockMatrixStoragePrecision.FLOAT32
+        )
+        val output = FloatArray(operator.paddedOutputFeatures)
+        operator.applyToOutput(floatArrayOf(2f, 99f), output)
+
+        assertEquals(1, operator.inputFeatures)
+        assertEquals(2, operator.outputFeatures)
+        assertEquals(S5ApiFrameStageTerminalDispatchMode.OVERWRITE, operator.dispatchMode)
+        assertArrayEquals(floatArrayOf(6f, 8f), output.copyOf(2), 0f)
+    }
+
+    @Test
+    fun loadsTypedHalfTerminalMatrixAndUsesAccumulatingMode() {
+        val keys = S5ApiFrameModelPropertyKeys
+        val json = """{
+            "${keys.INITIAL_OPERATOR_BANK}":{},
+            "${keys.FINAL_OUTPUT_VECTOR_WIDTH}":2,
+            "${keys.STAGE_OBJECT_ARRAY}":[
+                {
+                    "${keys.STAGE_TERMINAL_OPERATOR}":{
+                        "${S5ApiFrameOperatorBankLoader.PAYLOAD_PROPERTY_KEY}":"*F16packed"
+                    }
+                }
+            ]
+        }"""
+        val stage = S5ApiFrameModelTreeIndex.from(
+            S5ModelObjectTree.parseUtf8(json)
+        ).stages.single()
+        val decoder = object : S5TypedTensorDecoder {
+            override fun decodeFloatArray(encoded: String): FloatArray {
+                require(encoded.startsWith("*F16"))
+                return floatArrayOf(1f, 2f)
+            }
+
+            override fun decodeInt32Array(encoded: String): IntArray =
+                throw UnsupportedOperationException("Terminal weights must be floating point.")
+        }
+        val operator = S5ApiFrameStageTerminalOperatorLoader.load(
+            stage = stage,
+            channels = 1,
+            finalOutputVectorWidth = 2,
+            nativeMode = 0,
+            storagePrecision = S5ApiBlockMatrixStoragePrecision.FLOAT16,
+            tensorDecoder = decoder
+        )
+        val output = floatArrayOf(10f, 20f)
+        operator.applyToOutput(floatArrayOf(3f, 999f), output)
+
+        assertEquals(S5ApiFrameStageTerminalDispatchMode.ACCUMULATE, operator.dispatchMode)
+        assertArrayEquals(floatArrayOf(13f, 26f), output, 0f)
+    }
+
 }
