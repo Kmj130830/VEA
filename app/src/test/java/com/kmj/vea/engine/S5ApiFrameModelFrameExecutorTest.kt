@@ -9,17 +9,17 @@ class S5ApiFrameModelFrameExecutorTest {
     private fun model(): S5ApiFrameModelTreeIndex {
         val keys = S5ApiFrameModelPropertyKeys
         val json = """{
-            "\${keys.INITIAL_OPERATOR_BANK}":{
-                "\${S5ApiFrameOperatorBankLoader.PAYLOAD_PROPERTY_KEY}":[2.0,3.0]
+            "${keys.INITIAL_OPERATOR_BANK}":{
+                "${S5ApiFrameOperatorBankLoader.PAYLOAD_PROPERTY_KEY}":[2.0,3.0]
             },
-            "\${keys.FINAL_OUTPUT_VECTOR_WIDTH}":2,
-            "\${keys.STAGE_OBJECT_ARRAY}":[
+            "${keys.FINAL_OUTPUT_VECTOR_WIDTH}":2,
+            "${keys.STAGE_OBJECT_ARRAY}":[
                 {
-                    "\${keys.STAGE_INNER_OPERATOR_BANK}":{
-                        "\${S5ApiFrameOperatorBankLoader.PAYLOAD_PROPERTY_KEY}":[1.0,2.0]
+                    "${keys.STAGE_INNER_OPERATOR_BANK}":{
+                        "${S5ApiFrameOperatorBankLoader.PAYLOAD_PROPERTY_KEY}":[1.0,2.0]
                     },
-                    "\${keys.STAGE_TERMINAL_OPERATOR}":{
-                        "\${S5ApiFrameOperatorBankLoader.PAYLOAD_PROPERTY_KEY}":[5.0,6.0]
+                    "${keys.STAGE_TERMINAL_OPERATOR}":{
+                        "${S5ApiFrameOperatorBankLoader.PAYLOAD_PROPERTY_KEY}":[5.0,6.0]
                     }
                 }
             ]
