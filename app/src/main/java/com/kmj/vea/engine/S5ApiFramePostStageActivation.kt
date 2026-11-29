@@ -41,9 +41,9 @@ enum class S5ApiFramePostStageActivation {
         const val POSITIVE_CAP = 4f
 
         /**
-         * Maps the two recovered enclosing-state fields to the final mode.
-         * The clamp flag is ignored when native tanh mode is selected, as in
-         * FUN_180076080's branch structure.
+         * Maps the recovered enclosing-state fields to the final mode:
+         * native execution mode at state[0], and upper-cap flag at state[0x3f].
+         * The clamp flag is ignored when mode 1 selects native tanh.
          */
         fun fromNativeStateFlags(
             tanhModeSelector: Int,
