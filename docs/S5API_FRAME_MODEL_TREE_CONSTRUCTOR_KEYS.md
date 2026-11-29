@@ -189,6 +189,22 @@ default.
 
 
 
+
+### One-frame orchestration boundary
+
+`S5ApiFrameModelFrameExecutor.execute` now joins the root initial bank,
+persistent history workspace, ordered nested-stage runtime plans, and all
+terminal operators for one frame tick. It checks model-tree stage count,
+initial bank count, stage ordering, and final output width before mutating
+history. The initial input and stage history rings are preserved between
+calls; the owner resets the workspace only at utterance boundaries.
+
+The returned `S5ApiFrameModelFrameResult` keeps the initial `C)-wide
+prepared frame, the per-stage scratch results, and the terminal feature vector
+as separate values. This is an executable generic S5API frame path, not yet a
+claim that the graph is the installed Megpoid VTB2 neural graph or that the
+terminal vector is already an audio spectrum.
+
 ### Initial input history and operator bank
 
 The root initial operator bank uses the same factory payload format as the
