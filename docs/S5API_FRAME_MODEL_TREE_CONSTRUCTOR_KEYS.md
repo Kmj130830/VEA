@@ -240,6 +240,29 @@ ring exactly once. Tests cover bank loading, startup zero history, delayed
 operator order, residual addition, and a single model-tree-to-terminal
 execution across the initial and nested-stage paths.
 
+
+### Caller prefix plus interpolated frame-history input
+
+Before the optional pre-stage projection, `FUN_180076080` builds one
+contiguous input vector by copying the caller-provided prefix (length
+`state[7] - FUN_180028ed0(state))) and appending a selected row from the
+parameter-owned frame history at `state +0x14). The appended row has width
+`state[13]). This history is separate from the circular operator-history
+ring descriptors passed through `param_2).
+
+The controls are:
+- `param_7`: first physical history-row index;
+- `param_8 < 0`: direct copy of row `param_7`;
+- otherwise: blend row `param_7` with row `int(param_8)`;
+- `param_9`: blend weight, clamped to `[0,1]`.
+
+`S5ApiFrameHistoryInterpolator` already ports row selection/blending.
+`S5ApiFrameRenderInputBuilder.build` now reproduces the prefix concatenation
+and selection as one operation. It does not invoke the optional pre-stage
+matrix. The pre-stage factory's input and output dimensions remain explicit
+state values at the operator-loader boundary rather than being inferred from
+the combined payload length.
+
 ### Inner-operator bank and complete stage plan
 
 For each stage, the inner-operator factory call uses
