@@ -18,6 +18,12 @@ object S5ApiFrameModelPropertyKeys {
     /** Root array of per-stage objects; each element describes one 0x38-byte record. */
     const val STAGE_OBJECT_ARRAY = "60934ffa2a466aa4dea617defa78f36b"
 
+    /** Root boolean controlling construction/use of the optional pre-stage operator. */
+    const val PRE_STAGE_ENABLED = "874fcc222bda8ad14f28756707934316"
+
+    /** Numeric base width appended to the external frame-prefix width for pre-stage input. */
+    const val PRE_STAGE_BASE_INPUT_WIDTH = "5863dab8b959502c2fd25076618aad0a"
+
     /** Numeric final-output vector width consumed by FUN_180076080. */
     const val FINAL_OUTPUT_VECTOR_WIDTH = "731aacbf65e8845bb02f662f0b402053"
 
@@ -47,6 +53,8 @@ class S5ApiFrameModelTreeIndex private constructor(
     val initialOperatorBankNode: S5ModelValue.ObjectValue,
     stageNodes: List<S5ModelValue.ObjectValue>,
     val optionalPreStageOperatorNode: S5ModelValue.ObjectValue?,
+    val preStageEnabled: Boolean,
+    val preStageBaseInputWidth: Int,
     val finalOutputVectorWidth: Int
 ) {
     val stages: List<StageNode> = stageNodes.mapIndexed { index, stageObject ->
@@ -151,6 +159,27 @@ class S5ApiFrameModelTreeIndex private constructor(
                 }
             }
 
+            val preStageEnabledNode = root[S5ApiFrameModelPropertyKeys.PRE_STAGE_ENABLED]
+                ?: throw IllegalArgumentException(
+                    "Missing pre-stage enable property " +
+                        "'${S5ApiFrameModelPropertyKeys.PRE_STAGE_ENABLED}'."
+                )
+            val preStageEnabled = (preStageEnabledNode as? S5ModelValue.BooleanValue)?.value
+                ?: throw IllegalArgumentException("Pre-stage enable property must be a boolean.")
+
+            val preStageBaseWidthNode = root[S5ApiFrameModelPropertyKeys.PRE_STAGE_BASE_INPUT_WIDTH]
+                ?: throw IllegalArgumentException(
+                    "Missing pre-stage base input width property " +
+                        "'${S5ApiFrameModelPropertyKeys.PRE_STAGE_BASE_INPUT_WIDTH}'."
+                )
+            val preStageBaseInputWidth = nativeIntegerProperty(
+                preStageBaseWidthNode,
+                S5ApiFrameModelPropertyKeys.PRE_STAGE_BASE_INPUT_WIDTH
+            )
+            require(preStageBaseInputWidth >= 0) {
+                "Pre-stage base input width must be non-negative."
+            }
+
             val outputWidthNode = root[S5ApiFrameModelPropertyKeys.FINAL_OUTPUT_VECTOR_WIDTH]
                 ?: throw IllegalArgumentException(
                     "Missing final output vector width property " +
@@ -178,10 +207,16 @@ class S5ApiFrameModelTreeIndex private constructor(
                 }
             }
 
+            require(!preStageEnabled || optionalPreStageObject != null) {
+                "Pre-stage mode is enabled but the optional pre-stage operator object is missing."
+            }
+
             return S5ApiFrameModelTreeIndex(
                 initialOperatorBankNode = initialOperatorObject,
                 stageNodes = stageNodes,
                 optionalPreStageOperatorNode = optionalPreStageObject,
+                preStageEnabled = preStageEnabled,
+                preStageBaseInputWidth = preStageBaseInputWidth,
                 finalOutputVectorWidth = finalOutputVectorWidth
             )
         }
