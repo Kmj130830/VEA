@@ -80,7 +80,7 @@ class S5ApiFrameStageConditioningLoaderTest {
             timelineRowCount = 3,
             ranges = listOf(S5ApiFrameSideInputRange(1, 1)),
             storagePrecision = S5ApiBlockMatrixStoragePrecision.FLOAT32,
-            tensorDecoder = FixedDecoder(floatArrayOf(1f, 10f, 2f, 20f, 3f, 30f))
+            tensorDecoder = FixedDecoder(floatArrayOf(1f, 2f, 3f, 10f, 20f, 30f))
         )!!
 
         val matrix = conditioning.intermediateMatrix32!!
