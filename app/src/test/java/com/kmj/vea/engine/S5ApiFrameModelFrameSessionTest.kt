@@ -19,27 +19,27 @@ class S5ApiFrameModelFrameSessionTest {
         val payload = S5ApiFrameOperatorBankLoader.PAYLOAD_PROPERTY_KEY
         val preStageFields = if (withPreStage) {
             """
-            "\${keys.PRE_STAGE_ENABLED}":true,
-            "\${keys.PRE_STAGE_BASE_INPUT_WIDTH}":2,
-            "\${keys.AUXILIARY_HISTORY_MATRIX_ROW_COUNT}":2,
-            "\${keys.AUXILIARY_HISTORY_MATRIX}":[1.0,2.0,5.0,6.0],
-            "\${keys.OPTIONAL_PRE_STAGE_OPERATOR}":{"$payload":[1.0,2.0,3.0,4.0,5.0,6.0]},
+            "${keys.PRE_STAGE_ENABLED}":true,
+            "${keys.PRE_STAGE_BASE_INPUT_WIDTH}":2,
+            "${keys.AUXILIARY_HISTORY_MATRIX_ROW_COUNT}":2,
+            "${keys.AUXILIARY_HISTORY_MATRIX}":[1.0,2.0,5.0,6.0],
+            "${keys.OPTIONAL_PRE_STAGE_OPERATOR}":{"$payload":[1.0,2.0,3.0,4.0,5.0,6.0]},
             """
         } else {
             """
-            "\${keys.PRE_STAGE_ENABLED}":false,
-            "\${keys.PRE_STAGE_BASE_INPUT_WIDTH}":0,
-            "\${keys.AUXILIARY_HISTORY_MATRIX_ROW_COUNT}":0,
+            "${keys.PRE_STAGE_ENABLED}":false,
+            "${keys.PRE_STAGE_BASE_INPUT_WIDTH}":0,
+            "${keys.AUXILIARY_HISTORY_MATRIX_ROW_COUNT}":0,
             """
         }
         val json = """{
-            "\${keys.INITIAL_OPERATOR_BANK}":{"$payload":[2.0,3.0]},
+            "${keys.INITIAL_OPERATOR_BANK}":{"$payload":[2.0,3.0]},
             $preStageFields
-            "\${keys.FINAL_OUTPUT_VECTOR_WIDTH}":2,
-            "\${keys.STAGE_OBJECT_ARRAY}":[
+            "${keys.FINAL_OUTPUT_VECTOR_WIDTH}":2,
+            "${keys.STAGE_OBJECT_ARRAY}":[
                 {
-                    "\${keys.STAGE_INNER_OPERATOR_BANK}":{"$payload":[1.0,2.0]},
-                    "\${keys.STAGE_TERMINAL_OPERATOR}":{"$payload":[5.0,6.0]}
+                    "${keys.STAGE_INNER_OPERATOR_BANK}":{"$payload":[1.0,2.0]},
+                    "${keys.STAGE_TERMINAL_OPERATOR}":{"$payload":[5.0,6.0]}
                 }
             ]
         }"""
