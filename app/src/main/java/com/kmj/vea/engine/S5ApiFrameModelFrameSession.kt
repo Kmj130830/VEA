@@ -17,7 +17,8 @@ class S5ApiFrameModelFrameSession private constructor(
     private val stagePlans: List<S5ApiFrameStageRuntimePlan>,
     private val preStageProjection: S5ApiFramePreStageProjection?,
     private val parameterHistory: S5ApiFrameParameterHistory?,
-    private val preStagePrefixFeatureCount: Int?
+    private val preStagePrefixFeatureCount: Int?,
+    private val projectionStack: S5ApiFrameProjectionStack?
 ) {
     @Synchronized
     fun processFrame(
@@ -46,7 +47,7 @@ class S5ApiFrameModelFrameSession private constructor(
             }
         }
 
-        return S5ApiFrameModelFrameExecutor.execute(
+        val frameResult = S5ApiFrameModelFrameExecutor.execute(
             modelTree = modelTree,
             workspace = workspace,
             layout = layout,
@@ -65,6 +66,15 @@ class S5ApiFrameModelFrameSession private constructor(
             sideInputRowIndicesByStage = sideInputRowIndicesByStage,
             initialResidual = initialResidual,
             capLeakyReluAtFour = capLeakyReluAtFour
+        )
+        val postProjectionOutput = projectionStack?.forward(
+            frameResult.terminalSequence.copyActivatedOutput()
+        )
+        return S5ApiFrameModelFrameResult(
+            initialStageFrame = frameResult.copyInitialStageFrame(),
+            stageSequence = frameResult.stageSequence,
+            terminalSequence = frameResult.terminalSequence,
+            postProjectionOutput = postProjectionOutput
         )
     }
 
@@ -154,7 +164,8 @@ class S5ApiFrameModelFrameSession private constructor(
             float16KernelContext: S5ApiBlockMatrix16KernelContext =
                 S5ApiBlockMatrixPortableKernels.float16Context(),
             float32KernelContext: S5ApiBlockMatrix32KernelContext =
-                S5ApiBlockMatrixPortableKernels.float32Context()
+                S5ApiBlockMatrixPortableKernels.float32Context(),
+            projectionStack: S5ApiFrameProjectionStack? = null
         ): S5ApiFrameModelFrameSession {
             require(layout.stageCount > 0) {
                 "A streaming S5API frame session requires at least one nested stage."
@@ -164,6 +175,10 @@ class S5ApiFrameModelFrameSession private constructor(
             }
             require(stagePlans.size == layout.stageCount) {
                 "Expected " + layout.stageCount + " stage plans, got " + stagePlans.size + "."
+            }
+            require(projectionStack == null ||
+                projectionStack.inputFeatures == modelTree.finalOutputVectorWidth) {
+                "FUN_180077520 projection input width must match FUN_180076080 final output width."
             }
             stagePlans.forEachIndexed { index, plan ->
                 require(plan.stageIndex == index) {
@@ -223,7 +238,8 @@ class S5ApiFrameModelFrameSession private constructor(
                 stagePlans = stagePlans.toList(),
                 preStageProjection = preStageProjection,
                 parameterHistory = parameterHistory,
-                preStagePrefixFeatureCount = preStagePrefixFeatureCount
+                preStagePrefixFeatureCount = preStagePrefixFeatureCount,
+                projectionStack = projectionStack
             )
         }
     }
