@@ -691,19 +691,50 @@ These classes intentionally stop at operator injection. They do not yet load
 the native vtable objects or infer their weights from a same-named Megpoid or
 VTMG tensor.
 
+## Prepared Android frame-session integration
+
+`S5ApiFrameModelFrameSession` now owns the persistent multi-ring workspace and
+loads the root initial-operator bank plus the optional parameter-history and
+pre-stage values when `create()` is called. The optional pre-stage
+matrix dimensions are derived from the caller prefix width, the native
+parameter-history row width and the final frame-vector width. Model-owned
+weights are decoded once per session; `processFrame()` advances the
+history rings and executes the nested stage and terminal operators.
+
+For the `FUN_18003e920` caller path, `processProjectedFrame()`
+runs the two residual/tanh projections, builds the Gaussian pitch tail,
+applies the tail scale and optional scale sentinel, then submits the prepared
+vector to the same frame session. When a `S5ApiFrameProjectionStack`
+is supplied at session creation, the activated terminal frame vector is
+passed through the `FUN_180077520` projection/bias/hidden-activation/
+final-projection sequence and retained separately as
+`copyPostProjectionOutput()`. The projection stack remains optional
+because its native operator table and model tensor bindings have not yet been
+recovered.
+
+This closes the Android orchestration boundary for the generic S5API frame
+path: caller-provided input preparation -> model-backed initial/pre-stage
+operators -> stateful ring/stage execution -> terminal projection -> optional
+vector projection stack. It does **not** establish that the generic hashed
+model tree or injected vector operators are the selected AI Megpoid V7
+VTB2/VTMG neural graph. No spectral-bin interpretation, VTMG tensor mapping,
+or PCM/WAV output is inferred from this frame-session integration.
+
 ## Remaining integration work
 
-1. Recover the constructors/loaders that populate the native operator lists
-   at `param_1 + 0x1c`, the 0x38-byte stage descriptors at `param_1 + 0x24`,
-   and the branch-indexed vector stack at `param_1 + 0xc8/+0xd0`.
+1. Recover the constructors/loaders for the remaining operator records and
+   branch-indexed projection table. The frame session can load the root
+   initial/pre-stage matrices, but stage plans and the `FUN_180077520`
+   projection stack are still injected with explicit geometry and weights.
 2. Identify the exact VTB2/VTMG tensor references, shapes, transpositions and
    branch indices for those native operator objects. Do not assume that
    matching names or generic Dense dimensions establish that mapping.
-3. Port the full stateful `FUN_180076080` history, interpolation and nested
-   operator orchestration against those recovered descriptors.
-4. Establish whether and where this VSM path is required by the selected
-   Megpoid render route, then compare prepared vectors against authorized
-   native reference vectors before connecting it to PCM output.
+3. Differentially validate the frame input, history interpolation, stage
+   output and optional vector-stack output against authorized native reference
+   vectors, including startup and utterance-reset behavior.
+4. Establish whether and where this generic VSM path is required by the
+   selected Megpoid render route before connecting its output to the
+   Megpoid-specific spectral head or PCM output.
 
 No end-to-end synthesis or native numeric parity is claimed by this component.
 
