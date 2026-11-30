@@ -1,0 +1,172 @@
+package com.kmj.vea.engine
+
+/**
+ * Prepared streaming session for the generic S5API frame graph.
+ *
+ * Model-owned matrices, typed tensors, parameter history, and stage operator
+ * plans are decoded once when the session is created. Each processFrame()
+ * call only supplies frame-local values and advances the persistent history
+ * workspace. The same session should be retained across the frames of one
+ * utterance and reset at utterance boundaries.
+ */
+class S5ApiFrameModelFrameSession private constructor(
+    val modelTree: S5ApiFrameModelTreeIndex,
+    val layout: S5ApiFrameHistoryWorkspaceLayout,
+    val workspace: S5ApiFrameHistoryWorkspace,
+    private val initialOperators: List<S5ApiFrameVectorOperator>,
+    private val stagePlans: List<S5ApiFrameStageRuntimePlan>,
+    private val preStageProjection: S5ApiFramePreStageProjection?,
+    private val parameterHistory: S5ApiFrameParameterHistory?,
+    private val preStagePrefixFeatureCount: Int?
+) {
+    @Synchronized
+    fun processFrame(
+        inputFrame: FloatArray,
+        nativeMode: Int,
+        finalActivationSelector: Int,
+        initialTerminalOutput: FloatArray,
+        preStagePrefixFeatures: FloatArray? = null,
+        parameterHistoryFrameIndex: Int = 0,
+        parameterHistoryParam8: Float = -1f,
+        parameterHistoryParam9: Float = 0f,
+        sideInputRowIndicesByStage: List<IntArray> = emptyList(),
+        initialResidual: FloatArray? = null,
+        capLeakyReluAtFour: Boolean = false
+    ): S5ApiFrameModelFrameResult {
+        if (modelTree.preStageEnabled) {
+            val prefix = requireNotNull(preStagePrefixFeatures) {
+                "The model enables pre-stage projection but no caller prefix vector was supplied."
+            }
+            require(prefix.size == preStagePrefixFeatureCount) {
+                "Pre-stage prefix width changed within the prepared frame session."
+            }
+        } else {
+            require(preStagePrefixFeatures == null) {
+                "A caller prefix was supplied although the model disables pre-stage projection."
+            }
+        }
+
+        return S5ApiFrameModelFrameExecutor.execute(
+            modelTree = modelTree,
+            workspace = workspace,
+            layout = layout,
+            inputFrame = inputFrame,
+            initialOperators = initialOperators,
+            stagePlans = stagePlans,
+            nativeMode = nativeMode,
+            finalActivationSelector = finalActivationSelector,
+            initialTerminalOutput = initialTerminalOutput,
+            preStageProjection = preStageProjection,
+            preStagePrefixFeatures = preStagePrefixFeatures,
+            parameterHistory = parameterHistory,
+            parameterHistoryFrameIndex = parameterHistoryFrameIndex,
+            parameterHistoryParam8 = parameterHistoryParam8,
+            parameterHistoryParam9 = parameterHistoryParam9,
+            sideInputRowIndicesByStage = sideInputRowIndicesByStage,
+            initialResidual = initialResidual,
+            capLeakyReluAtFour = capLeakyReluAtFour
+        )
+    }
+
+    /** Clears all circular history at the start of a new utterance. */
+    @Synchronized
+    fun resetHistory() = workspace.reset()
+
+    /** Immutable description of the prepared model-owned input dimensions. */
+    val initialInputFeatures: Int
+        get() = layout.ringSpecs[0].elementCount
+
+    val stageCount: Int
+        get() = stagePlans.size
+
+    companion object {
+        /**
+         * Decodes root model data once and prepares the persistent frame
+         * session. Stage-specific runtime dimensions remain explicit in
+         * layout and stagePlans; they are not inferred from tensor length.
+         */
+        fun create(
+            modelTree: S5ApiFrameModelTreeIndex,
+            layout: S5ApiFrameHistoryWorkspaceLayout,
+            stagePlans: List<S5ApiFrameStageRuntimePlan>,
+            storagePrecision: S5ApiBlockMatrixStoragePrecision,
+            preStagePrefixFeatureCount: Int? = null,
+            float16Encoder: S5ApiBlockMatrixFloat16Encoder? = null,
+            tensorDecoder: S5TypedTensorDecoder = NativeS5TypedTensorDecoder,
+            float16KernelContext: S5ApiBlockMatrix16KernelContext =
+                S5ApiBlockMatrixPortableKernels.float16Context(),
+            float32KernelContext: S5ApiBlockMatrix32KernelContext =
+                S5ApiBlockMatrixPortableKernels.float32Context()
+        ): S5ApiFrameModelFrameSession {
+            require(layout.stageCount > 0) {
+                "A streaming S5API frame session requires at least one nested stage."
+            }
+            require(modelTree.stages.size == layout.stageCount) {
+                "Model tree stage count does not match the native frame-state layout."
+            }
+            require(stagePlans.size == layout.stageCount) {
+                "Expected " + layout.stageCount + " stage plans, got " + stagePlans.size + "."
+            }
+            stagePlans.forEachIndexed { index, plan ->
+                require(plan.stageIndex == index) {
+                    "Stage plans must follow model-tree order; expected $index, got \${plan.stageIndex}."
+                }
+                require(plan.terminalOperator.outputFeatures == modelTree.finalOutputVectorWidth) {
+                    "Stage terminal output width does not match the model tree."
+                }
+            }
+
+            val initialOperators = S5ApiFrameInitialOperatorBankLoader.load(
+                modelTree = modelTree,
+                inputFeatures = layout.ringSpecs[0].elementCount,
+                outputFeatures = layout.ringSpecs[1].elementCount,
+                initialOperatorCount = layout.initialOperatorCount,
+                storagePrecision = storagePrecision,
+                float16Encoder = float16Encoder,
+                tensorDecoder = tensorDecoder,
+                float16KernelContext = float16KernelContext,
+                float32KernelContext = float32KernelContext
+            )
+            val parameterHistory = S5ApiFrameParameterHistoryLoader.loadOrNull(
+                modelTree = modelTree,
+                tensorDecoder = tensorDecoder
+            )
+            val preStageProjection = if (modelTree.preStageEnabled) {
+                val prefixWidth = requireNotNull(preStagePrefixFeatureCount) {
+                    "The model enables pre-stage projection but no prefix feature width was supplied."
+                }
+                require(prefixWidth >= 0) {
+                    "Pre-stage prefix feature width cannot be negative."
+                }
+                S5ApiFramePreStageProjectionLoader.loadForFrame(
+                    modelTree = modelTree,
+                    prefixFeatureCount = prefixWidth,
+                    parameterHistory = parameterHistory,
+                    storagePrecision = storagePrecision,
+                    float16Encoder = float16Encoder,
+                    tensorDecoder = tensorDecoder,
+                    float16KernelContext = float16KernelContext,
+                    float32KernelContext = float32KernelContext
+                ) ?: throw IllegalStateException(
+                    "The model enables pre-stage projection but its model-backed loader returned null."
+                )
+            } else {
+                require(preStagePrefixFeatureCount == null) {
+                    "A pre-stage prefix width was supplied although the model disables pre-stage projection."
+                }
+                null
+            }
+
+            return S5ApiFrameModelFrameSession(
+                modelTree = modelTree,
+                layout = layout,
+                workspace = layout.createWorkspace(),
+                initialOperators = initialOperators,
+                stagePlans = stagePlans.toList(),
+                preStageProjection = preStageProjection,
+                parameterHistory = parameterHistory,
+                preStagePrefixFeatureCount = preStagePrefixFeatureCount
+            )
+        }
+    }
+}
