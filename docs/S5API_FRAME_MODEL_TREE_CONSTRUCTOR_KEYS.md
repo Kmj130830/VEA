@@ -304,9 +304,10 @@ from the caller's pitch array. For each feature index `i), the callsite
 computes:
 
 ```text
-frequency[i] = minimum + i * (maximum - minimum) / distributionWidth
+frequency[i] = ((i * (maximum - minimum)) / distributionWidth) + minimum
 difference   = frequency[i] - fundamentalFrequency
-feature[i]   = exp(-(difference * difference) / 20000.0)
+numerator    = exp(-(difference * difference) / 20000.0)
+feature[i]   = (numerator / 250.66283) / (1.0 / 250.66283)
 ```
 
 The decompiled expression additionally divides numerator and denominator by
