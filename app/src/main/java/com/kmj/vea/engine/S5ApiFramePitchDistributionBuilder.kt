@@ -32,6 +32,61 @@ object S5ApiFramePitchDistributionBuilder {
         maximumFrequencyHz: Float,
         fundamentalFrequencyHz: Float
     ): FloatArray {
+        validateGrid(
+            distributionWidth = distributionWidth,
+            minimumFrequencyHz = minimumFrequencyHz,
+            maximumFrequencyHz = maximumFrequencyHz
+        )
+        return buildValidatedRow(
+            distributionWidth = distributionWidth,
+            minimumFrequencyHz = minimumFrequencyHz,
+            maximumFrequencyHz = maximumFrequencyHz,
+            fundamentalFrequencyHz = fundamentalFrequencyHz
+        )
+    }
+
+    /**
+     * Builds consecutive native pitch rows in flattened [frame][pitchBin]
+     * order. This mirrors the caller loop that fills one pitch distribution
+     * for every output position before the per-frame frame graph runs.
+     */
+    fun buildFrameMajor(
+        fundamentalFrequencyHzByFrame: FloatArray,
+        distributionWidth: Int,
+        minimumFrequencyHz: Float,
+        maximumFrequencyHz: Float
+    ): FloatArray {
+        validateGrid(
+            distributionWidth = distributionWidth,
+            minimumFrequencyHz = minimumFrequencyHz,
+            maximumFrequencyHz = maximumFrequencyHz
+        )
+        require(fundamentalFrequencyHzByFrame.all { it.isFinite() }) {
+            "Native fundamental-frequency track contains a non-finite value."
+        }
+        val outputCount = fundamentalFrequencyHzByFrame.size.toLong() *
+            distributionWidth.toLong()
+        require(outputCount <= Int.MAX_VALUE.toLong()) {
+            "Pitch-distribution frame matrix exceeds the Kotlin array limit."
+        }
+        val output = FloatArray(outputCount.toInt())
+        for (frame in fundamentalFrequencyHzByFrame.indices) {
+            val row = buildValidatedRow(
+                distributionWidth = distributionWidth,
+                minimumFrequencyHz = minimumFrequencyHz,
+                maximumFrequencyHz = maximumFrequencyHz,
+                fundamentalFrequencyHz = fundamentalFrequencyHzByFrame[frame]
+            )
+            row.copyInto(output, destinationOffset = frame * distributionWidth)
+        }
+        return output
+    }
+
+    private fun validateGrid(
+        distributionWidth: Int,
+        minimumFrequencyHz: Float,
+        maximumFrequencyHz: Float
+    ) {
         require(distributionWidth > 0) {
             "Native pitch distribution width must be positive."
         }
@@ -42,14 +97,21 @@ object S5ApiFramePitchDistributionBuilder {
             maximumFrequencyHz > minimumFrequencyHz) {
             "Native maximum pitch frequency must be finite and greater than the minimum."
         }
+        require((maximumFrequencyHz - minimumFrequencyHz).isFinite()) {
+            "Native pitch-frequency range exceeds float32 arithmetic."
+        }
+    }
+
+    private fun buildValidatedRow(
+        distributionWidth: Int,
+        minimumFrequencyHz: Float,
+        maximumFrequencyHz: Float,
+        fundamentalFrequencyHz: Float
+    ): FloatArray {
         require(fundamentalFrequencyHz.isFinite()) {
             "Native fundamental frequency must be finite."
         }
-
         val frequencyRange = maximumFrequencyHz - minimumFrequencyHz
-        require(frequencyRange.isFinite()) {
-            "Native pitch-frequency range exceeds float32 arithmetic."
-        }
         val normalization = NATIVE_GAUSSIAN_NORMALIZATION
         val baseline = exp(-0.0f) / normalization
         val widthAsFloat = distributionWidth.toFloat()
