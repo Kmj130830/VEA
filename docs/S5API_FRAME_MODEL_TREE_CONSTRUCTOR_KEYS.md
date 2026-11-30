@@ -321,8 +321,11 @@ the unscaled scale value as a final sentinel.
 explicit runtime width, minimum/maximum frequency, and F0. The new
 `S5ApiFramePreProjectionChain.buildFrameInputWithPitchDistribution` joins
 that vector to the existing two-layer frame pre-projection and native
-tail-scale/sentinel handling. The builder deliberately does not invent
-frequency bounds or a grid width; these remain render-state inputs.
+tail-scale/sentinel handling. `S5ApiFrameModelFrameSession.processProjectedFrame`
+then verifies the prepared vector width against the initial history ring and
+runs the persistent initial-bank/stage/terminal frame graph. The builder
+deliberately does not invent frequency bounds or a grid width; these remain
+render-state inputs.
 
 ### Caller prefix plus interpolated frame-history input
 
