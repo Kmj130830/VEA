@@ -77,6 +77,54 @@ class S5MegpoidCarrierFusionWorkspaceTest {
     }
 
     @Test
+    fun activeCarrierProjectionKeeps520PositionStrideButMixesOnly513SpectrumBins() {
+        val geometry = S5MegpoidCarrierFusionBufferGeometry(
+            inputFeatures = 2,
+            carrierPositions = 4,
+            spectrumBins = 3,
+            historySlotsFromRoot181 = 0,
+            historySlotsFromRoot182 = 0
+        )
+        val workspace = S5MegpoidCarrierFusionWorkspace(geometry)
+        val output = FloatArray(geometry.currentCarrierFrameElementCount)
+        val denseInput = floatArrayOf(
+            10f, 20f, 30f, 999f,
+            1f, 2f, 3f, 888f
+        )
+        val identitySource = floatArrayOf(
+            1f, 0f,
+            0f, 1f
+        )
+
+        workspace.processActiveCarrierFrame(
+            outputInterleaved = output,
+            inputFeatureMajor = denseInput,
+            carrierHistoryFirstPlane = floatArrayOf(1f, 2f, 3f),
+            carrierHistorySecondPlane = floatArrayOf(4f, 5f, 6f),
+            sourceMatrixTwoByInput = identitySource,
+            scale = 1f,
+            amplitude = 1f,
+            control162 = FloatArray(2),
+            control166 = FloatArray(2),
+            gemm = ReferenceS5MegpoidGemmKernel
+        )
+
+        assertEquals(8, geometry.denseOutputElementCount)
+        assertEquals(6, output.size)
+        assertArrayEquals(
+            floatArrayOf(-39f, 14f, -96f, 50f, -171f, 108f),
+            output,
+            0f
+        )
+        assertArrayEquals(denseInput, workspace.denseInputFeatureMajor, 0f)
+        assertArrayEquals(
+            floatArrayOf(10f, 20f, 30f, 999f, 1f, 2f, 3f, 888f),
+            workspace.denseOutputFeatureMajor,
+            0f
+        )
+    }
+
+    @Test
     fun storesPlanarCarrierFramesInNativeCircularRingOrder() {
         val geometry = S5MegpoidCarrierFusionBufferGeometry(
             inputFeatures = 32,
