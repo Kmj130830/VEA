@@ -143,4 +143,39 @@ class S5ApiFramePreProjectionChainTest {
         )
     }
 
+
+    @Test
+    fun selectsPrecomputedPitchRowByFrameIndexAndPreservesNativeTailOrder() {
+        val input = floatArrayOf(0.25f, -0.75f)
+        val chain = chain()
+        val f0Track = floatArrayOf(200f, 400f)
+        val frameMajor = S5ApiFramePitchDistributionBuilder.buildFrameMajor(
+            fundamentalFrequencyHzByFrame = f0Track,
+            distributionWidth = 4,
+            minimumFrequencyHz = 100f,
+            maximumFrequencyHz = 500f
+        )
+        val expectedRow = S5ApiFramePitchDistributionBuilder.build(
+            distributionWidth = 4,
+            minimumFrequencyHz = 100f,
+            maximumFrequencyHz = 500f,
+            fundamentalFrequencyHz = 400f
+        )
+        val actual = chain.buildFrameInputWithPitchDistributionRow(
+            input = input,
+            frameMajorPitchDistribution = frameMajor,
+            distributionWidth = 4,
+            frameIndex = 1,
+            tailScale = 0.25f,
+            appendScaleSentinel = true
+        )
+        val expected = chain.buildFrameInput(
+            input = input,
+            frameTail = expectedRow,
+            tailScale = 0.25f,
+            appendScaleSentinel = true
+        )
+        assertArrayEquals(expected, actual, 0f)
+    }
+
 }
