@@ -71,13 +71,14 @@ object S5ApiFramePitchDistributionBuilder {
         }
         val output = FloatArray(outputCount.toInt())
         for (frame in fundamentalFrequencyHzByFrame.indices) {
-            val row = buildValidatedRow(
+            writeValidatedRow(
+                destination = output,
+                destinationOffset = frame * distributionWidth,
                 distributionWidth = distributionWidth,
                 minimumFrequencyHz = minimumFrequencyHz,
                 maximumFrequencyHz = maximumFrequencyHz,
                 fundamentalFrequencyHz = fundamentalFrequencyHzByFrame[frame]
             )
-            row.copyInto(output, destinationOffset = frame * distributionWidth)
         }
         return output
     }
@@ -108,25 +109,49 @@ object S5ApiFramePitchDistributionBuilder {
         maximumFrequencyHz: Float,
         fundamentalFrequencyHz: Float
     ): FloatArray {
+        val result = FloatArray(distributionWidth)
+        writeValidatedRow(
+            destination = result,
+            destinationOffset = 0,
+            distributionWidth = distributionWidth,
+            minimumFrequencyHz = minimumFrequencyHz,
+            maximumFrequencyHz = maximumFrequencyHz,
+            fundamentalFrequencyHz = fundamentalFrequencyHz
+        )
+        return result
+    }
+
+    private fun writeValidatedRow(
+        destination: FloatArray,
+        destinationOffset: Int,
+        distributionWidth: Int,
+        minimumFrequencyHz: Float,
+        maximumFrequencyHz: Float,
+        fundamentalFrequencyHz: Float
+    ) {
         require(fundamentalFrequencyHz.isFinite()) {
             "Native fundamental frequency must be finite."
+        }
+        require(destinationOffset >= 0 &&
+            destinationOffset.toLong() + distributionWidth.toLong() <= destination.size.toLong()) {
+            "Pitch-distribution row destination is outside the output buffer."
         }
         val frequencyRange = maximumFrequencyHz - minimumFrequencyHz
         val normalization = NATIVE_GAUSSIAN_NORMALIZATION
         val baseline = exp(-0.0f) / normalization
         val widthAsFloat = distributionWidth.toFloat()
-        val result = FloatArray(distributionWidth) { index ->
+        for (index in 0 until distributionWidth) {
             val frequency =
                 ((index.toFloat() * frequencyRange) / widthAsFloat) + minimumFrequencyHz
             val difference = frequency - fundamentalFrequencyHz
             val numerator =
                 exp(-(difference * difference) / GAUSSIAN_VARIANCE_SCALE)
-            (numerator / normalization) / baseline
+            destination[destinationOffset + index] = (numerator / normalization) / baseline
         }
-        require(result.all { it.isFinite() }) {
+        require((destinationOffset until destinationOffset + distributionWidth)
+            .all { destination[it].isFinite() }) {
             "Native pitch distribution produced a non-finite feature."
         }
-        return result
     }
 
     const val GAUSSIAN_VARIANCE_SCALE = 20000f
