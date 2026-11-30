@@ -16,9 +16,7 @@ class S5ApiFrameParameterHistoryLoaderTest {
         val historyObject = if (frameWidth == 0) {
             ""
         } else {
-            ",\"${keys.AUXILIARY_HISTORY_MATRIX}\":{" +
-                "\"${S5ApiFrameOperatorBankLoader.PAYLOAD_PROPERTY_KEY}\":" +
-                payload + "}"
+            ",\"${keys.AUXILIARY_HISTORY_MATRIX}\":$payload"
         }
         val json = """{
             "${keys.INITIAL_OPERATOR_BANK}":{},
