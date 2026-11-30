@@ -109,7 +109,7 @@ class S5ApiFrameModelFrameSession private constructor(
             }
             stagePlans.forEachIndexed { index, plan ->
                 require(plan.stageIndex == index) {
-                    "Stage plans must follow model-tree order; expected $index, got \${plan.stageIndex}."
+                    "Stage plans must follow model-tree order; expected $index, got ${plan.stageIndex}."
                 }
                 require(plan.terminalOperator.outputFeatures == modelTree.finalOutputVectorWidth) {
                     "Stage terminal output width does not match the model tree."
