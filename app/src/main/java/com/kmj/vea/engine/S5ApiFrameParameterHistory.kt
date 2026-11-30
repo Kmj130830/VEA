@@ -133,7 +133,7 @@ class S5ApiFrameParameterHistory private constructor(
 }
 
 /**
- * Port of the root auxiliary history-object materializer in FUN_1800656e0.
+ * Port of the direct root auxiliary history value materializer in FUN_1800656e0.
  *
  * Numeric arrays are native type-4 data and typed strings are the recovered
  * typed F32 or F16 type-3 data. All decoded sources are feature-row-major; the
@@ -151,14 +151,9 @@ object S5ApiFrameParameterHistoryLoader {
         require(frameCount > 0) {
             "Native auxiliary history matrix has columns but no rows."
         }
-        val node = modelTree.auxiliaryHistoryNode
+        val payload = modelTree.auxiliaryHistoryNode
             ?: throw IllegalArgumentException(
-                "Native auxiliary history dimensions are nonzero but its model object is missing."
-            )
-        val payload = node.fields[S5ApiFrameOperatorBankLoader.PAYLOAD_PROPERTY_KEY]
-            ?: throw IllegalArgumentException(
-                "Auxiliary history object is missing payload property '" +
-                    S5ApiFrameOperatorBankLoader.PAYLOAD_PROPERTY_KEY + "'."
+                "Native auxiliary history dimensions are nonzero but its model value is missing."
             )
         val expectedCount = frameCount.toLong() * frameWidth.toLong()
         require(expectedCount <= Int.MAX_VALUE.toLong()) {
