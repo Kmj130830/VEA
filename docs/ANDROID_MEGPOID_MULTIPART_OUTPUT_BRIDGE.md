@@ -65,11 +65,14 @@ Y[o,p] = inverseStd * GEMM(Wfold, X)[o,p]
 `S5MegpoidActiveMultipartProjectionStage` now reproduces this folded form
 from the four decoded VTB2 source tensors. It does not use the direct
 non-multipart +0xC4/+0xCE runtime descriptor. The final sequence-slot buffer at render-state +0xE0 is the actual source
-passed into the active 32-to-8 projection. The Android runtime now accepts
+passed into the active 32-to-8 projection. The Android runtime accepts
 `S5MegpoidSequenceTransitionOutput` directly and validates its 32-channel
-feature-major shape. It only proceeds when the sequence position count matches
-the spectral frame's one-sided bin count; it does not fabricate the missing
-native time/interpolation alignment when those counts differ.
+feature-major shape. It runs the projection over the full eight-position-aligned
+source length, then mirrors the native four-part loop by consuming only the
+first spectral-bin-count values from each output plane. For the 513-bin
+AI Megpoid frame, a 520-position source therefore retains a 520-value plane
+stride but emits only its leading 513 values; no resampling or channel
+repacking is inferred.
 
 ## Active eight-plane feature layout
 
@@ -85,16 +88,18 @@ for each D00 part. The resulting feature-major layout is:
 [part3.real][part3.imag]
 ```
 
-Each row contains exactly `positionCount` float32 values. For AI Megpoid's
-1024-point FFT, `positionCount` is 513, so the active feature input contains
-4104 float32 values before complex modulation.
+Each source row contains `sourcePositionCount` float32 values.
+For the 513-bin AI Megpoid frame, the final sequence path can provide 520
+aligned positions. Native keeps that source stride when advancing between
+planes, but its output loop reads only 513 values from each plane.
 
-Android represents this input as `S5MegpoidMultipartFeaturePlanes`.
-`S5MegpoidMultipartFeaturePlaneExtractor` validates the exact
-`2 * D00 * positionCount` shape and separates each consecutive pair into
-one part's real and imaginary planes. It copies the data defensively and
-rejects non-finite values or mismatched dimensions. The upstream graph that
-produces the eight rows is not yet connected to this boundary.
+Android represents the consumed prefix as `S5MegpoidMultipartFeaturePlanes`.
+`S5MegpoidMultipartFeaturePlaneExtractor.extractPrefix()` validates the
+complete `2 * D00 * sourcePositionCount` tensor, preserves the source-plane
+stride, and copies the leading `spectralBinCount` values from each real and
+imaginary plane. The resulting four pairs each contain 513 values (4104
+float32 values total), while the original 520-position projection remains
+unchanged. Non-finite values and invalid source/output geometry are rejected.
 
 ## Part modulation and complex accumulation
 
@@ -199,18 +204,23 @@ a 513-bin acoustic spectrum.
 
 ## Spectral frame reconstruction
 
-`PreparedMegpoidRuntime.processMultipartOutputFrameToPcm()` currently
-combines:
+`PreparedMegpoidRuntime.processMultipartOutputFrameToPcm()` now combines:
 
-1. the caller-supplied eight-plane active feature tensor;
-2. the per-frame four-part modulation table;
-3. the separate carrier feature/history inputs required by this voicebank;
-4. the stateful `PreparedMegpoidSpectralOutputSession`.
+1. the eight-plane active projection over the full aligned source positions;
+2. the native spectral-bin prefix of each part's real/imaginary plane;
+3. the per-frame four-part modulation table, built for the spectral-bin count;
+4. the separate carrier feature/history inputs required by this voicebank;
+5. the stateful `PreparedMegpoidSpectralOutputSession`.
 
-The spectral session checks the expected 513-bin one-sided complex spectrum,
-executes the 1024-point inverse transform and overlap-add, and returns a
-320-sample PCM block. The per-utterance reset helper clears the spectral session, optional
-carrier history workspace, and optional carrier spectrum generator state.
+For AI Megpoid V7, the 520-position projected tensor is read with its
+original 520-position plane stride, but only bins 0 through 512 are
+accumulated into the 513-bin one-sided complex spectrum. When carrier fusion
+is enabled, the same 513-position prefix is copied from each of the 32
+sequence channels into the carrier Dense input. The spectral session then
+executes the 1024-point inverse transform and overlap-add, returning a
+320-sample PCM block. The per-utterance reset helper clears the spectral
+session, optional carrier history workspace and optional carrier spectrum
+generator state.
 
 This is a downstream frame-processing API. It is not yet a complete renderer
 from piano-roll notes to PCM.
@@ -246,10 +256,10 @@ excitation spectra into the active model feature tensors remain unverified.
    consume event features, event indexes and per-frame relative-time/duration
    values to create the actual frame-aligned model features. The current
    frame map is an intermediate timing/index plan, not that VTMG output.
-2. Reconstruct the exact mapping from those frame-aligned features to the
-   513-bin spectral frame positions; the present direct sequence-to-PCM API
-   only accepts a caller-provided position count that already matches the
-   spectral session and does not infer the missing mapping.
+2. Connect the resulting final 32-channel sequence tensor to the
+   native model-driven sequence path with actual note/phone timing. The
+   520-to-513 output-prefix rule is now ported; it does not supply the
+   missing upstream frame-feature values.
 3. Port the multi-state carrier dispatch route
    (`FUN_18012b330` -> scalar `FUN_18012b620` / vectorized
    `FUN_18012bb30`) and confirm which route is selected for each singer and
