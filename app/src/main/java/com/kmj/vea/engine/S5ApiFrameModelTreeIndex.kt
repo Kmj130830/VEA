@@ -31,6 +31,9 @@ object S5ApiFrameModelPropertyKeys {
     /** Row count used by FUN_1800656e0 for the auxiliary frame-history matrix. */
     const val AUXILIARY_HISTORY_MATRIX_ROW_COUNT = "989a98b8b6cb2eefaf1cc4d16bc28bcb"
 
+    /** Numeric row-major matrix payload for the parameter-owned frame history. */
+    const val AUXILIARY_HISTORY_MATRIX = "6df96644084246b6b1a64d200092e15d"
+
     /** Numeric final-output vector width consumed by FUN_180076080. */
     const val FINAL_OUTPUT_VECTOR_WIDTH = "731aacbf65e8845bb02f662f0b402053"
 
@@ -60,6 +63,7 @@ class S5ApiFrameModelTreeIndex private constructor(
     val initialOperatorBankNode: S5ModelValue.ObjectValue,
     stageNodes: List<S5ModelValue.ObjectValue>,
     val optionalPreStageOperatorNode: S5ModelValue.ObjectValue?,
+    val auxiliaryHistoryNode: S5ModelValue.ObjectValue?,
     val preStageEnabled: Boolean,
     val auxiliaryHistoryMatrixColumnCount: Int,
     val auxiliaryHistoryMatrixRowCount: Int,
@@ -201,6 +205,27 @@ class S5ApiFrameModelTreeIndex private constructor(
                 "Auxiliary frame-history matrix row count must be non-negative."
             }
 
+            val auxiliaryHistoryNode = if (auxiliaryHistoryMatrixColumnCount > 0) {
+                require(auxiliaryHistoryMatrixRowCount > 0) {
+                    "Auxiliary frame-history row count must be positive when its column count is nonzero."
+                }
+                val node = root[S5ApiFrameModelPropertyKeys.AUXILIARY_HISTORY_MATRIX]
+                    ?: throw IllegalArgumentException(
+                        "Missing auxiliary frame-history matrix object " +
+                            "'${S5ApiFrameModelPropertyKeys.AUXILIARY_HISTORY_MATRIX}'."
+                    )
+                try {
+                    node.asObject()
+                } catch (error: IllegalArgumentException) {
+                    throw IllegalArgumentException(
+                        "Auxiliary frame-history matrix property must be an object.",
+                        error
+                    )
+                }
+            } else {
+                null
+            }
+
             val outputWidthNode = root[S5ApiFrameModelPropertyKeys.FINAL_OUTPUT_VECTOR_WIDTH]
                 ?: throw IllegalArgumentException(
                     "Missing final output vector width property " +
@@ -236,6 +261,7 @@ class S5ApiFrameModelTreeIndex private constructor(
                 initialOperatorBankNode = initialOperatorObject,
                 stageNodes = stageNodes,
                 optionalPreStageOperatorNode = optionalPreStageObject,
+                auxiliaryHistoryNode = auxiliaryHistoryNode,
                 preStageEnabled = preStageEnabled,
                 auxiliaryHistoryMatrixColumnCount = auxiliaryHistoryMatrixColumnCount,
                 auxiliaryHistoryMatrixRowCount = auxiliaryHistoryMatrixRowCount,
