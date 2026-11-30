@@ -1,12 +1,14 @@
 package com.kmj.vea.engine
 
 /**
- * Optional root pre-stage projection at native state +0x30.
+ * Optional root pre-stage projection gated by state[0x0c] and stored at
+ * the constructor pointer slot param_1 +0x30 (byte offset +0xc0).
  *
  * The native constructor calls FUN_18001e360 with one matrix. Its input and
  * output dimensions are caller-state values: the matrix factory receives
- * columns as param_5 and rows as param_6. This loader requires both dimensions
- * explicitly and never infers them from the flattened model payload.
+ * columns as param_5 and rows as param_6. loadForFrame derives those
+ * dimensions from the caller-prefix width, auxiliary history width, and
+ * final output-vector width; the lower-level loadOrNull keeps them explicit.
  */
 class S5ApiFramePreStageProjection internal constructor(
     private val operator: S5ApiFrameVectorOperator
