@@ -32,7 +32,7 @@ lookup key. The Kotlin constants below follow that rule.
 | `874fcc222bda8ad14f28756707934316` | Root Boolean | Enables construction of the optional pre-stage operator | State byte `+0x30` / `state[0x0c]` |
 | `5863dab8b959502c2fd25076618aad0a` | Root number | First dimension for auxiliary frame-history materialization | `state[0x0d]`; passed as `param_4` to `FUN_1800656e0` |
 | `989a98b8b6cb2eefaf1cc4d16bc28bcb` | Root number | Second dimension for auxiliary frame-history materialization | `state[0x0e]`; passed as `param_3` to `FUN_1800656e0` |
-| `6df96644084246b6b1a64d200092e15d` | Root object, conditional | Row-major `[frame][feature]` payload for the parameter-owned frame history | Descriptor at state `+0x10`; padded data pointer at state `+0x14` |
+| `6df96644084246b6b1a64d200092e15d` | Root value, conditional | Direct numeric array or packed `*F32`/`*F16` string containing row-major `[frame][feature]` history data | Descriptor at state `+0x10`; padded data pointer at state `+0x14` |
 | `72e89ef9aa4547f206cecfa2269de01b` | Root object, conditional on Boolean `874fcc222bda8ad14f28756707934316` | Passes a child object to `FUN_18001e360` for the optional pre-stage projection | Constructor `param_1 + 0x30` word slot (byte offset `+0xc0`) |
 | `60934ffa2a466aa4dea617defa78f36b` | Root object | Array of stage objects, traversed in stage order | Stage record array at state `+0x24`; stride `0x38`, count `state[2]` |
 | `731aacbf65e8845bb02f662f0b402053` | Root object | Numeric final-output vector width read by `FUN_180047990` and consumed by `FUN_180076080` | State `state[9]` |
@@ -135,8 +135,9 @@ These two numbers must not be treated as aliases for the optional pre-stage
 operator's Boolean enable field.
 
 `S5ApiFrameModelTreeIndex` now retains the Boolean, both dimensions, and the
-conditional history object. `S5ApiFrameParameterHistoryLoader` decodes the
-numeric or typed payload, validates `rows * columns`, and creates the same
+conditional history value without wrapping it in the operator-bank payload
+member. `S5ApiFrameParameterHistoryLoader` decodes the direct numeric array or
+typed string, validates `rows * columns`, and creates the same
 eight-float padded row stride. If `state[0x0d]` is zero, no auxiliary history
 object is materialized and the selected history row is omitted. Otherwise,
 `S5ApiFramePreStageProjectionLoader.loadForFrame` derives its matrix input
@@ -151,7 +152,7 @@ edges without copying or dereferencing x64 pointers. It exposes:
 - the initial operator-bank object;
 - ordered stage objects;
 - the optional pre-stage enable flag and operator object;
-- the auxiliary parameter-history object and its frame/feature dimensions;
+- the auxiliary parameter-history value and its frame/feature dimensions;
 - the final output-vector width;
 - each stage's inner operator-bank object, optional side-input object, and
   terminal-operator object.
