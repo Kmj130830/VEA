@@ -195,7 +195,9 @@ object S5ApiFrameTerminalSequenceExecutor {
         stageSequence: S5ApiFrameStageSequenceResult,
         terminalOperators: List<S5ApiFrameStageTerminalOperator>,
         nativeMode: Int,
+        finalActivationSelector: Int,
         initialOutputFrame: FloatArray,
+        preStageContribution: FloatArray? = null,
         capLeakyReluAtFour: Boolean = false
     ): S5ApiFrameTerminalSequenceResult {
         require(terminalOperators.size == stageSequence.stageCount) {
@@ -212,6 +214,11 @@ object S5ApiFrameTerminalSequenceExecutor {
         }
         require(initialOutputFrame.all { it.isFinite() }) {
             "Initial terminal output contains a non-finite value."
+        }
+        require(preStageContribution == null ||
+            (preStageContribution.size == first.outputFeatures &&
+                preStageContribution.all { it.isFinite() })) {
+            "Pre-stage contribution must contain one finite value per final output feature."
         }
 
         terminalOperators.forEachIndexed { index, operator ->
@@ -240,9 +247,18 @@ object S5ApiFrameTerminalSequenceExecutor {
         require(output.all { it.isFinite() }) {
             "Terminal stage sweep produced a non-finite output value."
         }
+        // FUN_180076080 adds the optional pre-stage projection to the terminal
+        // output buffer after every terminal matrix has dispatched and before
+        // its final elementwise activation.
+        preStageContribution?.let { contribution ->
+            for (feature in contribution.indices) output[feature] += contribution[feature]
+        }
+        require(output.all { it.isFinite() }) {
+            "Terminal projection plus pre-stage contribution produced a non-finite value."
+        }
         val raw = output.copyOf(first.outputFeatures)
         val finalActivation = S5ApiFramePostStageActivation.fromNativeStateFlags(
-            tanhModeSelector = nativeMode,
+            finalActivationSelector = finalActivationSelector,
             capLeakyReluAtFour = capLeakyReluAtFour
         )
         val activated = finalActivation.apply(raw)
