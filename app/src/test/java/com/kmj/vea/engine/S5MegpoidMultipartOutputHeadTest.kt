@@ -76,7 +76,9 @@ class S5MegpoidMultipartOutputHeadTest {
         for (plane in 0 until 8) {
             val base = plane * sourcePositions
             for (position in 0 until sourcePositions) {
-                tensor[base + position] = plane * 1000f + position
+                tensor[base + position] =
+                    if (position < outputPositions) plane * 1000f + position
+                    else 90000f + plane
             }
         }
 
@@ -98,7 +100,7 @@ class S5MegpoidMultipartOutputHeadTest {
         assertEquals(1512f, planes.secondFeaturePlane(0).last(), 0f)
         assertEquals(2512f, planes.firstFeaturePlane(1).last(), 0f)
         assertEquals(3512f, planes.secondFeaturePlane(1).last(), 0f)
-        assertEquals(6512f, planes.secondFeaturePlane(3).last(), 0f)
+        assertEquals(7512f, planes.secondFeaturePlane(3).last(), 0f)
 
         val tableSize = 4 * outputPositions
         val modulation = S5MegpoidMultipartOutputModulation(
@@ -113,7 +115,8 @@ class S5MegpoidMultipartOutputHeadTest {
         val spectrum = planes.newInterleavedComplexAccumulator()
         planes.accumulateInto(spectrum, modulation)
         assertEquals(outputPositions * 2, spectrum.size)
-        assertEquals(0f, spectrum[outputPositions * 2 - 2] % 1f, 0f)
+        assertEquals(14048f, spectrum[spectrum.lastIndex - 1], 0f)
+        assertEquals(18048f, spectrum[spectrum.lastIndex], 0f)
     }
 
     @Test
