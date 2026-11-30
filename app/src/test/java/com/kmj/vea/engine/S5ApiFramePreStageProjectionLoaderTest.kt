@@ -71,13 +71,13 @@ class S5ApiFramePreStageProjectionLoaderTest {
         }
         val projection = S5ApiFramePreStageProjectionLoader.loadOrNull(
             modelTree = tree,
-            inputFeatures = 2,
+            inputFeatures = 1,
             outputFeatures = 2,
             storagePrecision = S5ApiBlockMatrixStoragePrecision.FLOAT16,
             tensorDecoder = decoder
         )!!
         val result = projection.projectNativeFrameInput(
-            prefixFeatures = floatArrayOf(0f),
+            prefixFeatures = floatArrayOf(),
             historyFrameMajor = floatArrayOf(4f),
             historyFrameWidth = 1,
             frameIndex = 0,
