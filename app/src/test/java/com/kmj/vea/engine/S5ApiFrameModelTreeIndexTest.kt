@@ -18,7 +18,7 @@ class S5ApiFrameModelTreeIndexTest {
         val optional = optionalPreStage?.let {
             ",\"${keys.OPTIONAL_PRE_STAGE_OPERATOR}\":$it"
         } ?: ""
-        return """{"${keys.INITIAL_OPERATOR_BANK}":$initialOperator,"${keys.FINAL_OUTPUT_VECTOR_WIDTH}":$outputWidth,"${keys.STAGE_OBJECT_ARRAY}":$stages$optional}"""
+        return """{"${keys.INITIAL_OPERATOR_BANK}":$initialOperator,"${keys.PRE_STAGE_ENABLED}":${optionalPreStage != null},"${keys.PRE_STAGE_BASE_INPUT_WIDTH}":0,"${keys.FINAL_OUTPUT_VECTOR_WIDTH}":$outputWidth,"${keys.STAGE_OBJECT_ARRAY}":$stages$optional}"""
     }
 
     @Test
