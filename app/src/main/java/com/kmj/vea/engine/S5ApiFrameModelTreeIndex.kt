@@ -63,7 +63,7 @@ class S5ApiFrameModelTreeIndex private constructor(
     val initialOperatorBankNode: S5ModelValue.ObjectValue,
     stageNodes: List<S5ModelValue.ObjectValue>,
     val optionalPreStageOperatorNode: S5ModelValue.ObjectValue?,
-    val auxiliaryHistoryNode: S5ModelValue?,
+    val auxiliaryHistoryValue: S5ModelValue?,
     val preStageEnabled: Boolean,
     val auxiliaryHistoryMatrixColumnCount: Int,
     val auxiliaryHistoryMatrixRowCount: Int,
@@ -205,7 +205,7 @@ class S5ApiFrameModelTreeIndex private constructor(
                 "Auxiliary frame-history matrix row count must be non-negative."
             }
 
-            val auxiliaryHistoryNode = if (auxiliaryHistoryMatrixColumnCount > 0) {
+            val auxiliaryHistoryValue = if (auxiliaryHistoryMatrixColumnCount > 0) {
                 require(auxiliaryHistoryMatrixRowCount > 0) {
                     "Auxiliary frame-history row count must be positive when its column count is nonzero."
                 }
@@ -253,7 +253,7 @@ class S5ApiFrameModelTreeIndex private constructor(
                 initialOperatorBankNode = initialOperatorObject,
                 stageNodes = stageNodes,
                 optionalPreStageOperatorNode = optionalPreStageObject,
-                auxiliaryHistoryNode = auxiliaryHistoryNode,
+                auxiliaryHistoryValue = auxiliaryHistoryValue,
                 preStageEnabled = preStageEnabled,
                 auxiliaryHistoryMatrixColumnCount = auxiliaryHistoryMatrixColumnCount,
                 auxiliaryHistoryMatrixRowCount = auxiliaryHistoryMatrixRowCount,
