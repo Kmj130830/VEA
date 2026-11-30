@@ -29,7 +29,11 @@ lookup key. The Kotlin constants below follow that rule.
 | Lookup key | Object location | Constructor use | Native destination |
 |---|---|---|---|
 | `932ef94a406f2ac2793fd98a2fe2e008` | Root object | Passes the child object to `FUN_18001e360` for the initial operator bank | State `+0x1c` (with the associated operator count at `state[4]`) |
-| `72e89ef9aa4547f206cecfa2269de01b` | Root object, conditional | Passes a child object to `FUN_18001e360` when the pre-stage path is enabled | State `+0x30` |
+| `874fcc222bda8ad14f28756707934316` | Root Boolean | Enables construction of the optional pre-stage operator | State byte `+0x30` / `state[0x0c]` |
+| `5863dab8b959502c2fd25076618aad0a` | Root number | First dimension for auxiliary frame-history materialization | `state[0x0d]`; passed as `param_4` to `FUN_1800656e0` |
+| `989a98b8b6cb2eefaf1cc4d16bc28bcb` | Root number | Second dimension for auxiliary frame-history materialization | `state[0x0e]`; passed as `param_3` to `FUN_1800656e0` |
+| `6df96644084246b6b1a64d200092e15d` | Root object, conditional | Payload for the auxiliary frame-history descriptor when the first dimension is nonzero | Frame-state auxiliary history descriptor |
+| `72e89ef9aa4547f206cecfa2269de01b` | Root object, conditional on Boolean `874fcc222bda8ad14f28756707934316` | Passes a child object to `FUN_18001e360` for the optional pre-stage projection | State `+0x30` |
 | `60934ffa2a466aa4dea617defa78f36b` | Root object | Array of stage objects, traversed in stage order | Stage record array at state `+0x24`; stride `0x38`, count `state[2]` |
 | `731aacbf65e8845bb02f662f0b402053` | Root object | Numeric final-output vector width read by `FUN_180047990` and consumed by `FUN_180076080` | State `state[9]` |
 | `3d8a9ac90f7ac150415ce60a7b3aea38` | Each stage object | Child object passed to `FUN_18001e360` for that stage's inner operator bank | Stage record `+0x00` and companion slot `+0x08` |
@@ -101,6 +105,33 @@ specific to `FUN_180060270`.
 - `FUN_18004f660` and `FUN_18005cba0` create frame workspace and history
   buffers from an already constructed state. Their ring allocations are a
   separate concern from decoding the model's operator payloads.
+
+## Root pre-stage and auxiliary-history conditions
+
+The root Boolean property `874fcc222bda8ad14f28756707934316` is read as a
+Boolean and stored at state byte `+0x30` (`state[0x0c]`). Only when it is
+true does the constructor resolve object
+`72e89ef9aa4547f206cecfa2269de01b` and pass it to `FUN_18001e360` for the
+optional pre-stage operator at state `+0x30`. The Android
+`S5ApiFramePreStageProjectionLoader` now derives this enable decision from
+the indexed model tree; callers cannot override it with a separate Boolean.
+
+Two other root numbers are independent of that optional operator flag.
+`5863dab8b959502c2fd25076618aad0a` is copied to `state[0x0d]`, and
+`989a98b8b6cb2eefaf1cc4d16bc28bcb` is copied to `state[0x0e]`. When
+`state[0x0d]` is nonzero, the constructor resolves object
+`6df96644084246b6b1a64d200092e15d` and calls
+`FUN_1800656e0` with `param_3 = state[0x0e]` and
+`param_4 = state[0x0d]`. The helper materializes its auxiliary history
+matrix with those dimensions (rows = `state[0x0e]`, columns =
+`state[0x0d]`). These two numbers must not be treated as aliases for the
+optional pre-stage operator's Boolean enable field.
+
+`S5ApiFrameModelTreeIndex` now retains the Boolean and both numeric
+dimensions. The optional operator loader requires the indexed Boolean to be
+true and the optional object to exist. Matrix geometry remains explicit at
+the projection-loader boundary until the native construction fields for that
+specific matrix are fully carried through.
 
 ## Android implementation boundary
 
@@ -245,10 +276,11 @@ execution across the initial and nested-stage paths.
 
 Before the optional pre-stage projection, `FUN_180076080` builds one
 contiguous input vector by copying the caller-provided prefix (length
-`state[7] - FUN_180028ed0(state))) and appending a selected row from the
-parameter-owned frame history at `state +0x14). The appended row has width
-`state[13]). This history is separate from the circular operator-history
-ring descriptors passed through `param_2).
+`state[7] - FUN_180028ed0(state)` and appending a selected row from the
+parameter-owned frame history at `state +0x14`. This history is separate
+from the circular operator-history ring descriptors passed through
+`param_2`. The row width is an explicit frame-state dimension; it is not
+inferred from the JSON matrix payload.
 
 The controls are:
 - `param_7`: first physical history-row index;
