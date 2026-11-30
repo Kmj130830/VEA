@@ -121,6 +121,36 @@ class S5ApiFramePreProjectionChain(
         return result
     }
 
+    /**
+     * Complete FUN_18003e920's input preparation using the native Gaussian
+     * pitch-distribution tail produced by Func_417eec3e.
+     *
+     * Order is kept explicit: two Dense+residual+tanh projections, append the
+     * caller-scaled pitch tail, optionally append the unscaled scale sentinel.
+     */
+    fun buildFrameInputWithPitchDistribution(
+        input: FloatArray,
+        distributionWidth: Int,
+        minimumFrequencyHz: Float,
+        maximumFrequencyHz: Float,
+        fundamentalFrequencyHz: Float,
+        tailScale: Float,
+        appendScaleSentinel: Boolean
+    ): FloatArray {
+        val pitchDistribution = S5ApiFramePitchDistributionBuilder.build(
+            distributionWidth = distributionWidth,
+            minimumFrequencyHz = minimumFrequencyHz,
+            maximumFrequencyHz = maximumFrequencyHz,
+            fundamentalFrequencyHz = fundamentalFrequencyHz
+        )
+        return buildFrameInput(
+            input = input,
+            frameTail = pitchDistribution,
+            tailScale = tailScale,
+            appendScaleSentinel = appendScaleSentinel
+        )
+    }
+
     private fun applyNativeTanh(values: FloatArray): FloatArray =
         FloatArray(values.size) { index ->
             S5ApiFrameMath.standardTanh(values[index])
