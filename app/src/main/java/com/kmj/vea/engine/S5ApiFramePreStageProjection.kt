@@ -18,21 +18,28 @@ class S5ApiFramePreStageProjection internal constructor(
      * Builds FUN_180076080's prefix+history vector and applies the pre-stage
      * BlockMatrix through native vtable +0x28 (overwrite semantics).
      */
-    /** Uses the padded model-backed auxiliary history descriptor. */
+    /** Uses the model-backed auxiliary history descriptor when its native width is nonzero. */
     fun projectNativeFrameInput(
         prefixFeatures: FloatArray,
-        parameterHistory: S5ApiFrameParameterHistory,
+        parameterHistory: S5ApiFrameParameterHistory?,
         frameIndex: Int,
         param8: Float,
         param9: Float
     ): FloatArray {
-        val input = S5ApiFrameRenderInputBuilder.build(
-            prefixFeatures = prefixFeatures,
-            parameterHistory = parameterHistory,
-            frameIndex = frameIndex,
-            param8 = param8,
-            param9 = param9
-        )
+        require(prefixFeatures.all { it.isFinite() }) {
+            "Pre-stage prefix contains a non-finite feature."
+        }
+        val input = if (parameterHistory == null) {
+            prefixFeatures.copyOf()
+        } else {
+            S5ApiFrameRenderInputBuilder.build(
+                prefixFeatures = prefixFeatures,
+                parameterHistory = parameterHistory,
+                frameIndex = frameIndex,
+                param8 = param8,
+                param9 = param9
+            )
+        }
         require(input.size == inputFeatures) {
             "Pre-stage input vector contains ${input.size} values; native matrix expects $inputFeatures."
         }
@@ -84,7 +91,7 @@ object S5ApiFramePreStageProjectionLoader {
     fun loadForFrame(
         modelTree: S5ApiFrameModelTreeIndex,
         prefixFeatureCount: Int,
-        parameterHistory: S5ApiFrameParameterHistory,
+        parameterHistory: S5ApiFrameParameterHistory?,
         storagePrecision: S5ApiBlockMatrixStoragePrecision,
         float16Encoder: S5ApiBlockMatrixFloat16Encoder? = null,
         tensorDecoder: S5TypedTensorDecoder = NativeS5TypedTensorDecoder,
@@ -97,13 +104,19 @@ object S5ApiFramePreStageProjectionLoader {
         require(prefixFeatureCount >= 0) {
             "Native pre-stage prefix feature count cannot be negative."
         }
-        require(parameterHistory.frameWidth ==
-            modelTree.auxiliaryHistoryMatrixColumnCount &&
-            parameterHistory.frameCount == modelTree.auxiliaryHistoryMatrixRowCount) {
-            "Parameter-history geometry does not match the model tree's native frame-state dimensions."
+        val auxiliaryWidth = modelTree.auxiliaryHistoryMatrixColumnCount
+        if (auxiliaryWidth == 0) {
+            require(parameterHistory == null) {
+                "A parameter-history matrix was supplied although native state[0x0d] is zero."
+            }
+        } else {
+            require(parameterHistory != null &&
+                parameterHistory.frameWidth == auxiliaryWidth &&
+                parameterHistory.frameCount == modelTree.auxiliaryHistoryMatrixRowCount) {
+                "Parameter-history geometry does not match the model tree's native frame-state dimensions."
+            }
         }
-        val inputFeatures = prefixFeatureCount.toLong() +
-            parameterHistory.frameWidth.toLong()
+        val inputFeatures = prefixFeatureCount.toLong() + auxiliaryWidth.toLong()
         require(inputFeatures in 1..Int.MAX_VALUE.toLong()) {
             "Native pre-stage input width is invalid or exceeds the Kotlin array limit."
         }
