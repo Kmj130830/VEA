@@ -33,19 +33,22 @@ object S5ApiFramePitchDistributionBuilder {
         require(distributionWidth > 0) {
             "Native pitch distribution width must be positive."
         }
-        require(minimumFrequencyHz.isFinite() && minimumFrequencyHz > 0f) {
-            "Native minimum pitch frequency must be finite and positive."
+        require(minimumFrequencyHz.isFinite()) {
+            "Native minimum pitch frequency must be finite."
         }
         require(maximumFrequencyHz.isFinite() &&
             maximumFrequencyHz > minimumFrequencyHz) {
-            "Native maximum pitch frequency must be greater than the minimum."
+            "Native maximum pitch frequency must be finite and greater than the minimum."
         }
-        require(fundamentalFrequencyHz.isFinite() && fundamentalFrequencyHz >= 0f) {
-            "Native fundamental frequency must be finite and non-negative."
+        require(fundamentalFrequencyHz.isFinite()) {
+            "Native fundamental frequency must be finite."
         }
 
-        val frequencyStep =
-            (maximumFrequencyHz - minimumFrequencyHz) / distributionWidth.toFloat()
+        val frequencyRange = maximumFrequencyHz - minimumFrequencyHz
+        require(frequencyRange.isFinite()) {
+            "Native pitch-frequency range exceeds float32 arithmetic."
+        }
+        val frequencyStep = frequencyRange / distributionWidth.toFloat()
         val result = FloatArray(distributionWidth) { index ->
             val frequency = minimumFrequencyHz + index.toFloat() * frequencyStep
             val difference = frequency - fundamentalFrequencyHz
