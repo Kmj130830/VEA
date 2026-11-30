@@ -13,6 +13,10 @@ class S5ApiFrameStageConditioningLoaderTest {
         val root = S5ModelObjectTree.parseUtf8(
             """{
                 "${keys.INITIAL_OPERATOR_BANK}":{},
+            "${keys.PRE_STAGE_ENABLED}":false,
+            "${keys.PRE_STAGE_BASE_INPUT_WIDTH}":0,
+                "${keys.PRE_STAGE_ENABLED}":false,
+                "${keys.PRE_STAGE_BASE_INPUT_WIDTH}":0,
                 "${keys.FINAL_OUTPUT_VECTOR_WIDTH}":32,
                 "${keys.STAGE_OBJECT_ARRAY}":[
                     {
