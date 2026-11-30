@@ -2,6 +2,7 @@ package com.kmj.vea.engine
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class S5MegpoidAlternateSequenceTransitionPipelineTest {
@@ -129,7 +130,8 @@ class S5MegpoidAlternateSequenceTransitionPipelineTest {
 
         assertEquals(56, pipeline.outputPositions(49))
         assertEquals(520, pipeline.outputPositions(513))
-        assertEquals(520 % 8, 0)
+        assertEquals(0, pipeline.outputPositions(513) % 8)
+        assertTrue(pipeline.outputPositions(513) != 513)
         assertThrows(IllegalArgumentException::class.java) {
             pipeline.outputPositions(0)
         }
