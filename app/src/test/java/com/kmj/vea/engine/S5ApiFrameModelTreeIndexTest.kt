@@ -15,13 +15,17 @@ class S5ApiFrameModelTreeIndexTest {
         initialOperator: String = "{}",
         optionalPreStage: String? = null,
         auxiliaryColumns: String = "0",
-        auxiliaryRows: String = "0"
+        auxiliaryRows: String = "0",
+        auxiliaryHistory: String? = null
     ): String {
         val optional = optionalPreStage?.let {
             ",\"${keys.OPTIONAL_PRE_STAGE_OPERATOR}\":$it"
         } ?: ""
-        return """{"${keys.INITIAL_OPERATOR_BANK}":$initialOperator,"${keys.PRE_STAGE_ENABLED}":${optionalPreStage != null},"${keys.PRE_STAGE_BASE_INPUT_WIDTH}":0,
-            "${keys.AUXILIARY_HISTORY_MATRIX_ROW_COUNT}":0,"${keys.FINAL_OUTPUT_VECTOR_WIDTH}":$outputWidth,"${keys.STAGE_OBJECT_ARRAY}":$stages$optional}"""
+        val auxiliary = auxiliaryHistory?.let {
+            ",\"${keys.AUXILIARY_HISTORY_MATRIX}\":$it"
+        } ?: ""
+        return """{"${keys.INITIAL_OPERATOR_BANK}":$initialOperator,"${keys.PRE_STAGE_ENABLED}":${optionalPreStage != null},"${keys.PRE_STAGE_BASE_INPUT_WIDTH}":$auxiliaryColumns,
+            "${keys.AUXILIARY_HISTORY_MATRIX_ROW_COUNT}":$auxiliaryRows,"${keys.FINAL_OUTPUT_VECTOR_WIDTH}":$outputWidth,"${keys.STAGE_OBJECT_ARRAY}":$stages$optional$auxiliary}"""
     }
 
     @Test
@@ -149,7 +153,8 @@ class S5ApiFrameModelTreeIndexTest {
                 root(
                     optionalPreStage = "{}",
                     auxiliaryColumns = "7.9",
-                    auxiliaryRows = "[5.8,10.0]"
+                    auxiliaryRows = "[5.8,10.0]",
+                    auxiliaryHistory = """{"${S5ApiFrameOperatorBankLoader.PAYLOAD_PROPERTY_KEY}":[]}"""
                 )
             )
         )
@@ -169,10 +174,7 @@ class S5ApiFrameModelTreeIndexTest {
 
     @Test
     fun rejectsEnabledPreStageWithoutItsNativeOperatorObject() {
-        val enabledWithoutObject = root().replace(
-            "${keys.PRE_STAGE_ENABLED}":false,
-            "${keys.PRE_STAGE_ENABLED}":true
-        )
+        val enabledWithoutObject = root().replace("false", "true")
         assertThrows(IllegalArgumentException::class.java) {
             S5ApiFrameModelTreeIndex.from(
                 S5ModelObjectTree.parseUtf8(enabledWithoutObject)
