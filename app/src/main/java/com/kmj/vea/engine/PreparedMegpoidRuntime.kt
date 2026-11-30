@@ -237,6 +237,24 @@ data class PreparedMegpoidRuntime(
         KoreanG2pPreviewEngine.previewSchedule(schedule, language)
 
     /** Builds part modulation using the validated VTB2 mask and threshold flags. */
+    /**
+     * Builds the four-part modulation table for the actual one-sided
+     * spectral frame. This intentionally uses 513 bins for AI Megpoid V7,
+     * not the 520-position eight-aligned sequence tensor.
+     */
+    fun prepareMultipartOutputModulationForSpectralFrame(
+        fundamentalFrequencyHz: Float,
+        thetaCenterRadians: Float,
+        coordinateKernel: S5MegpoidMultipartCoordinateKernel =
+            S5MegpoidMultipartCoordinateKernel.SIMD_SSE_TABLE_TRUNCATION
+    ): S5MegpoidMultipartOutputModulation =
+        prepareMultipartOutputModulation(
+            positionCount = spectrumOutputShape.complexBinCount,
+            fundamentalFrequencyHz = fundamentalFrequencyHz,
+            thetaCenterRadians = thetaCenterRadians,
+            coordinateKernel = coordinateKernel
+        )
+
     fun prepareMultipartOutputModulation(
         positionCount: Int,
         fundamentalFrequencyHz: Float,
@@ -663,9 +681,9 @@ data class PreparedMegpoidRuntime(
      * overlap-add frame path.
      *
      * The input tensor must already be the native render-context feature
-     * matrix [32][positions]. This method does not resample the current
-     * note-event sequence tensor into the spectral frame grid; that upstream
-     * time/interpolation stage remains a separate prerequisite.
+     * matrix [32][positions]. The active model projection runs over the full
+     * source positions; the native multipart head then consumes only the
+     * leading spectral-bin prefix from each resulting feature plane.
      */
     @Synchronized
     fun processActiveMultipartFeatureFrameToPcm(
