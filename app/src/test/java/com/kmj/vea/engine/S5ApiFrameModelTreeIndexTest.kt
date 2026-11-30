@@ -13,7 +13,9 @@ class S5ApiFrameModelTreeIndexTest {
         stages: String = "[]",
         outputWidth: String = "32",
         initialOperator: String = "{}",
-        optionalPreStage: String? = null
+        optionalPreStage: String? = null,
+        auxiliaryColumns: String = "0",
+        auxiliaryRows: String = "0"
     ): String {
         val optional = optionalPreStage?.let {
             ",\"${keys.OPTIONAL_PRE_STAGE_OPERATOR}\":$it"
@@ -139,4 +141,43 @@ class S5ApiFrameModelTreeIndexTest {
             }
         }
     }
+
+    @Test
+    fun indexesNativePreStageEnableAndBothAuxiliaryHistoryDimensions() {
+        val index = S5ApiFrameModelTreeIndex.from(
+            S5ModelObjectTree.parseUtf8(
+                root(
+                    optionalPreStage = "{}",
+                    auxiliaryColumns = "7.9",
+                    auxiliaryRows = "[5.8,10.0]"
+                )
+            )
+        )
+
+        assertTrue(index.preStageEnabled)
+        assertTrue(index.optionalPreStageOperatorNode != null)
+        assertEquals(7, index.auxiliaryHistoryMatrixColumnCount)
+        assertEquals(5, index.auxiliaryHistoryMatrixRowCount)
+
+        val disabled = S5ApiFrameModelTreeIndex.from(
+            S5ModelObjectTree.parseUtf8(root())
+        )
+        assertEquals(false, disabled.preStageEnabled)
+        assertEquals(0, disabled.auxiliaryHistoryMatrixColumnCount)
+        assertEquals(0, disabled.auxiliaryHistoryMatrixRowCount)
+    }
+
+    @Test
+    fun rejectsEnabledPreStageWithoutItsNativeOperatorObject() {
+        val enabledWithoutObject = root().replace(
+            "${keys.PRE_STAGE_ENABLED}":false,
+            "${keys.PRE_STAGE_ENABLED}":true
+        )
+        assertThrows(IllegalArgumentException::class.java) {
+            S5ApiFrameModelTreeIndex.from(
+                S5ModelObjectTree.parseUtf8(enabledWithoutObject)
+            )
+        }
+    }
+
 }
