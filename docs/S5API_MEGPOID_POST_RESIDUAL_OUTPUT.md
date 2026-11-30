@@ -157,6 +157,38 @@ Android validates these roles and exposes them through
 `prepareCarrierFusionFallbackDenseProjection()`. The active branch instead
 uses the dynamic source matrix at root `+0x15E` and the generic GEMM path.
 
+## Sequence position geometry before the multi-part head
+
+For the selected AI Megpoid Alternate branch, the current VTB2 topology has
+three stride-2 Temporal stages with kernel size 3 followed by three
+position-doubling Alternate stages. For an input sequence of N positions,
+each Temporal stage computes `floor((N - 1) / 2) + 1 = ceil(N / 2)` and each
+Alternate stage doubles that count. The complete sequence path therefore
+returns `8 * ceil(N / 8)` positions, before the separate multi-part
+interpolation/reduction helpers.
+
+Examples from the recovered operators:
+
+| Input positions | Temporal positions | Alternate positions |
+|---:|---:|---:|
+| 49 | 25 → 13 → 7 | 14 → 28 → 56 |
+| 513 | 257 → 129 → 65 | 130 → 260 → 520 |
+
+The spectral output descriptor separately requires 513 one-sided complex
+bins for a 1024-point FFT. Therefore the raw sequence-pipeline output is not
+already the final 513-bin frame, and cannot be passed directly to the
+spectral output session. `S5MegpoidAlternateSequenceTransitionPipeline` now
+exposes `outputPositions(inputPositions)` and tests this geometry. The
+`PreparedMegpoidRuntime.processActiveMultipartSequenceOutputFrameToPcm()`
+guard remains strict; the missing native per-part interpolation/output-head
+stage must construct the 513-position `[32][513]` feature matrix before the
+active 32-to-8 projection and spectral conversion.
+
+Do not replace this stage with an arbitrary resize or assume the event-row
+gatherer supplies the missing matrix. Relative phone timing, the 8-aligned
+sequence tensor, per-part interpolation controls, and the 513-bin spectral
+grid are distinct data domains.
+
 ## 3. Multi-part feature/modulation branch
 
 When root `+0x3404` is enabled and the count at root `+0x3400` is at least
