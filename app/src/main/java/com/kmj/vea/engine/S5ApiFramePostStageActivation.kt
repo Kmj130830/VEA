@@ -41,15 +41,15 @@ enum class S5ApiFramePostStageActivation {
         const val POSITIVE_CAP = 4f
 
         /**
-         * Maps the recovered enclosing-state fields to the final mode:
-         * native execution mode at state[0], and upper-cap flag at state[0x3f].
-         * The clamp flag is ignored when mode 1 selects native tanh.
+         * Maps the final activation selector at state[0x3c] and the upper-cap
+         * flag at state[0x3f]. This selector is independent of the terminal
+         * overwrite/accumulate dispatch mode stored at state[0].
          */
         fun fromNativeStateFlags(
-            tanhModeSelector: Int,
+            finalActivationSelector: Int,
             capLeakyReluAtFour: Boolean
         ): S5ApiFramePostStageActivation = when {
-            tanhModeSelector == 1 -> NATIVE_TANH
+            finalActivationSelector == 1 -> NATIVE_TANH
             capLeakyReluAtFour -> LEAKY_RELU_001_CAP_4
             else -> LEAKY_RELU_001
         }
