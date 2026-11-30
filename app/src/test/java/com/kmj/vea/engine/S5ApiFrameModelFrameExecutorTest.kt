@@ -76,6 +76,7 @@ class S5ApiFrameModelFrameExecutorTest {
             initialOperators = initialOperators,
             stagePlans = listOf(plan),
             nativeMode = 1,
+            finalActivationSelector = 1,
             initialTerminalOutput = floatArrayOf(0f, 0f)
         )
 
@@ -100,11 +101,11 @@ class S5ApiFrameModelFrameExecutorTest {
 
         val first = S5ApiFrameModelFrameExecutor.execute(
             model, workspace, layout, floatArrayOf(5f, 7f), initialOperators,
-            listOf(plan), 1, floatArrayOf(0f, 0f)
+            listOf(plan), 1, 1, floatArrayOf(0f, 0f)
         )
         val second = S5ApiFrameModelFrameExecutor.execute(
             model, workspace, layout, floatArrayOf(1f, 2f), initialOperators,
-            listOf(plan), 1, floatArrayOf(0f, 0f)
+            listOf(plan), 1, 1, floatArrayOf(0f, 0f)
         )
 
         assertArrayEquals(floatArrayOf(31f), first.copyInitialStageFrame(), 0f)
@@ -133,6 +134,7 @@ class S5ApiFrameModelFrameExecutorTest {
                 initialOperators = operators,
                 stagePlans = listOf(plan),
                 nativeMode = 1,
+                finalActivationSelector = 1,
                 initialTerminalOutput = floatArrayOf(0f, 0f)
             )
         }
@@ -145,6 +147,7 @@ class S5ApiFrameModelFrameExecutorTest {
                 initialOperators = emptyList(),
                 stagePlans = listOf(plan),
                 nativeMode = 1,
+                finalActivationSelector = 1,
                 initialTerminalOutput = floatArrayOf(0f, 0f)
             )
         }
