@@ -47,6 +47,41 @@ class S5MegpoidCarrierFusionFrameInputTest {
     }
 
     @Test
+    fun preservesTheFullSequenceStrideWhenSpectrumBinsAreSmaller() {
+        val workspace = S5MegpoidCarrierFusionWorkspace(
+            S5MegpoidCarrierFusionBufferGeometry(
+                inputFeatures = 2,
+                carrierPositions = 520,
+                spectrumBins = 513,
+                historySlotsFromRoot181 = 0,
+                historySlotsFromRoot182 = 0
+            )
+        )
+        val features = FloatArray(2 * 520) { it.toFloat() }
+        val sequence = S5MegpoidSequenceTransitionOutput(
+            features = features,
+            channels = 2,
+            positions = 520
+        )
+        val carrierSpectrum = FloatArray(2 * 513) { (it - 400).toFloat() }
+
+        val frame = S5MegpoidCarrierFusionFrameInput.fromSequenceOutputAndInterleavedCarrierSpectrum(
+            workspace = workspace,
+            sequenceOutput = sequence,
+            carrierSpectrumInterleaved = carrierSpectrum,
+            scale = 1f,
+            amplitude = 0.5f
+        )
+
+        assertEquals(2 * 520, frame.inputFeatureMajor.size)
+        assertArrayEquals(features, frame.inputFeatureMajor, 0f)
+        assertEquals(513, frame.carrierHistoryFirstPlane.size)
+        assertEquals(513, frame.carrierHistorySecondPlane.size)
+        assertEquals(carrierSpectrum[1024], frame.carrierHistoryFirstPlane.last(), 0f)
+        assertEquals(carrierSpectrum[1025], frame.carrierHistorySecondPlane.last(), 0f)
+    }
+
+    @Test
     fun copiesSequenceFeatureStorageSoLaterMutationCannotChangeCarrierInput() {
         val workspace = workspace()
         val sequence = S5MegpoidSequenceTransitionOutput(
