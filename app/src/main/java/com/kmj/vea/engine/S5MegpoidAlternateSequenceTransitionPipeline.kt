@@ -58,6 +58,27 @@ class S5MegpoidAlternateSequenceTransitionPipeline(
     val outputFeatures: Int get() = residualExecutor.channels
     val reverseTransitionCount: Int get() = alternate.size
 
+    /**
+     * Reports the exact position count produced by the configured
+     * Temporal -> Alternate topology, before the separate multi-part
+     * output-head interpolation and reduction.
+     *
+     * The three native stride-2 Temporal stages followed by three
+     * position-doubling Alternate stages produce an eight-position-aligned
+     * result. This is not the FFT complex-bin count.
+     */
+    fun outputPositions(inputPositions: Int): Int {
+        require(inputPositions > 0) {
+            "Sequence input position count must be positive."
+        }
+        val afterTemporal = temporal.fold(inputPositions) { positions, stage ->
+            stage.outputPositions(positions)
+        }
+        return alternate.fold(afterTemporal) { positions, stage ->
+            stage.outputPositions(positions)
+        }
+    }
+
     /** Runs a phone matrix after validating its feature width against Dense. */
     @Synchronized
     fun runPhoneFeatureMatrix(
@@ -153,6 +174,9 @@ class S5MegpoidAlternateSequenceTransitionPipeline(
             positions = nextPositions
         }
 
+        check(positions == outputPositions(inputPositions)) {
+            "Executed Temporal/Alternate position count differs from the configured topology."
+        }
         return S5MegpoidSequenceTransitionOutput(features, featureCount, positions)
     }
 
