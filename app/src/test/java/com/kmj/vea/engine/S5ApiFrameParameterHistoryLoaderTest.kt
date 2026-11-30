@@ -79,18 +79,17 @@ class S5ApiFrameParameterHistoryLoaderTest {
     @Test
     fun returnsNullForZeroNativeWidthAndRejectsMissingOrInconsistentPayload() {
         assertNull(S5ApiFrameParameterHistoryLoader.loadOrNull(modelTree(frameWidth = 0)))
-        val missingNode = S5ApiFrameModelTreeIndex.from(
-            S5ModelObjectTree.parseUtf8("""{
-                "${S5ApiFrameModelPropertyKeys.INITIAL_OPERATOR_BANK}":{},
-                "${S5ApiFrameModelPropertyKeys.PRE_STAGE_ENABLED}":false,
-                "${S5ApiFrameModelPropertyKeys.PRE_STAGE_BASE_INPUT_WIDTH}":2,
-                "${S5ApiFrameModelPropertyKeys.AUXILIARY_HISTORY_MATRIX_ROW_COUNT}":2,
-                "${S5ApiFrameModelPropertyKeys.FINAL_OUTPUT_VECTOR_WIDTH}":2,
-                "${S5ApiFrameModelPropertyKeys.STAGE_OBJECT_ARRAY}":[]
-            }""")
-        )
         assertThrows(IllegalArgumentException::class.java) {
-            S5ApiFrameParameterHistoryLoader.loadOrNull(missingNode)
+            S5ApiFrameModelTreeIndex.from(
+                S5ModelObjectTree.parseUtf8("""{
+                    "${S5ApiFrameModelPropertyKeys.INITIAL_OPERATOR_BANK}":{},
+                    "${S5ApiFrameModelPropertyKeys.PRE_STAGE_ENABLED}":false,
+                    "${S5ApiFrameModelPropertyKeys.PRE_STAGE_BASE_INPUT_WIDTH}":2,
+                    "${S5ApiFrameModelPropertyKeys.AUXILIARY_HISTORY_MATRIX_ROW_COUNT}":2,
+                    "${S5ApiFrameModelPropertyKeys.FINAL_OUTPUT_VECTOR_WIDTH}":2,
+                    "${S5ApiFrameModelPropertyKeys.STAGE_OBJECT_ARRAY}":[]
+                }""")
+            )
         }
         assertThrows(IllegalArgumentException::class.java) {
             S5ApiFrameParameterHistoryLoader.loadOrNull(modelTree(payload = "[1.0,2.0]"))
