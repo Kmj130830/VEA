@@ -20,9 +20,13 @@ object S5ApiFrameModelPropertyKeys {
 
     /** Root boolean controlling construction/use of the optional pre-stage operator. */
     const val PRE_STAGE_OPERATOR_ENABLED = "874fcc222bda8ad14f28756707934316"
+    /** Compatibility name retained for existing test/model adapters. */
+    const val PRE_STAGE_ENABLED = PRE_STAGE_OPERATOR_ENABLED
 
     /** Numeric base width appended to the external frame-prefix width for pre-stage input. */
     const val AUXILIARY_HISTORY_MATRIX_COLUMN_COUNT = "5863dab8b959502c2fd25076618aad0a"
+    /** Compatibility name retained for older callers. */
+    const val PRE_STAGE_BASE_INPUT_WIDTH = AUXILIARY_HISTORY_MATRIX_COLUMN_COUNT
 
     /** Row count used by FUN_1800656e0 for the auxiliary frame-history matrix. */
     const val AUXILIARY_HISTORY_MATRIX_ROW_COUNT = "989a98b8b6cb2eefaf1cc4d16bc28bcb"
@@ -58,6 +62,7 @@ class S5ApiFrameModelTreeIndex private constructor(
     val optionalPreStageOperatorNode: S5ModelValue.ObjectValue?,
     val preStageEnabled: Boolean,
     val auxiliaryHistoryMatrixColumnCount: Int,
+    val auxiliaryHistoryMatrixRowCount: Int,
     val finalOutputVectorWidth: Int
 ) {
     val stages: List<StageNode> = stageNodes.mapIndexed { index, stageObject ->
