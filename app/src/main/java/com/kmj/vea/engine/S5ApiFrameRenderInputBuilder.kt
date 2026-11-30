@@ -14,6 +14,36 @@ package com.kmj.vea.engine
  * explicit at the operator loader boundary.
  */
 object S5ApiFrameRenderInputBuilder {
+    /**
+     * Uses the exact auxiliary history matrix materialized from the model
+     * tree. The history object's frame width is the native state[0x0d] value;
+     * the prefix length remains a caller-owned render-context value.
+     */
+    fun build(
+        prefixFeatures: FloatArray,
+        parameterHistory: S5ApiFrameParameterHistory,
+        frameIndex: Int,
+        param8: Float,
+        param9: Float
+    ): FloatArray {
+        require(prefixFeatures.all { it.isFinite() }) {
+            "Pre-stage prefix contains a non-finite feature."
+        }
+        val selected = parameterHistory.selectFromNativeControls(
+            firstFrameIndex = frameIndex,
+            param8 = param8,
+            param9 = param9
+        )
+        val totalWidth = prefixFeatures.size.toLong() + selected.size.toLong()
+        require(totalWidth <= Int.MAX_VALUE.toLong()) {
+            "Pre-stage input vector exceeds the supported FloatArray size."
+        }
+        return FloatArray(totalWidth.toInt()).also { output ->
+            prefixFeatures.copyInto(output, destinationOffset = 0)
+            selected.copyInto(output, destinationOffset = prefixFeatures.size)
+        }
+    }
+
     fun build(
         prefixFeatures: FloatArray,
         historyFrameMajor: FloatArray,
