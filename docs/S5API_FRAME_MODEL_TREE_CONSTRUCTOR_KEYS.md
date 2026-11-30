@@ -32,7 +32,7 @@ lookup key. The Kotlin constants below follow that rule.
 | `874fcc222bda8ad14f28756707934316` | Root Boolean | Enables construction of the optional pre-stage operator | State byte `+0x30` / `state[0x0c]` |
 | `5863dab8b959502c2fd25076618aad0a` | Root number | First dimension for auxiliary frame-history materialization | `state[0x0d]`; passed as `param_4` to `FUN_1800656e0` |
 | `989a98b8b6cb2eefaf1cc4d16bc28bcb` | Root number | Second dimension for auxiliary frame-history materialization | `state[0x0e]`; passed as `param_3` to `FUN_1800656e0` |
-| `6df96644084246b6b1a64d200092e15d` | Root object, conditional | Payload for the auxiliary frame-history descriptor when the first dimension is nonzero | Frame-state auxiliary history descriptor |
+| `6df96644084246b6b1a64d200092e15d` | Root object, conditional | Row-major `[frame][feature]` payload for the parameter-owned frame history | Descriptor at state `+0x10`; padded data pointer at state `+0x14` |
 | `72e89ef9aa4547f206cecfa2269de01b` | Root object, conditional on Boolean `874fcc222bda8ad14f28756707934316` | Passes a child object to `FUN_18001e360` for the optional pre-stage projection | Constructor `param_1 + 0x30` word slot (byte offset `+0xc0`) |
 | `60934ffa2a466aa4dea617defa78f36b` | Root object | Array of stage objects, traversed in stage order | Stage record array at state `+0x24`; stride `0x38`, count `state[2]` |
 | `731aacbf65e8845bb02f662f0b402053` | Root object | Numeric final-output vector width read by `FUN_180047990` and consumed by `FUN_180076080` | State `state[9]` |
@@ -137,10 +137,12 @@ operator's Boolean enable field.
 `S5ApiFrameModelTreeIndex` now retains the Boolean, both dimensions, and the
 conditional history object. `S5ApiFrameParameterHistoryLoader` decodes the
 numeric or typed payload, validates `rows * columns`, and creates the same
-eight-float padded row stride. `S5ApiFramePreStageProjectionLoader.loadForFrame`
-derives its matrix input width from the caller prefix length plus the
-materialized history row width, and its output width from the final output
-vector width. The model dimensions are no longer inferred from tensor length.
+eight-float padded row stride. If `state[0x0d]` is zero, no auxiliary history
+object is materialized and the selected history row is omitted. Otherwise,
+`S5ApiFramePreStageProjectionLoader.loadForFrame` derives its matrix input
+width from the caller prefix length plus the materialized history row width,
+and its output width from the final output vector width. The model dimensions
+are no longer inferred from tensor length.
 
 ## Android implementation boundary
 
@@ -286,8 +288,8 @@ execution across the initial and nested-stage paths.
 
 Before the optional pre-stage projection, `FUN_180076080` builds one
 contiguous input vector by copying the caller-provided prefix (length
-`state[7] - FUN_180028ed0(state)` and appending a selected row from the
-parameter-owned frame history at `state +0x14`. This history is separate
+`state[7] - FUN_180028ed0(state)`) and appending a selected row from the
+parameter-owned frame history at state `+0x14`. This history is separate
 from the circular operator-history ring descriptors passed through
 `param_2`. The row width is an explicit frame-state dimension; it is not
 inferred from the JSON matrix payload.
@@ -353,7 +355,10 @@ that initial output rather than allocating a fresh zero vector.
 
 `S5ApiFrameStageTerminalOperatorLoader` reads the terminal payload from each
 stage node and constructs the one-matrix BlockMatrix with the explicit
-`channels` and final output width. `S5ApiFrameTerminalSequenceExecutor`
+`channels` and final output width. `S5ApiFrameModelFrameExecutor` now loads
+or accepts the parameter-history descriptor, builds the caller-prefix plus
+selected/interpolated history row, and executes the optional pre-stage
+operator from the indexed root model node. `S5ApiFrameTerminalSequenceExecutor`
 then applies the terminal matrices in stage order: `state[0] == 1` selects
 vtable `+0x28` overwrite; all other values select `+0x30` accumulation. When
 `state[0x0c]` enables the pre-stage path, the separately computed pre-stage
