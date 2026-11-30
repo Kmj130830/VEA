@@ -188,6 +188,65 @@ class S5ApiFrameModelFrameSession private constructor(
         )
     }
 
+    /**
+     * Executes one native frame using the event-feature row selected by the
+     * recovered phone-to-frame ownership map, then appends that frame's
+     * precomputed pitch-distribution row and advances this persistent session.
+     *
+     * Relative event start, duration and event-control arrays remain available
+     * from frameAlignment, but are not appended to the feature row: their
+     * consumer fields in the caller path remain separate runtime inputs.
+     */
+    @Synchronized
+    fun processAlignedPhoneFrame(
+        alignedPhoneFeatures: S5ApiFrameAlignedPhoneFeatureMatrix,
+        frameAlignment: S5ApiTimedPhoneFrameAlignment,
+        frameIndex: Int,
+        preProjectionChain: S5ApiFramePreProjectionChain,
+        frameMajorPitchDistribution: FloatArray,
+        pitchDistributionWidth: Int,
+        pitchTailScale: Float,
+        appendPitchScaleSentinel: Boolean,
+        nativeMode: Int,
+        finalActivationSelector: Int,
+        initialTerminalOutput: FloatArray,
+        preStagePrefixFeatures: FloatArray? = null,
+        parameterHistoryFrameIndex: Int = 0,
+        parameterHistoryParam8: Float = -1f,
+        parameterHistoryParam9: Float = 0f,
+        sideInputRowIndicesByStage: List<IntArray> = emptyList(),
+        initialResidual: FloatArray? = null,
+        capLeakyReluAtFour: Boolean = false
+    ): S5ApiFrameModelFrameResult {
+        require(alignedPhoneFeatures.frameCount == frameAlignment.frameCount) {
+            "Aligned phone-feature rows and native phone-frame metadata must have the same frame count."
+        }
+        require(frameMajorPitchDistribution.size.toLong() ==
+            frameAlignment.frameCount.toLong() * pitchDistributionWidth.toLong()) {
+            "Pitch-distribution matrix must have one complete row per native phone frame."
+        }
+        val baseFrameFeatures = alignedPhoneFeatures.frame(frameIndex)
+        return processProjectedFrameFromPitchMatrix(
+            baseFrameFeatures = baseFrameFeatures,
+            preProjectionChain = preProjectionChain,
+            frameMajorPitchDistribution = frameMajorPitchDistribution,
+            pitchDistributionWidth = pitchDistributionWidth,
+            pitchFrameIndex = frameIndex,
+            pitchTailScale = pitchTailScale,
+            appendPitchScaleSentinel = appendPitchScaleSentinel,
+            nativeMode = nativeMode,
+            finalActivationSelector = finalActivationSelector,
+            initialTerminalOutput = initialTerminalOutput,
+            preStagePrefixFeatures = preStagePrefixFeatures,
+            parameterHistoryFrameIndex = parameterHistoryFrameIndex,
+            parameterHistoryParam8 = parameterHistoryParam8,
+            parameterHistoryParam9 = parameterHistoryParam9,
+            sideInputRowIndicesByStage = sideInputRowIndicesByStage,
+            initialResidual = initialResidual,
+            capLeakyReluAtFour = capLeakyReluAtFour
+        )
+    }
+
     /** Clears all circular history at the start of a new utterance. */
     @Synchronized
     fun resetHistory() = workspace.reset()
