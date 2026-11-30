@@ -41,7 +41,12 @@ object S5ApiFrameModelFrameExecutor {
         nativeMode: Int,
         finalActivationSelector: Int,
         initialTerminalOutput: FloatArray,
-        preStageContribution: FloatArray? = null,
+        preStageProjection: S5ApiFramePreStageProjection? = null,
+        preStagePrefixFeatures: FloatArray? = null,
+        parameterHistory: S5ApiFrameParameterHistory? = null,
+        parameterHistoryFrameIndex: Int = 0,
+        parameterHistoryParam8: Float = -1f,
+        parameterHistoryParam9: Float = 0f,
         sideInputRowIndicesByStage: List<IntArray> = emptyList(),
         initialResidual: FloatArray? = null,
         capLeakyReluAtFour: Boolean = false
@@ -59,13 +64,46 @@ object S5ApiFrameModelFrameExecutor {
         require(initialTerminalOutput.size == modelTree.finalOutputVectorWidth) {
             "Initial terminal output must match the model tree's final output width."
         }
-        require((preStageContribution != null) == modelTree.preStageEnabled) {
-            "A pre-stage contribution must be supplied exactly when the model enables the pre-stage operator."
-        }
-        require(preStageContribution == null ||
-            (preStageContribution.size == modelTree.finalOutputVectorWidth &&
-                preStageContribution.all { it.isFinite() })) {
-            "Pre-stage contribution must match the model's finite final output width."
+        val preStageContribution = if (modelTree.preStageEnabled) {
+            val projection = requireNotNull(preStageProjection) {
+                "The model enables pre-stage projection but no prepared pre-stage operator was supplied."
+            }
+            val prefix = requireNotNull(preStagePrefixFeatures) {
+                "The model enables pre-stage projection but its caller-owned prefix vector was not supplied."
+            }
+            require(projection.outputFeatures == modelTree.finalOutputVectorWidth) {
+                "Pre-stage projection output width does not match the model's final output width."
+            }
+            if (modelTree.auxiliaryHistoryMatrixColumnCount == 0) {
+                require(parameterHistory == null) {
+                    "A parameter-history matrix was supplied although native state[0x0d] is zero."
+                }
+            } else {
+                require(parameterHistory != null &&
+                    parameterHistory.frameWidth == modelTree.auxiliaryHistoryMatrixColumnCount &&
+                    parameterHistory.frameCount == modelTree.auxiliaryHistoryMatrixRowCount) {
+                    "Parameter-history geometry does not match the model's native frame-state dimensions."
+                }
+            }
+            projection.projectNativeFrameInput(
+                prefixFeatures = prefix,
+                parameterHistory = parameterHistory,
+                frameIndex = parameterHistoryFrameIndex,
+                param8 = parameterHistoryParam8,
+                param9 = parameterHistoryParam9
+            ).also { contribution ->
+                require(contribution.size == modelTree.finalOutputVectorWidth &&
+                    contribution.all { it.isFinite() }) {
+                    "Pre-stage projection produced an invalid final-output contribution."
+                }
+            }
+        } else {
+            require(preStageProjection == null &&
+                preStagePrefixFeatures == null &&
+                parameterHistory == null) {
+                "Pre-stage inputs were supplied although the model disables the pre-stage operator."
+            }
+            null
         }
         stagePlans.forEachIndexed { index, plan ->
             require(plan.stageIndex == index) {
