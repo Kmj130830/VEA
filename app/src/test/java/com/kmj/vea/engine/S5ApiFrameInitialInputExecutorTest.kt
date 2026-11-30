@@ -147,6 +147,7 @@ class S5ApiFrameInitialInputExecutorTest {
             stageSequence = stageResult,
             terminalOperators = listOf(stagePlan.terminalOperator),
             nativeMode = 1,
+            finalActivationSelector = 1,
             initialOutputFrame = floatArrayOf(0f, 0f)
         )
 
