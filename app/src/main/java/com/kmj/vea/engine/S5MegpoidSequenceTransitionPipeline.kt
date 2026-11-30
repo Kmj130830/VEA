@@ -29,7 +29,51 @@ data class S5MegpoidSequenceTransitionOutput(
     val features: FloatArray,
     val channels: Int,
     val positions: Int
-)
+) {
+    /**
+     * Copies the first [prefixPositionCount] values of every feature-major
+     * channel plane into a compact feature-major tensor.
+     *
+     * FUN_1800c7ad0's active carrier path consumes the spectral-bin prefix
+     * from the aligned final sequence slot; it does not reinterpret the
+     * trailing alignment padding as additional bins.
+     */
+    fun prefixPositions(prefixPositionCount: Int): S5MegpoidSequenceTransitionOutput {
+        require(channels > 0 && positions > 0) {
+            "Sequence output dimensions must be positive."
+        }
+        require(prefixPositionCount > 0 && prefixPositionCount <= positions) {
+            "Sequence prefix must be within the available position range."
+        }
+        val expected = channels.toLong() * positions.toLong()
+        require(expected == features.size.toLong()) {
+            "Sequence feature storage does not match [channels][positions]."
+        }
+        require(features.all { it.isFinite() }) {
+            "Sequence feature output contains a non-finite value."
+        }
+        val prefixValues = channels.toLong() * prefixPositionCount.toLong()
+        require(prefixValues <= Int.MAX_VALUE.toLong()) {
+            "Sequence prefix exceeds the supported FloatArray size."
+        }
+        val output = FloatArray(prefixValues.toInt())
+        for (channel in 0 until channels) {
+            val sourceStart = channel * positions
+            val destinationStart = channel * prefixPositionCount
+            features.copyInto(
+                destination = output,
+                destinationOffset = destinationStart,
+                startIndex = sourceStart,
+                endIndex = sourceStart + prefixPositionCount
+            )
+        }
+        return S5MegpoidSequenceTransitionOutput(
+            features = output,
+            channels = channels,
+            positions = prefixPositionCount
+        )
+    }
+}
 
 /**
  * Standard Banked reverse-transition branch of FUN_1800c7ad0.
