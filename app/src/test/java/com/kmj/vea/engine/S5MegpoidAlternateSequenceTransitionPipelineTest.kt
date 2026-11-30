@@ -172,7 +172,7 @@ class S5MegpoidAlternateSequenceTransitionPipelineTest {
     }
 
     @Test
-    fun reportsEightAlignedAlternatePositionsBeforeTheSeparateSpectralHeadInterpolation() {
+    fun reportsEightAlignedAlternatePositionsBeforeNativeSpectralPrefixConsumption() {
         val pipeline = fixture().pipeline
 
         assertEquals(56, pipeline.outputPositions(49))
