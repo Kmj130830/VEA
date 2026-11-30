@@ -136,10 +136,14 @@ complex accumulation.
 
 The history frame comes from a separate carrier-generation input at native
 render-state +0x2E4; it is not the output of the D74 carrier Dense projection.
-The carrier Dense input, however, is the same final 32-channel sequence
-tensor at +0xE0. `S5MegpoidCarrierFusionFrameInput` takes that sequence output
-plus the interleaved complex carrier spectrum and splits it into the two
-planar D80 history inputs.
+The carrier Dense input is the same final 32-channel sequence
+tensor at +0xE0, but it retains the full carrier-position stride. For AI
+Megpoid the active render geometry can be 520 carrier positions while the
+one-sided output spectrum has 513 bins. D74 therefore contains two rows with
+520-value stride; D80/D86 history planes contain 513 values each.
+`S5MegpoidCarrierFusionFrameInput` takes the complete sequence tensor plus
+the separately generated interleaved complex carrier spectrum and splits
+that spectrum into the two planar D80 history inputs.
 
 The carrier spectrum path is now ported separately as
 `S5MegpoidCarrierSpectrumSession`, based on the native
@@ -215,10 +219,12 @@ a 513-bin acoustic spectrum.
 For AI Megpoid V7, the 520-position projected tensor is read with its
 original 520-position plane stride, but only bins 0 through 512 are
 accumulated into the 513-bin one-sided complex spectrum. When carrier fusion
-is enabled, the same 513-position prefix is copied from each of the 32
-sequence channels into the carrier Dense input. The spectral session then
-executes the 1024-point inverse transform and overlap-add, returning a
-320-sample PCM block. The per-utterance reset helper clears the spectral
+is enabled, the complete 520-position sequence tensor is copied into the
+carrier Dense input. The active 2×32 GEMM and affine step produce D74 as
+[2][520]; the delayed complex fusion loop reads bins 0 through 512 from
+each row, using the original 520-value row stride. The spectral session
+then executes the 1024-point inverse transform and overlap-add, returning
+a 320-sample PCM block. The per-utterance reset helper clears the spectral
 session, optional carrier history workspace and optional carrier spectrum
 generator state.
 
