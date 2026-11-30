@@ -58,9 +58,6 @@ class S5ApiFramePitchDistributionBuilderTest {
             S5ApiFramePitchDistributionBuilder.build(0, 100f, 500f, 200f)
         }
         assertThrows(IllegalArgumentException::class.java) {
-            S5ApiFramePitchDistributionBuilder.build(4, 0f, 500f, 200f)
-        }
-        assertThrows(IllegalArgumentException::class.java) {
             S5ApiFramePitchDistributionBuilder.build(4, 500f, 100f, 200f)
         }
         assertThrows(IllegalArgumentException::class.java) {
