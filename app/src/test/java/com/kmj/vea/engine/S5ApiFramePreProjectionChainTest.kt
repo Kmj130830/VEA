@@ -113,4 +113,34 @@ class S5ApiFramePreProjectionChainTest {
             )
         }
     }
+
+    @Test
+    fun buildsNativePitchDistributionTailAfterBothProjectionLayers() {
+        val input = floatArrayOf(0.25f, -0.75f)
+        val chain = chain()
+        val base = chain.projectBaseFrame(input)
+        val expectedPitch = floatArrayOf(
+            exp(-0.5f),
+            1f,
+            exp(-0.5f),
+            exp(-2f)
+        )
+        val result = chain.buildFrameInputWithPitchDistribution(
+            input = input,
+            distributionWidth = 4,
+            minimumFrequencyHz = 100f,
+            maximumFrequencyHz = 500f,
+            fundamentalFrequencyHz = 200f,
+            tailScale = 0.5f,
+            appendScaleSentinel = true
+        )
+
+        assertArrayEquals(base, result.copyOfRange(0, base.size), 0f)
+        assertArrayEquals(
+            FloatArray(4) { expectedPitch[it] * 0.5f } + floatArrayOf(0.5f),
+            result.copyOfRange(base.size, result.size),
+            1.0e-7f
+        )
+    }
+
 }
