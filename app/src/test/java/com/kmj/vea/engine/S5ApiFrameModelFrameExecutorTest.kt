@@ -30,6 +30,38 @@ class S5ApiFrameModelFrameExecutorTest {
         return S5ApiFrameModelTreeIndex.from(S5ModelObjectTree.parseUtf8(json))
     }
 
+
+    private fun modelWithPreStage(): S5ApiFrameModelTreeIndex {
+        val keys = S5ApiFrameModelPropertyKeys
+        val payload = S5ApiFrameOperatorBankLoader.PAYLOAD_PROPERTY_KEY
+        val json = """{
+            "${keys.INITIAL_OPERATOR_BANK}":{
+                "$payload":[2.0,3.0]
+            },
+            "${keys.PRE_STAGE_ENABLED}":true,
+            "${keys.PRE_STAGE_BASE_INPUT_WIDTH}":2,
+            "${keys.AUXILIARY_HISTORY_MATRIX_ROW_COUNT}":2,
+            "${keys.AUXILIARY_HISTORY_MATRIX}":{
+                "$payload":[1.0,2.0,5.0,6.0]
+            },
+            "${keys.OPTIONAL_PRE_STAGE_OPERATOR}":{
+                "$payload":[1.0,2.0,3.0,4.0,5.0,6.0]
+            },
+            "${keys.FINAL_OUTPUT_VECTOR_WIDTH}":2,
+            "${keys.STAGE_OBJECT_ARRAY}":[
+                {
+                    "${keys.STAGE_INNER_OPERATOR_BANK}":{
+                        "$payload":[1.0,2.0]
+                    },
+                    "${keys.STAGE_TERMINAL_OPERATOR}":{
+                        "$payload":[5.0,6.0]
+                    }
+                }
+            ]
+        }"""
+        return S5ApiFrameModelTreeIndex.from(S5ModelObjectTree.parseUtf8(json))
+    }
+
     private fun layout() = S5ApiFrameHistoryWorkspaceLayout.fromNativeFrameState(
         initialInputFeatureCount = 2,
         initialOperatorCount = 1,
@@ -152,4 +184,63 @@ class S5ApiFrameModelFrameExecutorTest {
             )
         }
     }
+
+    @Test
+    fun loadsModelHistoryAndPreStageProjectionIntoTheTerminalFramePath() {
+        val model = modelWithPreStage()
+        val history = S5ApiFrameParameterHistoryLoader.loadOrNull(model)!!
+        val projection = S5ApiFramePreStageProjectionLoader.loadForFrame(
+            modelTree = model,
+            prefixFeatureCount = 1,
+            parameterHistory = history,
+            storagePrecision = S5ApiBlockMatrixStoragePrecision.FLOAT32
+        )!!
+        val layout = layout()
+        val workspace = layout.createWorkspace()
+        val initialOperators = S5ApiFrameInitialOperatorBankLoader.load(
+            modelTree = model,
+            inputFeatures = 2,
+            outputFeatures = 1,
+            initialOperatorCount = 1,
+            storagePrecision = S5ApiBlockMatrixStoragePrecision.FLOAT32
+        )
+        val stagePlan = stagePlan(model, layout)
+
+        val result = S5ApiFrameModelFrameExecutor.execute(
+            modelTree = model,
+            workspace = workspace,
+            layout = layout,
+            inputFrame = floatArrayOf(5f, 7f),
+            initialOperators = initialOperators,
+            stagePlans = listOf(stagePlan),
+            nativeMode = 1,
+            finalActivationSelector = 0,
+            initialTerminalOutput = floatArrayOf(0f, 0f),
+            preStageProjection = projection,
+            preStagePrefixFeatures = floatArrayOf(10f),
+            parameterHistory = history,
+            parameterHistoryFrameIndex = 0,
+            parameterHistoryParam8 = 1f,
+            parameterHistoryParam9 = 0.5f
+        )
+
+        // History interpolation selects [3,4], so the pre-stage input is
+        // [10,3,4]. Its [2][3] matrix contributes [28,79] after terminal
+        // projection, before the final leaky-ReLU selector.
+        val terminalBase = S5ApiFrameMath.nativeStageActivation(31f)
+        assertArrayEquals(
+            floatArrayOf(terminalBase * 5f + 28f, terminalBase * 6f + 79f),
+            result.terminalSequence.copyRawOutput(),
+            1.0e-6f
+        )
+        assertArrayEquals(
+            result.terminalSequence.copyRawOutput(),
+            result.terminalSequence.copyActivatedOutput(),
+            0f
+        )
+        assertEquals(2, history.frameCount)
+        assertEquals(2L, workspace.cursor(0))
+        assertEquals(2L, workspace.cursor(1))
+    }
+
 }
