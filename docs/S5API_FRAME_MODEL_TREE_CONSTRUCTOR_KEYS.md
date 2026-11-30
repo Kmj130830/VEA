@@ -33,7 +33,7 @@ lookup key. The Kotlin constants below follow that rule.
 | `5863dab8b959502c2fd25076618aad0a` | Root number | First dimension for auxiliary frame-history materialization | `state[0x0d]`; passed as `param_4` to `FUN_1800656e0` |
 | `989a98b8b6cb2eefaf1cc4d16bc28bcb` | Root number | Second dimension for auxiliary frame-history materialization | `state[0x0e]`; passed as `param_3` to `FUN_1800656e0` |
 | `6df96644084246b6b1a64d200092e15d` | Root object, conditional | Payload for the auxiliary frame-history descriptor when the first dimension is nonzero | Frame-state auxiliary history descriptor |
-| `72e89ef9aa4547f206cecfa2269de01b` | Root object, conditional on Boolean `874fcc222bda8ad14f28756707934316` | Passes a child object to `FUN_18001e360` for the optional pre-stage projection | State `+0x30` |
+| `72e89ef9aa4547f206cecfa2269de01b` | Root object, conditional on Boolean `874fcc222bda8ad14f28756707934316` | Passes a child object to `FUN_18001e360` for the optional pre-stage projection | Constructor `param_1 + 0x30` word slot (byte offset `+0xc0`) |
 | `60934ffa2a466aa4dea617defa78f36b` | Root object | Array of stage objects, traversed in stage order | Stage record array at state `+0x24`; stride `0x38`, count `state[2]` |
 | `731aacbf65e8845bb02f662f0b402053` | Root object | Numeric final-output vector width read by `FUN_180047990` and consumed by `FUN_180076080` | State `state[9]` |
 | `3d8a9ac90f7ac150415ce60a7b3aea38` | Each stage object | Child object passed to `FUN_18001e360` for that stage's inner operator bank | Stage record `+0x00` and companion slot `+0x08` |
@@ -109,12 +109,15 @@ specific to `FUN_180060270`.
 ## Root pre-stage and auxiliary-history conditions
 
 The root Boolean property `874fcc222bda8ad14f28756707934316` is read as a
-Boolean and stored at state byte `+0x30` (`state[0x0c]`). Only when it is
+Boolean and stored in `state[0x0c]` (byte offset `+0x30`). Only when it is
 true does the constructor resolve object
-`72e89ef9aa4547f206cecfa2269de01b` and pass it to `FUN_18001e360` for the
-optional pre-stage operator at state `+0x30`. The Android
-`S5ApiFramePreStageProjectionLoader` now derives this enable decision from
-the indexed model tree; callers cannot override it with a separate Boolean.
+`72e89ef9aa4547f206cecfa2269de01b` and pass it to `FUN_18001e360`, storing
+the resulting operator pointer at `param_1 + 0x30` (word offset `+0x30`,
+byte offset `+0xc0`). These are different fields: `state[0x0c]` is the enable
+flag, while the operator itself is at the pointer slot read later by
+`FUN_180076080`. The Android `S5ApiFramePreStageProjectionLoader` derives the
+enable decision from the indexed model tree; callers cannot override it with
+a separate Boolean.
 
 Two other root numbers are independent of that optional operator flag.
 `5863dab8b959502c2fd25076618aad0a` is copied to `state[0x0d]`, and
@@ -122,16 +125,22 @@ Two other root numbers are independent of that optional operator flag.
 `state[0x0d]` is nonzero, the constructor resolves object
 `6df96644084246b6b1a64d200092e15d` and calls
 `FUN_1800656e0` with `param_3 = state[0x0e]` and
-`param_4 = state[0x0d]`. The helper materializes its auxiliary history
-matrix with those dimensions (rows = `state[0x0e]`, columns =
-`state[0x0d]`). These two numbers must not be treated as aliases for the
-optional pre-stage operator's Boolean enable field.
+`param_4 = state[0x0d]`. The helper creates the parameter-history descriptor
+at state `+0x10`: frame count = `state[0x0e]`, frame width = `state[0x0d]`,
+row stride = `alignUpToEight(state[0x0d])`, and data pointer = state
+`+0x14`. Numeric type-4 values are converted from double to float32 and
+copied row-major as `[frame][feature]`; the typed *F32/*F16 paths also write
+a row-major float32 destination through their recovered conversion paths.
+These two numbers must not be treated as aliases for the optional pre-stage
+operator's Boolean enable field.
 
-`S5ApiFrameModelTreeIndex` now retains the Boolean and both numeric
-dimensions. The optional operator loader requires the indexed Boolean to be
-true and the optional object to exist. Matrix geometry remains explicit at
-the projection-loader boundary until the native construction fields for that
-specific matrix are fully carried through.
+`S5ApiFrameModelTreeIndex` now retains the Boolean, both dimensions, and the
+conditional history object. `S5ApiFrameParameterHistoryLoader` decodes the
+numeric or typed payload, validates `rows * columns`, and creates the same
+eight-float padded row stride. `S5ApiFramePreStageProjectionLoader.loadForFrame`
+derives its matrix input width from the caller prefix length plus the
+materialized history row width, and its output width from the final output
+vector width. The model dimensions are no longer inferred from tensor length.
 
 ## Android implementation boundary
 
@@ -139,7 +148,8 @@ specific matrix are fully carried through.
 edges without copying or dereferencing x64 pointers. It exposes:
 - the initial operator-bank object;
 - ordered stage objects;
-- the optional pre-stage operator object;
+- the optional pre-stage enable flag and operator object;
+- the auxiliary parameter-history object and its frame/feature dimensions;
 - the final output-vector width;
 - each stage's inner operator-bank object, optional side-input object, and
   terminal-operator object.
@@ -288,12 +298,14 @@ The controls are:
 - otherwise: blend row `param_7` with row `int(param_8)`;
 - `param_9`: blend weight, clamped to `[0,1]`.
 
-`S5ApiFrameHistoryInterpolator` already ports row selection/blending.
-`S5ApiFrameRenderInputBuilder.build` now reproduces the prefix concatenation
-and selection as one operation. It does not invoke the optional pre-stage
-matrix. The pre-stage factory's input and output dimensions remain explicit
-state values at the operator-loader boundary rather than being inferred from
-the combined payload length.
+`S5ApiFrameParameterHistoryLoader` now materializes the root matrix created
+by `FUN_1800656e0` into a padded `[frame][feature]` buffer with the native
+8-float row stride. `S5ApiFrameParameterHistory.selectFromNativeControls`
+performs the direct or weighted row selection without exposing row padding.
+`S5ApiFrameRenderInputBuilder.build` then concatenates the selected row after
+the caller prefix. `S5ApiFramePreStageProjectionLoader.loadForFrame` uses the
+explicit prefix width plus `state[0x0d]` as matrix columns and the final
+output width as rows; it dispatches the matrix through vtable `+0x28`.
 
 ### Inner-operator bank and complete stage plan
 
@@ -342,32 +354,37 @@ that initial output rather than allocating a fresh zero vector.
 `S5ApiFrameStageTerminalOperatorLoader` reads the terminal payload from each
 stage node and constructs the one-matrix BlockMatrix with the explicit
 `channels` and final output width. `S5ApiFrameTerminalSequenceExecutor`
-then applies the terminal matrices in stage order using the native overwrite
-or accumulate slot and selects the final elementwise activation directly
-from `state[0]` and `state[0x3f]`. JVM tests cover both dispatch modes,
-caller-initialized output, terminal model-node loading, and F16/F32 storage.
-The integrated stage runtime test carries a model-backed inner matrix through
-the history/scratch executor and terminal projection to one final feature vector.
+then applies the terminal matrices in stage order: `state[0] == 1` selects
+vtable `+0x28` overwrite; all other values select `+0x30` accumulation. When
+`state[0x0c]` enables the pre-stage path, the separately computed pre-stage
+projection vector is added to the terminal output **after** the terminal
+matrix sweep and **before** final activation. JVM tests cover both dispatch
+modes, pre-stage contribution order, caller-initialized output, terminal
+model-node loading, and F16/F32 storage. The integrated frame test carries a
+model-backed initial bank and stage through history/scratch and terminal
+projection to the final feature vector.
 
 ### Final output-vector activation
 
-The tail of `FUN_180076080` applies a second activation after the stage
-terminal sweep. This is separate from the per-stage
-`sigmoid(x) * tanh(x)` transform on the first C scratch values. The selector
-is the enclosing mode field `state[0]`, while `state[0x3f]` enables the
-leaky-ReLU upper cap:
+The tail of `FUN_180076080` applies a second activation after the terminal
+matrix sweep and optional pre-stage contribution. This is separate from the
+per-stage `sigmoid(x) * tanh(x)` transform on the first C scratch values and
+from terminal dispatch mode `state[0]`. The final activation selector is the
+independent field `state[0x3c]`; `state[0x3f]` enables the leaky-ReLU upper
+cap:
 
 | Enclosing-state field | Observed behavior |
 |---|---|
-| `state[0] == 1` | Apply the native fast-exp tanh form to the final output vector |
-| `state[0] != 1` | Apply leaky ReLU with slope `0.01` |
+| `state[0x3c] == 1` | Apply the native fast-exp tanh form to the final output vector |
+| `state[0x3c] != 1` | Apply leaky ReLU with slope `0.01` |
 | `state[0x3f] != 0` while leaky ReLU is selected | Cap the leaky-ReLU result at `4.0` (upper cap only) |
 
-`S5ApiFramePostStageActivation` ports this elementwise rule using the native
-mode and cap flags. It is now called by the terminal sequence executor. The
-result is still a final feature vector; this does not yet prove which two
-feature planes represent the spectrum input or perform spectrum-to-PCM
-conversion.
+`S5ApiFramePostStageActivation` maps these two independent final activation
+flags. `S5ApiFrameTerminalSequenceExecutor` receives the selector separately
+from `state[0]`, adds any enabled pre-stage contribution, and then applies
+the activation. The result is still a final feature vector; this does not yet
+prove which two feature planes represent the Megpoid spectrum input or
+perform spectrum-to-PCM conversion.
 
 ## Remaining work before this becomes a live synthesis path
 
@@ -375,8 +392,9 @@ conversion.
    delay selectors, feature widths, and range-table offsets) to their proven
    model properties or caller state. Keep these values explicit until each
    key and conversion rule is independently established.
-2. Recover the complete initial-input/pre-stage projection path and verify
-   how its output is prepared before the nested stage history rings are fed.
+2. Bind the caller-prefix width and per-frame history selector values to the
+   actual live render context; the model-backed parameter-history materializer
+   and optional pre-stage contribution are now connected at the generic frame boundary.
 3. Verify the decoded graph and terminal matrices against an actual Megpoid
    model payload and the known VTMG tensors; matching key shape alone is not
    proof of model identity.
