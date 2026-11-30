@@ -164,8 +164,7 @@ three stride-2 Temporal stages with kernel size 3 followed by three
 position-doubling Alternate stages. For an input sequence of N positions,
 each Temporal stage computes `floor((N - 1) / 2) + 1 = ceil(N / 2)` and each
 Alternate stage doubles that count. The complete sequence path therefore
-returns `8 * ceil(N / 8)` positions, before the separate multi-part
-interpolation/reduction helpers.
+returns `8 * ceil(N / 8)` positions.
 
 Examples from the recovered operators:
 
@@ -175,19 +174,35 @@ Examples from the recovered operators:
 | 513 | 257 → 129 → 65 | 130 → 260 → 520 |
 
 The spectral output descriptor separately requires 513 one-sided complex
-bins for a 1024-point FFT. Therefore the raw sequence-pipeline output is not
-already the final 513-bin frame, and cannot be passed directly to the
-spectral output session. `S5MegpoidAlternateSequenceTransitionPipeline` now
-exposes `outputPositions(inputPositions)` and tests this geometry. The
-`PreparedMegpoidRuntime.processActiveMultipartSequenceOutputFrameToPcm()`
-guard remains strict; the missing native per-part interpolation/output-head
-stage must construct the 513-position `[32][513]` feature matrix before the
-active 32-to-8 projection and spectral conversion.
+bins for a 1024-point FFT. The native output path does not resize 520 feature
+positions into 513. In `FUN_1800c7ad0`, it first runs the final 32-channel
+sequence slot through `FUN_1800c7920` and the active 32-to-8
+`FUN_1800c5260` projection. The resulting eight feature planes retain the
+520-position plane stride. The active four-part loop then iterates exactly
+`param[2] = 513` bins and reads the first 513 values from each real/imaginary
+plane; the seven trailing alignment positions are not read.
 
-Do not replace this stage with an arbitrary resize or assume the event-row
-gatherer supplies the missing matrix. Relative phone timing, the 8-aligned
-sequence tensor, per-part interpolation controls, and the 513-bin spectral
-grid are distinct data domains.
+For part k, the source-plane offsets are `2 * k * sourcePositions` and
+`(2 * k + 1) * sourcePositions`, where `sourcePositions = 520`. The
+spectral-bin loop reads offsets 0 through 512 within each plane and writes
+513 interleaved complex values to the terminal output buffer. The independent
+carrier Dense path likewise copies the 513-position prefix from each input
+channel before conditioning. This is a native prefix-consumption rule, not
+linear interpolation or arbitrary resampling.
+
+Android now mirrors this layout:
+`S5MegpoidMultipartFeaturePlaneExtractor.extractPrefix()` preserves the
+source plane stride while extracting the consumed prefix;
+`S5MegpoidSequenceTransitionOutput.prefixPositions()` builds the equivalent
+32-channel carrier input; and
+`PreparedMegpoidRuntime.processActiveMultipartSequenceOutputFrameToPcm()`
+projects the full aligned sequence tensor before the 513-bin multipart loop.
+The modulation table is built for the spectral-bin count, not the padded
+sequence-position count.
+
+The prefix is only the final output-layout bridge. It does not replace the
+upstream note/phone alignment, timed feature generation, or model sequence
+execution. Those remain separate input-side requirements.
 
 ## 3. Multi-part feature/modulation branch
 
@@ -218,11 +233,15 @@ out.imag += modulationImag * x + modulationReal * y
 
 The affine vector operation used by the carrier path is also ported as
 `applyAffineInPlace`, matching `value = value * scale + bias` from
-`FUN_1800cea30` / `FUN_1800ceba0`. These are portable scalar reference
-kernels, not the complete SIMD dispatch or per-part scheduler. The remaining
-work is the interpolation in `FUN_1800c4080` / `FUN_1800c39f0`,
-carrier-conditioned input construction, ring-buffer traversal and final
-fusion scheduling. The supplied AI Megpoid model has carrier fusion enabled.
+`FUN_1800cea30` / `FUN_1800ceba0`. These are portable scalar reference kernels; the ISA-specific
+`FUN_1800c4080` and `FUN_1800c39f0` coefficient generators are already
+represented by `S5MegpoidMultipartOutputModulationBuilder` through its SSE
+truncation and AVX nearest-even modes. They are dispatched by
+`FUN_1800c3930`; they generate rotation/gating tables rather than resampling
+the sequence positions. The remaining carrier work is runtime population of
+the active conditioned input and per-frame source/control scheduling, plus
+differential validation of the history/fusion path. The supplied AI Megpoid
+model has carrier fusion enabled.
 
 ## Carrier workspace and native history mixing layout
 
@@ -341,12 +360,11 @@ complex mode remains available for other banks/configurations.
 
 ## 6. Remaining output-head work
 
-1. Recover the hashed boolean option returned by `FUN_1800e6c20()` and identify its value in AI Megpoid VTB2; this controls root `+0x48` direct-complex versus log-magnitude/phase encoding.
-2. Map the second global-normalization and dense descriptors at root `+0x310` and `+0x338` to VTB2 keys and active dimensions.
-3. Trace `FUN_1800c3930`, `FUN_1800d52b0` and `FUN_1800d5610` for the per-part interpolation and carrier-mix branches.
-4. Implement the model-backed 8-feature output head, its per-part modulation and final reduction to the two terminal feature planes.
-5. Connect the completed upstream sequence pipeline to the second head and the carrier-history branch.
-6. Compare complex spectra and overlap-add output against authorized native reference frames before enabling WAV rendering.
+1. Complete the note/phone-to-frame input path. The current timed event map and prepared phone features do not yet reproduce all native frame-history selectors, relative-time inputs and active render-context feature generation.
+2. Connect real per-frame F0, theta, amplitude and carrier controls to the prepared sequence/output path. The modulation builder and carrier workspace accept explicit values but do not infer the native render-state schedule.
+3. Complete the selected carrier-source dispatch and history scheduling, including the runtime values used by the active conditioned carrier input and the scalar/vectorized generator route.
+4. Compare the 32-to-8 projection, 513-bin complex spectrum, carrier fusion and overlap-add output against authorized native reference frames, including voiced/unvoiced transitions, startup, history wrap and chunk boundaries.
+5. Only after those differential checks, connect the complete note-to-frame path to `SynthesisEngine.render()` and enable WAV export.
 
 Until these are resolved and tested on Android ARM64, `SynthesisEngine.render()`
 must remain unavailable and must not emit placeholder audio.
@@ -395,11 +413,13 @@ Android now provides:
 See `S5API_MULTIPART_OUTPUT_MODULATION.md` for the recovered formula and
 test matrix.
 
-This does not yet complete the eight-channel output head. The four
-per-part x/y feature planes are not yet extracted from the post-residual
-VTMG graph, and the independent interpolation helpers
-`FUN_1800c4080` / `FUN_1800c39f0`, carrier-conditioned feature input,
-carrier scheduler and final reduction to two spectrum planes remain
-unported. The scalar modulation table is one connected part of the output
-path, not a complete vocal renderer.
+The active eight-plane projection, four-pair extraction, native
+513-position prefix consumption, part modulation and complex accumulation
+now have Android implementations. The SSE/AVX helper pair
+`FUN_1800c4080` / `FUN_1800c39f0` is already represented by the portable
+modulation builder; it is not a missing sequence resampler. The remaining
+end-to-end dependencies are actual note-to-frame model input, per-frame
+render controls, carrier source/history scheduling and differential
+comparison against native complex spectra and PCM. This advances the
+post-residual output bridge but does not claim a complete vocal renderer.
 
