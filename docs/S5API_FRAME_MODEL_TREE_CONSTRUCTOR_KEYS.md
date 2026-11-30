@@ -122,8 +122,8 @@ a separate Boolean.
 Two other root numbers are independent of that optional operator flag.
 `5863dab8b959502c2fd25076618aad0a` is copied to `state[0x0d]`, and
 `989a98b8b6cb2eefaf1cc4d16bc28bcb` is copied to `state[0x0e]`. When
-`state[0x0d]` is nonzero, the constructor resolves object
-`6df96644084246b6b1a64d200092e15d` and calls
+`state[0x0d]` is nonzero, the constructor resolves the direct JSON value
+`6df96644084246b6b1a64d200092e15d` and passes its variant pointer to
 `FUN_1800656e0` with `param_3 = state[0x0e]` and
 `param_4 = state[0x0d]`. The helper creates the parameter-history descriptor
 at state `+0x10`: frame count = `state[0x0e]`, frame width = `state[0x0d]`,
@@ -139,7 +139,7 @@ conditional history value without wrapping it in the operator-bank payload
 member. `S5ApiFrameParameterHistoryLoader` decodes the direct numeric array or
 typed string, validates `rows * columns`, and creates the same
 eight-float padded row stride. If `state[0x0d]` is zero, no auxiliary history
-object is materialized and the selected history row is omitted. Otherwise,
+value is resolved and the selected history row is omitted. Otherwise,
 `S5ApiFramePreStageProjectionLoader.loadForFrame` derives its matrix input
 width from the caller prefix length plus the materialized history row width,
 and its output width from the final output vector width. The model dimensions
