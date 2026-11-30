@@ -452,10 +452,19 @@ data class PreparedMegpoidRuntime(
     }
 
     /**
-     * Direct sequence-output overload. No note/phone resampling is performed:
-     * the sequence output must already have the same position count as the
-     * active one-sided spectral frame. The native +0xE0 final sequence slot
-     * is the 32-channel source consumed by the active +0x150/+0x154/+0x158
+     * Direct sequence-output overload. No note/phone or per-part interpolation
+     * is performed here: the supplied tensor must already have the same
+     * position count as the active one-sided spectral frame.
+     *
+     * Important geometry boundary: this model's three stride-2 Temporal
+     * stages followed by three position-doubling Alternate stages emit
+     * `8 * ceil(inputPositions / 8)` positions. That count is always divisible
+     * by eight and therefore cannot equal the AI Megpoid spectral bin count
+     * of 513. A raw `S5MegpoidAlternateSequenceTransitionPipeline.run()`
+     * result must not be passed directly to this overload. The separately
+     * recovered per-part interpolation/output-head path must first produce
+     * the native 513-position [32][513] input. The native +0xE0 final sequence
+     * slot is the 32-channel source consumed by the active +0x150/+0x154/+0x158
      * projection; this method preserves that ownership boundary.
      */
     @Synchronized
