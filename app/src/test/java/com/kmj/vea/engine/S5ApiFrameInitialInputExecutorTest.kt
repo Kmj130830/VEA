@@ -15,6 +15,7 @@ class S5ApiFrameInitialInputExecutorTest {
             },
             "${keys.PRE_STAGE_ENABLED}":false,
             "${keys.PRE_STAGE_BASE_INPUT_WIDTH}":0,
+            "${keys.AUXILIARY_HISTORY_MATRIX_ROW_COUNT}":0,
             "${keys.FINAL_OUTPUT_VECTOR_WIDTH}":2,
             "${keys.STAGE_OBJECT_ARRAY}":[
                 {
