@@ -66,8 +66,21 @@ class S5ApiFramePitchDistributionBuilderTest {
         assertThrows(IllegalArgumentException::class.java) {
             S5ApiFramePitchDistributionBuilder.build(4, 100f, 500f, Float.NaN)
         }
-        assertThrows(IllegalArgumentException::class.java) {
-            S5ApiFramePitchDistributionBuilder.build(4, 100f, 500f, -1f)
-        }
     }
+
+    @Test
+    fun acceptsNativeZeroMinimumAndNegativeUnvoicedFrequencySentinel() {
+        val actual = S5ApiFramePitchDistributionBuilder.build(
+            distributionWidth = 2,
+            minimumFrequencyHz = 0f,
+            maximumFrequencyHz = 200f,
+            fundamentalFrequencyHz = -1f
+        )
+        assertArrayEquals(
+            floatArrayOf(exp(-1f / 20000f), exp(-10201f / 20000f)),
+            actual,
+            1.0e-7f
+        )
+    }
+
 }
