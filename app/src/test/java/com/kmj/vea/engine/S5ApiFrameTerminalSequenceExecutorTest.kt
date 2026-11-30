@@ -115,6 +115,7 @@ class S5ApiFrameTerminalSequenceExecutorTest {
                 sequence,
                 listOf(terminal(floatArrayOf(1f, 2f), S5ApiFrameStageTerminalDispatchMode.OVERWRITE)),
                 nativeMode = 1,
+                finalActivationSelector = 1,
                 initialOutputFrame = floatArrayOf(0f),
                 )
         }
@@ -209,6 +210,49 @@ class S5ApiFrameTerminalSequenceExecutorTest {
 
         assertEquals(S5ApiFrameStageTerminalDispatchMode.ACCUMULATE, operator.dispatchMode)
         assertArrayEquals(floatArrayOf(13f, 26f), output.copyOf(2), 0f)
+    }
+
+
+    @Test
+    fun addsPreStageProjectionAfterTerminalSweepAndBeforeFinalActivation() {
+        val result = S5ApiFrameTerminalSequenceExecutor.execute(
+            stageSequence = S5ApiFrameStageSequenceResult(listOf(stageResult(2f))),
+            terminalOperators = listOf(
+                terminal(
+                    floatArrayOf(3f, 4f),
+                    S5ApiFrameStageTerminalDispatchMode.OVERWRITE
+                )
+            ),
+            nativeMode = 1,
+            finalActivationSelector = 0,
+            initialOutputFrame = floatArrayOf(99f, 99f),
+            preStageContribution = floatArrayOf(-1f, 2f)
+        )
+
+        // Terminal overwrite produces [6,8], then the optional pre-stage
+        // vector is added, and only then the final leaky-ReLU is evaluated.
+        assertArrayEquals(floatArrayOf(5f, 10f), result.copyRawOutput(), 0f)
+        assertArrayEquals(floatArrayOf(5f, 10f), result.copyActivatedOutput(), 0f)
+    }
+
+    @Test
+    fun finalActivationSelectorIsIndependentFromTerminalDispatchMode() {
+        val result = S5ApiFrameTerminalSequenceExecutor.execute(
+            stageSequence = S5ApiFrameStageSequenceResult(listOf(stageResult(1f))),
+            terminalOperators = listOf(
+                terminal(
+                    floatArrayOf(3f, 5f),
+                    S5ApiFrameStageTerminalDispatchMode.OVERWRITE
+                )
+            ),
+            nativeMode = 1,
+            finalActivationSelector = 0,
+            initialOutputFrame = floatArrayOf(0f, 0f)
+        )
+
+        assertEquals(S5ApiFrameStageTerminalDispatchMode.OVERWRITE, result.dispatchMode)
+        assertArrayEquals(floatArrayOf(3f, 5f), result.copyRawOutput(), 0f)
+        assertArrayEquals(floatArrayOf(3f, 5f), result.copyActivatedOutput(), 0f)
     }
 
 }
