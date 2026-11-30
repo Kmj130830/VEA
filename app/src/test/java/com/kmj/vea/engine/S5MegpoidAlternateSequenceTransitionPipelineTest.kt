@@ -122,4 +122,17 @@ class S5MegpoidAlternateSequenceTransitionPipelineTest {
             )
         }
     }
+
+    @Test
+    fun reportsEightAlignedAlternatePositionsBeforeTheSeparateSpectralHeadInterpolation() {
+        val pipeline = fixture().pipeline
+
+        assertEquals(56, pipeline.outputPositions(49))
+        assertEquals(520, pipeline.outputPositions(513))
+        assertEquals(520 % 8, 0)
+        assertThrows(IllegalArgumentException::class.java) {
+            pipeline.outputPositions(0)
+        }
+    }
+
 }
