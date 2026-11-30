@@ -36,6 +36,7 @@ class S5ApiFrameTerminalSequenceExecutorTest {
                 terminal(floatArrayOf(3f, 4f), S5ApiFrameStageTerminalDispatchMode.OVERWRITE)
             ),
             nativeMode = 1,
+            finalActivationSelector = 1,
             initialOutputFrame = floatArrayOf(99f, 99f),
         )
 
@@ -59,6 +60,7 @@ class S5ApiFrameTerminalSequenceExecutorTest {
                 terminal(floatArrayOf(3f, 4f), S5ApiFrameStageTerminalDispatchMode.ACCUMULATE)
             ),
             nativeMode = 0,
+            finalActivationSelector = 0,
             initialOutputFrame = floatArrayOf(10f, 10f),
         )
 
@@ -75,6 +77,7 @@ class S5ApiFrameTerminalSequenceExecutorTest {
                 terminal(floatArrayOf(-5f, 6f), S5ApiFrameStageTerminalDispatchMode.ACCUMULATE)
             ),
             nativeMode = 2,
+            finalActivationSelector = 0,
             initialOutputFrame = floatArrayOf(0f, 0f),
             capLeakyReluAtFour = true
         )
@@ -94,6 +97,7 @@ class S5ApiFrameTerminalSequenceExecutorTest {
                 sequence,
                 listOf(terminal(floatArrayOf(1f, 2f), S5ApiFrameStageTerminalDispatchMode.OVERWRITE)),
                 nativeMode = 0,
+                finalActivationSelector = 0,
                 initialOutputFrame = floatArrayOf(0f, 0f),
                 )
         }
@@ -102,6 +106,7 @@ class S5ApiFrameTerminalSequenceExecutorTest {
                 sequence,
                 emptyList(),
                 nativeMode = 1,
+                finalActivationSelector = 1,
                 initialOutputFrame = floatArrayOf(0f, 0f),
                 )
         }
