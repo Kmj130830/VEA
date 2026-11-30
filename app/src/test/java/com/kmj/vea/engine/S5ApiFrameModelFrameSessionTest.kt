@@ -161,4 +161,91 @@ class S5ApiFrameModelFrameSessionTest {
             )
         }
     }
+
+    @Test
+    fun processesProjectedPhoneFeatureAndPitchTailThroughThePreparedFrameGraph() {
+        val keys = S5ApiFrameModelPropertyKeys
+        val payload = S5ApiFrameOperatorBankLoader.PAYLOAD_PROPERTY_KEY
+        val json = """{
+            "${keys.INITIAL_OPERATOR_BANK}":{"$payload":[1.0,1.0,1.0,1.0,1.0,1.0,1.0]},
+            "${keys.PRE_STAGE_ENABLED}":false,
+            "${keys.PRE_STAGE_BASE_INPUT_WIDTH}":0,
+            "${keys.AUXILIARY_HISTORY_MATRIX_ROW_COUNT}":0,
+            "${keys.FINAL_OUTPUT_VECTOR_WIDTH}":2,
+            "${keys.STAGE_OBJECT_ARRAY}":[
+                {
+                    "${keys.STAGE_INNER_OPERATOR_BANK}":{"$payload":[1.0,2.0]},
+                    "${keys.STAGE_TERMINAL_OPERATOR}":{"$payload":[3.0,4.0]}
+                }
+            ]
+        }"""
+        val model = S5ApiFrameModelTreeIndex.from(S5ModelObjectTree.parseUtf8(json))
+        val layout = S5ApiFrameHistoryWorkspaceLayout.fromNativeFrameState(
+            initialInputFeatureCount = 7,
+            initialOperatorCount = 1,
+            stageChannels = 1,
+            stageInnerOperatorCount = 1,
+            stageDelaySteps = intArrayOf(0)
+        )
+        val session = S5ApiFrameModelFrameSession.create(
+            modelTree = model,
+            layout = layout,
+            stagePlans = listOf(plan(model, layout)),
+            storagePrecision = S5ApiBlockMatrixStoragePrecision.FLOAT32
+        )
+        fun dense(weights: FloatArray) = S5ApiFrameDenseVectorOperator(
+            inputFeatures = 2,
+            outputFeatures = 2,
+            weights = weights,
+            gemm = ReferenceS5MegpoidGemmKernel
+        )
+        val chain = S5ApiFramePreProjectionChain(
+            first = S5ApiFrameResidualProjection(
+                operator = dense(floatArrayOf(1f, 0f, 0f, 1f)),
+                residual = floatArrayOf(0f, 0f)
+            ),
+            second = S5ApiFrameResidualProjection(
+                operator = dense(floatArrayOf(1f, 0f, 0f, 1f)),
+                residual = floatArrayOf(0f, 0f)
+            )
+        )
+        val base = floatArrayOf(0.25f, -0.75f)
+        val expectedPrepared = chain.buildFrameInputWithPitchDistribution(
+            input = base,
+            distributionWidth = 4,
+            minimumFrequencyHz = 100f,
+            maximumFrequencyHz = 500f,
+            fundamentalFrequencyHz = 200f,
+            tailScale = 0.5f,
+            appendScaleSentinel = true
+        )
+        assertEquals(7, expectedPrepared.size)
+
+        val result = session.processProjectedFrame(
+            baseFrameFeatures = base,
+            preProjectionChain = chain,
+            pitchDistributionWidth = 4,
+            minimumFrequencyHz = 100f,
+            maximumFrequencyHz = 500f,
+            fundamentalFrequencyHz = 200f,
+            pitchTailScale = 0.5f,
+            appendPitchScaleSentinel = true,
+            nativeMode = 1,
+            finalActivationSelector = 0,
+            initialTerminalOutput = floatArrayOf(0f, 0f)
+        )
+
+        val initialValue = expectedPrepared.sum()
+        assertArrayEquals(floatArrayOf(initialValue), result.copyInitialStageFrame(), 1.0e-6f)
+        val activated = S5ApiFrameMath.nativeStageActivation(initialValue)
+        assertArrayEquals(
+            floatArrayOf(activated * 3f, activated * 4f),
+            result.terminalSequence.copyActivatedOutput(),
+            1.0e-6f
+        )
+        assertEquals(1L, session.workspace.cursor(0))
+        assertEquals(1L, session.workspace.cursor(1))
+    }
+
+
 }
