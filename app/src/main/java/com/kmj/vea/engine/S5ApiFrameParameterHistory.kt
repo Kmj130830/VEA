@@ -136,7 +136,7 @@ class S5ApiFrameParameterHistory private constructor(
  * Port of the root auxiliary history-object materializer in FUN_1800656e0.
  *
  * Numeric arrays are native type-4 data and typed strings are the recovered
- * *F32/*F16 type-3 data. All decoded sources are feature-row-major; the
+ * typed F32 or F16 type-3 data. All decoded sources are feature-row-major; the
  * destination is padded to an eight-float frame stride, matching the native
  * descriptor at state +0x10.
  */
