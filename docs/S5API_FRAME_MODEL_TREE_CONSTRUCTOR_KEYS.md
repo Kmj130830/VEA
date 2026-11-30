@@ -243,11 +243,19 @@ initial bank count, stage ordering, and final output width before mutating
 history. The initial input and stage history rings are preserved between
 calls; the owner resets the workspace only at utterance boundaries.
 
-The returned `S5ApiFrameModelFrameResult` keeps the initial `C)-wide
+The returned `S5ApiFrameModelFrameResult` keeps the initial `C-wide
 prepared frame, the per-stage scratch results, and the terminal feature vector
 as separate values. This is an executable generic S5API frame path, not yet a
 claim that the graph is the installed Megpoid VTB2 neural graph or that the
 terminal vector is already an audio spectrum.
+
+`S5ApiFrameModelFrameSession.create` now prepares a streaming session
+from the model tree. It decodes the root initial operator bank, the direct
+auxiliary history value, and the optional pre-stage matrix once, then retains
+those objects and the circular workspace across `processFrame` calls.
+`resetHistory()` clears the rings at an utterance boundary. Stage plans remain
+explicit runtime inputs because their delay, operator-count, and timeline
+geometry are supplied by the active frame state.
 
 ### Initial input history and operator bank
 
@@ -258,7 +266,7 @@ nested stage banks, but its dimensions differ. In
 `ef4928c63827675d1571ae534aed78f7` is read into `state[4]`, the initial
 operator count. The root numeric property
 `b757c801247e226d2220030394d22b2e` is read into `state[5]`, the output
-width of the initial operator bank and the channel count `C) used by the
+width of the initial operator bank and the channel count `C used by the
 following stage history.
 
 The initial `FUN_18001e360` callsite passes
@@ -269,7 +277,7 @@ as `rows = outputFeatures`, `columns = inputFeatures`. In
 `FUN_180076080`, the current input frame is first appended to history ring
 zero; initial operators are then invoked in order with delayed ages
 `0, 1, ...`, each accumulating through vtable `+0x30` into the same
-zero-initialized `C)-wide output vector. If the enclosing initial residual
+zero-initialized `C-wide output vector. If the enclosing initial residual
 flag is enabled, its separately stored residual vector is added afterward.
 That completed vector is then appended to the first nested-stage history ring.
 
@@ -278,7 +286,7 @@ the two explicit state dimensions and operator count.
 `S5ApiFrameInitialInputExecutor` appends the incoming frame to ring zero,
 reads the correct delayed slot for each operator, sums their projections,
 and optionally adds the caller-supplied initial residual. The resulting
-`C)-wide vector is passed unchanged to
+`C-wide vector is passed unchanged to
 `S5ApiFrameStageSequenceExecutor`, which advances the first nested-stage
 ring exactly once. Tests cover bank loading, startup zero history, delayed
 operator order, residual addition, and a single model-tree-to-terminal
