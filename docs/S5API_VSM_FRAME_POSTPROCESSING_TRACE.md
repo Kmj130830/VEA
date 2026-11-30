@@ -771,10 +771,30 @@ The optional `PreparedMegpoidExplicitPhoneSequenceResult.frameAlignedPhoneFeatur
 property makes this intermediate result available only when the caller
 provided the native frame period and event-control value. Relative start,
 event duration and event control remain separate timing metadata; this
-builder does not fold them into phone-feature rows. It does not execute the
-stateful `FUN_180076080` operators, does not map their descriptors to VTB2
-weights, and does not claim an acoustic spectrum or PCM output.
+builder does not fold them into phone-feature rows. The prepared generic
+`S5ApiFrameModelFrameSession` can now accept an aligned row explicitly,
+but it still requires a caller-supplied projection chain and separate native
+frame selectors. It does not map those operators to VTB2 weights or claim an
+acoustic spectrum or PCM output.
 
+
+## Aligned phone-row input to the prepared frame session
+
+`S5ApiFrameModelFrameSession.processAlignedPhoneFrame()` now accepts
+the frame-major matrix produced by `S5ApiFrameAlignedPhoneFeatureMatrixBuilder`
+together with the matching `S5ApiTimedPhoneFrameAlignment`. It verifies
+that their frame counts agree, selects one phone-feature row by frame index,
+selects the pitch-distribution row with the same index, and passes the caller-
+supplied `S5ApiFramePreProjectionChain` through the prepared session.
+The session then advances its persistent ring/stage state for that frame.
+
+The relative-start, event-duration and event-control arrays remain separate
+members of the timing map. This bridge does not append them to the phone
+feature row or infer the native `FUN_180076080` history-selector arguments.
+The caller still supplies the verified projection chain, pitch matrix and
+frame-state selectors. This creates a tested data path from aligned event rows
+into the generic frame executor, but it does not prove that this generic graph
+is the active AI Megpoid VTB2/VTMG forward network.
 
 ## Multi-ring history workspace and atomic delayed-input snapshots
 
