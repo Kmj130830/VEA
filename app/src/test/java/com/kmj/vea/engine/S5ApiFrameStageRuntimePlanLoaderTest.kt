@@ -66,6 +66,7 @@ class S5ApiFrameStageRuntimePlanLoaderTest {
             stageSequence = stages,
             terminalOperators = listOf(runtime.terminalOperator),
             nativeMode = 1,
+            finalActivationSelector = 1,
             initialOutputFrame = floatArrayOf(0f, 0f)
         )
 
