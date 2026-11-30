@@ -105,7 +105,7 @@ class S5ApiFramePreStageProjectionLoaderTest {
             """{"${S5ApiFrameOperatorBankLoader.PAYLOAD_PROPERTY_KEY}":[1,2,3,4,5,6]}"""
         )
         val projection = S5ApiFramePreStageProjectionLoader.loadOrNull(
-            tree, true, 3, 2, S5ApiBlockMatrixStoragePrecision.FLOAT32
+            tree, 3, 2, S5ApiBlockMatrixStoragePrecision.FLOAT32
         )!!
         assertThrows(IllegalArgumentException::class.java) {
             projection.projectNativeFrameInput(
@@ -119,7 +119,7 @@ class S5ApiFramePreStageProjectionLoaderTest {
         }
         assertThrows(IllegalArgumentException::class.java) {
             S5ApiFramePreStageProjectionLoader.loadOrNull(
-                tree, true, 0, 2, S5ApiBlockMatrixStoragePrecision.FLOAT32
+                tree, 0, 2, S5ApiBlockMatrixStoragePrecision.FLOAT32
             )
         }
     }
