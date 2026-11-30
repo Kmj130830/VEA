@@ -469,6 +469,8 @@ public class ExportS5RendererPath extends GhidraScript {
                 {"1800c7920", "global feature normalization"},
                 {"1800c5260", "fallback Dense projection"},
                 {"1800c3930", "multipart rotation/gating coefficient dispatcher"},
+                {"1800c4080", "per-part interpolation helper A"},
+                {"1800c39f0", "per-part interpolation helper B"},
                 {"1800aec40", "render-context forward orchestration"},
                 {"1800aeea0", "public render request wrapper"},
                 {"1800aed70", "alternate public render request wrapper"},
@@ -532,6 +534,70 @@ public class ExportS5RendererPath extends GhidraScript {
                         while (preceding.size() > 88) preceding.removeFirst();
                     }
                     if (matchingCalls == 0) out.println("- No direct call recovered in this owner.");
+                    out.println();
+                }
+            }
+
+            out.println("## Multipart interpolation helper instruction windows");
+            out.println();
+            out.println("Every direct and indirect CALL instruction in the three interpolation helpers is recorded with its surrounding setup. This preserves register/stack arguments and indirect SIMD-dispatch calls that do not create a direct function reference.");
+            out.println();
+
+            String[] interpolationOwnerAddresses = {
+                "1800c3930", "1800c4080", "1800c39f0"
+            };
+            String[] interpolationOwnerLabels = {
+                "FUN_1800c3930 — multipart interpolation dispatcher",
+                "FUN_1800c4080 — per-part interpolation helper A",
+                "FUN_1800c39f0 — per-part interpolation helper B"
+            };
+
+            for (int ownerIndex = 0; ownerIndex < interpolationOwnerAddresses.length; ownerIndex++) {
+                Address ownerAddress = toAddr(interpolationOwnerAddresses[ownerIndex]);
+                Function owner = currentProgram.getFunctionManager().getFunctionAt(ownerAddress);
+                out.println("### " + interpolationOwnerLabels[ownerIndex]);
+                out.println();
+                if (owner == null) {
+                    out.println("- Function was not recovered at " + ownerAddress + ".");
+                    out.println();
+                    continue;
+                }
+
+                ArrayList<Instruction> ownerInstructions = new ArrayList<>();
+                InstructionIterator iterator =
+                    currentProgram.getListing().getInstructions(owner.getBody(), true);
+                while (iterator.hasNext()) {
+                    monitor.checkCancelled();
+                    ownerInstructions.add(iterator.next());
+                }
+
+                int callNumber = 0;
+                for (int instructionIndex = 0;
+                     instructionIndex < ownerInstructions.size();
+                     instructionIndex++) {
+                    monitor.checkCancelled();
+                    Instruction instruction = ownerInstructions.get(instructionIndex);
+                    if (!"CALL".equalsIgnoreCase(instruction.getMnemonicString())) {
+                        continue;
+                    }
+
+                    callNumber++;
+                    out.println("#### Call " + callNumber + " at " + instruction.getAddress());
+                    out.println();
+                    out.println("| Address | Instruction |");
+                    out.println("|---:|---|");
+                    int begin = Math.max(0, instructionIndex - 40);
+                    int end = Math.min(ownerInstructions.size(), instructionIndex + 7);
+                    for (int contextIndex = begin; contextIndex < end; contextIndex++) {
+                        Instruction contextInstruction = ownerInstructions.get(contextIndex);
+                        out.printf("| %s | `%s` |%n",
+                            contextInstruction.getAddress(), contextInstruction.toString());
+                    }
+                    out.println();
+                }
+
+                if (callNumber == 0) {
+                    out.println("- No CALL instructions were recovered in this helper.");
                     out.println();
                 }
             }
