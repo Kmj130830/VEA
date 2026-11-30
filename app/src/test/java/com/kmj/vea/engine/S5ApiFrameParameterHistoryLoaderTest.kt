@@ -21,12 +21,12 @@ class S5ApiFrameParameterHistoryLoaderTest {
                 payload + "}"
         }
         val json = """{
-            "\${keys.INITIAL_OPERATOR_BANK}":{},
-            "\${keys.PRE_STAGE_ENABLED}":false,
-            "\${keys.PRE_STAGE_BASE_INPUT_WIDTH}":$frameWidth,
-            "\${keys.AUXILIARY_HISTORY_MATRIX_ROW_COUNT}":$frameCount,
-            "\${keys.FINAL_OUTPUT_VECTOR_WIDTH}":2,
-            "\${keys.STAGE_OBJECT_ARRAY}":[]
+            "${keys.INITIAL_OPERATOR_BANK}":{},
+            "${keys.PRE_STAGE_ENABLED}":false,
+            "${keys.PRE_STAGE_BASE_INPUT_WIDTH}":$frameWidth,
+            "${keys.AUXILIARY_HISTORY_MATRIX_ROW_COUNT}":$frameCount,
+            "${keys.FINAL_OUTPUT_VECTOR_WIDTH}":2,
+            "${keys.STAGE_OBJECT_ARRAY}":[]
             $historyObject
         }"""
         return S5ApiFrameModelTreeIndex.from(S5ModelObjectTree.parseUtf8(json))
@@ -81,12 +81,12 @@ class S5ApiFrameParameterHistoryLoaderTest {
         assertNull(S5ApiFrameParameterHistoryLoader.loadOrNull(modelTree(frameWidth = 0)))
         val missingNode = S5ApiFrameModelTreeIndex.from(
             S5ModelObjectTree.parseUtf8("""{
-                "\${S5ApiFrameModelPropertyKeys.INITIAL_OPERATOR_BANK}":{},
-                "\${S5ApiFrameModelPropertyKeys.PRE_STAGE_ENABLED}":false,
-                "\${S5ApiFrameModelPropertyKeys.PRE_STAGE_BASE_INPUT_WIDTH}":2,
-                "\${S5ApiFrameModelPropertyKeys.AUXILIARY_HISTORY_MATRIX_ROW_COUNT}":2,
-                "\${S5ApiFrameModelPropertyKeys.FINAL_OUTPUT_VECTOR_WIDTH}":2,
-                "\${S5ApiFrameModelPropertyKeys.STAGE_OBJECT_ARRAY}":[]
+                "${S5ApiFrameModelPropertyKeys.INITIAL_OPERATOR_BANK}":{},
+                "${S5ApiFrameModelPropertyKeys.PRE_STAGE_ENABLED}":false,
+                "${S5ApiFrameModelPropertyKeys.PRE_STAGE_BASE_INPUT_WIDTH}":2,
+                "${S5ApiFrameModelPropertyKeys.AUXILIARY_HISTORY_MATRIX_ROW_COUNT}":2,
+                "${S5ApiFrameModelPropertyKeys.FINAL_OUTPUT_VECTOR_WIDTH}":2,
+                "${S5ApiFrameModelPropertyKeys.STAGE_OBJECT_ARRAY}":[]
             }""")
         )
         assertThrows(IllegalArgumentException::class.java) {
