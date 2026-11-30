@@ -154,7 +154,7 @@ class S5ApiFrameModelTreeIndexTest {
                     optionalPreStage = "{}",
                     auxiliaryColumns = "7.9",
                     auxiliaryRows = "[5.8,10.0]",
-                    auxiliaryHistory = """{"${S5ApiFrameOperatorBankLoader.PAYLOAD_PROPERTY_KEY}":[]}"""
+                    auxiliaryHistory = "[]"
                 )
             )
         )
