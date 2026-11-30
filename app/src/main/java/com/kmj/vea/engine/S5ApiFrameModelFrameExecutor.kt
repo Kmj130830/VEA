@@ -39,7 +39,9 @@ object S5ApiFrameModelFrameExecutor {
         initialOperators: List<S5ApiFrameVectorOperator>,
         stagePlans: List<S5ApiFrameStageRuntimePlan>,
         nativeMode: Int,
+        finalActivationSelector: Int,
         initialTerminalOutput: FloatArray,
+        preStageContribution: FloatArray? = null,
         sideInputRowIndicesByStage: List<IntArray> = emptyList(),
         initialResidual: FloatArray? = null,
         capLeakyReluAtFour: Boolean = false
@@ -56,6 +58,14 @@ object S5ApiFrameModelFrameExecutor {
         }
         require(initialTerminalOutput.size == modelTree.finalOutputVectorWidth) {
             "Initial terminal output must match the model tree's final output width."
+        }
+        require((preStageContribution != null) == modelTree.preStageEnabled) {
+            "A pre-stage contribution must be supplied exactly when the model enables the pre-stage operator."
+        }
+        require(preStageContribution == null ||
+            (preStageContribution.size == modelTree.finalOutputVectorWidth &&
+                preStageContribution.all { it.isFinite() })) {
+            "Pre-stage contribution must match the model's finite final output width."
         }
         stagePlans.forEachIndexed { index, plan ->
             require(plan.stageIndex == index) {
@@ -85,7 +95,9 @@ object S5ApiFrameModelFrameExecutor {
             stageSequence = stageSequence,
             terminalOperators = stagePlans.map { it.terminalOperator },
             nativeMode = nativeMode,
+            finalActivationSelector = finalActivationSelector,
             initialOutputFrame = initialTerminalOutput,
+            preStageContribution = preStageContribution,
             capLeakyReluAtFour = capLeakyReluAtFour
         )
         return S5ApiFrameModelFrameResult(
