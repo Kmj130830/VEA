@@ -13,12 +13,9 @@ class S5ApiFrameStageConditioningLoaderTest {
         val root = S5ModelObjectTree.parseUtf8(
             """{
                 "${keys.INITIAL_OPERATOR_BANK}":{},
-            "${keys.PRE_STAGE_ENABLED}":false,
-            "${keys.PRE_STAGE_BASE_INPUT_WIDTH}":0,
-            "${keys.AUXILIARY_HISTORY_MATRIX_ROW_COUNT}":0,
                 "${keys.PRE_STAGE_ENABLED}":false,
                 "${keys.PRE_STAGE_BASE_INPUT_WIDTH}":0,
-            "${keys.AUXILIARY_HISTORY_MATRIX_ROW_COUNT}":0,
+                "${keys.AUXILIARY_HISTORY_MATRIX_ROW_COUNT}":0,
                 "${keys.FINAL_OUTPUT_VECTOR_WIDTH}":32,
                 "${keys.STAGE_OBJECT_ARRAY}":[
                     {
@@ -35,7 +32,7 @@ class S5ApiFrameStageConditioningLoaderTest {
     private fun stageWithoutSideInput(): S5ApiFrameModelTreeIndex.StageNode {
         val keys = S5ApiFrameModelPropertyKeys
         val root = S5ModelObjectTree.parseUtf8(
-            """{"${keys.INITIAL_OPERATOR_BANK}":{},"${keys.FINAL_OUTPUT_VECTOR_WIDTH}":32,"${keys.STAGE_OBJECT_ARRAY}":[{}]}"""
+            """{"${keys.INITIAL_OPERATOR_BANK}":{},"${keys.PRE_STAGE_ENABLED}":false,"${keys.PRE_STAGE_BASE_INPUT_WIDTH}":0,"${keys.AUXILIARY_HISTORY_MATRIX_ROW_COUNT}":0,"${keys.FINAL_OUTPUT_VECTOR_WIDTH}":32,"${keys.STAGE_OBJECT_ARRAY}":[{}]}"""
         )
         return S5ApiFrameModelTreeIndex.from(root).stages.single()
     }
