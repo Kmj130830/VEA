@@ -136,6 +136,58 @@ class S5ApiFrameModelFrameSession private constructor(
         )
     }
 
+    /**
+     * Processes one frame using a pitch row precomputed by
+     * S5ApiFramePitchDistributionBuilder.buildFrameMajor().
+     */
+    @Synchronized
+    fun processProjectedFrameFromPitchMatrix(
+        baseFrameFeatures: FloatArray,
+        preProjectionChain: S5ApiFramePreProjectionChain,
+        frameMajorPitchDistribution: FloatArray,
+        pitchDistributionWidth: Int,
+        pitchFrameIndex: Int,
+        pitchTailScale: Float,
+        appendPitchScaleSentinel: Boolean,
+        nativeMode: Int,
+        finalActivationSelector: Int,
+        initialTerminalOutput: FloatArray,
+        preStagePrefixFeatures: FloatArray? = null,
+        parameterHistoryFrameIndex: Int = 0,
+        parameterHistoryParam8: Float = -1f,
+        parameterHistoryParam9: Float = 0f,
+        sideInputRowIndicesByStage: List<IntArray> = emptyList(),
+        initialResidual: FloatArray? = null,
+        capLeakyReluAtFour: Boolean = false
+    ): S5ApiFrameModelFrameResult {
+        val preparedInput = preProjectionChain.buildFrameInputWithPitchDistributionRow(
+            input = baseFrameFeatures,
+            frameMajorPitchDistribution = frameMajorPitchDistribution,
+            distributionWidth = pitchDistributionWidth,
+            frameIndex = pitchFrameIndex,
+            tailScale = pitchTailScale,
+            appendScaleSentinel = appendPitchScaleSentinel
+        )
+        require(preparedInput.size == initialInputFeatures) {
+            "Native pre-projection produced " + preparedInput.size +
+                " input features, but the prepared frame session expects " +
+                initialInputFeatures + "."
+        }
+        return processFrame(
+            inputFrame = preparedInput,
+            nativeMode = nativeMode,
+            finalActivationSelector = finalActivationSelector,
+            initialTerminalOutput = initialTerminalOutput,
+            preStagePrefixFeatures = preStagePrefixFeatures,
+            parameterHistoryFrameIndex = parameterHistoryFrameIndex,
+            parameterHistoryParam8 = parameterHistoryParam8,
+            parameterHistoryParam9 = parameterHistoryParam9,
+            sideInputRowIndicesByStage = sideInputRowIndicesByStage,
+            initialResidual = initialResidual,
+            capLeakyReluAtFour = capLeakyReluAtFour
+        )
+    }
+
     /** Clears all circular history at the start of a new utterance. */
     @Synchronized
     fun resetHistory() = workspace.reset()
