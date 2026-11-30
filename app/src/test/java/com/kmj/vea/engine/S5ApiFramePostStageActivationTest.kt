@@ -9,7 +9,7 @@ class S5ApiFramePostStageActivationTest {
     @Test
     fun selectsNativeTanhForSelectorOne() {
         val activation = S5ApiFramePostStageActivation.fromNativeStateFlags(
-            tanhModeSelector = 1,
+            finalActivationSelector = 1,
             capLeakyReluAtFour = false
         )
         assertEquals(S5ApiFramePostStageActivation.NATIVE_TANH, activation)
@@ -27,7 +27,7 @@ class S5ApiFramePostStageActivationTest {
     @Test
     fun selectsUncappedLeakyReluForEveryNonOneSelector() {
         val activation = S5ApiFramePostStageActivation.fromNativeStateFlags(
-            tanhModeSelector = 0,
+            finalActivationSelector = 0,
             capLeakyReluAtFour = false
         )
         assertArrayEquals(
@@ -40,7 +40,7 @@ class S5ApiFramePostStageActivationTest {
     @Test
     fun appliesOnlyAnUpperCapToLeakyRelu() {
         val activation = S5ApiFramePostStageActivation.fromNativeStateFlags(
-            tanhModeSelector = 0,
+            finalActivationSelector = 0,
             capLeakyReluAtFour = true
         )
         assertArrayEquals(
