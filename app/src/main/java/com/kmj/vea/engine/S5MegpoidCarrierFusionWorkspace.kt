@@ -367,9 +367,6 @@ class S5MegpoidCarrierFusionWorkspace(
         control166: FloatArray,
         gemm: S5MegpoidGemmKernel = NativeS5MegpoidGemmKernel
     ): FloatArray {
-        require(geometry.carrierPositions == geometry.spectrumBins) {
-            "Native active carrier fusion requires carrier positions to equal spectrum bins."
-        }
         require(outputInterleaved.size == geometry.currentCarrierFrameElementCount) {
             "Multipart complex output must contain exactly two values per spectrum bin."
         }
@@ -461,14 +458,13 @@ class S5MegpoidCarrierFusionWorkspace(
      * Reproduces the final carrier-history complex multiply from FUN_1800c7ad0.
      * The native slot expression selects the oldest ring slot at the current
      * write cursor: writeIndex - root[0x181] - root[0x182] - 1 == writeIndex-H.
-     * D74 is two planar rows; the output buffer is interleaved complex bins.
+     * D74 is two planar rows with carrierPositions stride; the output
+     * loop consumes only the leading spectrumBins from each row. The
+     * output buffer is interleaved complex bins.
      */
     @Synchronized
     fun accumulateDelayedCarrierFrameInto(outputInterleaved: FloatArray): FloatArray {
         val bins = geometry.spectrumBins
-        require(geometry.carrierPositions == bins) {
-            "Native carrier fusion requires the D74 position count to match the spectrum-bin count."
-        }
         require(outputInterleaved.size == geometry.currentCarrierFrameElementCount) {
             "Carrier fusion output must contain exactly ${geometry.currentCarrierFrameElementCount} floats."
         }
@@ -481,8 +477,12 @@ class S5MegpoidCarrierFusionWorkspace(
         for (bin in 0 until bins) {
             val carrierFirst = historyRing[frameOffset + bin]
             val carrierSecond = historyRing[frameOffset + bins + bin]
+            // D74 is [2][carrierPositions], not [2][spectrumBins].
+            // The native output loop consumes bins 0 until spectrumBins
+            // while retaining the full carrier-position row stride.
             val denseFirst = denseOutputFeatureMajor[bin]
-            val denseSecond = denseOutputFeatureMajor[bins + bin]
+            val denseSecond =
+                denseOutputFeatureMajor[geometry.carrierPositions + bin]
             val outputOffset = bin * 2
             outputInterleaved[outputOffset] += denseSecond * carrierFirst - denseFirst * carrierSecond
             outputInterleaved[outputOffset + 1] += denseFirst * carrierFirst + denseSecond * carrierSecond
