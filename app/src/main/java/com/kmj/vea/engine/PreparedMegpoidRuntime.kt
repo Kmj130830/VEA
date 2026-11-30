@@ -383,9 +383,9 @@ data class PreparedMegpoidRuntime(
             val input = requireNotNull(carrierFrame) {
                 "AI Megpoid enables carrier fusion; an explicit carrier frame input is required."
             }
-            require(input.workspace.geometry.carrierPositions == spectralBinCount &&
+            require(input.workspace.geometry.carrierPositions == positionCount &&
                 input.workspace.geometry.spectrumBins == spectralBinCount) {
-                "Carrier workspace positions/bins must match the active spectral frame."
+                "Carrier workspace must retain the full source-position stride and the separate spectral-bin count."
             }
             processCarrierFusionFrame(
                 workspace = input.workspace,
@@ -566,6 +566,10 @@ data class PreparedMegpoidRuntime(
      * buffer supplied as interleaved complex bins. The final 32-channel
      * sequence tensor is reused as the carrier Dense input, while the separate
      * complex carrier spectrum is split to the two D80 history planes.
+     *
+     * The carrier Dense projection retains the full sequence-position stride
+     * (for example 520), while the carrier history/output spectrum remains
+     * sized to the one-sided bin count (513).
      */
     @Synchronized
     fun processActiveMultipartSequenceOutputFrameWithCarrierSpectrumToPcm(
@@ -592,15 +596,14 @@ data class PreparedMegpoidRuntime(
             "Carrier input requires an eight-position-aligned sequence tensor with at least " +
                 "$spectralBinCount positions."
         }
-        require(carrierWorkspace.geometry.carrierPositions == spectralBinCount &&
+        require(carrierWorkspace.geometry.carrierPositions == sequenceOutput.positions &&
             carrierWorkspace.geometry.spectrumBins == spectralBinCount) {
-            "Carrier workspace must use the active one-sided spectral-bin count."
+            "Carrier workspace must retain the full sequence-position stride and the separate spectral-bin count."
         }
-        val carrierSequencePrefix = sequenceOutput.prefixPositions(spectralBinCount)
         val carrierFrame = S5MegpoidCarrierFusionFrameInput
             .fromSequenceOutputAndInterleavedCarrierSpectrum(
                 workspace = carrierWorkspace,
-                sequenceOutput = carrierSequencePrefix,
+                sequenceOutput = sequenceOutput,
                 carrierSpectrumInterleaved = interleavedCarrierSpectrum,
                 scale = carrierScale,
                 amplitude = carrierAmplitude,
@@ -654,9 +657,9 @@ data class PreparedMegpoidRuntime(
             "Carrier generator input requires an eight-position-aligned sequence tensor with at least " +
                 "${spectralOutputSession.complexBinCount} positions."
         }
-        require(carrierWorkspace.geometry.carrierPositions == spectralOutputSession.complexBinCount &&
+        require(carrierWorkspace.geometry.carrierPositions == sequenceOutput.positions &&
             carrierWorkspace.geometry.spectrumBins == spectralOutputSession.complexBinCount) {
-            "Carrier workspace must use the active one-sided spectral-bin count."
+            "Carrier workspace must retain the full sequence-position stride and the separate spectral-bin count."
         }
 
         val carrierSpectrum = carrierSpectrumSession.processFrame(carrierInputSamples)
