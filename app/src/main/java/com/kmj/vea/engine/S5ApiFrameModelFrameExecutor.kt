@@ -10,14 +10,22 @@ package com.kmj.vea.engine
 class S5ApiFrameModelFrameResult(
     initialStageFrame: FloatArray,
     val stageSequence: S5ApiFrameStageSequenceResult,
-    val terminalSequence: S5ApiFrameTerminalSequenceResult
+    val terminalSequence: S5ApiFrameTerminalSequenceResult,
+    postProjectionOutput: FloatArray? = null
 ) {
     private val initialFrame = initialStageFrame.copyOf()
+    private val projectedFrame = postProjectionOutput?.copyOf()
 
     init {
         require(initialFrame.isNotEmpty() && initialFrame.all { it.isFinite() })
         require(stageSequence.stageCount == terminalSequence.stageCount)
+        require(projectedFrame == null || projectedFrame.all { it.isFinite() }) {
+            "Post-frame projection output contains a non-finite value."
+        }
     }
+
+    /** Null when no FUN_180077520 projection stack was attached to the session. */
+    fun copyPostProjectionOutput(): FloatArray? = projectedFrame?.copyOf()
 
     fun copyInitialStageFrame(): FloatArray = initialFrame.copyOf()
 }
