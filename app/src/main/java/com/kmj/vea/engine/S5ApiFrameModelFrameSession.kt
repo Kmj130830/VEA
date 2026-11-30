@@ -68,6 +68,64 @@ class S5ApiFrameModelFrameSession private constructor(
         )
     }
 
+    /**
+     * Executes the native caller-side sequence for one frame:
+     * Dense/residual/tanh pre-projection -> Gaussian pitch tail -> this
+     * session's initial-history, stage, and terminal frame graph.
+     *
+     * The prepared input width is checked against the native initial ring.
+     * This avoids silently truncating or padding a mismatched model descriptor.
+     */
+    @Synchronized
+    fun processProjectedFrame(
+        baseFrameFeatures: FloatArray,
+        preProjectionChain: S5ApiFramePreProjectionChain,
+        pitchDistributionWidth: Int,
+        minimumFrequencyHz: Float,
+        maximumFrequencyHz: Float,
+        fundamentalFrequencyHz: Float,
+        pitchTailScale: Float,
+        appendPitchScaleSentinel: Boolean,
+        nativeMode: Int,
+        finalActivationSelector: Int,
+        initialTerminalOutput: FloatArray,
+        preStagePrefixFeatures: FloatArray? = null,
+        parameterHistoryFrameIndex: Int = 0,
+        parameterHistoryParam8: Float = -1f,
+        parameterHistoryParam9: Float = 0f,
+        sideInputRowIndicesByStage: List<IntArray> = emptyList(),
+        initialResidual: FloatArray? = null,
+        capLeakyReluAtFour: Boolean = false
+    ): S5ApiFrameModelFrameResult {
+        val preparedInput = preProjectionChain.buildFrameInputWithPitchDistribution(
+            input = baseFrameFeatures,
+            distributionWidth = pitchDistributionWidth,
+            minimumFrequencyHz = minimumFrequencyHz,
+            maximumFrequencyHz = maximumFrequencyHz,
+            fundamentalFrequencyHz = fundamentalFrequencyHz,
+            tailScale = pitchTailScale,
+            appendScaleSentinel = appendPitchScaleSentinel
+        )
+        require(preparedInput.size == initialInputFeatures) {
+            "Native pre-projection produced " + preparedInput.size +
+                " input features, but the prepared frame session expects " +
+                initialInputFeatures + "."
+        }
+        return processFrame(
+            inputFrame = preparedInput,
+            nativeMode = nativeMode,
+            finalActivationSelector = finalActivationSelector,
+            initialTerminalOutput = initialTerminalOutput,
+            preStagePrefixFeatures = preStagePrefixFeatures,
+            parameterHistoryFrameIndex = parameterHistoryFrameIndex,
+            parameterHistoryParam8 = parameterHistoryParam8,
+            parameterHistoryParam9 = parameterHistoryParam9,
+            sideInputRowIndicesByStage = sideInputRowIndicesByStage,
+            initialResidual = initialResidual,
+            capLeakyReluAtFour = capLeakyReluAtFour
+        )
+    }
+
     /** Clears all circular history at the start of a new utterance. */
     @Synchronized
     fun resetHistory() = workspace.reset()
