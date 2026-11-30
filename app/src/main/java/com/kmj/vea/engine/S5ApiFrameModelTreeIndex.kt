@@ -19,10 +19,13 @@ object S5ApiFrameModelPropertyKeys {
     const val STAGE_OBJECT_ARRAY = "60934ffa2a466aa4dea617defa78f36b"
 
     /** Root boolean controlling construction/use of the optional pre-stage operator. */
-    const val PRE_STAGE_ENABLED = "874fcc222bda8ad14f28756707934316"
+    const val PRE_STAGE_OPERATOR_ENABLED = "874fcc222bda8ad14f28756707934316"
 
     /** Numeric base width appended to the external frame-prefix width for pre-stage input. */
-    const val PRE_STAGE_BASE_INPUT_WIDTH = "5863dab8b959502c2fd25076618aad0a"
+    const val AUXILIARY_HISTORY_MATRIX_COLUMN_COUNT = "5863dab8b959502c2fd25076618aad0a"
+
+    /** Row count used by FUN_1800656e0 for the auxiliary frame-history matrix. */
+    const val AUXILIARY_HISTORY_MATRIX_ROW_COUNT = "989a98b8b6cb2eefaf1cc4d16bc28bcb"
 
     /** Numeric final-output vector width consumed by FUN_180076080. */
     const val FINAL_OUTPUT_VECTOR_WIDTH = "731aacbf65e8845bb02f662f0b402053"
@@ -54,7 +57,7 @@ class S5ApiFrameModelTreeIndex private constructor(
     stageNodes: List<S5ModelValue.ObjectValue>,
     val optionalPreStageOperatorNode: S5ModelValue.ObjectValue?,
     val preStageEnabled: Boolean,
-    val preStageBaseInputWidth: Int,
+    val auxiliaryHistoryMatrixColumnCount: Int,
     val finalOutputVectorWidth: Int
 ) {
     val stages: List<StageNode> = stageNodes.mapIndexed { index, stageObject ->
@@ -159,25 +162,38 @@ class S5ApiFrameModelTreeIndex private constructor(
                 }
             }
 
-            val preStageEnabledNode = root[S5ApiFrameModelPropertyKeys.PRE_STAGE_ENABLED]
+            val preStageEnabledNode = root[S5ApiFrameModelPropertyKeys.PRE_STAGE_OPERATOR_ENABLED]
                 ?: throw IllegalArgumentException(
                     "Missing pre-stage enable property " +
-                        "'${S5ApiFrameModelPropertyKeys.PRE_STAGE_ENABLED}'."
+                        "'${S5ApiFrameModelPropertyKeys.PRE_STAGE_OPERATOR_ENABLED}'."
                 )
             val preStageEnabled = (preStageEnabledNode as? S5ModelValue.BooleanValue)?.value
                 ?: throw IllegalArgumentException("Pre-stage enable property must be a boolean.")
 
-            val preStageBaseWidthNode = root[S5ApiFrameModelPropertyKeys.PRE_STAGE_BASE_INPUT_WIDTH]
+            val auxiliaryColumnCountNode = root[S5ApiFrameModelPropertyKeys.AUXILIARY_HISTORY_MATRIX_COLUMN_COUNT]
                 ?: throw IllegalArgumentException(
-                    "Missing pre-stage base input width property " +
-                        "'${S5ApiFrameModelPropertyKeys.PRE_STAGE_BASE_INPUT_WIDTH}'."
+                    "Missing auxiliary frame-history matrix column-count property " +
+                        "'${S5ApiFrameModelPropertyKeys.AUXILIARY_HISTORY_MATRIX_COLUMN_COUNT}'."
                 )
-            val preStageBaseInputWidth = nativeIntegerProperty(
-                preStageBaseWidthNode,
-                S5ApiFrameModelPropertyKeys.PRE_STAGE_BASE_INPUT_WIDTH
+            val auxiliaryHistoryMatrixColumnCount = nativeIntegerProperty(
+                auxiliaryColumnCountNode,
+                S5ApiFrameModelPropertyKeys.AUXILIARY_HISTORY_MATRIX_COLUMN_COUNT
             )
-            require(preStageBaseInputWidth >= 0) {
-                "Pre-stage base input width must be non-negative."
+            require(auxiliaryHistoryMatrixColumnCount >= 0) {
+                "Auxiliary frame-history matrix column count must be non-negative."
+            }
+
+            val auxiliaryRowCountNode = root[S5ApiFrameModelPropertyKeys.AUXILIARY_HISTORY_MATRIX_ROW_COUNT]
+                ?: throw IllegalArgumentException(
+                    "Missing auxiliary frame-history matrix row-count property " +
+                        "'${S5ApiFrameModelPropertyKeys.AUXILIARY_HISTORY_MATRIX_ROW_COUNT}'."
+                )
+            val auxiliaryHistoryMatrixRowCount = nativeIntegerProperty(
+                auxiliaryRowCountNode,
+                S5ApiFrameModelPropertyKeys.AUXILIARY_HISTORY_MATRIX_ROW_COUNT
+            )
+            require(auxiliaryHistoryMatrixRowCount >= 0) {
+                "Auxiliary frame-history matrix row count must be non-negative."
             }
 
             val outputWidthNode = root[S5ApiFrameModelPropertyKeys.FINAL_OUTPUT_VECTOR_WIDTH]
@@ -216,7 +232,8 @@ class S5ApiFrameModelTreeIndex private constructor(
                 stageNodes = stageNodes,
                 optionalPreStageOperatorNode = optionalPreStageObject,
                 preStageEnabled = preStageEnabled,
-                preStageBaseInputWidth = preStageBaseInputWidth,
+                auxiliaryHistoryMatrixColumnCount = auxiliaryHistoryMatrixColumnCount,
+                auxiliaryHistoryMatrixRowCount = auxiliaryHistoryMatrixRowCount,
                 finalOutputVectorWidth = finalOutputVectorWidth
             )
         }
