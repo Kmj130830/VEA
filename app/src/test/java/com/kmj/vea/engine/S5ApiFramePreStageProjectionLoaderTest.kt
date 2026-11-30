@@ -123,4 +123,32 @@ class S5ApiFramePreStageProjectionLoaderTest {
             )
         }
     }
+
+    @Test
+    fun derivesPrefixOnlyPreStageMatrixWhenNativeHistoryWidthIsZero() {
+        val tree = modelTree(
+            """{"${S5ApiFrameOperatorBankLoader.PAYLOAD_PROPERTY_KEY}":[2,3]}"""
+        )
+        val projection = S5ApiFramePreStageProjectionLoader.loadForFrame(
+            modelTree = tree,
+            prefixFeatureCount = 1,
+            parameterHistory = null,
+            storagePrecision = S5ApiBlockMatrixStoragePrecision.FLOAT32
+        )!!
+
+        assertEquals(1, projection.inputFeatures)
+        assertEquals(2, projection.outputFeatures)
+        assertArrayEquals(
+            floatArrayOf(8f, 12f),
+            projection.projectNativeFrameInput(
+                prefixFeatures = floatArrayOf(4f),
+                parameterHistory = null,
+                frameIndex = 0,
+                param8 = Float.NaN,
+                param9 = Float.NaN
+            ),
+            0f
+        )
+    }
+
 }
