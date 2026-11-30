@@ -69,6 +69,82 @@ class S5MegpoidMultipartOutputHeadTest {
     }
 
     @Test
+    fun extractsOnlyTheNative513PositionPrefixWhileKeeping520PlaneStrides() {
+        val sourcePositions = 520
+        val outputPositions = 513
+        val tensor = FloatArray(8 * sourcePositions)
+        for (plane in 0 until 8) {
+            val base = plane * sourcePositions
+            for (position in 0 until sourcePositions) {
+                tensor[base + position] = plane * 1000f + position
+            }
+        }
+
+        val planes = S5MegpoidMultipartFeaturePlaneExtractor.extractPrefix(
+            outputFeatureMajor = tensor,
+            partCount = 4,
+            sourcePositionCount = sourcePositions,
+            outputPositionCount = outputPositions
+        )
+
+        assertEquals(4, planes.partCount)
+        assertEquals(outputPositions, planes.positionCount)
+        assertArrayEquals(
+            floatArrayOf(0f, 1f, 2f),
+            planes.firstFeaturePlane(0).copyOfRange(0, 3),
+            0f
+        )
+        assertEquals(512f, planes.firstFeaturePlane(0).last(), 0f)
+        assertEquals(1512f, planes.secondFeaturePlane(0).last(), 0f)
+        assertEquals(2512f, planes.firstFeaturePlane(1).last(), 0f)
+        assertEquals(3512f, planes.secondFeaturePlane(1).last(), 0f)
+        assertEquals(6512f, planes.secondFeaturePlane(3).last(), 0f)
+
+        val tableSize = 4 * outputPositions
+        val modulation = S5MegpoidMultipartOutputModulation(
+            partCount = 4,
+            positionCount = outputPositions,
+            phaseLocations = FloatArray(tableSize),
+            distances = FloatArray(tableSize),
+            gains = FloatArray(tableSize) { 1f },
+            rotationReal = FloatArray(tableSize) { 1f },
+            nativeRotationSine = FloatArray(tableSize)
+        )
+        val spectrum = planes.newInterleavedComplexAccumulator()
+        planes.accumulateInto(spectrum, modulation)
+        assertEquals(outputPositions * 2, spectrum.size)
+        assertEquals(0f, spectrum[outputPositions * 2 - 2] % 1f, 0f)
+    }
+
+    @Test
+    fun rejectsInvalidNativeMultipartPrefixGeometry() {
+        assertThrows(IllegalArgumentException::class.java) {
+            S5MegpoidMultipartFeaturePlaneExtractor.extractPrefix(
+                outputFeatureMajor = FloatArray(8 * 520),
+                partCount = 4,
+                sourcePositionCount = 520,
+                outputPositionCount = 521
+            )
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            S5MegpoidMultipartFeaturePlaneExtractor.extractPrefix(
+                outputFeatureMajor = FloatArray(8 * 519),
+                partCount = 4,
+                sourcePositionCount = 520,
+                outputPositionCount = 513
+            )
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            S5MegpoidMultipartFeaturePlaneExtractor.extractPrefix(
+                outputFeatureMajor = FloatArray(8 * 520),
+                partCount = 4,
+                sourcePositionCount = 520,
+                outputPositionCount = 0
+            )
+        }
+    }
+
+    @Test
     fun returnsDefensiveCopiesOfEveryFeaturePlane() {
         val planes = S5MegpoidMultipartFeaturePlaneExtractor.extract(
             outputFeatureMajor = FloatArray(8 * 2) { it.toFloat() },
