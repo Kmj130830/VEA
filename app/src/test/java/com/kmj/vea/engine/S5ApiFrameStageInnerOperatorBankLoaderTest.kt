@@ -11,6 +11,10 @@ class S5ApiFrameStageInnerOperatorBankLoaderTest {
         val json = """
             {
                 "${keys.INITIAL_OPERATOR_BANK}":{},
+            "${keys.PRE_STAGE_ENABLED}":false,
+            "${keys.PRE_STAGE_BASE_INPUT_WIDTH}":0,
+                "${keys.PRE_STAGE_ENABLED}":false,
+                "${keys.PRE_STAGE_BASE_INPUT_WIDTH}":0,
                 "${keys.FINAL_OUTPUT_VECTOR_WIDTH}":2,
                 "${keys.STAGE_OBJECT_ARRAY}":[
                     {
