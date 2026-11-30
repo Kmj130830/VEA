@@ -151,7 +151,7 @@ object S5ApiFrameParameterHistoryLoader {
         require(frameCount > 0) {
             "Native auxiliary history matrix has columns but no rows."
         }
-        val payload = modelTree.auxiliaryHistoryNode
+        val payload = modelTree.auxiliaryHistoryValue
             ?: throw IllegalArgumentException(
                 "Native auxiliary history dimensions are nonzero but its model value is missing."
             )
