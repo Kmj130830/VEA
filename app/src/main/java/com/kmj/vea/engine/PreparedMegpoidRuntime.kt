@@ -564,8 +564,9 @@ data class PreparedMegpoidRuntime(
     /**
      * Full active sequence-output entry point with the native carrier-source
      * buffer supplied as interleaved complex bins. The final 32-channel
-     * sequence tensor is reused as the carrier Dense input, while the separate
-     * complex carrier spectrum is split to the two D80 history planes.
+     * sequence tensor is reused at its full carrier-position stride as the
+     * carrier Dense input. The separate complex carrier spectrum is split to
+     * the two D80 history planes, whose length remains the one-sided bin count.
      *
      * The carrier Dense projection retains the full sequence-position stride
      * (for example 520), while the carrier history/output spectrum remains
