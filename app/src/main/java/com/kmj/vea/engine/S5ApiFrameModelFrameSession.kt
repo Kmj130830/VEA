@@ -221,6 +221,12 @@ class S5ApiFrameModelFrameSession private constructor(
         require(alignedPhoneFeatures.frameCount == frameAlignment.frameCount) {
             "Aligned phone-feature rows and native phone-frame metadata must have the same frame count."
         }
+        require(pitchDistributionWidth > 0) {
+            "Pitch-distribution width must be positive."
+        }
+        require(frameIndex in 0 until frameAlignment.frameCount) {
+            "Frame index is outside the aligned phone/timing matrices."
+        }
         require(frameMajorPitchDistribution.size.toLong() ==
             frameAlignment.frameCount.toLong() * pitchDistributionWidth.toLong()) {
             "Pitch-distribution matrix must have one complete row per native phone frame."
