@@ -151,6 +151,43 @@ class S5ApiFramePreProjectionChain(
         )
     }
 
+    /**
+     * Builds one frame input from a precomputed frame-major pitch matrix.
+     * This lets callers compute the complete F0 distribution track once and
+     * consume each row as its streaming frame tick is rendered.
+     */
+    fun buildFrameInputWithPitchDistributionRow(
+        input: FloatArray,
+        frameMajorPitchDistribution: FloatArray,
+        distributionWidth: Int,
+        frameIndex: Int,
+        tailScale: Float,
+        appendScaleSentinel: Boolean
+    ): FloatArray {
+        require(distributionWidth > 0) {
+            "Pitch-distribution width must be positive."
+        }
+        require(frameMajorPitchDistribution.isNotEmpty() &&
+            frameMajorPitchDistribution.size % distributionWidth == 0) {
+            "Frame-major pitch matrix must contain complete distribution rows."
+        }
+        require(frameMajorPitchDistribution.all { it.isFinite() }) {
+            "Frame-major pitch matrix contains a non-finite value."
+        }
+        val frameCount = frameMajorPitchDistribution.size / distributionWidth
+        require(frameIndex in 0 until frameCount) {
+            "Pitch-distribution frame index is outside the frame matrix."
+        }
+        val start = frameIndex * distributionWidth
+        val tail = frameMajorPitchDistribution.copyOfRange(start, start + distributionWidth)
+        return buildFrameInput(
+            input = input,
+            frameTail = tail,
+            tailScale = tailScale,
+            appendScaleSentinel = appendScaleSentinel
+        )
+    }
+
     private fun applyNativeTanh(values: FloatArray): FloatArray =
         FloatArray(values.size) { index ->
             S5ApiFrameMath.standardTanh(values[index])
