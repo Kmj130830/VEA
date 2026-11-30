@@ -210,6 +210,12 @@ class S5ApiFrameModelFrameSessionTest {
             )
         )
         val base = floatArrayOf(0.25f, -0.75f)
+        val frameMajorPitchDistribution = S5ApiFramePitchDistributionBuilder.buildFrameMajor(
+            fundamentalFrequencyHzByFrame = floatArrayOf(200f),
+            distributionWidth = 4,
+            minimumFrequencyHz = 100f,
+            maximumFrequencyHz = 500f
+        )
         val expectedPrepared = chain.buildFrameInputWithPitchDistribution(
             input = base,
             distributionWidth = 4,
@@ -221,13 +227,12 @@ class S5ApiFrameModelFrameSessionTest {
         )
         assertEquals(7, expectedPrepared.size)
 
-        val result = session.processProjectedFrame(
+        val result = session.processProjectedFrameFromPitchMatrix(
             baseFrameFeatures = base,
             preProjectionChain = chain,
+            frameMajorPitchDistribution = frameMajorPitchDistribution,
             pitchDistributionWidth = 4,
-            minimumFrequencyHz = 100f,
-            maximumFrequencyHz = 500f,
-            fundamentalFrequencyHz = 200f,
+            pitchFrameIndex = 0,
             pitchTailScale = 0.5f,
             appendPitchScaleSentinel = true,
             nativeMode = 1,
