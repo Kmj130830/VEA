@@ -15,13 +15,15 @@ import kotlin.math.exp
  *
  *   frequency[i] = minimum + i * (maximum - minimum) / distributionWidth
  *
- * Each feature is a Gaussian response:
+ * Each feature uses the native float32 operation order:
  *
- *   exp(-(frequency[i] - F0)^2 / 20000)
+ *   frequency = ((i * (maximum - minimum)) / width) + minimum
+ *   numerator = exp(-((frequency - F0) * (frequency - F0)) / 20000)
+ *   feature = (numerator / 250.66283) / (exp(0) / 250.66283)
  *
- * The decompiled native expression divides both numerator and denominator by
- * 250.66283, with the denominator evaluated at exp(0) = 1. It therefore
- * reduces to the Gaussian above. It is not sum-normalized or softmaxed.
+ * The denominator is constant for all bins. The normalization does not
+ * perform a sum normalization or softmax. The explicit divide order is kept
+ * to match native float32 rounding more closely.
  */
 object S5ApiFramePitchDistributionBuilder {
     fun build(
@@ -48,11 +50,16 @@ object S5ApiFramePitchDistributionBuilder {
         require(frequencyRange.isFinite()) {
             "Native pitch-frequency range exceeds float32 arithmetic."
         }
-        val frequencyStep = frequencyRange / distributionWidth.toFloat()
+        val normalization = NATIVE_GAUSSIAN_NORMALIZATION
+        val baseline = exp(-0.0f) / normalization
+        val widthAsFloat = distributionWidth.toFloat()
         val result = FloatArray(distributionWidth) { index ->
-            val frequency = minimumFrequencyHz + index.toFloat() * frequencyStep
+            val frequency =
+                ((index.toFloat() * frequencyRange) / widthAsFloat) + minimumFrequencyHz
             val difference = frequency - fundamentalFrequencyHz
-            exp(-(difference * difference) / GAUSSIAN_VARIANCE_SCALE)
+            val numerator =
+                exp(-(difference * difference) / GAUSSIAN_VARIANCE_SCALE)
+            (numerator / normalization) / baseline
         }
         require(result.all { it.isFinite() }) {
             "Native pitch distribution produced a non-finite feature."
@@ -61,4 +68,5 @@ object S5ApiFramePitchDistributionBuilder {
     }
 
     const val GAUSSIAN_VARIANCE_SCALE = 20000f
+    const val NATIVE_GAUSSIAN_NORMALIZATION = 250.66283f
 }
