@@ -704,13 +704,26 @@ history rings and executes the nested stage and terminal operators.
 For the `FUN_18003e920` caller path, `processProjectedFrame()`
 runs the two residual/tanh projections, builds the Gaussian pitch tail,
 applies the tail scale and optional scale sentinel, then submits the prepared
-vector to the same frame session. When a `S5ApiFrameProjectionStack`
-is supplied at session creation, the activated terminal frame vector is
-passed through the `FUN_180077520` projection/bias/hidden-activation/
-final-projection sequence and retained separately as
-`copyPostProjectionOutput()`. The projection stack remains optional
-because its native operator table and model tensor bindings have not yet been
-recovered.
+vector to the same frame session. `S5ApiFramePitchDistributionBuilder`
+also exposes `buildFrameMajor()`, which fills the flattened
+`[frame][pitchBin]` matrix directly without a temporary array per frame.
+`processProjectedFrameFromPitchMatrix()` selects one of those precomputed
+rows for a streaming tick. Both paths retain the native Gaussian divide order
+and use explicit F0/grid inputs; they do not infer a pitch track from the
+project's MIDI pitch points.
+
+The decompilation obtains each F0 scalar from a frame-indexed source array
+(`local_288`) returned through `FUN_1800782e0` and
+`FUN_180078590` before the Gaussian loop. Those two helper bodies and the
+mapping from VEA note pitch/expression events to that native source array are
+not included in the focused trace. Therefore the Gaussian transform itself
+is ported, but automatic per-frame F0 interpolation and the upstream
+pitch-event-to-F0 buffer are still explicit caller inputs.
+
+The projection stack remains optional because its native operator table and
+model tensor bindings have not yet been recovered. The generic frame-session
+path does **not** establish that the generic hashed model tree or injected
+vector operators are the selected AI Megpoid V7 VTB2/VTMG neural graph.
 
 This closes the Android orchestration boundary for the generic S5API frame
 path: caller-provided input preparation -> model-backed initial/pre-stage
