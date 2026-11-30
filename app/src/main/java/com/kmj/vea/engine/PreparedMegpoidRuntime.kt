@@ -291,6 +291,41 @@ data class PreparedMegpoidRuntime(
     }
 
     /**
+     * Accumulates the spectral-bin prefix of the active multipart head.
+     *
+     * The sequence graph may emit an eight-position-aligned tensor (520
+     * positions for a 513-bin frame). Native FUN_1800c7ad0 keeps that source
+     * stride while each part loop reads only bins 0 until spectralBinCount.
+     * This method mirrors that layout rather than resizing the feature rows.
+     */
+    fun accumulateMultipartComplexOutputPrefix(
+        outputFeatureMajor: FloatArray,
+        sourcePositionCount: Int,
+        spectralBinCount: Int,
+        modulation: S5MegpoidMultipartOutputModulation
+    ): FloatArray {
+        check(runtimeOptions.usesMultiPartOutputHead) {
+            "The selected voicebank does not use the multipart output head."
+        }
+        require(sourcePositionCount >= spectralBinCount && spectralBinCount > 0) {
+            "Aligned multipart feature rows must contain at least the active spectral-bin count."
+        }
+        require(modulation.partCount == runtimeOptions.paramD00 &&
+            modulation.positionCount == spectralBinCount) {
+            "Multipart modulation must match the active part count and spectral-bin count."
+        }
+        val featurePlanes = S5MegpoidMultipartFeaturePlaneExtractor.extractPrefix(
+            outputFeatureMajor = outputFeatureMajor,
+            partCount = runtimeOptions.paramD00,
+            sourcePositionCount = sourcePositionCount,
+            outputPositionCount = spectralBinCount
+        )
+        val accumulator = featurePlanes.newInterleavedComplexAccumulator()
+        featurePlanes.accumulateInto(accumulator, modulation)
+        return accumulator
+    }
+
+    /**
      * Executes the already-prepared active multipart spectral frame through
      * carrier fusion (when enabled) and the stateful inverse-FFT/overlap-add
      * session. Returns one PCM block.
@@ -309,14 +344,20 @@ data class PreparedMegpoidRuntime(
         carrierFrame: S5MegpoidCarrierFusionFrameInput? = null,
         gemm: S5MegpoidGemmKernel = NativeS5MegpoidGemmKernel
     ): FloatArray {
-        require(positionCount == spectralOutputSession.complexBinCount) {
-            "Active multipart output has $positionCount positions but the spectral session expects " +
-                "${spectralOutputSession.complexBinCount} complex bins."
+        val spectralBinCount = spectralOutputSession.complexBinCount
+        require(positionCount >= spectralBinCount) {
+            "Active multipart feature planes contain $positionCount positions; " +
+                "the native spectral head consumes $spectralBinCount."
+        }
+        require(modulation.positionCount == spectralBinCount &&
+            modulation.partCount == runtimeOptions.paramD00) {
+            "Multipart modulation must match the active spectral-bin and part counts."
         }
 
-        val spectrum = accumulateMultipartComplexOutput(
+        val spectrum = accumulateMultipartComplexOutputPrefix(
             outputFeatureMajor = outputFeatureMajor,
-            positionCount = positionCount,
+            sourcePositionCount = positionCount,
+            spectralBinCount = spectralBinCount,
             modulation = modulation
         )
 
@@ -324,8 +365,8 @@ data class PreparedMegpoidRuntime(
             val input = requireNotNull(carrierFrame) {
                 "AI Megpoid enables carrier fusion; an explicit carrier frame input is required."
             }
-            require(input.workspace.geometry.carrierPositions == positionCount &&
-                input.workspace.geometry.spectrumBins == positionCount) {
+            require(input.workspace.geometry.carrierPositions == spectralBinCount &&
+                input.workspace.geometry.spectrumBins == spectralBinCount) {
                 "Carrier workspace positions/bins must match the active spectral frame."
             }
             processCarrierFusionFrame(
@@ -452,20 +493,13 @@ data class PreparedMegpoidRuntime(
     }
 
     /**
-     * Direct sequence-output overload. No note/phone or per-part interpolation
-     * is performed here: the supplied tensor must already have the same
-     * position count as the active one-sided spectral frame.
+     * Runs the native active multipart output path from the final sequence slot.
      *
-     * Important geometry boundary: this model's three stride-2 Temporal
-     * stages followed by three position-doubling Alternate stages emit
-     * `8 * ceil(inputPositions / 8)` positions. That count is always divisible
-     * by eight and therefore cannot equal the AI Megpoid spectral bin count
-     * of 513. A raw `S5MegpoidAlternateSequenceTransitionPipeline.run()`
-     * result must not be passed directly to this overload. The separately
-     * recovered per-part interpolation/output-head path must first produce
-     * the native 513-position [32][513] input. The native +0xE0 final sequence
-     * slot is the 32-channel source consumed by the active +0x150/+0x154/+0x158
-     * projection; this method preserves that ownership boundary.
+     * The Alternate sequence graph emits eight-position-aligned output
+     * (520 positions for a 513-bin spectrum). Native first projects the full
+     * [32][520] sequence tensor to [8][520], then each of four part loops reads
+     * only the first 513 values from its real/imaginary pair. The trailing
+     * alignment padding is not interpolated into the spectral frame.
      */
     @Synchronized
     fun processActiveMultipartSequenceOutputFrameToPcm(
@@ -478,13 +512,20 @@ data class PreparedMegpoidRuntime(
         gemm: S5MegpoidGemmKernel = NativeS5MegpoidGemmKernel,
         statistics: S5MegpoidStatisticsKernel = NativeS5MegpoidStatisticsKernel
     ): FloatArray {
-        require(sequenceOutput.positions == spectralOutputSession.complexBinCount) {
-            "Sequence output has ${sequenceOutput.positions} positions, but the spectral frame requires " +
-                "${spectralOutputSession.complexBinCount}; native time/interpolation alignment is still required."
+        val spectralBinCount = spectralOutputSession.complexBinCount
+        require(sequenceOutput.channels == 32 &&
+            sequenceOutput.positions >= spectralBinCount &&
+            sequenceOutput.positions % 8 == 0) {
+            "AI Megpoid sequence output must be a 32-channel, eight-position-aligned tensor " +
+                "containing at least $spectralBinCount positions."
         }
-        require(modulation.positionCount == sequenceOutput.positions &&
+        require(sequenceOutput.features.size.toLong() ==
+            32L * sequenceOutput.positions.toLong()) {
+            "Sequence output storage does not match its [32][positions] dimensions."
+        }
+        require(modulation.positionCount == spectralBinCount &&
             modulation.partCount == runtimeOptions.paramD00) {
-            "Sequence output geometry does not match the active multipart modulation table."
+            "Multipart modulation must match the active spectral-bin and part counts."
         }
         val activeFeatures = projectActiveMultipartFeatures(
             sequenceOutput = sequenceOutput,
@@ -526,13 +567,22 @@ data class PreparedMegpoidRuntime(
         check(carrierFusionEnabled) {
             "The selected voicebank runtime options do not enable carrier fusion."
         }
-        require(sequenceOutput.positions == spectralOutputSession.complexBinCount) {
-            "Sequence output and spectral frame positions do not match; native frame alignment is required."
+        val spectralBinCount = spectralOutputSession.complexBinCount
+        require(sequenceOutput.channels == carrierWorkspace.geometry.inputFeatures &&
+            sequenceOutput.positions >= spectralBinCount &&
+            sequenceOutput.positions % 8 == 0) {
+            "Carrier input requires an eight-position-aligned sequence tensor with at least " +
+                "$spectralBinCount positions."
         }
+        require(carrierWorkspace.geometry.carrierPositions == spectralBinCount &&
+            carrierWorkspace.geometry.spectrumBins == spectralBinCount) {
+            "Carrier workspace must use the active one-sided spectral-bin count."
+        }
+        val carrierSequencePrefix = sequenceOutput.prefixPositions(spectralBinCount)
         val carrierFrame = S5MegpoidCarrierFusionFrameInput
             .fromSequenceOutputAndInterleavedCarrierSpectrum(
                 workspace = carrierWorkspace,
-                sequenceOutput = sequenceOutput,
+                sequenceOutput = carrierSequencePrefix,
                 carrierSpectrumInterleaved = interleavedCarrierSpectrum,
                 scale = carrierScale,
                 amplitude = carrierAmplitude,
@@ -580,8 +630,15 @@ data class PreparedMegpoidRuntime(
             carrierSpectrumSession.fftSize == spectralOutputSession.fftSize) {
             "Carrier generator, model and spectral output FFT sizes must match."
         }
-        require(sequenceOutput.positions == spectralOutputSession.complexBinCount) {
-            "Sequence output and spectral frame positions do not match; native frame alignment is required."
+        require(sequenceOutput.channels == carrierWorkspace.geometry.inputFeatures &&
+            sequenceOutput.positions >= spectralOutputSession.complexBinCount &&
+            sequenceOutput.positions % 8 == 0) {
+            "Carrier generator input requires an eight-position-aligned sequence tensor with at least " +
+                "${spectralOutputSession.complexBinCount} positions."
+        }
+        require(carrierWorkspace.geometry.carrierPositions == spectralOutputSession.complexBinCount &&
+            carrierWorkspace.geometry.spectrumBins == spectralOutputSession.complexBinCount) {
+            "Carrier workspace must use the active one-sided spectral-bin count."
         }
 
         val carrierSpectrum = carrierSpectrumSession.processFrame(carrierInputSamples)
@@ -622,12 +679,16 @@ data class PreparedMegpoidRuntime(
         gemm: S5MegpoidGemmKernel = NativeS5MegpoidGemmKernel,
         statistics: S5MegpoidStatisticsKernel = NativeS5MegpoidStatisticsKernel
     ): FloatArray {
-        require(positionCount == spectralOutputSession.complexBinCount) {
-            "Active feature positions must match the spectral session's " +
-                "${spectralOutputSession.complexBinCount} complex bins."
+        require(positionCount >= spectralOutputSession.complexBinCount) {
+            "Active feature input must contain at least the spectral session's " +
+                "${spectralOutputSession.complexBinCount} positions."
         }
         require(inputFeatureMajor.size.toLong() == 32L * positionCount.toLong()) {
             "The native active output projection expects a [32][positionCount] input matrix."
+        }
+        require(modulation.positionCount == spectralOutputSession.complexBinCount &&
+            modulation.partCount == runtimeOptions.paramD00) {
+            "Multipart modulation must match the active spectral-bin and part counts."
         }
 
         val activeFeatures = projectActiveMultipartFeatures(
