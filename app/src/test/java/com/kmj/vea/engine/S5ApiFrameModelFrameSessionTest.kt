@@ -415,4 +415,184 @@ class S5ApiFrameModelFrameSessionTest {
         assertEquals(2L, session.workspace.cursor(1))
     }
 
+
+    @Test
+    fun processesAlignedPhoneFeatureRowsAndMatchingPitchRowsByNativeFrameIndex() {
+        val keys = S5ApiFrameModelPropertyKeys
+        val payload = S5ApiFrameOperatorBankLoader.PAYLOAD_PROPERTY_KEY
+        val json = """{
+            "${keys.INITIAL_OPERATOR_BANK}":{"$payload":[1.0,1.0,1.0,1.0,1.0,1.0,1.0]},
+            "${keys.PRE_STAGE_ENABLED}":false,
+            "${keys.PRE_STAGE_BASE_INPUT_WIDTH}":0,
+            "${keys.AUXILIARY_HISTORY_MATRIX_ROW_COUNT}":0,
+            "${keys.FINAL_OUTPUT_VECTOR_WIDTH}":2,
+            "${keys.STAGE_OBJECT_ARRAY}":[{
+                "${keys.STAGE_INNER_OPERATOR_BANK}":{"$payload":[1.0,2.0]},
+                "${keys.STAGE_TERMINAL_OPERATOR}":{"$payload":[3.0,4.0]}
+            }]
+        }"""
+        val model = S5ApiFrameModelTreeIndex.from(S5ModelObjectTree.parseUtf8(json))
+        val layout = S5ApiFrameHistoryWorkspaceLayout.fromNativeFrameState(
+            initialInputFeatureCount = 7,
+            initialOperatorCount = 1,
+            stageChannels = 1,
+            stageInnerOperatorCount = 1,
+            stageDelaySteps = intArrayOf(0)
+        )
+        val session = S5ApiFrameModelFrameSession.create(
+            modelTree = model,
+            layout = layout,
+            stagePlans = listOf(plan(model, layout)),
+            storagePrecision = S5ApiBlockMatrixStoragePrecision.FLOAT32
+        )
+        val alignedPhoneFeatures = S5ApiFrameAlignedPhoneFeatureMatrix(
+            frameCount = 2,
+            featureWidth = 2,
+            values = floatArrayOf(0.25f, -0.75f, 0.5f, -0.25f)
+        )
+        val alignment = S5ApiTimedPhoneFrameAlignment(
+            framePeriodSeconds = 0.01f,
+            frameCount = 2,
+            eventIndexByFrame = intArrayOf(0, 1),
+            relativeStartSecondsByFrame = floatArrayOf(0f, 0f),
+            eventDurationSecondsByFrame = floatArrayOf(0.1f, 0.1f),
+            eventControlByFrame = floatArrayOf(-1f, -1f)
+        )
+        fun denseIdentity() = S5ApiFrameDenseVectorOperator(
+            inputFeatures = 2,
+            outputFeatures = 2,
+            weights = floatArrayOf(1f, 0f, 0f, 1f),
+            gemm = ReferenceS5MegpoidGemmKernel
+        )
+        val chain = S5ApiFramePreProjectionChain(
+            first = S5ApiFrameResidualProjection(denseIdentity(), floatArrayOf(0f, 0f)),
+            second = S5ApiFrameResidualProjection(denseIdentity(), floatArrayOf(0f, 0f))
+        )
+        val pitchRows = S5ApiFramePitchDistributionBuilder.buildFrameMajor(
+            fundamentalFrequencyHzByFrame = floatArrayOf(200f, 400f),
+            distributionWidth = 4,
+            minimumFrequencyHz = 100f,
+            maximumFrequencyHz = 500f
+        )
+
+        val first = session.processAlignedPhoneFrame(
+            alignedPhoneFeatures = alignedPhoneFeatures,
+            frameAlignment = alignment,
+            frameIndex = 0,
+            preProjectionChain = chain,
+            frameMajorPitchDistribution = pitchRows,
+            pitchDistributionWidth = 4,
+            pitchTailScale = 0.5f,
+            appendPitchScaleSentinel = true,
+            nativeMode = 1,
+            finalActivationSelector = 0,
+            initialTerminalOutput = floatArrayOf(0f, 0f)
+        )
+        val second = session.processAlignedPhoneFrame(
+            alignedPhoneFeatures = alignedPhoneFeatures,
+            frameAlignment = alignment,
+            frameIndex = 1,
+            preProjectionChain = chain,
+            frameMajorPitchDistribution = pitchRows,
+            pitchDistributionWidth = 4,
+            pitchTailScale = 0.5f,
+            appendPitchScaleSentinel = true,
+            nativeMode = 1,
+            finalActivationSelector = 0,
+            initialTerminalOutput = floatArrayOf(0f, 0f)
+        )
+
+        val expectedFirstInput = chain.buildFrameInput(
+            input = alignedPhoneFeatures.frame(0),
+            frameTail = pitchRows.copyOfRange(0, 4),
+            tailScale = 0.5f,
+            appendScaleSentinel = true
+        )
+        val expectedSecondInput = chain.buildFrameInput(
+            input = alignedPhoneFeatures.frame(1),
+            frameTail = pitchRows.copyOfRange(4, 8),
+            tailScale = 0.5f,
+            appendScaleSentinel = true
+        )
+        assertArrayEquals(floatArrayOf(expectedFirstInput.sum()), first.copyInitialStageFrame(), 1.0e-6f)
+        assertArrayEquals(floatArrayOf(expectedSecondInput.sum()), second.copyInitialStageFrame(), 1.0e-6f)
+        assertEquals(2L, session.workspace.cursor(0))
+        assertEquals(2L, session.workspace.cursor(1))
+    }
+
+    @Test
+    fun rejectsAlignedPhoneAndTimingMatricesWithDifferentFrameCounts() {
+        val keys = S5ApiFrameModelPropertyKeys
+        val payload = S5ApiFrameOperatorBankLoader.PAYLOAD_PROPERTY_KEY
+        val json = """{
+            "${keys.INITIAL_OPERATOR_BANK}":{"$payload":[1.0,1.0,1.0,1.0,1.0,1.0,1.0]},
+            "${keys.PRE_STAGE_ENABLED}":false,
+            "${keys.PRE_STAGE_BASE_INPUT_WIDTH}":0,
+            "${keys.AUXILIARY_HISTORY_MATRIX_ROW_COUNT}":0,
+            "${keys.FINAL_OUTPUT_VECTOR_WIDTH}":2,
+            "${keys.STAGE_OBJECT_ARRAY}":[{
+                "${keys.STAGE_INNER_OPERATOR_BANK}":{"$payload":[1.0,2.0]},
+                "${keys.STAGE_TERMINAL_OPERATOR}":{"$payload":[3.0,4.0]}
+            }]
+        }"""
+        val model = S5ApiFrameModelTreeIndex.from(S5ModelObjectTree.parseUtf8(json))
+        val layout = S5ApiFrameHistoryWorkspaceLayout.fromNativeFrameState(
+            initialInputFeatureCount = 7,
+            initialOperatorCount = 1,
+            stageChannels = 1,
+            stageInnerOperatorCount = 1,
+            stageDelaySteps = intArrayOf(0)
+        )
+        val session = S5ApiFrameModelFrameSession.create(
+            modelTree = model,
+            layout = layout,
+            stagePlans = listOf(plan(model, layout)),
+            storagePrecision = S5ApiBlockMatrixStoragePrecision.FLOAT32
+        )
+        val phoneFeatures = S5ApiFrameAlignedPhoneFeatureMatrix(
+            frameCount = 2,
+            featureWidth = 2,
+            values = FloatArray(4)
+        )
+        val mismatchedAlignment = S5ApiTimedPhoneFrameAlignment(
+            framePeriodSeconds = 0.01f,
+            frameCount = 1,
+            eventIndexByFrame = intArrayOf(0),
+            relativeStartSecondsByFrame = floatArrayOf(0f),
+            eventDurationSecondsByFrame = floatArrayOf(0.1f),
+            eventControlByFrame = floatArrayOf(-1f)
+        )
+        assertThrows(IllegalArgumentException::class.java) {
+            session.processAlignedPhoneFrame(
+                alignedPhoneFeatures = phoneFeatures,
+                frameAlignment = mismatchedAlignment,
+                frameIndex = 0,
+                preProjectionChain = S5ApiFramePreProjectionChain(
+                    S5ApiFrameResidualProjection(
+                        S5ApiFrameDenseVectorOperator(
+                            2, 2, floatArrayOf(1f, 0f, 0f, 1f),
+                            ReferenceS5MegpoidGemmKernel
+                        ),
+                        floatArrayOf(0f, 0f)
+                    ),
+                    S5ApiFrameResidualProjection(
+                        S5ApiFrameDenseVectorOperator(
+                            2, 2, floatArrayOf(1f, 0f, 0f, 1f),
+                            ReferenceS5MegpoidGemmKernel
+                        ),
+                        floatArrayOf(0f, 0f)
+                    )
+                ),
+                frameMajorPitchDistribution = FloatArray(4),
+                pitchDistributionWidth = 4,
+                pitchTailScale = 0.5f,
+                appendPitchScaleSentinel = true,
+                nativeMode = 1,
+                finalActivationSelector = 0,
+                initialTerminalOutput = floatArrayOf(0f, 0f)
+            )
+        }
+        assertArrayEquals(longArrayOf(0L, 0L), session.workspace.copyCursors())
+    }
+
 }
