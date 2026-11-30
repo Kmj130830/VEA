@@ -125,6 +125,53 @@ class S5MegpoidAlternateSequenceTransitionPipelineTest {
     }
 
     @Test
+    fun copiesNativeSpectralPrefixFromEveryFeaturePlaneUsingTheOriginal520Stride() {
+        val sourcePositions = 520
+        val spectralBins = 513
+        val features = FloatArray(32 * sourcePositions)
+        for (channel in 0 until 32) {
+            val offset = channel * sourcePositions
+            for (position in 0 until sourcePositions) {
+                features[offset + position] = channel * 1000f + position
+            }
+        }
+        val sequence = S5MegpoidSequenceTransitionOutput(
+            features = features,
+            channels = 32,
+            positions = sourcePositions
+        )
+
+        val prefix = sequence.prefixPositions(spectralBins)
+
+        assertEquals(32, prefix.channels)
+        assertEquals(spectralBins, prefix.positions)
+        assertEquals(32 * spectralBins, prefix.features.size)
+        assertEquals(512f, prefix.features[512], 0f)
+        assertEquals(1512f, prefix.features[spectralBins + 512], 0f)
+        assertEquals(31512f, prefix.features[31 * spectralBins + 512], 0f)
+        assertEquals(520, sequence.positions)
+        assertEquals(31519f, sequence.features[31 * sourcePositions + 519], 0f)
+    }
+
+    @Test
+    fun rejectsMalformedOrOutOfRangeSequencePrefixes() {
+        val valid = S5MegpoidSequenceTransitionOutput(
+            features = FloatArray(32 * 520),
+            channels = 32,
+            positions = 520
+        )
+        assertThrows(IllegalArgumentException::class.java) {
+            valid.prefixPositions(521)
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            valid.prefixPositions(0)
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            valid.copy(features = FloatArray(32 * 519)).prefixPositions(513)
+        }
+    }
+
+    @Test
     fun reportsEightAlignedAlternatePositionsBeforeTheSeparateSpectralHeadInterpolation() {
         val pipeline = fixture().pipeline
 
