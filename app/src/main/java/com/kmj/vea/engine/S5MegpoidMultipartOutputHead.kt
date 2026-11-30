@@ -121,6 +121,60 @@ object S5MegpoidMultipartFeaturePlaneExtractor {
         )
     }
 
+    /**
+     * Extracts the prefix consumed by FUN_1800c7ad0 after the sequence graph
+     * has rounded its position count up to the native eight-position stride.
+     *
+     * The source tensor remains feature-major with each plane separated by
+     * sourcePositionCount values. Native reads only outputPositionCount
+     * values from each plane; it does not interpolate or compact the source
+     * tensor before advancing to the next part.
+     */
+    fun extractPrefix(
+        outputFeatureMajor: FloatArray,
+        partCount: Int,
+        sourcePositionCount: Int,
+        outputPositionCount: Int
+    ): S5MegpoidMultipartFeaturePlanes {
+        require(partCount >= 2) { "Multipart output requires at least two parts." }
+        require(sourcePositionCount > 0 && outputPositionCount > 0) {
+            "Source and output position counts must be positive."
+        }
+        require(outputPositionCount <= sourcePositionCount) {
+            "Native multipart output cannot consume more positions than the projected feature planes contain."
+        }
+
+        val featurePlaneCount = checkedProduct(partCount, 2)
+        val expectedValues = checkedProduct(featurePlaneCount, sourcePositionCount)
+        require(outputFeatureMajor.size == expectedValues) {
+            "Active multipart feature tensor must contain $featurePlaneCount planes * $sourcePositionCount source positions."
+        }
+        require(outputFeatureMajor.all { it.isFinite() }) {
+            "Active multipart feature tensor contains a non-finite value."
+        }
+
+        val first = ArrayList<FloatArray>(partCount)
+        val second = ArrayList<FloatArray>(partCount)
+        for (part in 0 until partCount) {
+            val partBase = checkedProduct(part * 2, sourcePositionCount)
+            val imaginaryBase = partBase + sourcePositionCount
+            first += outputFeatureMajor.copyOfRange(
+                partBase,
+                partBase + outputPositionCount
+            )
+            second += outputFeatureMajor.copyOfRange(
+                imaginaryBase,
+                imaginaryBase + outputPositionCount
+            )
+        }
+        return S5MegpoidMultipartFeaturePlanes(
+            partCount = partCount,
+            positionCount = outputPositionCount,
+            firstFeaturePlaneByPart = first,
+            secondFeaturePlaneByPart = second
+        )
+    }
+
     private fun checkedProduct(a: Int, b: Int): Int {
         val product = a.toLong() * b.toLong()
         require(a > 0 && b > 0 && product <= Int.MAX_VALUE) {
