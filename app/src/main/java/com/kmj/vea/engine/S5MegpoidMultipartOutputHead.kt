@@ -155,8 +155,11 @@ object S5MegpoidMultipartFeaturePlaneExtractor {
 
         val first = ArrayList<FloatArray>(partCount)
         val second = ArrayList<FloatArray>(partCount)
+        val partPlaneStride = checkedProduct(2, sourcePositionCount)
         for (part in 0 until partCount) {
-            val partBase = checkedProduct(part * 2, sourcePositionCount)
+            // The first part legitimately starts at offset zero. Compute
+            // that offset from the already-validated positive part stride.
+            val partBase = part * partPlaneStride
             val imaginaryBase = partBase + sourcePositionCount
             first += outputFeatureMajor.copyOfRange(
                 partBase,
