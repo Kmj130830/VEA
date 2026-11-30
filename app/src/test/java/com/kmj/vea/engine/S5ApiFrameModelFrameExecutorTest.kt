@@ -142,8 +142,8 @@ class S5ApiFrameModelFrameExecutorTest {
 
         assertArrayEquals(floatArrayOf(31f), first.copyInitialStageFrame(), 0f)
         assertArrayEquals(floatArrayOf(8f), second.copyInitialStageFrame(), 0f)
-        assertEquals(2L, workspace.cursor(0))
-        assertEquals(2L, workspace.cursor(1))
+        assertEquals(1L, workspace.cursor(0))
+        assertEquals(1L, workspace.cursor(1))
     }
 
     @Test
