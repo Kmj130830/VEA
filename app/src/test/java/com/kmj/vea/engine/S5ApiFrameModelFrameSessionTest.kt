@@ -1,0 +1,164 @@
+package com.kmj.vea.engine
+
+import org.junit.Assert.assertArrayEquals
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertThrows
+import org.junit.Test
+
+class S5ApiFrameModelFrameSessionTest {
+    private fun layout() = S5ApiFrameHistoryWorkspaceLayout.fromNativeFrameState(
+        initialInputFeatureCount = 2,
+        initialOperatorCount = 1,
+        stageChannels = 1,
+        stageInnerOperatorCount = 1,
+        stageDelaySteps = intArrayOf(0)
+    )
+
+    private fun model(withPreStage: Boolean): S5ApiFrameModelTreeIndex {
+        val keys = S5ApiFrameModelPropertyKeys
+        val payload = S5ApiFrameOperatorBankLoader.PAYLOAD_PROPERTY_KEY
+        val preStageFields = if (withPreStage) {
+            """
+            "\${keys.PRE_STAGE_ENABLED}":true,
+            "\${keys.PRE_STAGE_BASE_INPUT_WIDTH}":2,
+            "\${keys.AUXILIARY_HISTORY_MATRIX_ROW_COUNT}":2,
+            "\${keys.AUXILIARY_HISTORY_MATRIX}":[1.0,2.0,5.0,6.0],
+            "\${keys.OPTIONAL_PRE_STAGE_OPERATOR}":{"$payload":[1.0,2.0,3.0,4.0,5.0,6.0]},
+            """
+        } else {
+            """
+            "\${keys.PRE_STAGE_ENABLED}":false,
+            "\${keys.PRE_STAGE_BASE_INPUT_WIDTH}":0,
+            "\${keys.AUXILIARY_HISTORY_MATRIX_ROW_COUNT}":0,
+            """
+        }
+        val json = """{
+            "\${keys.INITIAL_OPERATOR_BANK}":{"$payload":[2.0,3.0]},
+            $preStageFields
+            "\${keys.FINAL_OUTPUT_VECTOR_WIDTH}":2,
+            "\${keys.STAGE_OBJECT_ARRAY}":[
+                {
+                    "\${keys.STAGE_INNER_OPERATOR_BANK}":{"$payload":[1.0,2.0]},
+                    "\${keys.STAGE_TERMINAL_OPERATOR}":{"$payload":[5.0,6.0]}
+                }
+            ]
+        }"""
+        return S5ApiFrameModelTreeIndex.from(S5ModelObjectTree.parseUtf8(json))
+    }
+
+    private fun plan(
+        model: S5ApiFrameModelTreeIndex,
+        layout: S5ApiFrameHistoryWorkspaceLayout
+    ) = S5ApiFrameStageRuntimePlanLoader.load(
+        stage = model.stages.single(),
+        historyRingIndex = layout.historyRingIndexForStage(0),
+        channels = 1,
+        delayStep = layout.stageDelayStep(0),
+        innerOperatorCount = layout.stageInnerOperatorCount,
+        timelineRowCount = 1,
+        sideInputRanges = emptyList(),
+        nativeMode = 1,
+        finalOutputVectorWidth = model.finalOutputVectorWidth,
+        storagePrecision = S5ApiBlockMatrixStoragePrecision.FLOAT32
+    )
+
+    @Test
+    fun preparesRootMatricesOnceAndKeepsHistoryAcrossFrameCalls() {
+        val model = model(withPreStage = false)
+        val layout = layout()
+        val session = S5ApiFrameModelFrameSession.create(
+            modelTree = model,
+            layout = layout,
+            stagePlans = listOf(plan(model, layout)),
+            storagePrecision = S5ApiBlockMatrixStoragePrecision.FLOAT32
+        )
+
+        assertEquals(2, session.initialInputFeatures)
+        assertEquals(1, session.stageCount)
+
+        val first = session.processFrame(
+            inputFrame = floatArrayOf(5f, 7f),
+            nativeMode = 1,
+            finalActivationSelector = 1,
+            initialTerminalOutput = floatArrayOf(0f, 0f)
+        )
+        val second = session.processFrame(
+            inputFrame = floatArrayOf(1f, 2f),
+            nativeMode = 1,
+            finalActivationSelector = 1,
+            initialTerminalOutput = floatArrayOf(0f, 0f)
+        )
+
+        assertArrayEquals(floatArrayOf(31f), first.copyInitialStageFrame(), 0f)
+        assertArrayEquals(floatArrayOf(8f), second.copyInitialStageFrame(), 0f)
+        assertEquals(2L, session.workspace.cursor(0))
+        assertEquals(2L, session.workspace.cursor(1))
+
+        session.resetHistory()
+        assertArrayEquals(longArrayOf(0L, 0L), session.workspace.copyCursors())
+    }
+
+    @Test
+    fun cachesDirectAuxiliaryHistoryAndPreStageProjectionForEachFrame() {
+        val model = model(withPreStage = true)
+        val layout = layout()
+        val session = S5ApiFrameModelFrameSession.create(
+            modelTree = model,
+            layout = layout,
+            stagePlans = listOf(plan(model, layout)),
+            storagePrecision = S5ApiBlockMatrixStoragePrecision.FLOAT32,
+            preStagePrefixFeatureCount = 1
+        )
+
+        val result = session.processFrame(
+            inputFrame = floatArrayOf(5f, 7f),
+            nativeMode = 1,
+            finalActivationSelector = 0,
+            initialTerminalOutput = floatArrayOf(0f, 0f),
+            preStagePrefixFeatures = floatArrayOf(10f),
+            parameterHistoryFrameIndex = 0,
+            parameterHistoryParam8 = 1f,
+            parameterHistoryParam9 = 0.5f
+        )
+
+        val terminalBase = S5ApiFrameMath.nativeStageActivation(31f)
+        assertArrayEquals(
+            floatArrayOf(terminalBase * 5f + 28f, terminalBase * 6f + 79f),
+            result.terminalSequence.copyRawOutput(),
+            1.0e-6f
+        )
+        assertArrayEquals(
+            result.terminalSequence.copyRawOutput(),
+            result.terminalSequence.copyActivatedOutput(),
+            0f
+        )
+        assertEquals(1L, session.workspace.cursor(0))
+        assertEquals(1L, session.workspace.cursor(1))
+    }
+
+    @Test
+    fun requiresPrefixWidthWhenPreStageIsEnabledAndRejectsUnexpectedPrefixWhenDisabled() {
+        val preStageModel = model(withPreStage = true)
+        val preStageLayout = layout()
+        assertThrows(IllegalArgumentException::class.java) {
+            S5ApiFrameModelFrameSession.create(
+                modelTree = preStageModel,
+                layout = preStageLayout,
+                stagePlans = listOf(plan(preStageModel, preStageLayout)),
+                storagePrecision = S5ApiBlockMatrixStoragePrecision.FLOAT32
+            )
+        }
+
+        val plainModel = model(withPreStage = false)
+        val plainLayout = layout()
+        assertThrows(IllegalArgumentException::class.java) {
+            S5ApiFrameModelFrameSession.create(
+                modelTree = plainModel,
+                layout = plainLayout,
+                stagePlans = listOf(plan(plainModel, plainLayout)),
+                storagePrecision = S5ApiBlockMatrixStoragePrecision.FLOAT32,
+                preStagePrefixFeatureCount = 1
+            )
+        }
+    }
+}
