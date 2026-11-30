@@ -16,6 +16,8 @@ class S5ApiFramePreStageProjectionLoaderTest {
         } ?: ""
         val json = """{
             "${keys.INITIAL_OPERATOR_BANK}":{},
+            "${keys.PRE_STAGE_ENABLED}":${optionalPreStage != null},
+            "${keys.PRE_STAGE_BASE_INPUT_WIDTH}":0,
             "${keys.FINAL_OUTPUT_VECTOR_WIDTH}":2,
             "${keys.STAGE_OBJECT_ARRAY}":[]
             $optional
@@ -31,7 +33,6 @@ class S5ApiFramePreStageProjectionLoaderTest {
         )
         val projection = S5ApiFramePreStageProjectionLoader.loadOrNull(
             modelTree = tree,
-            preStageEnabled = true,
             inputFeatures = 3,
             outputFeatures = 2,
             storagePrecision = S5ApiBlockMatrixStoragePrecision.FLOAT32
@@ -69,7 +70,6 @@ class S5ApiFramePreStageProjectionLoaderTest {
         }
         val projection = S5ApiFramePreStageProjectionLoader.loadOrNull(
             modelTree = tree,
-            preStageEnabled = true,
             inputFeatures = 1,
             outputFeatures = 2,
             storagePrecision = S5ApiBlockMatrixStoragePrecision.FLOAT16,
@@ -91,7 +91,6 @@ class S5ApiFramePreStageProjectionLoaderTest {
         assertNull(
             S5ApiFramePreStageProjectionLoader.loadOrNull(
                 modelTree = modelTree(),
-                preStageEnabled = false,
                 inputFeatures = 3,
                 outputFeatures = 2,
                 storagePrecision = S5ApiBlockMatrixStoragePrecision.FLOAT32
