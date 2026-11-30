@@ -293,6 +293,37 @@ operator order, residual addition, and a single model-tree-to-terminal
 execution across the initial and nested-stage paths.
 
 
+### Per-frame Gaussian pitch-distribution tail
+
+The native caller `Func_417eec3e` (x64 address `0x180085d10`) builds a
+pitch-distribution vector immediately before calling `FUN_18003e920`.
+Its width comes from the render-state integer at `param_1 + 0x10`; the
+frequency-grid bounds come from float fields at `param_1 + 0x14` and
+`param_1 + 0x18`; the current interpolated fundamental frequency is read
+from the caller's pitch array. For each feature index `i), the callsite
+computes:
+
+```text
+frequency[i] = minimum + i * (maximum - minimum) / distributionWidth
+difference   = frequency[i] - fundamentalFrequency
+feature[i]   = exp(-(difference * difference) / 20000.0)
+```
+
+The decompiled expression additionally divides numerator and denominator by
+`250.66283`; the denominator is the same expression at `exp(0) = 1), so
+the constants cancel. The grid includes the lower bound and excludes the
+upper bound. Values are not sum-normalized. This vector is passed as the
+frame-tail pointer to `FUN_18003e920`, which appends it after its two
+Dense/residual/tanh projections, scales only the appended tail, and can write
+the unscaled scale value as a final sentinel.
+
+`S5ApiFramePitchDistributionBuilder` now ports this formula using the
+explicit runtime width, minimum/maximum frequency, and F0. The new
+`S5ApiFramePreProjectionChain.buildFrameInputWithPitchDistribution` joins
+that vector to the existing two-layer frame pre-projection and native
+tail-scale/sentinel handling. The builder deliberately does not invent
+frequency bounds or a grid width; these remain render-state inputs.
+
 ### Caller prefix plus interpolated frame-history input
 
 Before the optional pre-stage projection, `FUN_180076080` builds one
