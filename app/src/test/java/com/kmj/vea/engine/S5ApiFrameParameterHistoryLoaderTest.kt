@@ -13,10 +13,13 @@ class S5ApiFrameParameterHistoryLoaderTest {
         payload: String = "[1.0,2.0,5.0,6.0]"
     ): S5ApiFrameModelTreeIndex {
         val keys = S5ApiFrameModelPropertyKeys
-        val historyObject = if (frameWidth == 0) "" else
-            """,""\${keys.AUXILIARY_HISTORY_MATRIX}":{
-                "\${S5ApiFrameOperatorBankLoader.PAYLOAD_PROPERTY_KEY}":$payload
-            }"""
+        val historyObject = if (frameWidth == 0) {
+            ""
+        } else {
+            ",\"${keys.AUXILIARY_HISTORY_MATRIX}\":{" +
+                "\"${S5ApiFrameOperatorBankLoader.PAYLOAD_PROPERTY_KEY}\":" +
+                payload + "}"
+        }
         val json = """{
             "\${keys.INITIAL_OPERATOR_BANK}":{},
             "\${keys.PRE_STAGE_ENABLED}":false,
