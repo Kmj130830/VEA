@@ -93,6 +93,8 @@ class S5ApiFrameModelFrameSessionTest {
         assertArrayEquals(floatArrayOf(8f), second.copyInitialStageFrame(), 0f)
         assertEquals(2L, session.workspace.cursor(0))
         assertEquals(2L, session.workspace.cursor(1))
+        assertEquals(null, first.copyPostProjectionOutput())
+        assertEquals(null, second.copyPostProjectionOutput())
 
         session.resetHistory()
         assertArrayEquals(longArrayOf(0L, 0L), session.workspace.copyCursors())
@@ -286,9 +288,10 @@ class S5ApiFrameModelFrameSessionTest {
             initialTerminalOutput = floatArrayOf(0f, 0f)
         )
         val nativeFrameVector = frame.terminalSequence.copyActivatedOutput()
-        val expected = stack.forward(nativeFrameVector)
+        val expected = 2f * nativeFrameVector[0] +
+            3f * nativeFrameVector[1] + 0.5f
 
-        assertArrayEquals(expected, frame.copyPostProjectionOutput()!!, 0f)
+        assertArrayEquals(floatArrayOf(expected), frame.copyPostProjectionOutput()!!, 0f)
         assertEquals(1, frame.copyPostProjectionOutput()!!.size)
     }
 
