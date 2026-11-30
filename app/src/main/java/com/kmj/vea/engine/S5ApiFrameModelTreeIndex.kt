@@ -31,7 +31,7 @@ object S5ApiFrameModelPropertyKeys {
     /** Row count used by FUN_1800656e0 for the auxiliary frame-history matrix. */
     const val AUXILIARY_HISTORY_MATRIX_ROW_COUNT = "989a98b8b6cb2eefaf1cc4d16bc28bcb"
 
-    /** Numeric row-major matrix payload for the parameter-owned frame history. */
+    /** Direct numeric-array or packed typed-string value for the parameter-owned frame history. */
     const val AUXILIARY_HISTORY_MATRIX = "6df96644084246b6b1a64d200092e15d"
 
     /** Numeric final-output vector width consumed by FUN_180076080. */
@@ -63,7 +63,7 @@ class S5ApiFrameModelTreeIndex private constructor(
     val initialOperatorBankNode: S5ModelValue.ObjectValue,
     stageNodes: List<S5ModelValue.ObjectValue>,
     val optionalPreStageOperatorNode: S5ModelValue.ObjectValue?,
-    val auxiliaryHistoryNode: S5ModelValue.ObjectValue?,
+    val auxiliaryHistoryNode: S5ModelValue?,
     val preStageEnabled: Boolean,
     val auxiliaryHistoryMatrixColumnCount: Int,
     val auxiliaryHistoryMatrixRowCount: Int,
@@ -209,19 +209,11 @@ class S5ApiFrameModelTreeIndex private constructor(
                 require(auxiliaryHistoryMatrixRowCount > 0) {
                     "Auxiliary frame-history row count must be positive when its column count is nonzero."
                 }
-                val node = root[S5ApiFrameModelPropertyKeys.AUXILIARY_HISTORY_MATRIX]
+                root[S5ApiFrameModelPropertyKeys.AUXILIARY_HISTORY_MATRIX]
                     ?: throw IllegalArgumentException(
-                        "Missing auxiliary frame-history matrix object " +
+                        "Missing auxiliary frame-history value " +
                             "'${S5ApiFrameModelPropertyKeys.AUXILIARY_HISTORY_MATRIX}'."
                     )
-                try {
-                    node.asObject()
-                } catch (error: IllegalArgumentException) {
-                    throw IllegalArgumentException(
-                        "Auxiliary frame-history matrix property must be an object.",
-                        error
-                    )
-                }
             } else {
                 null
             }
