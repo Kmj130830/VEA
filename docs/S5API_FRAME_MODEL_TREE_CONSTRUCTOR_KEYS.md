@@ -319,9 +319,11 @@ Dense/residual/tanh projections, scales only the appended tail, and can write
 the unscaled scale value as a final sentinel.
 
 `S5ApiFramePitchDistributionBuilder` now ports this formula using the
-explicit runtime width, minimum/maximum frequency, and F0. The new
+explicit runtime width, minimum/maximum frequency, and F0. Its
+`buildFrameMajor` variant writes a flattened `[frame][pitchBin]` matrix
+directly without per-frame temporary arrays. The new
 `S5ApiFramePreProjectionChain.buildFrameInputWithPitchDistribution` joins
-that vector to the existing two-layer frame pre-projection and native
+one distribution row to the existing two-layer frame pre-projection and native
 tail-scale/sentinel handling. `S5ApiFrameModelFrameSession.processProjectedFrame`
 then verifies the prepared vector width against the initial history ring and
 runs the persistent initial-bank/stage/terminal frame graph. The builder
