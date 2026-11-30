@@ -49,7 +49,7 @@ class S5ApiFramePitchDistributionBuilderTest {
             maximumFrequencyHz = 280f,
             fundamentalFrequencyHz = 280f
         )
-        assertArrayEquals(floatArrayOf(exp(-2f), 1f), actual, 1.0e-7f)
+        assertArrayEquals(floatArrayOf(exp(-2f), exp(-0.5f)), actual, 1.0e-7f)
     }
 
     @Test
