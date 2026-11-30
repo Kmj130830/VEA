@@ -248,4 +248,70 @@ class S5ApiFrameModelFrameSessionTest {
     }
 
 
+
+    @Test
+    fun appliesOptionalFun180077520ProjectionAfterThePreparedFrameGraph() {
+        val model = model(withPreStage = false)
+        val layout = layout()
+        val stack = S5ApiFrameProjectionStack(
+            preOutputLayers = emptyList(),
+            finalProjection = S5ApiFrameProjectionLayer(
+                operator = S5ApiFrameDenseVectorOperator(
+                    inputFeatures = 2,
+                    outputFeatures = 1,
+                    weights = floatArrayOf(2f, 3f),
+                    gemm = ReferenceS5MegpoidGemmKernel
+                ),
+                bias = floatArrayOf(0.5f)
+            ),
+            hiddenActivation = S5ApiFrameHiddenActivation.LEAKY_RELU
+        )
+        val session = S5ApiFrameModelFrameSession.create(
+            modelTree = model,
+            layout = layout,
+            stagePlans = listOf(plan(model, layout)),
+            storagePrecision = S5ApiBlockMatrixStoragePrecision.FLOAT32,
+            projectionStack = stack
+        )
+
+        val frame = session.processFrame(
+            inputFrame = floatArrayOf(5f, 7f),
+            nativeMode = 1,
+            finalActivationSelector = 0,
+            initialTerminalOutput = floatArrayOf(0f, 0f)
+        )
+        val nativeFrameVector = frame.terminalSequence.copyActivatedOutput()
+        val expected = stack.forward(nativeFrameVector)
+
+        assertArrayEquals(expected, frame.copyPostProjectionOutput()!!, 0f)
+        assertEquals(1, frame.copyPostProjectionOutput()!!.size)
+    }
+
+    @Test
+    fun rejectsProjectionStackWithWrongInputWidthBeforeOpeningSession() {
+        val model = model(withPreStage = false)
+        val layout = layout()
+        val wrongStack = S5ApiFrameProjectionStack(
+            preOutputLayers = emptyList(),
+            finalProjection = S5ApiFrameProjectionLayer(
+                operator = S5ApiFrameDenseVectorOperator(
+                    inputFeatures = 1,
+                    outputFeatures = 1,
+                    weights = floatArrayOf(1f),
+                    gemm = ReferenceS5MegpoidGemmKernel
+                )
+            ),
+            hiddenActivation = S5ApiFrameHiddenActivation.LEAKY_RELU
+        )
+        assertThrows(IllegalArgumentException::class.java) {
+            S5ApiFrameModelFrameSession.create(
+                modelTree = model,
+                layout = layout,
+                stagePlans = listOf(plan(model, layout)),
+                storagePrecision = S5ApiBlockMatrixStoragePrecision.FLOAT32,
+                projectionStack = wrongStack
+            )
+        }
+    }
+
 }
