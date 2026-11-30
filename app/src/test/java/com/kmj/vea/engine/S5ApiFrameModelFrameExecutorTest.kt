@@ -41,9 +41,7 @@ class S5ApiFrameModelFrameExecutorTest {
             "${keys.PRE_STAGE_ENABLED}":true,
             "${keys.PRE_STAGE_BASE_INPUT_WIDTH}":2,
             "${keys.AUXILIARY_HISTORY_MATRIX_ROW_COUNT}":2,
-            "${keys.AUXILIARY_HISTORY_MATRIX}":{
-                "$payload":[1.0,2.0,5.0,6.0]
-            },
+            "${keys.AUXILIARY_HISTORY_MATRIX}":[1.0,2.0,5.0,6.0],
             "${keys.OPTIONAL_PRE_STAGE_OPERATOR}":{
                 "$payload":[1.0,2.0,3.0,4.0,5.0,6.0]
             },
