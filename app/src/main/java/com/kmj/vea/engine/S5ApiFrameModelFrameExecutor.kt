@@ -30,6 +30,100 @@ class S5ApiFrameModelFrameResult(
  * between calls. The owner resets it at utterance boundaries.
  */
 object S5ApiFrameModelFrameExecutor {
+    /**
+     * Loads all root-owned model data for one frame tick, then delegates to
+     * [execute]. Frame-state values that do not live in the model tree
+     * (operator counts, delays, prefix vector, timeline ranges and render
+     * selectors) remain explicit inputs.
+     */
+    @Synchronized
+    fun executeModelBacked(
+        modelTree: S5ApiFrameModelTreeIndex,
+        workspace: S5ApiFrameHistoryWorkspace,
+        layout: S5ApiFrameHistoryWorkspaceLayout,
+        inputFrame: FloatArray,
+        stagePlans: List<S5ApiFrameStageRuntimePlan>,
+        nativeMode: Int,
+        finalActivationSelector: Int,
+        initialTerminalOutput: FloatArray,
+        storagePrecision: S5ApiBlockMatrixStoragePrecision,
+        preStagePrefixFeatures: FloatArray? = null,
+        parameterHistoryFrameIndex: Int = 0,
+        parameterHistoryParam8: Float = -1f,
+        parameterHistoryParam9: Float = 0f,
+        sideInputRowIndicesByStage: List<IntArray> = emptyList(),
+        initialResidual: FloatArray? = null,
+        capLeakyReluAtFour: Boolean = false,
+        float16Encoder: S5ApiBlockMatrixFloat16Encoder? = null,
+        tensorDecoder: S5TypedTensorDecoder = NativeS5TypedTensorDecoder,
+        float16KernelContext: S5ApiBlockMatrix16KernelContext =
+            S5ApiBlockMatrixPortableKernels.float16Context(),
+        float32KernelContext: S5ApiBlockMatrix32KernelContext =
+            S5ApiBlockMatrixPortableKernels.float32Context()
+    ): S5ApiFrameModelFrameResult {
+        require(workspace.ringCount == layout.ringSpecs.size) {
+            "Workspace ring count does not match the native frame-state layout."
+        }
+        val initialOperators = S5ApiFrameInitialOperatorBankLoader.load(
+            modelTree = modelTree,
+            inputFeatures = layout.ringSpecs[0].elementCount,
+            outputFeatures = layout.ringSpecs[1].elementCount,
+            initialOperatorCount = layout.initialOperatorCount,
+            storagePrecision = storagePrecision,
+            float16Encoder = float16Encoder,
+            tensorDecoder = tensorDecoder,
+            float16KernelContext = float16KernelContext,
+            float32KernelContext = float32KernelContext
+        )
+        val parameterHistory = S5ApiFrameParameterHistoryLoader.loadOrNull(
+            modelTree = modelTree,
+            tensorDecoder = tensorDecoder
+        )
+        val preStageProjection = if (modelTree.preStageEnabled) {
+            val prefix = requireNotNull(preStagePrefixFeatures) {
+                "The model enables pre-stage projection but no caller prefix vector was supplied."
+            }
+            S5ApiFramePreStageProjectionLoader.loadForFrame(
+                modelTree = modelTree,
+                prefixFeatureCount = prefix.size,
+                parameterHistory = parameterHistory,
+                storagePrecision = storagePrecision,
+                float16Encoder = float16Encoder,
+                tensorDecoder = tensorDecoder,
+                float16KernelContext = float16KernelContext,
+                float32KernelContext = float32KernelContext
+            ) ?: throw IllegalStateException(
+                "The model enables pre-stage projection but its model-backed loader returned null."
+            )
+        } else {
+            require(preStagePrefixFeatures == null) {
+                "A caller prefix was supplied although the model disables pre-stage projection."
+            }
+            null
+        }
+
+        return execute(
+            modelTree = modelTree,
+            workspace = workspace,
+            layout = layout,
+            inputFrame = inputFrame,
+            initialOperators = initialOperators,
+            stagePlans = stagePlans,
+            nativeMode = nativeMode,
+            finalActivationSelector = finalActivationSelector,
+            initialTerminalOutput = initialTerminalOutput,
+            preStageProjection = preStageProjection,
+            preStagePrefixFeatures = preStagePrefixFeatures,
+            parameterHistory = parameterHistory,
+            parameterHistoryFrameIndex = parameterHistoryFrameIndex,
+            parameterHistoryParam8 = parameterHistoryParam8,
+            parameterHistoryParam9 = parameterHistoryParam9,
+            sideInputRowIndicesByStage = sideInputRowIndicesByStage,
+            initialResidual = initialResidual,
+            capLeakyReluAtFour = capLeakyReluAtFour
+        )
+    }
+
     @Synchronized
     fun execute(
         modelTree: S5ApiFrameModelTreeIndex,
