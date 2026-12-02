@@ -668,6 +668,7 @@ public class ExportS5RendererPath extends GhidraScript {
                 currentProgram.getFunctionManager().getFunctionAt(toAddr("180085d10")),
                 currentProgram.getFunctionManager().getFunctionAt(toAddr("180084040")),
                 currentProgram.getFunctionManager().getFunctionAt(toAddr("18008e350")),
+                currentProgram.getFunctionManager().getFunctionAt(toAddr("1800873a0")),
                 currentProgram.getFunctionManager().getFunctionAt(toAddr("180060270")),
                 currentProgram.getFunctionManager().getFunctionAt(toAddr("1800591d0")),
                 currentProgram.getFunctionManager().getFunctionAt(toAddr("18005a980"))
@@ -677,6 +678,7 @@ public class ExportS5RendererPath extends GhidraScript {
                 "Func_417eec3e",
                 "Func_133d38ab",
                 "Func_5fd62874",
+                "Func_47a12a73",
                 "FUN_180060270",
                 "FUN_1800591d0",
                 "FUN_18005a980"
