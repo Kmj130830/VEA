@@ -987,6 +987,66 @@ public class ExportS5RendererPath extends GhidraScript {
             }
             out.println();
 
+            // Trace the active render-context constructor that calls the
+            // phone-category tree builder. The descriptor at context +0xD0
+            // is consumed by FUN_18006c720, but the setter path for its
+            // category-width, duration and context-count fields has not yet
+            // been assigned. Include the owner initializer and its direct
+            // callers as explicit seeds rather than relying on call-closure
+            // reachability from the generic frame entry points.
+            out.println("## Phone-feature descriptor context construction");
+            out.println();
+            out.println("| Target | Target function | Direct caller | Call site |");
+            out.println("|---:|---|---|---:|");
+            String[] phoneDescriptorTargets = {"1800591d0", "180050aa0"};
+            int phoneDescriptorTargetCount = 0;
+            for (String targetHex : phoneDescriptorTargets) {
+                Address targetAddress = toAddr(targetHex);
+                Function targetFunction = currentProgram.getFunctionManager()
+                    .getFunctionAt(targetAddress);
+                if (targetFunction == null) {
+                    targetFunction = currentProgram.getFunctionManager()
+                        .getFunctionContaining(targetAddress);
+                }
+                if (targetFunction != null) {
+                    phoneDescriptorTargetCount++;
+                    if (!selected.containsKey(targetFunction.getEntryPoint()) &&
+                        selected.size() < MAX_FUNCTIONS) {
+                        selected.put(targetFunction.getEntryPoint(), targetFunction);
+                        queue.addLast(new Work(targetFunction, 0));
+                    }
+                    out.printf("| %s | %s at %s | - | - |%n",
+                        targetAddress, targetFunction.getName(), targetFunction.getEntryPoint());
+                } else {
+                    out.printf("| %s | function not recovered | - | - |%n", targetAddress);
+                }
+
+                ReferenceIterator ownerRefs = currentProgram.getReferenceManager()
+                    .getReferencesTo(targetAddress);
+                while (ownerRefs.hasNext()) {
+                    monitor.checkCancelled();
+                    Reference ref = ownerRefs.next();
+                    if (!ref.getReferenceType().isCall()) continue;
+                    Function caller = currentProgram.getFunctionManager()
+                        .getFunctionContaining(ref.getFromAddress());
+                    if (caller == null) continue;
+                    phoneDescriptorTargetCount++;
+                    if (!selected.containsKey(caller.getEntryPoint()) &&
+                        selected.size() < MAX_FUNCTIONS) {
+                        selected.put(caller.getEntryPoint(), caller);
+                        queue.addLast(new Work(caller, 0));
+                    }
+                    out.printf("| %s | %s | %s at %s | %s |%n",
+                        targetAddress,
+                        targetFunction == null ? "not recovered" : targetFunction.getName(),
+                        caller.getName(), caller.getEntryPoint(), ref.getFromAddress());
+                }
+            }
+            if (phoneDescriptorTargetCount == 0) {
+                out.println("| - | no phone descriptor constructors or direct callers recovered | - | - |");
+            }
+            out.println();
+
             out.println("## Grouped phone-vocabulary global references");
             out.println();
             out.println("| Global address | Referencing function | Reference site | Reference type |");
