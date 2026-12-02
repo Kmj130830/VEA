@@ -811,6 +811,38 @@ data class PreparedMegpoidRuntime(
         )
     }
 
+    /**
+     * Creates the active carrier workspace directly from the final sequence
+     * output geometry. This prevents callers from accidentally substituting
+     * the 513 spectral-bin count for the 520-position carrier Dense stride.
+     */
+    fun createCarrierFusionWorkspaceForSequenceOutput(
+        sequenceOutput: S5MegpoidSequenceTransitionOutput,
+        historySlotsFromRoot181: Int,
+        historySlotsFromRoot182: Int
+    ): S5MegpoidCarrierFusionWorkspace {
+        check(carrierFusionEnabled) {
+            "Carrier fusion is disabled by the selected voicebank runtime options."
+        }
+        val expectedInputFeatures = requireNotNull(carrierFusionTensorIndex) {
+            "The active carrier tensor index is missing from this voicebank."
+        }.resolveDenseDimensions().inputFeatures
+        val spectralBinCount = spectrumOutputShape.complexBinCount
+        require(sequenceOutput.channels == expectedInputFeatures &&
+            sequenceOutput.positions > 0 &&
+            sequenceOutput.positions >= spectralBinCount &&
+            sequenceOutput.positions % 8 == 0 &&
+            sequenceOutput.features.size.toLong() ==
+            expectedInputFeatures.toLong() * sequenceOutput.positions.toLong()) {
+            "Sequence output geometry does not match the active carrier Dense input and aligned spectral frame."
+        }
+        return createCarrierFusionWorkspace(
+            carrierPositions = sequenceOutput.positions,
+            historySlotsFromRoot181 = historySlotsFromRoot181,
+            historySlotsFromRoot182 = historySlotsFromRoot182
+        )
+    }
+
     /** Builds the carrier Dense workspace using active render-context geometry. */
     fun createCarrierFusionWorkspace(
         carrierPositions: Int,
