@@ -891,12 +891,14 @@ initialized. These nested objects are separate from the scalar phone
 descriptor fields above.
 
 Android's `S5ApiDefaultPhoneFeatureDescriptor.fromNativeBytes()` already
-decodes the established phone fields and optional frame period. It now also
-preserves the raw 32-bit values at `+0x28` and `+0x2C` when a supplied
-capture contains those complete fields. They are exposed as
-`opaqueDwordAt28` and `opaqueDwordAt2C`; no semantic meaning or default
-value is assigned. Tests cover partial captures where either field is not
-present.
+decodes the established phone fields and optional frame period. It also
+preserves the raw 32-bit values at `+0x28` and `+0x2C`, and the raw
+context flag bytes at `+0x34` and `+0x35`, when each complete field is
+present in a supplied capture. The dwords are exposed as
+`opaqueDwordAt28` and `opaqueDwordAt2C`; the two flag bytes remain
+`contextFlagRawAt34` and `contextFlagRawAt35`. No opaque field is
+assigned a guessed meaning or default. Tests cover partial captures where
+only part of the extended descriptor is present.
 
 The initializer body proves which argument is stored at each offset, but
 does not prove the source value at either caller. The exact caller-side
