@@ -128,6 +128,15 @@ public class ExportS5RendererPath extends GhidraScript {
                 // Their owner-relative address is lVar7 + 0xE8, not the
                 // Func_417eec3e phone descriptor at its separate param_1 + 0xD0.
                 "180013830", "180013c00",
+                // Phone descriptor getters read the scalar fields copied
+                // into FUN_180056d60's context object by Func_5fd62874.
+                "180020920", "18001b7e0", "180026b40", "180025c00",
+                "180022580", "180026500", "1800231e0", "18001c370",
+                "180021990", "180022f20", "180022000", "18001c210",
+                // The same constructor prepares duration, context and alias
+                // subobjects which feed the descriptor's stack arguments.
+                "18004c950", "1800417d0", "180047cb0", "18004e1e0",
+                "18004c460", "18004c6a0", "18004d170",
                 // Phone descriptor and feature-context constructor helpers.
                 "180011680", "180011e80", "18005a980", "180032750",
                 // The phone-label -> category-index map builder walks the
