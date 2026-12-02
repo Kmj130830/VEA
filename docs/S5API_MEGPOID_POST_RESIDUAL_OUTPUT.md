@@ -182,23 +182,38 @@ sequence slot through `FUN_1800c7920` and the active 32-to-8
 `param[2] = 513` bins and reads the first 513 values from each real/imaginary
 plane; the seven trailing alignment positions are not read.
 
-For part k, the source-plane offsets are `2 * k * sourcePositions` and
-`(2 * k + 1) * sourcePositions`, where `sourcePositions = 520`. The
+For part k, the eight-plane source offsets are `2 * k * sourcePositions`
+and `(2 * k + 1) * sourcePositions`, where `sourcePositions = 520`. The
 spectral-bin loop reads offsets 0 through 512 within each plane and writes
-513 interleaved complex values to the terminal output buffer. The independent
-carrier Dense path likewise copies the 513-position prefix from each input
-channel before conditioning. This is a native prefix-consumption rule, not
-linear interpolation or arbitrary resampling.
+513 interleaved complex values to the terminal output buffer. This is a
+native prefix-consumption rule, not linear interpolation or arbitrary
+resampling.
 
-Android now mirrors this layout:
+The carrier Dense branch has a distinct but related geometry. Its native
+callsite at `1800cba6d` invokes `FUN_1800c3740(2, uVar16, iVar15, 1.0f)`,
+where `uVar16` is the carrier sequence-position count and `iVar15` is the
+32-feature input width. It reads the complete final `[32][520]` sequence
+tensor and produces D74 as `[2][520]`. The affine pass also iterates all
+520 positions. In the final delayed complex mix, the loop count is instead
+the spectral-bin count (513): it reads D74 row 0 at offsets 0..512 and row 1
+at offsets `520..1032`, while the two D80/D86 history planes each contain
+513 values. Thus D74's row stride is 520; D80/D86's plane length is 513.
+Do not compact the carrier Dense input or replace the D74 row stride with
+513.
+
+Android now mirrors both layouts independently:
 `S5MegpoidMultipartFeaturePlaneExtractor.extractPrefix()` preserves the
-source plane stride while extracting the consumed prefix;
-`S5MegpoidSequenceTransitionOutput.prefixPositions()` builds the equivalent
-32-channel carrier input; and
-`PreparedMegpoidRuntime.processActiveMultipartSequenceOutputFrameToPcm()`
-projects the full aligned sequence tensor before the 513-bin multipart loop.
-The modulation table is built for the spectral-bin count, not the padded
-sequence-position count.
+520 source stride while extracting the 513 values consumed by the
+four-part spectrum accumulator. For carrier fusion,
+`S5MegpoidCarrierFusionFrameInput` retains the complete `[32][520]`
+sequence tensor; `S5MegpoidCarrierFusionWorkspace` allocates D74 as
+`[2][520]` and the carrier history planes as 513 values each. Its final
+complex mix reads the second D74 row at the 520-value offset and processes
+only 513 bins. The runtime's
+`createCarrierFusionWorkspaceForSequenceOutput()` obtains the carrier
+stride from the actual sequence output and keeps the model spectral-bin
+count separate. The modulation table is built for the spectral-bin count,
+not the padded sequence-position count.
 
 The prefix is only the final output-layout bridge. It does not replace the
 upstream note/phone alignment, timed feature generation, or model sequence
