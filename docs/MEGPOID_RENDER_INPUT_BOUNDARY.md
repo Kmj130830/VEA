@@ -457,6 +457,45 @@ segment offsets for this layout. It does not populate category values or
 choose context-event ordering; those still require the recovered live
 render-context phone map and fully named descriptor construction.
 
+## Native phone descriptor writer and callsite argument map — 2026-12-02
+
+The S5API callsite in `Func_5fd62874` at `0x18008eeb7` invokes
+`FUN_180056d60` with the phone descriptor base `RBX + 0xD0`. The x64
+register/stack setup immediately before the call and the callee's structure
+writes establish the following source map:
+
+| Descriptor offset | `FUN_180056d60` argument | Callsite source |
+|---|---|---|
+| `+0x10` | `param_9` | `FUN_180047cb0(...) + 1` |
+| `+0x14` | `param_10` | float `RBX + 0x48` |
+| `+0x18` | `param_11` | float `RBX + 0x4C` |
+| `+0x1C` | `param_12` | dword `RBX + 0xA0` |
+| `+0x20` | `param_13` | dword `RBX + 0x9C` |
+| `+0x24` | `param_15` | byte `RBX + 0xA8` |
+| `+0x25` | `param_16` | byte `RBX + 0xA9` |
+| `+0x26` | `param_17` | byte `RBX + 0xAA` |
+| `+0x28` | `param_18` | dword `RBX + 0xAC` |
+| `+0x2C` | `param_14` | dword `RBX + 0xA4` |
+| `+0x30` | `param_19` | `(float)RBX[+0x50] / RBX[+0x54]` |
+| `+0x34` | `param_2` | byte `RBX + 0xCE0` |
+| `+0x35` | `param_3` | byte `RBX + 0xCE1` |
+
+The +0x30 expression is formed by `MOVD XMM6,[RBX+0x50]`,
+`CVTDQ2PS XMM6,XMM6`, then `DIVSS XMM6,[RBX+0x54]`; it is a float32
+ratio, not an integer field. The caller also passes several string/vector
+objects used by the callee to replace the phone-category tree and construct
+nested context subobjects. `FUN_180056d60` copies the values above into the
+descriptor at the listed offsets and invokes `FUN_180060270` /
+`FUN_180056f40` for its nested subobjects.
+
+This supplies the native source offsets for the already recovered descriptor
+layout. It does **not** yet prove that this `RBX + 0xD0` object is the same
+pointer later received as `Func_417eec3e`'s `param_1): the latter export
+independently passes its own `param_1 + 0xD0` to `FUN_18003ab70`.
+The VSM export-table caller trace must still establish that both export
+calls receive the same outer context pointer before Android may combine the
+two paths or populate a descriptor from these source fields automatically.
+
 ## Correction: descriptor owner remains unresolved — 2026-11-25
 
 The previous note incorrectly equated the `FUN_180013830` constructor
