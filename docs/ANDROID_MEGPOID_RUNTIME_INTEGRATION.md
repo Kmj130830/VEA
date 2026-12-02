@@ -96,6 +96,16 @@ the matrix field layout itself; it is obtaining the **actual descriptor
 values** from the active voice/render context and proving them against a
 real reference render.
 
+Static analysis of `FUN_180056d60`, the initializer for the descriptor
+passed to `FUN_18003ab70`, confirms the writes at +0x10 through +0x30:
+category width, minimum/maximum duration, following/preceding context counts,
+flag/layout/auxiliary bytes, two currently opaque dwords (+0x28/+0x2C), and
+frame period seconds (+0x30). The Android byte parser now preserves both
+opaque dwords as nullable raw values when the capture includes them; it does
+not assign guessed meanings. The descriptor layout is known, but the actual
+values passed by the two render-context callers still need callsite-level
+verification. See `S5API_VSM_FRAME_POSTPROCESSING_TRACE.md`.
+
 ## Active multi-part output and terminal spectrum path
 
 The active AI Megpoid V7 output path now has an Android implementation from
