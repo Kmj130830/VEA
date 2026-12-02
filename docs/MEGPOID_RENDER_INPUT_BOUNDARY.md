@@ -488,13 +488,22 @@ nested context subobjects. `FUN_180056d60` copies the values above into the
 descriptor at the listed offsets and invokes `FUN_180060270` /
 `FUN_180056f40` for its nested subobjects.
 
-This supplies the native source offsets for the already recovered descriptor
-layout. It does **not** yet prove that this `RBX + 0xD0` object is the same
-pointer later received as `Func_417eec3e`'s `param_1): the latter export
-independently passes its own `param_1 + 0xD0` to `FUN_18003ab70`.
-The VSM export-table caller trace must still establish that both export
-calls receive the same outer context pointer before Android may combine the
-two paths or populate a descriptor from these source fields automatically.
+This supplies the native source offsets for the already recovered
+descriptor layout. The owner function `Func_5fd62874` also returns the
+context pointer: its decompilation declares a 64-bit return, allocates
+`0xD00` bytes with `FUN_180183dc4`, initializes the allocation with
+`FUN_180012390`, stores the result as `local_700`, writes the phone
+descriptor at `local_700 + 0xD0`, initializes nested objects at
+`local_700 + 0x6E0` and `local_700 + 0xAB8`, then assigns
+`lVar17 = local_700` and returns `lVar17`. This makes the slot-6 result
+a concrete candidate for the outer render-context pointer.
+
+It does **not** yet prove that this returned pointer is the same pointer
+later received as `Func_417eec3e`'s `param_1`: the latter export independently
+passes its own `param_1 + 0xD0` to `FUN_18003ab70`. The VSM export-table
+caller trace must establish that the slot-6 return value is retained and
+then passed as slot-10's first argument before Android may combine the two
+paths or populate a live event-builder descriptor from these source fields.
 
 ## Correction: descriptor owner remains unresolved — 2026-11-25
 
