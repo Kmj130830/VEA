@@ -822,9 +822,14 @@ FUN_180077520 vectors. The result is a copy-isolated feature-vector batch.
 
 The two native counts remain explicit runtime inputs: they are not inferred
 from phone count, pitch distribution width, FFT size or a voicebank tensor.
-The batch helper also requires its input width to equal the prepared session's
-initial history-ring width. It does not build the FUN_18006c720 input matrix,
-derive F0, or supply the missing model-object/BlockMatrix operator bindings.
+The native caller also passes one fixed frame selector followed by the fixed
+`-1` and `0` controls to FUN_180076080 during both warmup and output ticks.
+Android therefore keeps `parameterHistoryFrameIndex`, `parameterHistoryParam8`
+and `parameterHistoryParam9` constant across the batch; it does not accept
+per-frame selector arrays. The batch helper also requires its input width to
+equal the prepared session's initial history-ring width. It does not build the
+FUN_18006c720 input matrix, derive F0, or supply the missing
+model-object/BlockMatrix operator bindings.
 
 This batch loop belongs to the generic S5API frame path. It does not establish
 that the generic frame model tree or its injected vector operators are the
