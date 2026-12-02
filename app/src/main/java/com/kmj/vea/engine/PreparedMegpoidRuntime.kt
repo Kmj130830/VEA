@@ -40,6 +40,12 @@ data class PreparedMegpoidExplicitPhoneInput(
     val input: PreparedMegpoidPhoneInput
 )
 
+/** One track's explicit-phone result after the loaded Megpoid sequence graph. */
+data class PreparedMegpoidTrackSequenceOutput(
+    val trackId: String,
+    val result: PreparedMegpoidExplicitPhoneSequenceResult
+)
+
 data class PreparedMegpoidRuntime(
     val modelPackage: S5VoicebankModelPackage,
     val namedLayerParameters: List<S5MegpoidPackedNamedLayer>,
@@ -1003,6 +1009,64 @@ data class PreparedMegpoidRuntime(
                 firstInputWorkspace = firstInputWorkspace
             )
         )
+
+    /**
+     * Runs every non-empty scheduled track through the loaded Megpoid
+     * Dense/Temporal/Alternate/Residual graph using the explicit phonemes
+     * stored on its notes.
+     *
+     * The scheduler preserves VEA's per-track order. A separate session is
+     * created for each track so residual history cannot leak between singers
+     * or track phrases. The caller must provide the active mode-0 descriptor;
+     * missing note phonemes are rejected by VsmNotePhoneAligner and are never
+     * silently replaced by the incomplete Korean preview mapper.
+     *
+     * Returned tensors are model sequence features ([32][positions], normally
+     * eight-position aligned), not a final 513-bin spectrum or PCM audio.
+     */
+    fun processExplicitPhoneSequenceSchedules(
+        descriptor: S5ApiDefaultPhoneFeatureDescriptor,
+        epsilon: Float = S5MegpoidResidualBlockShape.DEFAULT_EPSILON,
+        tensorDecoder: S5TypedTensorDecoder = NativeS5TypedTensorDecoder,
+        firstInputWorkspace: S5MegpoidWorkspaceSlot = S5MegpoidWorkspaceSlot.FIRST,
+        gemm: S5MegpoidGemmKernel = NativeS5MegpoidGemmKernel,
+        statistics: S5MegpoidStatisticsKernel = NativeS5MegpoidStatisticsKernel,
+        eventControlForCategories2To13: Float? = null
+    ): List<PreparedMegpoidTrackSequenceOutput> {
+        val nonEmptySchedules = inputSchedules.mapNotNull { schedule ->
+            val noteEvents = schedule.chunks.flatMap { it.noteStarts }
+            if (noteEvents.isEmpty()) {
+                null
+            } else {
+                val trackIds = noteEvents.map { it.trackId }.distinct()
+                require(trackIds.size == 1) {
+                    "One render schedule must contain note events from exactly one track."
+                }
+                trackIds.single() to schedule
+            }
+        }
+        require(nonEmptySchedules.isNotEmpty()) {
+            "The prepared runtime has no scheduled notes with explicit-phone input."
+        }
+
+        return nonEmptySchedules.map { (trackId, schedule) ->
+            val session = createExplicitPhoneSequenceSession(
+                tensorDecoder = tensorDecoder,
+                firstInputWorkspace = firstInputWorkspace
+            )
+            PreparedMegpoidTrackSequenceOutput(
+                trackId = trackId,
+                result = session.process(
+                    schedule = schedule,
+                    descriptor = descriptor,
+                    epsilon = epsilon,
+                    gemm = gemm,
+                    statistics = statistics,
+                    eventControlForCategories2To13 = eventControlForCategories2To13
+                )
+            )
+        }
+    }
 
     fun createResidualBlockExecutor(
         firstInputWorkspace: S5MegpoidWorkspaceSlot = S5MegpoidWorkspaceSlot.FIRST
