@@ -14,6 +14,14 @@ This milestone connects model loading, note scheduling, and the recovered phone-
 8. The matrix can be transposed to the feature-major layout required by the existing Dense/Temporal/Alternate/Residual sequence pipeline using runPhoneFeatureMatrix().
 9. `PreparedMegpoidRuntime.processExplicitPhoneSequenceSchedules()` now runs each non-empty scheduled track through its own stateful explicit-phone sequence session and returns that track's model feature tensor. A track with missing note phonemes is rejected; the incomplete Korean preview is not substituted.
 
+The Alternate sequence-pipeline builder now also reuses the eight residual
+blocks already compiled by `prepareMegpoidRuntime()`. The runtime exposes
+`createAlternateSequenceTransitionPipeline()` and
+`createExplicitPhoneSequenceSession()`; both use the cached block list with
+a fresh utterance-local residual-history executor. Supplying a non-default
+tensor decoder deliberately rebuilds the residual blocks through that same
+decoder, avoiding a mixed-source pipeline.
+
 The model-package registry is generic. AI Megpoid V7 is the first registered provider; additional voicebanks can add their own loader without changing the editor's generic synthesis interface.
 
 ## Note-to-phone alignment added
