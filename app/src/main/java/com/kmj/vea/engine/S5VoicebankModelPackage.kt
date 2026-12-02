@@ -377,7 +377,8 @@ data class S5VoicebankModelPackage(
      */
     fun createMegpoidV7AlternateSequenceTransitionPipeline(
         tensorDecoder: S5TypedTensorDecoder = NativeS5TypedTensorDecoder,
-        firstInputWorkspace: S5MegpoidWorkspaceSlot = S5MegpoidWorkspaceSlot.FIRST
+        firstInputWorkspace: S5MegpoidWorkspaceSlot = S5MegpoidWorkspaceSlot.FIRST,
+        compiledResidualBlocks: List<S5MegpoidCompiledRuntimeBlock>? = null
     ): S5MegpoidAlternateSequenceTransitionPipeline {
         runtimeOptionsDescriptor.requireMegpoidV7BlockGrid()
         require(runtimeOptionsDescriptor.reverseTransitionMode ==
@@ -387,7 +388,19 @@ data class S5VoicebankModelPackage(
 
         val denseDimensions = preResidualTensorIndex.resolveDenseProjectionDimensionsFromModel()
         val dense = preparePreResidualDenseNormalizationStageFromModel(tensorDecoder)
-        val residualExecutor = createResidualBlockExecutor(tensorDecoder, firstInputWorkspace)
+        val residualExecutor = if (compiledResidualBlocks == null) {
+            createResidualBlockExecutor(tensorDecoder, firstInputWorkspace)
+        } else {
+            require(compiledResidualBlocks.size ==
+                S5MegpoidRuntimeBlockFactoryKeys.BLOCK_ROWS *
+                S5MegpoidRuntimeBlockFactoryKeys.BLOCK_COLUMNS) {
+                "The supplied compiled residual block set must contain all eight model blocks."
+            }
+            S5MegpoidResidualBlockExecutor.fromCompiledBlocks(
+                blocks = compiledResidualBlocks,
+                firstInputWorkspace = firstInputWorkspace
+            )
+        }
         val channels = residualExecutor.channels
         require(channels == 32) {
             "AI Megpoid V7 residual channel width must be 32."
