@@ -192,6 +192,46 @@ class S5ApiDefaultPhoneFeatureLayoutTest {
     }
 
     @Test
+    fun preservesBothNestedContextFlagBytesWithoutNormalizingTheirRawValues() {
+        val base = 2
+        val bytes = ByteArray(base + 0x36)
+        val buffer = java.nio.ByteBuffer.wrap(bytes).order(java.nio.ByteOrder.LITTLE_ENDIAN)
+        buffer.putInt(base + 0x10, 14)
+        buffer.putFloat(base + 0x14, 0.01f)
+        buffer.putFloat(base + 0x18, 1.0f)
+        buffer.putInt(base + 0x1c, 1)
+        buffer.putInt(base + 0x20, 2)
+        buffer.put(base + 0x24, 0)
+        buffer.put(base + 0x25, 0)
+        buffer.put(base + 0x26, 0)
+        buffer.putInt(base + 0x28, 0x10203040)
+        buffer.putInt(base + 0x2c, 0x50607080)
+        buffer.putFloat(base + 0x30, 0.01f)
+        buffer.put(base + 0x34, 0x7f)
+        buffer.put(base + 0x35, 0)
+
+        val descriptor = S5ApiDefaultPhoneFeatureDescriptor.fromNativeBytes(bytes, base)
+
+        assertEquals(0x7f, descriptor.contextFlagRawAt34)
+        assertEquals(0, descriptor.contextFlagRawAt35)
+    }
+
+    @Test
+    fun readsFirstContextFlagWhenSecondFlagWasNotCaptured() {
+        val bytes = ByteArray(0x35)
+        val buffer = java.nio.ByteBuffer.wrap(bytes).order(java.nio.ByteOrder.LITTLE_ENDIAN)
+        buffer.putInt(0x10, 14)
+        buffer.putFloat(0x14, 0.01f)
+        buffer.putFloat(0x18, 1.0f)
+        buffer.put(0x34, 0x02)
+
+        val descriptor = S5ApiDefaultPhoneFeatureDescriptor.fromNativeBytes(bytes)
+
+        assertEquals(0x02, descriptor.contextFlagRawAt34)
+        assertNull(descriptor.contextFlagRawAt35)
+    }
+
+    @Test
     fun decodesOptionalFramePeriodFromNativeOffset30() {
         val base = 3
         val bytes = ByteArray(base + S5ApiDefaultPhoneFeatureDescriptor.NATIVE_FRAME_PERIOD_SIZE)
