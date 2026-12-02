@@ -595,4 +595,57 @@ class S5ApiFrameModelFrameSessionTest {
         assertArrayEquals(longArrayOf(0L, 0L), session.workspace.copyCursors())
     }
 
+    @Test
+    fun runsNativeFrameHistoryPrimeLatencyAndTailClampInOneBatch() {
+        val model = model(withPreStage = false)
+        val layout = layout()
+        val projection = S5ApiFrameProjectionStack(
+            preOutputLayers = emptyList(),
+            finalProjection = S5ApiFrameProjectionLayer(
+                operator = S5ApiFrameDenseVectorOperator(
+                    inputFeatures = 2,
+                    outputFeatures = 1,
+                    weights = floatArrayOf(1f, 0f),
+                    gemm = ReferenceS5MegpoidGemmKernel
+                )
+            ),
+            hiddenActivation = S5ApiFrameHiddenActivation.LEAKY_RELU
+        )
+        val session = S5ApiFrameModelFrameSession.create(
+            modelTree = model,
+            layout = layout,
+            stagePlans = listOf(plan(model, layout)),
+            storagePrecision = S5ApiBlockMatrixStoragePrecision.FLOAT32,
+            projectionStack = projection
+        )
+        val inputFrames = S5ApiFrameAlignedPhoneFeatureMatrix(
+            frameCount = 2,
+            featureWidth = session.initialInputFeatures,
+            values = floatArrayOf(1f, 2f, 3f, 4f)
+        )
+
+        val batch = session.processAlignedFrameBatch(
+            preparedFrameInputs = inputFrames,
+            historyPrimeFrameCount = 2,
+            outputLatencyFrameCount = 1,
+            nativeMode = 1,
+            finalActivationSelector = 0,
+            initialTerminalOutput = floatArrayOf(0f, 0f)
+        )
+
+        assertEquals(2, batch.historyPrimeFrameCount)
+        assertEquals(1, batch.outputLatencyFrameCount)
+        assertEquals(2, batch.frameCount)
+        assertEquals(1, batch.outputFeatures)
+        assertEquals(1, batch.copyFrame(0).size)
+        assertEquals(2, batch.copyFrameMajor().size)
+        assertEquals(5L, session.workspace.cursor(0))
+        assertEquals(5L, session.workspace.cursor(1))
+        // The latency flush clamps both trailing ticks to the last source row.
+        val retainedInput = session.workspace.copyHistoryOldestToNewest(0)
+        assertEquals(3f, retainedInput[0], 0f)
+        assertEquals(4f, retainedInput[1], 0f)
+        assertTrue(batch.copyFrameMajor().all { it.isFinite() })
+    }
+
 }
