@@ -896,17 +896,29 @@ preserves the raw 32-bit values at `+0x28` and `+0x2C`, and the raw
 context flag bytes at `+0x34` and `+0x35`, when each complete field is
 present in a supplied capture. The dwords are exposed as
 `opaqueDwordAt28` and `opaqueDwordAt2C`; the two flag bytes remain
-`contextFlagRawAt34` and `contextFlagRawAt35`. No opaque field is
-assigned a guessed meaning or default. Tests cover partial captures where
-only part of the extended descriptor is present.
+`contextFlagRawAt34` and `contextFlagRawAt35`. The caller-side storage
+sources are known for the `Func_5fd62874` path, but the opaque dwords' runtime
+consumers remain unclassified. Tests cover partial captures where only part
+of the extended descriptor is present.
 
-The initializer body proves which argument is stored at each offset, but
-does not prove the source value at either caller. The exact caller-side
-register/stack argument setup for `FUN_180056d60` is being traced separately.
-Until that callsite analysis is complete, the values of the category width,
-duration limits, context counts, flags and frame period remain render-context
-inputs rather than safe global constants. The opaque dwords remain unresolved
-even when their raw bits are available.
+The caller-side register/stack setup is now recovered for
+`Func_5fd62874` at callsite `0x18008eeb7`. That path passes descriptor
+base `RBX + 0xD0`; the native source offsets are recorded in
+`MEGPOID_RENDER_INPUT_BOUNDARY.md`. In brief, the category width comes from
+the phone-map length plus one, the duration bounds are copied from caller
+`+0x48/+0x4C`, context counts from `+0xA0/+0x9C`, layout/flag bytes from
+`+0xA8..+0xAA`, opaque dwords from `+0xAC/+0xA4`, and the +0x30 interval
+is computed as `(float)caller[+0x50] / caller[+0x54]`. Context flags at
+descriptor `+0x34/+0x35` are copied from caller `+0xCE0/+0xCE1`.
+
+This does not yet establish that the `RBX + 0xD0` descriptor instance
+belongs to the same outer owner pointer as the other
+`Func_417eec3e`/`Func_133d38ab` timed-phone paths. The latter paths have
+independent calls and different context offsets. Android therefore preserves
+the descriptor fields and exposes caller-sourced inputs, but does not copy
+this one caller's values into every track or voicebank. The meanings of the
+two opaque dwords also remain unresolved even though their source offsets
+are now known.
 
 This descriptor trace belongs to the generic S5API phone-feature path. It
 does not prove that the generic frame-state objects at `+0x38` or
