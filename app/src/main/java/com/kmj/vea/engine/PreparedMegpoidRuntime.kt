@@ -1013,12 +1013,15 @@ data class PreparedMegpoidRuntime(
         )
     }
 
-    /** Creates the native-selected Alternate model sequence path for AI Megpoid V7. */
+    /**
+     * Creates the native-selected Alternate model sequence path for AI Megpoid
+     * V7. Reuses this prepared runtime's compiled residual blocks by default.
+     */
     fun createAlternateSequenceTransitionPipeline(
         tensorDecoder: S5TypedTensorDecoder = NativeS5TypedTensorDecoder,
         firstInputWorkspace: S5MegpoidWorkspaceSlot = S5MegpoidWorkspaceSlot.FIRST
     ): S5MegpoidAlternateSequenceTransitionPipeline =
-        modelPackage.createMegpoidV7AlternateSequenceTransitionPipeline(
+        createMegpoidV7AlternateSequenceTransitionPipeline(
             tensorDecoder = tensorDecoder,
             firstInputWorkspace = firstInputWorkspace
         )
