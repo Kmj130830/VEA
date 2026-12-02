@@ -860,24 +860,24 @@ map their parameters to the nine VTMG layers.
 ## Phone-feature render-context initializer: FUN_180056d60
 
 A static read of `FUN_180056d60` identifies a phone/render-context
-structure writer. It is not itself a VTB2 model operator. Two direct
-writer callsites are now confirmed:
+structure writer. It is not itself a VTB2 model operator. The recovered
+direct writer callsites are:
 
-- `Func_133d38ab` calls `FUN_180056d60(lVar28 + 0x288, ...)` at
-  `0x180084040`'s body, then later calls `FUN_18003ab70` with the same
-  `lVar28 + 0x288` address at `0x1800845f8`. Writer and event builder
-  therefore use the same descriptor object within this caller.
-- `Func_5fd62874` calls `FUN_180056d60(lVar17 + 0xD0, ...)` at
+- `Func_47a12a73` at `0x1800873a0` allocates its own working object
+  (`lVar28 = FUN_180012530(...)`) and calls
+  `FUN_180056d60(lVar28 + 0x288, ...)` from that object. This is an
+  internal S5API helper, not the `Func_133d38ab` export callback.
+- `Func_5fd62874` calls `FUN_180056d60(RBX + 0xD0, ...)` at
   `0x18008eeb7`, then continues through `FUN_180057880`; this is a
-  separate pre-projection setup path, not the `Func_133d38ab` event-builder
-  call path.
+  separate pre-projection setup path.
 
-The other direct event-builder caller is distinct:
-`Func_417eec3e` calls `FUN_18003ab70` at `0x180086187` with
-`R14 + 0xD0`. No in-function `FUN_180056d60` call was found in this
-owner. The initializer or prior population of that object remains
-unresolved; it must not be assumed to be the `Func_5fd62874` object merely
-because both offsets are `+0xD0`.
+The two direct timed-phone event-builder callers are separate:
+`Func_133d38ab` calls `FUN_18003ab70(param_1 + 0x288, ...)` at
+`0x1800845f8`; `Func_417eec3e` calls it at `0x180086187` with
+`R14 + 0xD0`. Neither direct event-builder function contains a
+`FUN_180056d60` call. The matching `+0x288` or `+0xD0` offsets do not
+prove pointer identity with either writer object. The initializer or prior
+population of those event-builder descriptors remains unresolved.
 
 The initializer writes these offsets relative to that descriptor base:
 
@@ -935,18 +935,19 @@ are now known.
 
 ### Distinct timed-phone caller objects
 
-The callsite and writer evidence establish these pointer relationships:
+The decompiled owners and callsite windows establish these independent
+pointer expressions:
 
-| Caller | Operation | Callsite | Descriptor pointer | Relationship |
+| Owner/caller | Operation | Callsite | Pointer expression | Evidence boundary |
 |---|---|---:|---|---|
-| `Func_133d38ab` | `FUN_180056d60` writer | in `Func_133d38ab` | `lVar28 + 0x288` | Writes descriptor |
-| `Func_133d38ab` | `FUN_18003ab70` consumer | `0x1800845f8` | `RBX + 0x288` | Same local base/offset as writer |
-| `Func_417eec3e` | `FUN_18003ab70` consumer | `0x180086187` | `R14 + 0xD0` | Prior initializer not found in this owner |
-| `Func_5fd62874` | `FUN_180056d60` writer | `0x18008eeb7` | `lVar17 + 0xD0` | Separate path; followed by `FUN_180057880` |
+| `Func_47a12a73` | `FUN_180056d60` writer | inside owner | `lVar28 + 0x288` | `lVar28` is separately allocated by `FUN_180012530` in this helper |
+| `Func_133d38ab` | `FUN_18003ab70` consumer | `0x1800845f8` | `param_1 + 0x288` | No matching writer call in this function |
+| `Func_417eec3e` | `FUN_18003ab70` consumer | `0x180086187` | `R14 + 0xD0` | No matching writer call in this function |
+| `Func_5fd62874` | `FUN_180056d60` writer | `0x18008eeb7` | `RBX + 0xD0` | Separate pre-projection setup path; followed by `FUN_180057880` |
 
-The `Func_133d38ab` writer→consumer connection is local to that function.
-No pointer equality or shared lifetime is inferred between it and the
-`Func_417eec3e` or `Func_5fd62874` objects.
+No pointer identity or shared lifetime is inferred between any of these
+objects. In particular, the equal `+0x288` displacement in `Func_47a12a73`
+and `Func_133d38ab` is not evidence that they share a base pointer.
 
 `Func_5fd62874` also fills its own pre-projection configuration object at
 `local_700 + 0x10..0x3C` through a separate set of hashed option getters.
