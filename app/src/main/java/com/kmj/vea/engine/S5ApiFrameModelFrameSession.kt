@@ -435,6 +435,9 @@ class S5ApiFrameModelFrameSession private constructor(
     }
 
 
+    /** Clears all circular history at the start of a new utterance. */
+    @Synchronized
+    fun resetHistory() = workspace.reset()
 
     /** Immutable description of the prepared model-owned input dimensions. */
     val initialInputFeatures: Int
