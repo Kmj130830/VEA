@@ -113,17 +113,17 @@ object KoreanHangulPhoneMapper {
      * its corresponding source UTF-16 code-unit flag is 1, matching the
      * flag-gated path in FUN_180007f80.
      *
-     * [sourceFlags] is optional, indexed by UTF-16 code-unit offset. When
-     * omitted, all flags are zero. The upstream G2P flag generator has not
-     * yet been ported, so callers must not treat this default as complete
-     * punctuation/lexical processing.
+     * [markerFlags] is the native +0x18 marker plane from FUN_180007390,
+     * indexed by transformed UTF-16 code-unit offset. It is distinct from
+     * the +0x20 sourceFlags plane consumed by FUN_180008730. When omitted,
+     * all marker flags are zero.
      */
     fun phonemizeSyllables(
         text: String,
-        sourceFlags: IntArray? = null
+        markerFlags: IntArray? = null
     ): List<String> {
-        require(sourceFlags == null || sourceFlags.size == text.length) {
-            "Korean G2P source flags must have one entry per UTF-16 code unit."
+        require(markerFlags == null || markerFlags.size == text.length) {
+            "Korean G2P marker flags must have one entry per UTF-16 code unit."
         }
 
         val result = ArrayList<String>()
