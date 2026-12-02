@@ -131,6 +131,9 @@ public class ExportS5RendererPath extends GhidraScript {
                 // Resolve the 128-bit getter-key formatting and option-tree
                 // lookup/decode helpers before assigning names to these hashes.
                 "18001acc0", "180081e20", "180083610", "180081940",
+                // Alternate typed-float tensor wrappers copy the decoded
+                // std::vector<float> into shared storage through this helper.
+                "180010ba0",
                 "18000fd80", "18000fe80", "18000fe00",
                 // Phone descriptor getters read the scalar fields copied
                 // into FUN_180056d60's context object by Func_5fd62874.
