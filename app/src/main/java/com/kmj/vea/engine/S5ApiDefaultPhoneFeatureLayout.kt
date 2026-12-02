@@ -76,7 +76,11 @@ data class S5ApiDefaultPhoneFeatureDescriptor(
     /** Preserved from +0x26; the recovered mode-0 branch does not consume it. */
     val auxiliaryByteAt26: Int = 0,
     /** FUN_18003ab70 frame period in seconds at descriptor +0x30; absent in older captures. */
-    val framePeriodSecondsAt30: Float? = null
+    val framePeriodSecondsAt30: Float? = null,
+    /** Raw +0x28 dword written by FUN_180056d60; semantic meaning remains unclassified. */
+    val opaqueDwordAt28: Int? = null,
+    /** Raw +0x2c dword written by FUN_180056d60; semantic meaning remains unclassified. */
+    val opaqueDwordAt2C: Int? = null
 ) {
     init {
         require(categoryWidthAt10 >= S5ApiPhoneCategoryMap.CATEGORY_COUNT) {
@@ -144,7 +148,15 @@ data class S5ApiDefaultPhoneFeatureDescriptor(
                     floatAt(FRAME_PERIOD_SECONDS_OFFSET)
                 } else {
                     null
-                }
+                },
+                // FUN_180056d60 writes these context dwords, but their
+                // runtime consumers have not yet been assigned meanings.
+                opaqueDwordAt28 = if (
+                    baseOffset.toLong() + OPAQUE_DWORD_AT_28_END.toLong() <= bytes.size.toLong()
+                ) intAt(OPAQUE_DWORD_AT_28_OFFSET) else null,
+                opaqueDwordAt2C = if (
+                    baseOffset.toLong() + OPAQUE_DWORD_AT_2C_END.toLong() <= bytes.size.toLong()
+                ) intAt(OPAQUE_DWORD_AT_2C_OFFSET) else null
             )
         }
 
@@ -156,8 +168,12 @@ data class S5ApiDefaultPhoneFeatureDescriptor(
         const val FLAG_PAIR_OFFSET = 0x24
         const val LAYOUT_MODE_OFFSET = 0x25
         const val AUXILIARY_BYTE_OFFSET = 0x26
+        const val OPAQUE_DWORD_AT_28_OFFSET = 0x28
+        const val OPAQUE_DWORD_AT_2C_OFFSET = 0x2c
         const val FRAME_PERIOD_SECONDS_OFFSET = 0x30
         const val NATIVE_MINIMUM_SIZE = 0x27
+        const val OPAQUE_DWORD_AT_28_END = 0x2c
+        const val OPAQUE_DWORD_AT_2C_END = 0x30
         const val NATIVE_FRAME_PERIOD_SIZE = 0x34
     }
 
