@@ -116,11 +116,15 @@ the global normalizer at word `+0xC4`, and projects with `+0xD60`.
 
 The active carrier branch does **not** use the VTB2 `+0xD60` weights as its
 projection matrix. It uses a runtime-generated `[2][K]` source matrix at
-`+0x15E`, multiplies it by the current `[K][N]` feature tensor with
-`FUN_1800c3740(M=2,N,K)` to create D74, then applies per-row affine values
-derived from scalars at `+0x16A/+0x16B` and two-value vectors at
-`+0x162/+0x166`. It subsequently mixes the delayed planar carrier-history
-slot into the complex per-part output.
+`+0x15E`, multiplies it by the complete current `[K][N]` feature tensor
+with `FUN_1800c3740(M=2,N,K)` to create D74, then applies per-row affine
+values derived from scalars at `+0x16A/+0x16B` and two-value vectors at
+`+0x162/+0x166`. For the selected AI Megpoid render, N is the full
+eight-position-aligned carrier sequence length (520), not the 513-bin
+spectral size. D74 is stored as two rows with 520-value stride. The delayed
+planar carrier-history slot contains two 513-value planes; the final
+complex-mix loop reads only the first 513 values from each D74 row, retaining
+the 520-value row stride.
 
 The carrier selector is therefore not implied by D00/D01. The getter
 `FUN_1800dfb50()` resolves to key
