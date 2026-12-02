@@ -26,10 +26,9 @@ data class KoreanG2pPreviewToken(
 /**
  * Explicit result type for the partial Korean phone mapper.
  *
- * This cannot be used as proof of a complete Yamaha G2P conversion:
- * FUN_180007390 and FUN_180008730, which build the per-code-unit source
- * flags and transformed input string, remain unported. The final syllable
- * mapper therefore runs with its zero-flag behavior.
+ * The deterministic punctuation/filler and two-flag-plane handling from
+ * FUN_180007390 is represented. Its hyphen-run transfer and medial-0x0c
+ * rewrite are still incomplete, and FUN_180008730 remains unported.
  */
 data class KoreanG2pPreviewResult(
     val sourceText: String,
