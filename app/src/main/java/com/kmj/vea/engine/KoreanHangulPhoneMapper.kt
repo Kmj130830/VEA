@@ -139,7 +139,7 @@ object KoreanHangulPhoneMapper {
             }
 
             if (character == '-') {
-                if (sourceFlags?.get(index) == 1) result += "-"
+                if (markerFlags?.get(index) == 1) result += "-"
                 previousWasSpace = false
                 previousHadFinal = false
                 previousWasOpenSyllable = false
@@ -175,7 +175,7 @@ object KoreanHangulPhoneMapper {
             if (vowel == 28 && hasFinal) vowel = 29
             if (previousWasOpenSyllable && initial == 7) initial = 28
 
-            val tokenFlag = sourceFlags?.get(index) ?: 0
+            val tokenFlag = markerFlags?.get(index) ?: 0
             val phoneString = when {
                 initial == 13 && tokenFlag == 1 -> "-"
                 initial == 13 && tokenFlag == 2 -> if (hasFinal) finalPhone[final] else "-"
