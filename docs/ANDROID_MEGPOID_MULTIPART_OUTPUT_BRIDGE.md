@@ -222,9 +222,13 @@ accumulated into the 513-bin one-sided complex spectrum. When carrier fusion
 is enabled, the complete 520-position sequence tensor is copied into the
 carrier Dense input. The active 2×32 GEMM and affine step produce D74 as
 [2][520]; the delayed complex fusion loop reads bins 0 through 512 from
-each row, using the original 520-value row stride. The spectral session
-then executes the 1024-point inverse transform and overlap-add, returning
-a 320-sample PCM block. The per-utterance reset helper clears the spectral
+each row, using the original 520-value row stride.
+`PreparedMegpoidRuntime.createCarrierFusionWorkspaceForSequenceOutput()`
+now derives the workspace's 520-position carrier stride from the actual
+sequence output and reads the 513-bin count from the model's spectral
+descriptor, preventing those two dimensions from being confused. The
+spectral session then executes the 1024-point inverse transform and
+overlap-add, returning a 320-sample PCM block. The per-utterance reset helper clears the spectral
 session, optional carrier history workspace and optional carrier spectrum
 generator state.
 
