@@ -21,7 +21,7 @@ import java.util.LinkedHashMap;
 import java.util.regex.Pattern;
 
 public class ExportVsmAnalysis extends GhidraScript {
-    private static final int MAX_FUNCTIONS = 180;
+    private static final int MAX_FUNCTIONS = 240;
     private static final int MAX_DEPTH = 3;
     private static final Pattern TARGET = Pattern.compile(
         "VIS_VSM_(WVSMModuleIF_createManager|" +
@@ -152,6 +152,77 @@ public class ExportVsmAnalysis extends GhidraScript {
             }
             if (loaderCallerCount == 0) {
                 out.println("| - | no direct call references recovered | - | - |");
+            }
+            out.println();
+
+            // The S5API export table is resolved into owner +0x150. Its
+            // Func_417eec3e entry is slot 10, therefore owner +0x1A0. Trace
+            // indirect CALL memory operands using that exact displacement;
+            // checking only +0x158 (slot 1) misses the timed phone-feature
+            // builder call and its caller-side descriptor setup.
+            out.println("## Indirect calls to S5API render/phone exports");
+            out.println();
+            out.println("| Export | Table slot | Owner offset | Caller | Entry | Call site | Instruction |");
+            out.println("|---|---:|---:|---|---:|---:|---|");
+            String[][] indirectExportSlots = {
+                {"Func_417eec3e", "10", "1a0"},
+                {"Func_133d38ab", "21", "1f8"},
+                {"Func_6b47c126", "22", "200"},
+                {"Func_92864e29", "25", "218"}
+            };
+            int indirectExportCallCount = 0;
+            ghidra.program.model.listing.Listing exportListing = currentProgram.getListing();
+            ghidra.program.model.address.AddressSetView exportMemory =
+                currentProgram.getMemory().getAllInitializedAddressSet();
+            InstructionIterator exportInstructions =
+                exportListing.getInstructions(exportMemory, true);
+            while (exportInstructions.hasNext()) {
+                monitor.checkCancelled();
+                Instruction instruction = exportInstructions.next();
+                String mnemonic = instruction.getMnemonicString();
+                if (!"CALL".equalsIgnoreCase(mnemonic)) continue;
+                long displacement = -1L;
+                boolean hasRegisterBase = false;
+                for (int operand = 0; operand < instruction.getNumOperands(); operand++) {
+                    boolean operandHasRegister = false;
+                    for (Object operandObject : instruction.getOpObjects(operand)) {
+                        if (operandObject instanceof ghidra.program.model.lang.Register) {
+                            operandHasRegister = true;
+                        } else if (operandObject instanceof ghidra.program.model.scalar.Scalar) {
+                            long value = ((ghidra.program.model.scalar.Scalar) operandObject).getUnsignedValue();
+                            for (String[] slot : indirectExportSlots) {
+                                if (value == Long.parseLong(slot[2], 16)) {
+                                    displacement = value;
+                                    hasRegisterBase = operandHasRegister;
+                                }
+                            }
+                        }
+                    }
+                }
+                if (!hasRegisterBase || displacement < 0) continue;
+                String[] matchedSlot = null;
+                for (String[] slot : indirectExportSlots) {
+                    if (Long.parseLong(slot[2], 16) == displacement) {
+                        matchedSlot = slot;
+                        break;
+                    }
+                }
+                if (matchedSlot == null) continue;
+                Function caller = currentProgram.getFunctionManager()
+                    .getFunctionContaining(instruction.getAddress());
+                if (caller == null) continue;
+                indirectExportCallCount++;
+                if (!selected.containsKey(caller.getEntryPoint()) && selected.size() < MAX_FUNCTIONS) {
+                    selected.put(caller.getEntryPoint(), caller);
+                    queue.addLast(new Work(caller, 0));
+                }
+                out.printf("| `%s` | %s | 0x%s | `%s` | `%s` | `%s` | `%s` |%n",
+                    matchedSlot[0], matchedSlot[1], matchedSlot[2],
+                    caller.getName(), caller.getEntryPoint(), instruction.getAddress(),
+                    instruction.toString());
+            }
+            if (indirectExportCallCount == 0) {
+                out.println("| - | - | - | no indirect calls with the recovered slot displacements | - | - | - |");
             }
             out.println();
 
