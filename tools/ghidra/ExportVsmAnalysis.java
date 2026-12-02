@@ -179,12 +179,12 @@ public class ExportVsmAnalysis extends GhidraScript {
             while (exportInstructions.hasNext()) {
                 monitor.checkCancelled();
                 Instruction instruction = exportInstructions.next();
-                String mnemonic = instruction.getMnemonicString();
-                if (!"CALL".equalsIgnoreCase(mnemonic)) continue;
+                if (!instruction.getFlowType().isCall()) continue;
                 long displacement = -1L;
                 boolean hasRegisterBase = false;
                 for (int operand = 0; operand < instruction.getNumOperands(); operand++) {
                     boolean operandHasRegister = false;
+                    long operandDisplacement = -1L;
                     for (Object operandObject : instruction.getOpObjects(operand)) {
                         if (operandObject instanceof ghidra.program.model.lang.Register) {
                             operandHasRegister = true;
@@ -192,11 +192,19 @@ public class ExportVsmAnalysis extends GhidraScript {
                             long value = ((ghidra.program.model.scalar.Scalar) operandObject).getUnsignedValue();
                             for (String[] slot : indirectExportSlots) {
                                 if (value == Long.parseLong(slot[2], 16)) {
-                                    displacement = value;
-                                    hasRegisterBase = operandHasRegister;
+                                    operandDisplacement = value;
+                                    break;
                                 }
                             }
                         }
+                    }
+                    // The base register and the slot displacement must belong
+                    // to the same memory operand; a register in CALL's separate
+                    // operand or a matching immediate elsewhere is not enough.
+                    if (operandHasRegister && operandDisplacement >= 0) {
+                        hasRegisterBase = true;
+                        displacement = operandDisplacement;
+                        break;
                     }
                 }
                 if (!hasRegisterBase || displacement < 0) continue;
