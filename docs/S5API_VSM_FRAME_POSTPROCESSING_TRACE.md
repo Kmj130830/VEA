@@ -954,3 +954,54 @@ descriptor arguments listed above.
 `FUN_180056d60` writer path. This descriptor trace belongs to the generic
 S5API phone-feature area; it does not prove that those generic frame-state
 objects are the installed AI Megpoid VTB2/VTMG graph.
+
+## Func_5fd62874 pre-projection settings block is a separate object
+
+In `Func_5fd62874`, the phone/render-context structure writer at
+`FUN_180056d60` is called with `local_700 + 0xD0`. Before that call, the
+function fills a separate, large render/pre-projection settings object
+(`local_700`). Do not confuse the settings block at offsets `+0x10..+0x3C`
+with the descriptor passed at `local_700 + 0xD0`.
+
+When the branch selector at `local_700 + 0xCE4` is zero, the function
+queries the nested settings object using fixed hash-key getter functions.
+The resolved scalar value is read from the selected option object's
+`+0x40` payload member and then stored at the local context offset:
+
+| Local settings offset | Getter | Native read / stored form |
+|---:|---|---|
+| `+0x10` | `FUN_180020920` | F64 payload → int32 |
+| `+0x14` | `FUN_18001B7E0` | F64 payload → float32 |
+| `+0x18` | `FUN_180026B40` | F64 payload → float32 |
+| `+0x1C` | `FUN_180025C00` | F64 payload → float32 |
+| `+0x20` | `FUN_180022580` | F64 payload → float32 |
+| `+0x24` | `FUN_180026500` | F64 payload → float32 |
+| `+0x28` | `FUN_1800231E0` | F64 payload → float32 |
+| `+0x2C` | `FUN_18001C370` | byte payload → byte |
+| `+0x2D` | `FUN_180021990` | byte payload → byte |
+| `+0x2E` | `FUN_180022F20` | byte payload → byte |
+| `+0x2F` | `FUN_180022000` | byte payload → byte |
+| `+0x30` | `FUN_18001C210` | byte payload → byte |
+
+The following three fields use optional properties and explicit defaults:
+
+| Local settings offset | Default if absent | Getter | Read / stored form |
+|---:|---:|---|---|
+| `+0x34` | int32 `1` | `FUN_18001FAB0` | F64 payload → int32 |
+| `+0x38` | not written if absent | `FUN_180021000` | F64 payload → float32 |
+| `+0x3C` | byte `0` | `FUN_180020500` | byte payload → byte |
+
+The 12 required getter routines and their direct assignment offsets are
+visible in the `Func_5fd62874` decompilation. Their property-key formatter
+and lookup helper are now explicit Ghidra targets; until that helper trace
+completes, the getter function names are used as stable identities and no
+human-readable property names are invented.
+
+These intermediate settings do not directly supply the final phone
+descriptor arguments. The descriptor writer call takes its values from
+other prepared fields at `local_700 + 0x48/+0x4C/+0x50/+0x54`,
+`+0x9C/+0xA0/+0xA4`, `+0xA8..+0xAA`, and `+0xAC`, together with the
+phone-category map and its derived size. The independently established
+callsite source table remains the authoritative map for the
+`FUN_180056d60` arguments. Semantic meanings for the intermediate settings
+block remain unresolved; it is not merged into the Android phone descriptor.
