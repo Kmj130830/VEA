@@ -855,3 +855,57 @@ The workspace preserves both delayed-index modes: unit-step reads for the
 initial operator list and stage-specific stepped reads for nested lists. It
 remains buffer orchestration only; it does not execute the vtable operators or
 map their parameters to the nine VTMG layers.
+
+
+## Phone-feature render-context initializer: FUN_180056d60
+
+A static read of `FUN_180056d60` identifies the context-field writes used
+by the timed-phone path. This is the initializer for the descriptor object
+passed as the first argument to `FUN_18003ab70`; it is not itself a VTB2
+model operator. The base object differs between the two observed caller paths:
+`Func_133d38ab` passes `param_1 + 0xD0`, while `Func_417eec3e`
+passes `param_1 + 0x288`.
+
+The initializer writes these offsets relative to that descriptor base:
+
+| Context offset | Initializer argument | Current interpretation |
+|---:|---|---|
+| `+0x10` | `param_9` | Phone category width |
+| `+0x14` | `param_10` | Minimum phone duration |
+| `+0x18` | `param_11` | Maximum phone duration |
+| `+0x1C` | `param_12` | Following-phone context count |
+| `+0x20` | `param_13` | Preceding-phone context count |
+| `+0x24` | `param_15` | Leading-marker flag-pair enable |
+| `+0x25` | `param_16` | Phone-feature layout mode |
+| `+0x26` | `param_17` | Auxiliary byte; mode-0 feature builder does not consume it |
+| `+0x28` | `param_18` | Opaque dword; meaning not established |
+| `+0x2C` | `param_14` | Opaque dword; meaning not established |
+| `+0x30` | `param_19` | Frame period in seconds |
+
+The category-map container is transferred into the descriptor separately.
+The two context flags are written at `+0x34` and `+0x35`. When the first
+flag is set, the initializer creates a nested frame-model object at
+`+0x38`; when the second is set, it creates an additional object at
+`+0x260`. A further nested frame-model object at `+0x3E8` is always
+initialized. These nested objects are separate from the scalar phone
+descriptor fields above.
+
+Android's `S5ApiDefaultPhoneFeatureDescriptor.fromNativeBytes()` already
+decodes the established phone fields and optional frame period. It now also
+preserves the raw 32-bit values at `+0x28` and `+0x2C` when a supplied
+capture contains those complete fields. They are exposed as
+`opaqueDwordAt28` and `opaqueDwordAt2C`; no semantic meaning or default
+value is assigned. Tests cover partial captures where either field is not
+present.
+
+The initializer body proves which argument is stored at each offset, but
+does not prove the source value at either caller. The exact caller-side
+register/stack argument setup for `FUN_180056d60` is being traced separately.
+Until that callsite analysis is complete, the values of the category width,
+duration limits, context counts, flags and frame period remain render-context
+inputs rather than safe global constants. The opaque dwords remain unresolved
+even when their raw bits are available.
+
+This descriptor trace belongs to the generic S5API phone-feature path. It
+does not prove that the generic frame-state objects at `+0x38` or
+`+0x3E8` are the installed AI Megpoid VTB2/VTMG graph.
