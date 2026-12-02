@@ -128,6 +128,10 @@ public class ExportS5RendererPath extends GhidraScript {
                 // Their owner-relative address is lVar7 + 0xE8, not the
                 // Func_417eec3e phone descriptor at its separate param_1 + 0xD0.
                 "180013830", "180013c00",
+                // Resolve the 128-bit getter-key formatting and option-tree
+                // lookup/decode helpers before assigning names to these hashes.
+                "18001acc0", "180083610", "180081940",
+                "18000fd80", "18000fe80", "18000fe00",
                 // Phone descriptor getters read the scalar fields copied
                 // into FUN_180056d60's context object by Func_5fd62874.
                 "180020920", "18001b7e0", "180026b40", "180025c00",
