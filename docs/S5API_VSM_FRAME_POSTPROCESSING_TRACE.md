@@ -962,6 +962,46 @@ descriptor arguments listed above.
 S5API phone-feature area; it does not prove that those generic frame-state
 objects are the installed AI Megpoid VTB2/VTMG graph.
 
+### Recovered 128-bit option-key serialization
+
+The hashed getter keys are now recoverable rather than opaque. Each getter
+initializes four 32-bit words in memory, then calls `FUN_18001acc0` to
+append them to a string stream. That formatter calls
+`FUN_180081e20`, whose body sets `ios_base` format flags with
+`setf(0x800, 0xE00)`: hexadecimal output is selected. It then applies
+zero fill and width 8 before streaming each 32-bit word. The words are read
+in ascending memory order and concatenated as four lowercase eight-digit
+hex words, with no separators.
+
+This yields the following exact property keys for the separate
+`Func_5fd62874` pre-projection settings object:
+
+| Local offset | Getter | Serialized option key |
+|---:|---|---|
+| `+0x10` | `FUN_180020920` | `903afc65900371c7521ac167421196a6` |
+| `+0x14` | `FUN_18001b7e0` | `205192c4ec6717232a8e5e2515841a42` |
+| `+0x18` | `FUN_180026b40` | `f98f2b4f4eab060dad241d3e4fb1c4dc` |
+| `+0x1C` | `FUN_180025c00` | `4736d5027136dcf78ab9c95afeb80c60` |
+| `+0x20` | `FUN_180022580` | `448fd0f22c1b2b605620c05573cc8e72` |
+| `+0x24` | `FUN_180026500` | `247b045e04f6487dcfb608c0b3032090` |
+| `+0x28` | `FUN_1800231e0` | `261f1380d42e2f213c24cebcd910b312` |
+| `+0x2C` | `FUN_18001c370` | `85efe6152f9e3f24ffd2c93ad0723832` |
+| `+0x2D` | `FUN_180021990` | `2381e7bbfcd94b5216dbe6a4bb1b7afd` |
+| `+0x2E` | `FUN_180022f20` | `e83443935681d2961b3aeeab091ae287` |
+| `+0x2F` | `FUN_180022000` | `880de6be11c3ca24e86b84f46c87ab46` |
+| `+0x30` | `FUN_18001c210` | `3e96eca8502acdf637c6e4920132463a` |
+| `+0x34` optional | `FUN_18001fab0` | `beeee793796004f3bd2d7ac4c7f4241b` |
+| `+0x38` optional | `FUN_180021000` | `706fd568a47ad07752ac44272476923d` |
+| `+0x3C` optional | `FUN_180020500` | `e02dc5431a3e98293ab80801cc8513b2` |
+
+These are exact lookup identifiers, not semantic setting names. The
+corresponding typed payload is reached through
+`FUN_1800d5970` / `FUN_1800c0960`, and the native caller then reads or
+narrows the payload into the local settings fields described above. The
+keys can now be searched directly in the supplied model/configuration data;
+their human-readable meanings remain unassigned until a matching property
+record and consumer are established.
+
 ## Func_5fd62874 pre-projection settings block is a separate object
 
 In `Func_5fd62874`, the phone/render-context structure writer at
