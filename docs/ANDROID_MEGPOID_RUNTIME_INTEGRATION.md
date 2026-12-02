@@ -11,7 +11,8 @@ This milestone connects model loading, note scheduling, and the recovered phone-
 5. Project notes are converted to a portable 44.1 kHz / 256-sample event schedule. Each scheduled note exposes the recovered ASCII-space lyric tokenization.
 6. Already aligned phone events pass through break/silence normalization, exact hyphen-row removal, one-millisecond minimum-duration filtering, alias canonicalization and the native log-duration scalar encoder.
 7. The static 14-category phone map supplies indices 0–13. The mode-0 feature matrix builder writes duration, the optional leading-bang flag pair, centre category, preceding categories and following categories as row-major float32 values.
-8. The matrix can be transposed to the feature-major layout required by the existing Dense/Temporal/Banked/Residual sequence pipeline using runPhoneFeatureMatrix().
+8. The matrix can be transposed to the feature-major layout required by the existing Dense/Temporal/Alternate/Residual sequence pipeline using runPhoneFeatureMatrix().
+9. `PreparedMegpoidRuntime.processExplicitPhoneSequenceSchedules()` now runs each non-empty scheduled track through its own stateful explicit-phone sequence session and returns that track's model feature tensor. A track with missing note phonemes is rejected; the incomplete Korean preview is not substituted.
 
 The model-package registry is generic. AI Megpoid V7 is the first registered provider; additional voicebanks can add their own loader without changing the editor's generic synthesis interface.
 
@@ -31,9 +32,16 @@ existing `phoneme` field to timed `VsmPhoneEvent` objects:
 - The 14-category phone map is checked and unsupported labels routed to category 13
   are reported in `fallbackPhoneLabels` for review.
 
-`PreparedMegpoidRuntime.prepareExplicitPhoneInputForDense()` now composes this alignment
+`PreparedMegpoidRuntime.prepareExplicitPhoneInputForDense()` composes this alignment
 with the existing event preprocessor, mode-0 feature matrix builder, dimension checks
 and model-backed Dense/normalization stage.
+`PreparedMegpoidRuntime.processExplicitPhoneSequenceSchedules()` is the higher-level
+multi-track entry point: it creates a fresh sequence session for each non-empty
+track schedule, applies that same checked phone path, and executes the loaded
+Megpoid Dense/Temporal/Alternate/Residual graph. The returned result preserves
+the track ID and includes the event alignment, mode-0 feature matrix and final
+32-channel sequence output (eight-position aligned, e.g. 520 positions for a
+513-bin spectrum). It is a model feature tensor, not audio.
 
 This is a temporary deterministic alignment policy for **already supplied phone
 labels**. It is not Yamaha G2P, does not infer pronunciation from lyrics, and does
@@ -264,8 +272,9 @@ output is claimed.
 
 ## Exact boundaries that remain
 
-- The app still does not derive timed per-phone events from VeaNote.phoneme. That field is editor display text, not already aligned phones.
-- G2P output and its per-phone timing/alignment are not yet connected to the phone-event feature preparer.
+- Explicit phoneme strings stored in `VeaNote.phoneme` are now converted to timed events by equal sample subdivision. This is a deterministic temporary policy, not Yamaha's measured per-phone timing.
+- Full Yamaha G2P is still not connected. The Korean implementation remains preview-only and incomplete; its output is deliberately not fed into sequence synthesis.
+- The generic `S5ApiFrameModelFrameSession.processAlignedFrameBatch()` now mirrors the recovered history-prime/output-latency/tail-flush loop, but its VTMG/operator mapping to the active Megpoid VTB2 graph is unproven. It is not yet connected to the Megpoid sequence result above.
 - The mode-0 feature builder needs the active render descriptor fields. Category width must be at least 14, but actual width and context counts are runtime data and are not hard-coded.
 - Alternate phone-feature layout mode +0x25 != 0 is not implemented.
 - The complete root render-state descriptor and automatic active workspace bindings are not yet populated; callers still supply verified frame geometry and history-lag values.
