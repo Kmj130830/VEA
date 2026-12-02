@@ -133,6 +133,8 @@ public class ExportS5RendererPath extends GhidraScript {
                 "180020920", "18001b7e0", "180026b40", "180025c00",
                 "180022580", "180026500", "1800231e0", "18001c370",
                 "180021990", "180022f20", "180022000", "18001c210",
+                // Optional pre-projection defaults and override properties.
+                "18001fab0", "180021000", "180020500",
                 // The same constructor prepares duration, context and alias
                 // subobjects which feed the descriptor's stack arguments.
                 "18004c950", "1800417d0", "180047cb0", "18004e1e0",
