@@ -123,6 +123,7 @@ public class ExportVsmAnalysis extends GhidraScript {
             out.println("|---|---|---:|---:|");
             String[][] loaderTargets = {
                 {"18003b380", "S5API module loader"},
+            {"180086750", "S5API export-table resolver"},
                 {"180086750", "S5API export-table resolver"},
                 {"18003b8a0", "VOCALOID7 model-path initializer"},
                 {"18003b6a0", "VSM cache-path initializer"}
@@ -160,6 +161,206 @@ public class ExportVsmAnalysis extends GhidraScript {
             // indirect CALL memory operands using that exact displacement;
             // checking only +0x158 (slot 1) misses the timed phone-feature
             // builder call and its caller-side descriptor setup.
+            // The resolver writes an inline function-pointer array starting
+            // at owner +0x150. A method may either call owner+0x150+slot*8
+            // directly, or LEA the table base and then call [table+slot*8].
+            // The latter uses offsets 0x30/0x50/0xa8/0xb0/0xc8, not the
+            // owner-relative offsets scanned below. Track simple register
+            // provenance so ordinary C++ vtable calls at the same numeric
+            // displacement are not mislabeled as S5API export calls.
+            out.println("## Calls through the resolved S5API function-table base");
+            out.println();
+            out.println("| Export | Slot | Table offset | Caller | Entry | Site | Register provenance | Instruction |");
+            out.println("|---|---:|---:|---|---:|---:|---|---|");
+            String[][] tableRelativeSlots = {
+                {"Func_5fd62874", "6", "30"},
+                {"Func_417eec3e", "10", "50"},
+                {"Func_133d38ab", "21", "a8"},
+                {"Func_6b47c126", "22", "b0"},
+                {"Func_92864e29", "25", "c8"}
+            };
+            java.util.Map<String, String> tableBaseRegisters = new java.util.HashMap<>();
+            java.util.Map<String, String> loadedExportRegisters = new java.util.HashMap<>();
+            Function currentScanFunction = null;
+            int resolvedTableCallCount = 0;
+            InstructionIterator tableCallInstructions =
+                currentProgram.getListing().getInstructions(
+                    currentProgram.getMemory().getAllInitializedAddressSet(), true);
+            while (tableCallInstructions.hasNext()) {
+                monitor.checkCancelled();
+                Instruction instruction = tableCallInstructions.next();
+                Function containing = currentProgram.getFunctionManager()
+                    .getFunctionContaining(instruction.getAddress());
+                if (containing != currentScanFunction) {
+                    currentScanFunction = containing;
+                    tableBaseRegisters.clear();
+                    loadedExportRegisters.clear();
+                }
+                String mnemonic = instruction.getMnemonicString().toUpperCase();
+                Object[] destinationObjects = instruction.getNumOperands() > 0
+                    ? instruction.getOpObjects(0) : new Object[0];
+                String destinationRegister = null;
+                for (Object object : destinationObjects) {
+                    if (object instanceof ghidra.program.model.lang.Register) {
+                        destinationRegister =
+                            ((ghidra.program.model.lang.Register)object).getName();
+                        break;
+                    }
+                }
+
+                String slotName = null;
+                String slotIndex = null;
+                String slotOffset = null;
+                String provenance = null;
+
+                if (instruction.getFlowType().isCall()) {
+                    // Direct memory-indirect CALL [tableBase + slotOffset].
+                    for (int operand = 0; operand < instruction.getNumOperands(); operand++) {
+                        boolean hasBase = false;
+                        String baseRegister = null;
+                        long displacement = -1L;
+                        for (Object object : instruction.getOpObjects(operand)) {
+                            if (object instanceof ghidra.program.model.lang.Register) {
+                                baseRegister =
+                                    ((ghidra.program.model.lang.Register)object).getName();
+                                hasBase = tableBaseRegisters.containsKey(baseRegister);
+                            } else if (object instanceof ghidra.program.model.scalar.Scalar) {
+                                long value =
+                                    ((ghidra.program.model.scalar.Scalar)object).getUnsignedValue();
+                                for (String[] slot : tableRelativeSlots) {
+                                    if (value == Long.parseLong(slot[2], 16)) {
+                                        displacement = value;
+                                        slotName = slot[0];
+                                        slotIndex = slot[1];
+                                        slotOffset = slot[2];
+                                        break;
+                                    }
+                                }
+                            }
+                        }
+                        if (hasBase && displacement >= 0) {
+                            provenance = "LEA table base in " + baseRegister;
+                            break;
+                        }
+                        slotName = null;
+                        slotIndex = null;
+                        slotOffset = null;
+                    }
+
+                    // Register-indirect CALL reg after MOV reg,[table+slot].
+                    if (slotName == null && instruction.getNumOperands() > 0) {
+                        for (Object object : instruction.getOpObjects(0)) {
+                            if (object instanceof ghidra.program.model.lang.Register) {
+                                String register =
+                                    ((ghidra.program.model.lang.Register)object).getName();
+                                String loaded = loadedExportRegisters.get(register);
+                                if (loaded != null) {
+                                    for (String[] slot : tableRelativeSlots) {
+                                        if (slot[0].equals(loaded)) {
+                                            slotName = slot[0];
+                                            slotIndex = slot[1];
+                                            slotOffset = slot[2];
+                                            provenance = "loaded export pointer in " + register;
+                                            break;
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    if (slotName != null && containing != null) {
+                        resolvedTableCallCount++;
+                        if (!selected.containsKey(containing.getEntryPoint()) &&
+                            selected.size() < MAX_FUNCTIONS) {
+                            selected.put(containing.getEntryPoint(), containing);
+                            queue.addLast(new Work(containing, 0));
+                        }
+                        out.printf("| `%s` | %s | 0x%s | `%s` | `%s` | `%s` | %s | `%s` |%n",
+                            slotName, slotIndex, slotOffset, containing.getName(),
+                            containing.getEntryPoint(), instruction.getAddress(),
+                            provenance, instruction.toString());
+                    }
+                }
+
+                // Track a simple LEA owner+0x150 -> table-base provenance.
+                if ("LEA".equals(mnemonic) && destinationRegister != null) {
+                    String base = null;
+                    long displacement = -1L;
+                    for (int operand = 1; operand < instruction.getNumOperands(); operand++) {
+                        for (Object object : instruction.getOpObjects(operand)) {
+                            if (object instanceof ghidra.program.model.lang.Register) {
+                                base = ((ghidra.program.model.lang.Register)object).getName();
+                            } else if (object instanceof ghidra.program.model.scalar.Scalar) {
+                                long value = ((ghidra.program.model.scalar.Scalar)object).getUnsignedValue();
+                                if (value == 0x150L) displacement = value;
+                            }
+                        }
+                    }
+                    if (base != null && displacement == 0x150L) {
+                        tableBaseRegisters.put(destinationRegister,
+                            "owner " + base + " + 0x150");
+                    } else {
+                        tableBaseRegisters.remove(destinationRegister);
+                    }
+                    loadedExportRegisters.remove(destinationRegister);
+                } else if ("MOV".equals(mnemonic) && destinationRegister != null) {
+                    String propagatedBase = null;
+                    String propagatedExport = null;
+                    for (int operand = 1; operand < instruction.getNumOperands(); operand++) {
+                        for (Object object : instruction.getOpObjects(operand)) {
+                            if (object instanceof ghidra.program.model.lang.Register) {
+                                String source = ((ghidra.program.model.lang.Register)object).getName();
+                                propagatedBase = tableBaseRegisters.get(source);
+                                propagatedExport = loadedExportRegisters.get(source);
+                            } else if (object instanceof ghidra.program.model.scalar.Scalar) {
+                                long value = ((ghidra.program.model.scalar.Scalar)object).getUnsignedValue();
+                                if (propagatedBase != null && value == 0x150L) {
+                                    propagatedBase = null;
+                                }
+                            }
+                        }
+                    }
+                    tableBaseRegisters.remove(destinationRegister);
+                    loadedExportRegisters.remove(destinationRegister);
+                    if (propagatedBase != null) {
+                        tableBaseRegisters.put(destinationRegister, propagatedBase);
+                    } else if (propagatedExport != null) {
+                        loadedExportRegisters.put(destinationRegister, propagatedExport);
+                    } else {
+                        // MOV reg,[tableBase + slot*8] loads the API function pointer.
+                        for (int operand = 1; operand < instruction.getNumOperands(); operand++) {
+                            boolean hasTableBase = false;
+                            long displacement = -1L;
+                            for (Object object : instruction.getOpObjects(operand)) {
+                                if (object instanceof ghidra.program.model.lang.Register) {
+                                    String source = ((ghidra.program.model.lang.Register)object).getName();
+                                    hasTableBase = tableBaseRegisters.containsKey(source);
+                                } else if (object instanceof ghidra.program.model.scalar.Scalar) {
+                                    displacement = ((ghidra.program.model.scalar.Scalar)object).getUnsignedValue();
+                                }
+                            }
+                            if (hasTableBase) {
+                                for (String[] slot : tableRelativeSlots) {
+                                    if (displacement == Long.parseLong(slot[2],16)) {
+                                        loadedExportRegisters.put(destinationRegister,slot[0]);
+                                    }
+                                }
+                            }
+                        }
+                    }
+                } else if (destinationRegister != null &&
+                    !"CMP".equals(mnemonic) && !"TEST".equals(mnemonic) &&
+                    !"PUSH".equals(mnemonic) && !"NOP".equals(mnemonic)) {
+                    tableBaseRegisters.remove(destinationRegister);
+                    loadedExportRegisters.remove(destinationRegister);
+                }
+            }
+            if (resolvedTableCallCount == 0) {
+                out.println("| - | - | - | no calls proven through a LEA-derived S5API table base | - | - | - | - |");
+            }
+            out.println();
+
             out.println("## Indirect calls to S5API render/phone exports");
             out.println();
             out.println("| Export | Table slot | Owner offset | Caller | Entry | Call site | Instruction |");
