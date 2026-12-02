@@ -85,6 +85,10 @@ public class ExportS5RendererPath extends GhidraScript {
                 // Their incoming timing/control arguments differ and must not
                 // be collapsed into one assumed VSM call path.
                 "180084040", "180085d10",
+                // Trace the actual render-context constructor for the
+                // +0x6e0 pre-projection object and its matrix-loading helpers.
+                "18008e350", "180057880", "18005df50", "180065510",
+                "180056d60", "180060270", "180068190", "180064670",
                 "18007a0a0", "18003be50", "18006fdb0",
                 "18006b8b0", "18006eb60", "18003e540", "180040d50",
                 "180074350", "180074400", "180074580", "180074a10",
@@ -619,17 +623,24 @@ public class ExportS5RendererPath extends GhidraScript {
                 {"180076080", "stateful frame-history and operator preparation"},
                 {"180077520", "branch-indexed frame vector projection stack"},
                 {"18003e920", "pre-projection/residual wrapper"},
-                {"18003ab70", "timed-phone event feature preparation"}
+                {"18003ab70", "timed-phone event feature preparation"},
+                {"180057880", "pre-projection context initializer"},
+                {"18005df50", "frame matrix weight loader"},
+                {"180065510", "frame matrix bias loader"},
+                {"180060270", "nested frame-model object initializer"},
+                {"180068190", "nine-layer VTMG model-object loader"}
             };
             Function[] frameStackOwners = {
                 currentProgram.getFunctionManager().getFunctionAt(toAddr("18003e920")),
                 currentProgram.getFunctionManager().getFunctionAt(toAddr("180085d10")),
-                currentProgram.getFunctionManager().getFunctionAt(toAddr("180084040"))
+                currentProgram.getFunctionManager().getFunctionAt(toAddr("180084040")),
+                currentProgram.getFunctionManager().getFunctionAt(toAddr("18008e350"))
             };
             String[] frameStackOwnerNames = {
                 "FUN_18003e920",
                 "Func_417eec3e",
-                "Func_133d38ab"
+                "Func_133d38ab",
+                "Func_5fd62874"
             };
 
             for (int ownerIndex = 0; ownerIndex < frameStackOwners.length; ownerIndex++) {
@@ -681,7 +692,9 @@ public class ExportS5RendererPath extends GhidraScript {
             out.println("| Target | Target function | Caller | Call site |");
             out.println("|---:|---|---|---:|");
             String[] frameTargets = {
-                "18003ab70", "18006c720", "18007a0a0", "180076080", "180077520"
+                "18003ab70", "18006c720", "180057880", "18005df50",
+                "180065510", "180060270", "180068190", "180064670",
+                "18007a0a0", "180076080", "180077520"
             };
             int frameCallerCount = 0;
             for (String targetHex : frameTargets) {
