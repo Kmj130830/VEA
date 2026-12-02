@@ -88,29 +88,36 @@ the matrix field layout itself; it is obtaining the **actual descriptor
 values** from the active voice/render context and proving them against a
 real reference render.
 
-## Terminal feature-pair to complex-spectrum conversion
+## Active multi-part output and terminal spectrum path
 
-The trailing section of `FUN_1800c7ad0` now has a focused static trace.
-After the post-residual output head, S5API reads two contiguous float32
-feature planes, each with the one-sided bin count, and converts them into
-interleaved complex bins. Two encodings are present:
+The active AI Megpoid V7 output path now has an Android implementation from
+the final 32-channel sequence tensor through the four-part complex accumulator
+and the existing inverse-FFT/overlap-add session:
 
-- Direct complex: plane 0 → real, plane 1 → imaginary.
-- Log magnitude / phase: `magnitude = min(exp(plane0), 100)`,
-  `real = magnitude * cos(plane1)`, `imag = magnitude * sin(plane1)`.
+1. The native active 32-to-8 folded projection is built from the selected
+   VTB2 normalizer/Dense tensors and runs over the complete source-position
+   tensor.
+2. The eight output planes are interpreted as four consecutive
+   real/imaginary pairs, one pair for each D00 part.
+3. `FUN_1800c3930` builds the per-part coordinate, distance, gain and
+   rotation tables through the SSE/AVX helper routes.
+4. Each part accumulates its own feature pair into a 513-bin interleaved
+   complex spectrum.
+5. The active carrier-history branch can then add its delayed complex
+   product before the 1024-point inverse transform and overlap-add.
 
-VEA adds `S5MegpoidSpectrumFrameEncoder` for both exact terminal transforms.
-The native getter `FUN_1800e6c20()` resolves to key
-`d22b2750ccebc1459f7a9d9ea7186bbf`, and the selected AI Megpoid runtime-
-options object contains boolean `true`; therefore this bank uses
-`LOG_MAGNITUDE_PHASE`. `S5MegpoidRuntimeOptionsDescriptor` reads that value,
-and `PreparedMegpoidRuntime.processModelOutputPlanes()` passes the selected
-encoding to the output session before the inverse-FFT/overlap-add stage.
+The separate two-plane terminal encoder remains available for the direct
+complex and log-magnitude/phase descriptor modes. The native getter
+`FUN_1800e6c20()` resolves to key
+`d22b2750ccebc1459f7a9d9ea7186bbf`, and the selected AI Megpoid runtime
+options contain boolean `true`. That option is read by
+`S5MegpoidRuntimeOptionsDescriptor` and passed to
+`PreparedMegpoidRuntime.processModelOutputPlanes()` for callers using the
+two-plane terminal API; it does not replace the active four-part accumulator.
 
-This is only the terminal representation conversion. The additional
-post-residual Dense/global-normalization head, the optional multi-part
-feature branch, carrier-mix history and their model descriptors remain
-unconnected. The full output graph is therefore still unavailable.
+The active downstream output bridge is therefore present, but its input still
+depends on the native note/phone-to-frame feature path and render-context
+controls. A complete note-to-WAV render is not yet available.
 
 ## Model-confirmed carrier and terminal spectrum options
 
@@ -155,20 +162,27 @@ buffer dimensions are read from active render context values:
 - `historySlots = root[0x181] + root[0x182] + 1`
 
 The native history frame is planar, not bin-interleaved:
-`[firstPlane[0..bins), secondPlane[0..bins)]`. Android's
+`[firstPlane[0..spectrumBins), secondPlane[0..spectrumBins)]`. Android's
 `appendCarrierFramePlanes()` and `copyHistoryOldestToNewest()` preserve
-that layout and the native write cursor. The new
-`accumulateDelayedCarrierFrameInto()` also ports the final carrier-history
-complex multiply using the oldest slot selected by the native lag formula.
+that layout and the native write cursor. The native delayed complex multiply
+uses the active carrier-position stride for the two D74 rows but consumes
+only the leading spectrum-bin count from each row.
 
-The active workspace is created from render geometry and the model-derived
-input width, not from the fallback Dense weights. Its
-`projectCarrierConditionedFeatures()` takes the runtime `[2][32]` source
-matrix from root `+0x15E`, the current `[32][positions]` feature tensor,
-and the two-value control vectors at `+0x162/+0x166`. It performs the
-native 2×32 GEMM and per-row affine correction using the `+0x16A/+0x16B`
-scalars. The optional VTB2 `+0xD60` 32→2 Dense layer remains separate and
-is exposed only for the native fallback sub-branch.
+Carrier positions and spectrum bins are independent dimensions. For the
+513-bin AI Megpoid spectrum, the aligned final sequence can contain 520
+positions. Native copies all `32 × 520` input values into D6C, runs the
+runtime `[2][32]` source matrix from root `+0x15E` against 520 positions,
+and produces D74 as `[2][520]`. D80/D86 remain sized to 513 bins. The final
+mix reads D74 row 0 at offset 0 and D74 row 1 at offset 520, while iterating
+only bins 0 through 512.
+
+Android's `S5MegpoidCarrierFusionBufferGeometry` now stores
+`carrierPositions` and `spectrumBins` separately.
+`projectCarrierConditionedFeatures()` preserves the full source-position
+stride, and `accumulateDelayedCarrierFrameInto()` uses that stride to locate
+the second D74 row while limiting the history multiply to the spectral-bin
+count. The optional VTB2 `+0xD60` 32→2 Dense layer remains separate and is
+exposed only for the native fallback sub-branch.
 
 The source matrix and control vectors are now compiled directly from the
 selected VTB2 model data. The `FUN_1800ced10` builder reads the same
@@ -190,10 +204,13 @@ and `PreparedMegpoidRuntime.prepareCarrierFusionActiveParameters()` connect
 that compiler to the installed voicebank. The workspace now has a model-backed
 overload so callers no longer need to inject guessed source/control arrays.
 
-This advances the parameter-construction boundary only. Runtime values at
-root +0x16A/+0x16B, carrier positions and history lag counts still come from
-the active render context; the PCM/audio callback and final render session
-remain unconnected.
+The active carrier parameters, 2×K projection, affine step,
+planar history ring and delayed complex mix are now connected to the
+multipart spectrum path. The sequence-position count and history lag values
+still come from the active render context; scale/amplitude and the independent
+carrier spectrum must be supplied for each frame. The output path reaches the
+Android PCM frame session, but the complete note-to-frame callback and
+automatic render-context scheduling remain outstanding.
 
 ## Non-multi-part fallback output head
 
@@ -251,8 +268,9 @@ output is claimed.
 - G2P output and its per-phone timing/alignment are not yet connected to the phone-event feature preparer.
 - The mode-0 feature builder needs the active render descriptor fields. Category width must be at least 14, but actual width and context counts are runtime data and are not hard-coded.
 - Alternate phone-feature layout mode +0x25 != 0 is not implemented.
-- The complete root render-state descriptor, runtime-derived tensor dimensions, and active workspace bindings are not yet populated.
-- The second post-residual Dense/global-normalization head and full multi-part/carrier processing remain unresolved. The active spectrum-encoding and carrier-fusion options are read from VTB2. The optional fallback carrier Dense tensor objects and their 2×32 descriptor are indexed separately from the active runtime-generated source matrix. Carrier source/control preparation, four-part interpolation scheduling and the verified PCM/WAV contract remain incomplete.
+- The complete root render-state descriptor and automatic active workspace bindings are not yet populated; callers still supply verified frame geometry and history-lag values.
+- The note/phone-to-frame path, automatic per-frame F0/theta/carrier controls, and the native carrier-source scheduling route are not yet connected to the editor's note playback.
+- Differential validation against authorized native complex-spectrum and PCM reference frames is still required before enabling `SynthesisEngine.render()` or WAV export.
 
 Consequently, SynthesisEngine.render() does not emit placeholder WAV data and EngineStatus remains unavailable until the full path has been implemented and verified on Android ARM64.
 
