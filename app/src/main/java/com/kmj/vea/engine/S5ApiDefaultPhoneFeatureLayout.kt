@@ -75,15 +75,19 @@ data class S5ApiDefaultPhoneFeatureDescriptor(
     val layoutModeAt25: Int,
     /** Preserved from +0x26; the recovered mode-0 branch does not consume it. */
     val auxiliaryByteAt26: Int = 0,
-    /** FUN_18003ab70 frame period in seconds at descriptor +0x30; absent in older captures. */
+    /**
+     * +0x30 receives a float32 interval computed by the native caller as
+     * (float)source[+0x50] / source[+0x54]. The callsite suggests a frame-time
+     * period; the source fields' own semantic labels remain unverified.
+     */
     val framePeriodSecondsAt30: Float? = null,
-    /** Raw +0x28 dword written by FUN_180056d60; semantic meaning remains unclassified. */
+    /** Raw +0x28 dword written by FUN_180056d60 from caller source +0xAC. */
     val opaqueDwordAt28: Int? = null,
-    /** Raw +0x2c dword written by FUN_180056d60; semantic meaning remains unclassified. */
+    /** Raw +0x2c dword written by FUN_180056d60 from caller source +0xA4. */
     val opaqueDwordAt2C: Int? = null,
-    /** Raw context flag at +0x34; nonzero enables a separately initialized nested object. */
+    /** Raw +0x34 flag copied from caller source +0xCE0; nonzero initializes a nested object. */
     val contextFlagRawAt34: Int? = null,
-    /** Raw context flag at +0x35; nonzero enables an additional nested object. */
+    /** Raw +0x35 flag copied from caller source +0xCE1; nonzero initializes another nested object. */
     val contextFlagRawAt35: Int? = null
 ) {
     init {
@@ -155,8 +159,8 @@ data class S5ApiDefaultPhoneFeatureDescriptor(
                 } else {
                     null
                 },
-                // FUN_180056d60 writes these context dwords, but their
-                // runtime consumers have not yet been assigned meanings.
+                // FUN_180056d60 copies source +0xAC/+0xA4 into these dwords.
+                // Their runtime consumers have not yet been assigned meanings.
                 opaqueDwordAt28 = if (
                     baseOffset.toLong() + OPAQUE_DWORD_AT_28_END.toLong() <= bytes.size.toLong()
                 ) intAt(OPAQUE_DWORD_AT_28_OFFSET) else null,
