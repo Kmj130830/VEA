@@ -660,13 +660,19 @@ public class ExportS5RendererPath extends GhidraScript {
                 currentProgram.getFunctionManager().getFunctionAt(toAddr("18003e920")),
                 currentProgram.getFunctionManager().getFunctionAt(toAddr("180085d10")),
                 currentProgram.getFunctionManager().getFunctionAt(toAddr("180084040")),
-                currentProgram.getFunctionManager().getFunctionAt(toAddr("18008e350"))
+                currentProgram.getFunctionManager().getFunctionAt(toAddr("18008e350")),
+                currentProgram.getFunctionManager().getFunctionAt(toAddr("180060270")),
+                currentProgram.getFunctionManager().getFunctionAt(toAddr("1800591d0")),
+                currentProgram.getFunctionManager().getFunctionAt(toAddr("18005a980"))
             };
             String[] frameStackOwnerNames = {
                 "FUN_18003e920",
                 "Func_417eec3e",
                 "Func_133d38ab",
-                "Func_5fd62874"
+                "Func_5fd62874",
+                "FUN_180060270",
+                "FUN_1800591d0",
+                "FUN_18005a980"
             };
 
             for (int ownerIndex = 0; ownerIndex < frameStackOwners.length; ownerIndex++) {
