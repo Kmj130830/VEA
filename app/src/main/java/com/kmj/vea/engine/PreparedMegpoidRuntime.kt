@@ -80,6 +80,35 @@ data class PreparedMegpoidRuntime(
             tensorDecoder = tensorDecoder
         )
 
+    /**
+     * Creates the complete model-backed AI Megpoid V7 Alternate sequence
+     * pipeline using this runtime's already compiled residual blocks.
+     *
+     * The default native decoder reuses [residualBlocks] prepared by
+     * prepareMegpoidRuntime(), avoiding a second decode/compile pass. A
+     * caller-supplied decoder rebuilds the residual blocks with that decoder
+     * so all model tensors in the pipeline come from the same source.
+     *
+     * The returned pipeline owns utterance-local residual history; keep one
+     * instance for sequential processing and call resetHistory() at the
+     * beginning of a new utterance.
+     */
+    fun createMegpoidV7AlternateSequenceTransitionPipeline(
+        tensorDecoder: S5TypedTensorDecoder = NativeS5TypedTensorDecoder,
+        firstInputWorkspace: S5MegpoidWorkspaceSlot = S5MegpoidWorkspaceSlot.FIRST
+    ): S5MegpoidAlternateSequenceTransitionPipeline {
+        val reusableResidualBlocks = if (tensorDecoder === NativeS5TypedTensorDecoder) {
+            residualBlocks
+        } else {
+            modelPackage.prepareRuntimeBlocks(tensorDecoder)
+        }
+        return modelPackage.createMegpoidV7AlternateSequenceTransitionPipeline(
+            tensorDecoder = tensorDecoder,
+            firstInputWorkspace = firstInputWorkspace,
+            compiledResidualBlocks = reusableResidualBlocks
+        )
+    }
+
     /** Model-output spectrum dimensions recovered from root fields +0x04 and +0x08. */
     val spectrumOutputShape: S5MegpoidSpectrumOutputShape
         get() = runtimeOptions.buildSpectrumOutputShape()
