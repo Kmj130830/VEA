@@ -234,6 +234,84 @@ public class ExportVsmAnalysis extends GhidraScript {
             }
             out.println();
 
+            // Some callers load the export pointer into a register and
+            // execute CALL reg later. In that case the CALL instruction no
+            // longer carries the owner-relative displacement. Preserve every
+            // register-relative memory access to the known export-slot offsets
+            // as a candidate and decompile its containing function.
+            out.println("## S5API export-slot memory access candidates");
+            out.println();
+            out.println("| Export | Slot | Owner offset | Caller | Entry | Site | Base register(s) | Instruction |");
+            out.println("|---|---:|---:|---|---:|---:|---|---|");
+            String[][] slotAccessTargets = {
+                {"Func_417eec3e", "10", "1a0"},
+                {"Func_133d38ab", "21", "1f8"},
+                {"Func_6b47c126", "22", "200"},
+                {"Func_92864e29", "25", "218"}
+            };
+            int slotAccessCount = 0;
+            InstructionIterator slotAccessInstructions =
+                currentProgram.getListing().getInstructions(
+                    currentProgram.getMemory().getAllInitializedAddressSet(), true);
+            while (slotAccessInstructions.hasNext()) {
+                monitor.checkCancelled();
+                Instruction instruction = slotAccessInstructions.next();
+                long matchedDisplacement = -1L;
+                String matchedRegisters = "";
+                for (int operand = 0; operand < instruction.getNumOperands(); operand++) {
+                    boolean operandHasRegister = false;
+                    StringBuilder registers = new StringBuilder();
+                    long operandDisplacement = -1L;
+                    for (Object operandObject : instruction.getOpObjects(operand)) {
+                        if (operandObject instanceof ghidra.program.model.lang.Register) {
+                            ghidra.program.model.lang.Register register =
+                                (ghidra.program.model.lang.Register) operandObject;
+                            operandHasRegister = true;
+                            if (registers.length() > 0) registers.append(",");
+                            registers.append(register.getName());
+                        } else if (operandObject instanceof ghidra.program.model.scalar.Scalar) {
+                            long value = ((ghidra.program.model.scalar.Scalar) operandObject).getUnsignedValue();
+                            for (String[] slot : slotAccessTargets) {
+                                if (value == Long.parseLong(slot[2], 16)) {
+                                    operandDisplacement = value;
+                                    break;
+                                }
+                            }
+                        }
+                    }
+                    if (operandHasRegister && operandDisplacement >= 0) {
+                        matchedDisplacement = operandDisplacement;
+                        matchedRegisters = registers.toString();
+                        break;
+                    }
+                }
+                if (matchedDisplacement < 0) continue;
+                String[] matchedSlot = null;
+                for (String[] slot : slotAccessTargets) {
+                    if (Long.parseLong(slot[2], 16) == matchedDisplacement) {
+                        matchedSlot = slot;
+                        break;
+                    }
+                }
+                if (matchedSlot == null) continue;
+                Function caller = currentProgram.getFunctionManager()
+                    .getFunctionContaining(instruction.getAddress());
+                if (caller == null) continue;
+                slotAccessCount++;
+                if (!selected.containsKey(caller.getEntryPoint()) && selected.size() < MAX_FUNCTIONS) {
+                    selected.put(caller.getEntryPoint(), caller);
+                    queue.add(new Work(caller, 0));
+                }
+                out.printf("| `%s` | %s | 0x%s | `%s` | `%s` | `%s` | `%s` | `%s` |%n",
+                    matchedSlot[0], matchedSlot[1], matchedSlot[2],
+                    caller.getName(), caller.getEntryPoint(), instruction.getAddress(),
+                    matchedRegisters, instruction.toString());
+            }
+            if (slotAccessCount == 0) {
+                out.println("| - | - | - | no register-relative accesses to the recovered slot offsets | - | - | - | - |");
+            }
+            out.println();
+
             out.println("## Instructions using S5API export-table owner offsets");
             out.println();
             out.println("The module handle is stored at owner +0x238; the export table begins at owner +0x150. Func_4cd84bb7 occupies table slot +0x08 / owner +0x158.");
