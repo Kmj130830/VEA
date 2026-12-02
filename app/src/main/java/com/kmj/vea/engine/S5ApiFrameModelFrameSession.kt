@@ -337,9 +337,7 @@ class S5ApiFrameModelFrameSession private constructor(
         finalActivationSelector: Int,
         initialTerminalOutput: FloatArray,
         preStagePrefixFeatures: FloatArray? = null,
-        preStagePrefixFeaturesByFrame: List<FloatArray>? = null,
         parameterHistoryFrameIndex: Int = 0,
-        parameterHistoryFrameIndexByFrame: IntArray? = null,
         parameterHistoryParam8: Float = -1f,
         parameterHistoryParam9: Float = 0f,
         sideInputRowIndicesByStage: List<IntArray> = emptyList(),
@@ -364,23 +362,9 @@ class S5ApiFrameModelFrameSession private constructor(
         check(projectionStack != null) {
             "The native frame loop requires the FUN_180077520 projection stack before it can emit output frames."
         }
-        require(preStagePrefixFeaturesByFrame == null ||
-            preStagePrefixFeaturesByFrame.size == preparedFrameInputs.frameCount) {
-            "Per-frame pre-stage prefixes must contain one row per prepared input frame."
-        }
-        require(parameterHistoryFrameIndexByFrame == null ||
-            parameterHistoryFrameIndexByFrame.size == preparedFrameInputs.frameCount) {
-            "Per-frame parameter-history selectors must contain one value per prepared input frame."
-        }
         require(initialTerminalOutput.size == modelTree.finalOutputVectorWidth) {
             "Initial terminal output must match the native frame graph's final output width."
         }
-
-        fun prefixFor(frameIndex: Int): FloatArray? =
-            preStagePrefixFeaturesByFrame?.get(frameIndex) ?: preStagePrefixFeatures
-
-        fun historyIndexFor(frameIndex: Int): Int =
-            parameterHistoryFrameIndexByFrame?.get(frameIndex) ?: parameterHistoryFrameIndex
 
         val firstInput = preparedFrameInputs.frame(0)
         repeat(historyPrimeFrameCount) {
@@ -389,8 +373,8 @@ class S5ApiFrameModelFrameSession private constructor(
                 nativeMode = nativeMode,
                 finalActivationSelector = finalActivationSelector,
                 initialTerminalOutput = initialTerminalOutput.copyOf(),
-                preStagePrefixFeatures = prefixFor(0),
-                parameterHistoryFrameIndex = historyIndexFor(0),
+                preStagePrefixFeatures = preStagePrefixFeatures,
+                parameterHistoryFrameIndex = parameterHistoryFrameIndex,
                 parameterHistoryParam8 = parameterHistoryParam8,
                 parameterHistoryParam9 = parameterHistoryParam9,
                 sideInputRowIndicesByStage = sideInputRowIndicesByStage,
@@ -408,8 +392,8 @@ class S5ApiFrameModelFrameSession private constructor(
                 nativeMode = nativeMode,
                 finalActivationSelector = finalActivationSelector,
                 initialTerminalOutput = initialTerminalOutput.copyOf(),
-                preStagePrefixFeatures = prefixFor(sourceFrameIndex),
-                parameterHistoryFrameIndex = historyIndexFor(sourceFrameIndex),
+                preStagePrefixFeatures = preStagePrefixFeatures,
+                parameterHistoryFrameIndex = parameterHistoryFrameIndex,
                 parameterHistoryParam8 = parameterHistoryParam8,
                 parameterHistoryParam9 = parameterHistoryParam9,
                 sideInputRowIndicesByStage = sideInputRowIndicesByStage,
