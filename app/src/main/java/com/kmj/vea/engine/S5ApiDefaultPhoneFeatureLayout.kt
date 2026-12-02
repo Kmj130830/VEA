@@ -80,7 +80,11 @@ data class S5ApiDefaultPhoneFeatureDescriptor(
     /** Raw +0x28 dword written by FUN_180056d60; semantic meaning remains unclassified. */
     val opaqueDwordAt28: Int? = null,
     /** Raw +0x2c dword written by FUN_180056d60; semantic meaning remains unclassified. */
-    val opaqueDwordAt2C: Int? = null
+    val opaqueDwordAt2C: Int? = null,
+    /** Raw context flag at +0x34; nonzero enables a separately initialized nested object. */
+    val contextFlagRawAt34: Int? = null,
+    /** Raw context flag at +0x35; nonzero enables an additional nested object. */
+    val contextFlagRawAt35: Int? = null
 ) {
     init {
         require(categoryWidthAt10 >= S5ApiPhoneCategoryMap.CATEGORY_COUNT) {
@@ -120,9 +124,10 @@ data class S5ApiDefaultPhoneFeatureDescriptor(
          * All offsets are relative to descriptor base. The function does not
          * read the opaque prefix before +0x10 or interpret the two raw dwords
          * at +0x28/+0x2C; when those complete fields are present it preserves
-         * their bits unchanged. The +0x30 frame period is decoded separately.
-         * This is a transport/parser boundary for a captured S5API context;
-         * the current Android renderer does not own the native Windows object.
+         * their bits unchanged. The +0x30 frame period and +0x34/+0x35 context
+         * flag bytes are decoded only when fully captured. This is a transport/
+         * parser boundary for a captured S5API context; the Android renderer
+         * does not own the native Windows object.
          */
         fun fromNativeBytes(bytes: ByteArray, baseOffset: Int = 0): S5ApiDefaultPhoneFeatureDescriptor {
             require(baseOffset >= 0) { "Descriptor base offset cannot be negative." }
@@ -157,7 +162,13 @@ data class S5ApiDefaultPhoneFeatureDescriptor(
                 ) intAt(OPAQUE_DWORD_AT_28_OFFSET) else null,
                 opaqueDwordAt2C = if (
                     baseOffset.toLong() + OPAQUE_DWORD_AT_2C_END.toLong() <= bytes.size.toLong()
-                ) intAt(OPAQUE_DWORD_AT_2C_OFFSET) else null
+                ) intAt(OPAQUE_DWORD_AT_2C_OFFSET) else null,
+                contextFlagRawAt34 = if (
+                    baseOffset.toLong() + CONTEXT_FLAG_AT_34_END.toLong() <= bytes.size.toLong()
+                ) byteAt(CONTEXT_FLAG_AT_34_OFFSET) else null,
+                contextFlagRawAt35 = if (
+                    baseOffset.toLong() + CONTEXT_FLAGS_END.toLong() <= bytes.size.toLong()
+                ) byteAt(CONTEXT_FLAG_AT_35_OFFSET) else null
             )
         }
 
@@ -172,10 +183,14 @@ data class S5ApiDefaultPhoneFeatureDescriptor(
         const val OPAQUE_DWORD_AT_28_OFFSET = 0x28
         const val OPAQUE_DWORD_AT_2C_OFFSET = 0x2c
         const val FRAME_PERIOD_SECONDS_OFFSET = 0x30
+        const val CONTEXT_FLAG_AT_34_OFFSET = 0x34
+        const val CONTEXT_FLAG_AT_35_OFFSET = 0x35
         const val NATIVE_MINIMUM_SIZE = 0x27
         const val OPAQUE_DWORD_AT_28_END = 0x2c
         const val OPAQUE_DWORD_AT_2C_END = 0x30
         const val NATIVE_FRAME_PERIOD_SIZE = 0x34
+        const val CONTEXT_FLAG_AT_34_END = 0x35
+        const val CONTEXT_FLAGS_END = 0x36
     }
 
     fun requireDefaultMode0(): S5ApiDefaultPhoneFeatureLayout {
