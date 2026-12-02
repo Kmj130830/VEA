@@ -102,9 +102,15 @@ category width, minimum/maximum duration, following/preceding context counts,
 flag/layout/auxiliary bytes, two currently opaque dwords (+0x28/+0x2C), and
 frame period seconds (+0x30). The Android byte parser now preserves both
 opaque dwords as nullable raw values when the capture includes them; it does
-not assign guessed meanings. The descriptor layout is known, but the actual
-values passed by the two render-context callers still need callsite-level
-verification. See `S5API_VSM_FRAME_POSTPROCESSING_TRACE.md`.
+not assign guessed meanings. The descriptor layout is known, and one caller's source fields
+are now mapped: `Func_5fd62874` at `0x18008eeb7` supplies the category
+width, duration bounds, context counts, flag bytes, opaque dwords, and
+frame-period ratio from its `RBX` context object. That mapping is specific
+to its descriptor base `RBX + 0xD0`; identity with the descriptor used by
+the other timed-phone export paths is not yet proven. The Android runtime
+therefore does not treat those values as universal per-voicebank constants.
+See `S5API_VSM_FRAME_POSTPROCESSING_TRACE.md` and
+`MEGPOID_RENDER_INPUT_BOUNDARY.md`.
 
 ## Active multi-part output and terminal spectrum path
 
