@@ -796,6 +796,40 @@ frame-state selectors. This creates a tested data path from aligned event rows
 into the generic frame executor, but it does not prove that this generic graph
 is the active AI Megpoid VTB2/VTMG forward network.
 
+## Native frame-batch warmup, output latency and tail flush
+
+A closer read of FUN_18003ab70 establishes a batch policy around the stateful
+frame session, separate from the single-frame FUN_18003e920 wrapper:
+
+1. It obtains a history-prime count from FUN_180028cf0 and calls
+   FUN_180076080 that many times with the first prepared input row. This
+   priming loop does not call FUN_180077520.
+2. It reads an output-latency count from the selected render-state +0xE0
+   entry, then executes latency + frameCount ticks.
+3. The input row index is min(tick, frameCount - 1), so the final prepared
+   input row is repeated while the output latency is flushed.
+4. Each tick calls FUN_180076080 followed by FUN_180077520. Results are copied
+   only after the latency ticks have elapsed, yielding exactly frameCount
+   output vectors.
+
+Android now exposes this policy as
+`S5ApiFrameModelFrameSession.processAlignedFrameBatch()`. The caller supplies
+the prepared [frame][feature] matrix, history-prime count and output-latency
+count from the active render state. The implementation repeats the first row
+for history priming without running the optional vector projection, then
+clamps trailing ticks to the final input row and returns only the post-latency
+FUN_180077520 vectors. The result is a copy-isolated feature-vector batch.
+
+The two native counts remain explicit runtime inputs: they are not inferred
+from phone count, pitch distribution width, FFT size or a voicebank tensor.
+The batch helper also requires its input width to equal the prepared session's
+initial history-ring width. It does not build the FUN_18006c720 input matrix,
+derive F0, or supply the missing model-object/BlockMatrix operator bindings.
+
+This batch loop belongs to the generic S5API frame path. It does not establish
+that the generic frame model tree or its injected vector operators are the
+active AI Megpoid VTB2/VTMG network; that mapping remains a separate blocker.
+
 ## Multi-ring history workspace and atomic delayed-input snapshots
 
 The native `FUN_180076080` path receives a workspace descriptor area with
