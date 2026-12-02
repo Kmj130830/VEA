@@ -81,6 +81,10 @@ public class ExportS5RendererPath extends GhidraScript {
                 "180126e30", "180126d40", "1801271a0",
                 "18006c720", "180074a50", "180076080", "180077520",
                 "180028cf0", "180039ae0", "18003ab70", "18003e920",
+                // Preserve both known owners of the timed-phone frame builder.
+                // Their incoming timing/control arguments differ and must not
+                // be collapsed into one assumed VSM call path.
+                "180084040", "180085d10",
                 "18007a0a0", "18003be50", "18006fdb0",
                 "18006b8b0", "18006eb60", "18003e540", "180040d50",
                 "180074350", "180074400", "180074580", "180074a10",
@@ -619,11 +623,13 @@ public class ExportS5RendererPath extends GhidraScript {
             };
             Function[] frameStackOwners = {
                 currentProgram.getFunctionManager().getFunctionAt(toAddr("18003e920")),
-                currentProgram.getFunctionManager().getFunctionAt(toAddr("180085d10"))
+                currentProgram.getFunctionManager().getFunctionAt(toAddr("180085d10")),
+                currentProgram.getFunctionManager().getFunctionAt(toAddr("180084040"))
             };
             String[] frameStackOwnerNames = {
                 "FUN_18003e920",
-                "Func_417eec3e"
+                "Func_417eec3e",
+                "Func_133d38ab"
             };
 
             for (int ownerIndex = 0; ownerIndex < frameStackOwners.length; ownerIndex++) {
@@ -674,7 +680,9 @@ public class ExportS5RendererPath extends GhidraScript {
             out.println();
             out.println("| Target | Target function | Caller | Call site |");
             out.println("|---:|---|---|---:|");
-            String[] frameTargets = {"18007a0a0", "180076080", "180077520"};
+            String[] frameTargets = {
+                "18003ab70", "18006c720", "18007a0a0", "180076080", "180077520"
+            };
             int frameCallerCount = 0;
             for (String targetHex : frameTargets) {
                 Address targetAddress = toAddr(targetHex);
