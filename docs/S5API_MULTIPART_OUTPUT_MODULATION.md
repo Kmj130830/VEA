@@ -198,10 +198,12 @@ At render time, S5API calculates one global mean/inverse-standard-deviation
 over the complete input feature/position tensor, projects it with
 `foldedWeight`, then applies
 `inverseStd * projected + ((-inverseStd * mean) * foldedScale + foldedBias)`.
-Android now builds this active folded projection separately from the direct
-fallback-stage API. The remaining upstream task is producing the actual
-32-channel render-context matrix from the note/phoneme-conditioned sequence
-and time/interpolation path.
+Android builds this active folded projection separately from the direct
+fallback-stage API as `S5MegpoidActiveMultipartProjectionStage`. It accepts
+the final 32-channel sequence tensor and returns all eight feature planes
+without changing the source position count. The remaining upstream task is
+producing the actual frame-aligned 32-channel render-context tensor from
+note/phoneme timing and the stateful time/history path.
 
 ## Android implementation boundary
 
@@ -209,21 +211,28 @@ The Android port currently implements:
 
 - four-part coordinate, distance and threshold/gain table construction;
 - SSE-style truncation, AVX nearest-even and scalar `roundf` comparison paths;
-- the native polynomial rotation approximation;
-- the part-major table layout;
-- repeated accumulation of one shared complex feature pair over all D00 parts.
+- the native polynomial rotation approximation and part-major coefficient layout;
+- the folded model-backed 32-to-8 active projection;
+- extraction of four part-specific real/imaginary pairs from the eight output planes;
+- prefix consumption of the first 513 spectrum bins while retaining the source
+  plane stride (520 for the 513-bin AI Megpoid sequence example);
+- each part's own complex accumulation with the native rotation signs and order;
+- active carrier GEMM input/output with independent carrier-position and spectrum-bin
+  geometry, including a 2x520 D74 result whose first 513 values per row feed fusion.
 
 It does not yet implement:
 
-1. The active upstream graph that produces the eight part-specific feature planes
-   from note/phoneme-conditioned input and VTB2 model state.
-2. The upstream carrier-generation path and its exact per-frame buffers.
-3. The complete real-time F0, theta, scale and amplitude scheduling path.
-4. Differential comparison of complex spectra against authorized native
-   reference frames across voiced/unvoiced transitions and chunk boundaries.
+1. The stateful note/phone-to-frame path that creates the actual 32-channel
+   render-context input from event features, relative timing and history state.
+2. Automatic per-frame F0, theta, gain, amplitude and carrier controls from
+   the native render context.
+3. Differential comparison of complex spectra, carrier fusion and PCM against
+   authorized native reference frames across voiced/unvoiced transitions,
+   startup, history wrap and chunk boundaries.
 
-The VTMG-to-active-output path and carrier-conditioned input remain separate
-dependencies. No end-to-end vocal render or verified PCM/WAV output is
+The rotation helpers `FUN_1800c4080` and `FUN_1800c39f0` are coefficient
+generators dispatched by `FUN_1800c3930`; they do not resample 520 sequence
+positions into 513 bins. No end-to-end vocal render or verified WAV is
 claimed by this operator port.
 
 ## Regression coverage
