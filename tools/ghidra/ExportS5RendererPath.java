@@ -38,6 +38,22 @@ public class ExportS5RendererPath extends GhidraScript {
 
         LinkedHashMap<Address, Function> selected = new LinkedHashMap<>();
         ArrayDeque<Work> queue = new ArrayDeque<>();
+
+        // Prioritize the phone-feature render-context owner and its category
+        // tree builder before the broader generic frame call closure can fill
+        // the bounded selection set.
+        String[] priorityPhoneContextSeeds = {"1800591d0", "180050aa0"};
+        for (String seedHex : priorityPhoneContextSeeds) {
+            Function seed = currentProgram.getFunctionManager().getFunctionAt(toAddr(seedHex));
+            if (seed == null) {
+                seed = currentProgram.getFunctionManager().getFunctionContaining(toAddr(seedHex));
+            }
+            if (seed != null && !selected.containsKey(seed.getEntryPoint())) {
+                selected.put(seed.getEntryPoint(), seed);
+                queue.addLast(new Work(seed, 0));
+            }
+        }
+
         try (PrintWriter out = new PrintWriter(Files.newBufferedWriter(output.toPath(), StandardCharsets.UTF_8))) {
             out.println("# S5API render hot-path deep trace");
             out.println();
