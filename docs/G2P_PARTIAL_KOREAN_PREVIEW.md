@@ -11,9 +11,16 @@ through `KoreanG2pPreviewEngine`:
    ideographic space, TAB and LF.
 3. The 32 literal lexical replacements recovered from
    `G2PAManager_KOR.dll` `FUN_180007210` run in their original table order.
-4. The Hangul syllable tables and inter-syllable rules recovered from
-   `FUN_180007f80` map each Hangul syllable to its phone-string group.
-5. The result is split into individual phone labels for inspection.
+4. The recoverable, non-contextual portion of `FUN_180007390` builds
+   independent `markerFlags (+0x18)` and `sourceFlags (+0x20)` arrays.
+   It preserves marked hyphens, converts periods to word spaces, compacts
+   repeated/edge spaces, and substitutes slash/unsupported characters with
+   the native Hangul filler `아`.
+5. The Hangul syllable tables and inter-syllable rules recovered from
+   `FUN_180007f80` map the preprocessed text to phone-string groups using
+   the `+0x18 markerFlags` plane. The `+0x20 sourceFlags` plane is retained
+   separately for the next context stage.
+6. The result is split into individual phone labels for inspection.
 
 The preview can also consume an app-owned `VsmRenderSchedule` and return
 note-scoped results preserving note ID, sample start, duration, sample rate,
@@ -21,19 +28,16 @@ and lyric. It does not modify the note's stored phoneme field or its timing.
 
 ## Explicit incompleteness
 
-The native high-level Korean path calls two stages before the final syllable
-mapper:
+`FUN_180007390` is now represented only for its deterministic buffer and
+flag behavior. Two context-sensitive portions remain unresolved: hyphen-run
+coda transfer and the medial-ID `0x0c` rewrite. The preview reports these
+rules when their input patterns occur instead of guessing a replacement.
 
-- `FUN_180007390`: creates source-character flags and performs upstream
-  normalization.
-- `FUN_180008730`: transforms the intermediate lyric/string representation.
-
-Neither stage is ported yet. The preview therefore runs
-`KoreanHangulPhoneMapper.phonemizeSyllables` using its zero-flag behavior.
-Hyphen-related commands may consequently be omitted, and punctuation or
-non-Hangul characters not supported by the final mapper are reported as
-ignored. This preview is not equivalent to the complete Yamaha Korean G2P
-manager.
+`FUN_180008730` remains unported. It performs the ordered adjacent-syllable
+rewrite pass using the separate `+0x20 sourceFlags` plane. The current preview
+retains that plane for inspection but does not apply its native rule table.
+Therefore the result is still incomplete and is not equivalent to the full
+Yamaha Korean G2P manager.
 
 ## Reverse-engineering notes for the two missing stages
 
@@ -63,12 +67,20 @@ special rules gated by the source flag array. The function is a sizeable
 ordered rule set; its numeric internal IDs should not be renamed to phoneme
 labels until the referenced tables and each branch's data flow are mapped.
 
-The existing preview intentionally does not emulate these behaviors. In
-particular, its zero-flag output must not be mistaken for a neutral/default
-Yamaha G2P result. A full port needs the mutable string plus both flag arrays
-as one state object, then separate, tested implementations of
-`FUN_180007390` and `FUN_180008730` before the existing final mapper can
-be called in production mode.
+Android now represents the intermediate UTF-16 text and both flag
+planes together in `KoreanG2pPreprocessingState`. Tests verify that:
+- a hyphen gets `markerFlags=1` while `sourceFlags` remains zero;
+- unsupported characters and slash become filler `아` with
+  `sourceFlags=1`;
+- periods become spaces and duplicate/edge spaces are compacted with both
+  arrays kept index-aligned;
+- the final syllable mapper consumes only the `+0x18 markerFlags` plane.
+
+The medial-0x0c rewrite is deliberately not applied, and hyphen-run transfer
+is flagged as unresolved. A full port still needs the ordered
+`FUN_180008730` adjacent-syllable rule table and differential comparison
+against authorized native reference strings before production G2P can be
+enabled.
 
 ## Model-category compatibility
 
@@ -94,7 +106,8 @@ heuristic, not Yamaha G2P timing.
 - `PreparedMegpoidRuntime.previewKoreanG2p(schedule, language)` exposes the
   same operation from a prepared model package.
 
-Every result carries `isComplete = false` and lists the two missing native
-stages. The engine status remains unavailable for production synthesis until
-the full G2P path, active feature descriptor, acoustic forward graph and
-audio output path are implemented and validated.
+Every result carries `isComplete = false`, the preprocessed UTF-16
+text, both independent flag arrays and any unresolved preprocessing rules.
+The engine remains unavailable for production synthesis until the remaining
+Korean context transforms, active feature descriptor, acoustic forward graph
+and audio output path are implemented and validated.
