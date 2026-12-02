@@ -140,6 +140,58 @@ class S5ApiDefaultPhoneFeatureLayoutTest {
     }
 
     @Test
+    fun preservesUnclassifiedContextDwordsWithoutAssigningThemMeaning() {
+        val base = 4
+        val bytes = ByteArray(base + 0x30)
+        val buffer = java.nio.ByteBuffer.wrap(bytes).order(java.nio.ByteOrder.LITTLE_ENDIAN)
+        buffer.putInt(base + 0x10, 14)
+        buffer.putFloat(base + 0x14, 0.01f)
+        buffer.putFloat(base + 0x18, 1.0f)
+        buffer.putInt(base + 0x1c, 1)
+        buffer.putInt(base + 0x20, 2)
+        buffer.put(base + 0x24, 0)
+        buffer.put(base + 0x25, 0)
+        buffer.put(base + 0x26, 0)
+        buffer.putInt(base + 0x28, 0x12345678)
+        buffer.putInt(base + 0x2c, 0x89abcdef.toInt())
+
+        val descriptor = S5ApiDefaultPhoneFeatureDescriptor.fromNativeBytes(bytes, base)
+
+        assertEquals(0x12345678, descriptor.opaqueDwordAt28)
+        assertEquals(0x89abcdef.toInt(), descriptor.opaqueDwordAt2C)
+        assertNull(descriptor.framePeriodSecondsAt30)
+    }
+
+    @Test
+    fun preservesEachOpaqueDwordOnlyWhenItsCompleteFieldWasCaptured() {
+        val bytesThroughFirstDword = ByteArray(0x2c)
+        val firstBuffer = java.nio.ByteBuffer.wrap(bytesThroughFirstDword)
+            .order(java.nio.ByteOrder.LITTLE_ENDIAN)
+        firstBuffer.putInt(0x10, 14)
+        firstBuffer.putFloat(0x14, 0.01f)
+        firstBuffer.putFloat(0x18, 1.0f)
+        firstBuffer.putInt(0x28, 0x0badc0de)
+
+        val first = S5ApiDefaultPhoneFeatureDescriptor.fromNativeBytes(bytesThroughFirstDword)
+        assertEquals(0x0badc0de, first.opaqueDwordAt28)
+        assertNull(first.opaqueDwordAt2C)
+
+        val bytesThroughSecondDword = ByteArray(0x30)
+        val secondBuffer = java.nio.ByteBuffer.wrap(bytesThroughSecondDword)
+            .order(java.nio.ByteOrder.LITTLE_ENDIAN)
+        secondBuffer.putInt(0x10, 14)
+        secondBuffer.putFloat(0x14, 0.01f)
+        secondBuffer.putFloat(0x18, 1.0f)
+        secondBuffer.putInt(0x28, 0x0badc0de)
+        secondBuffer.putInt(0x2c, 0x76543210)
+
+        val second = S5ApiDefaultPhoneFeatureDescriptor.fromNativeBytes(bytesThroughSecondDword)
+        assertEquals(0x0badc0de, second.opaqueDwordAt28)
+        assertEquals(0x76543210, second.opaqueDwordAt2C)
+        assertNull(second.framePeriodSecondsAt30)
+    }
+
+    @Test
     fun decodesOptionalFramePeriodFromNativeOffset30() {
         val base = 3
         val bytes = ByteArray(base + S5ApiDefaultPhoneFeatureDescriptor.NATIVE_FRAME_PERIOD_SIZE)
