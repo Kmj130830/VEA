@@ -640,6 +640,7 @@ public class ExportS5RendererPath extends GhidraScript {
                 {"180077520", "branch-indexed frame vector projection stack"},
                 {"18003e920", "pre-projection/residual wrapper"},
                 {"18003ab70", "timed-phone event feature preparation"},
+                {"180056d60", "phone-feature/render context descriptor initializer"},
                 {"180057880", "pre-projection context initializer"},
                 {"18005df50", "frame matrix weight loader"},
                 {"180065510", "frame matrix bias loader"},
