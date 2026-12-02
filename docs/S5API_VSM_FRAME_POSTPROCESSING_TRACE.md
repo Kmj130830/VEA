@@ -859,12 +859,19 @@ map their parameters to the nine VTMG layers.
 
 ## Phone-feature render-context initializer: FUN_180056d60
 
-A static read of `FUN_180056d60` identifies the context-field writes used
-by the timed-phone path. This is the initializer for the descriptor object
-passed as the first argument to `FUN_18003ab70`; it is not itself a VTB2
-model operator. The base object differs between the two observed caller paths:
-`Func_133d38ab` passes `param_1 + 0xD0`, while `Func_417eec3e`
-passes `param_1 + 0x288`.
+A static read of `FUN_180056d60` identifies a phone/render-context
+structure writer. It is not itself a VTB2 model operator. Its observed
+callsite is inside `Func_5fd62874` at `0x18008eeb7`, where the first
+argument is `RBX + 0xD0`.
+
+The two direct timed-phone event-builder callsites are separate:
+`Func_417eec3e` calls `FUN_18003ab70` at `0x180086187` with
+`R14 + 0xD0`, while `Func_133d38ab` calls it at `0x1800845f8`
+with `RBX + 0x288`. The current static trace does not establish that
+either pointer is the same object constructed by the observed
+`FUN_180056d60` call in `Func_5fd62874`. The matching field offsets are
+structural evidence only; descriptor ownership and pointer identity remain
+unresolved.
 
 The initializer writes these offsets relative to that descriptor base:
 
@@ -920,6 +927,30 @@ this one caller's values into every track or voicebank. The meanings of the
 two opaque dwords also remain unresolved even though their source offsets
 are now known.
 
-This descriptor trace belongs to the generic S5API phone-feature path. It
-does not prove that the generic frame-state objects at `+0x38` or
-`+0x3E8` are the installed AI Megpoid VTB2/VTMG graph.
+### Distinct timed-phone caller objects
+
+The direct-call instruction windows establish these pointer expressions:
+
+| Caller | Call target | Callsite | First argument |
+|---|---|---:|---|
+| `Func_417eec3e` | `FUN_18003ab70` | `0x180086187` | `R14 + 0xD0` |
+| `Func_133d38ab` | `FUN_18003ab70` | `0x1800845f8` | `RBX + 0x288` |
+| `Func_5fd62874` | `FUN_180056d60` | `0x18008eeb7` | `RBX + 0xD0` |
+
+The third call initializes a context block and then continues into
+`FUN_180057880`; it is not the same callsite as either direct
+`FUN_18003ab70` invocation. No cross-caller pointer equality or shared
+lifetime is assumed by the Android descriptor parser.
+
+`Func_5fd62874` also fills its own pre-projection configuration object at
+`local_700 + 0x10..0x3C` through a separate set of hashed option getters.
+Those members are not the phone descriptor at `local_700 + 0xD0`.
+The getter-to-member storage map is visible in the decompilation, but the
+property-key formatting and semantic names have not yet been established.
+Do not use those intermediate settings as replacements for the final
+descriptor arguments listed above.
+
+`+0x38` and `+0x3E8` remain nested frame-model objects created by the
+`FUN_180056d60` writer path. This descriptor trace belongs to the generic
+S5API phone-feature area; it does not prove that those generic frame-state
+objects are the installed AI Megpoid VTB2/VTMG graph.
