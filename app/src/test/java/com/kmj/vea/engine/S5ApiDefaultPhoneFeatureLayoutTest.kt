@@ -223,12 +223,16 @@ class S5ApiDefaultPhoneFeatureLayoutTest {
         buffer.putInt(0x10, 14)
         buffer.putFloat(0x14, 0.01f)
         buffer.putFloat(0x18, 1.0f)
+        // The captured buffer includes bytes +0x30..+0x33, so it must
+        // contain a valid frame interval even though +0x35 is absent.
+        buffer.putFloat(0x30, 0.01f)
         buffer.put(0x34, 0x02)
 
         val descriptor = S5ApiDefaultPhoneFeatureDescriptor.fromNativeBytes(bytes)
 
         assertEquals(0x02, descriptor.contextFlagRawAt34)
         assertNull(descriptor.contextFlagRawAt35)
+        assertEquals(0.01f, descriptor.requireFramePeriodSeconds(), 0f)
     }
 
     @Test
