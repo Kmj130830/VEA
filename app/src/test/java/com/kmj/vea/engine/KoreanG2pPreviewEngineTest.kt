@@ -34,8 +34,8 @@ class KoreanG2pPreviewEngineTest {
         assertFalse(result.isComplete)
         assertEquals(
             listOf(
-                "FUN_180007390: Korean source-character flag generation",
-                "FUN_180008730: intermediate lyric/string transformation"
+                "FUN_180007390: hyphen-run transfer and medial-0x0c context rewrite",
+                "FUN_180008730: adjacent-syllable context rewrite rules"
             ),
             result.missingStages
         )
@@ -55,8 +55,53 @@ class KoreanG2pPreviewEngineTest {
         val result = KoreanG2pPreviewEngine.preview("가!나")
 
         assertEquals(listOf('!'), result.tokens.single().ignoredCharacters)
-        assertEquals(listOf("g", "a", "n", "a"), result.phoneLabels)
+        assertEquals("가아나", result.tokens.single().preprocessedText)
+        assertEquals(listOf(0, 1, 0), result.tokens.single().sourceFlags.toList())
+        assertEquals(listOf("g", "a", "a", "n", "a"), result.phoneLabels)
         assertTrue(result.hasIgnoredCharacters)
+    }
+
+    @Test
+    fun runsSeparateNativeMarkerAndSourceFlagPlanesBeforeTheFinalMapper() {
+        val result = KoreanG2pPreviewEngine.preview("가-나")
+        val token = result.tokens.single()
+
+        assertEquals("가-나", token.preprocessedText)
+        assertEquals(listOf(0, 1, 0), token.markerFlags.toList())
+        assertEquals(listOf(0, 0, 0), token.sourceFlags.toList())
+        assertTrue(token.preprocessingWarnings.any { it.contains("hyphen-run") })
+        assertEquals(listOf("g a", "-", "n a"), token.syllablePhoneGroups)
+        assertEquals(listOf("g", "a", "-", "n", "a"), token.phoneLabels)
+        assertTrue(result.hasUnresolvedHyphens)
+    }
+
+    @Test
+    fun convertsPeriodsToWordSpacesAndCompactsDuplicateSpacesWithAlignedFlags() {
+        val prepared = KoreanG2pSourceFlagPreprocessor.process("  가..나  ")
+
+        assertEquals("가 나", prepared.text)
+        assertEquals(prepared.text.length, prepared.markerFlags.size)
+        assertEquals(prepared.text.length, prepared.sourceFlags.size)
+        assertEquals(listOf(0, 0, 0), prepared.markerFlags.toList())
+        assertEquals(listOf(0, 0, 0), prepared.sourceFlags.toList())
+    }
+
+    @Test
+    fun convertsSlashToFillerAndKeepsItsSourceFlagSeparateFromMarkerFlags() {
+        val prepared = KoreanG2pSourceFlagPreprocessor.process("가/나")
+
+        assertEquals("가아나", prepared.text)
+        assertEquals(listOf(0, 0, 0), prepared.markerFlags.toList())
+        assertEquals(listOf(0, 1, 0), prepared.sourceFlags.toList())
+        assertEquals(listOf('/'), prepared.replacedCharacters)
+    }
+
+    @Test
+    fun recordsTheUnportedMedialTwelveTransformationInsteadOfGuessingIt() {
+        val prepared = KoreanG2pSourceFlagPreprocessor.process("계")
+
+        assertEquals("계", prepared.text)
+        assertTrue(prepared.unresolvedRules.any { it.contains("medial-0x0c") })
     }
 
     @Test
