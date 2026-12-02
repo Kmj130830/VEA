@@ -241,8 +241,11 @@ data class S5VoicebankModelPackage(
     }
 
     /**
-     * Decoded AI Megpoid V7 Alternate transition tensor parameters. This is
-     * parameter preparation only; FUN_1800c72d0 has not yet been ported.
+     * Decoded AI Megpoid V7 Alternate transition tensor parameters. The
+     * corresponding FUN_1800c72d0 scalar operator is implemented by
+     * S5MegpoidAlternateTemporalProjection. This property preserves the
+     * decoded VTB2 float-vector order and does not apply the separate Banked
+     * reverse-transition packing.
      */
     val preparedAlternateTransitionParameters: List<S5MegpoidPreparedAlternateTransition> by lazy(
         LazyThreadSafetyMode.PUBLICATION
@@ -342,7 +345,11 @@ data class S5VoicebankModelPackage(
     ): S5MegpoidAlternateTransitionTensorPair? =
         sequenceOperatorTensorIndex.alternateTransitionPairOrNull(sequenceIndex)
 
-    /** Builds a concrete Alternate upsampling/projection operator from one indexed model pair. */
+    /**
+     * Builds one concrete model-backed FUN_1800c72d0 operator from the exact
+     * VTB2 Alternate weight/bias pair. Weight values are passed to the
+     * [output][input][tap] GEMM contract without Banked-axis packing.
+     */
     fun prepareAlternateTemporalProjection(
         sequenceIndex: Int,
         channels: Int = 32,
