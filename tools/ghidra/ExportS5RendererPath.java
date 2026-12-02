@@ -130,7 +130,7 @@ public class ExportS5RendererPath extends GhidraScript {
                 "180013830", "180013c00",
                 // Resolve the 128-bit getter-key formatting and option-tree
                 // lookup/decode helpers before assigning names to these hashes.
-                "18001acc0", "180083610", "180081940",
+                "18001acc0", "180081e20", "180083610", "180081940",
                 "18000fd80", "18000fe80", "18000fe00",
                 // Phone descriptor getters read the scalar fields copied
                 // into FUN_180056d60's context object by Func_5fd62874.
