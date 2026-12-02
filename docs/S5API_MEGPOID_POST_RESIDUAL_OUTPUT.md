@@ -223,6 +223,59 @@ The prefix is only the final output-layout bridge. It does not replace the
 upstream note/phone alignment, timed feature generation, or model sequence
 execution. Those remain separate input-side requirements.
 
+## Alternate transition weight layout and descriptor path
+
+The selected AI Megpoid V7 branch builds its three Alternate operator records
+inside `FUN_1800ced10`. For each reverse-transition index, native obtains the
+weight key from `FUN_180124740(index)` and the bias key from
+`FUN_1801237e0(index)`, then resolves each property through
+`FUN_1800d5970`. The property lookup reaches the typed value payload at
+`+0x40` through `FUN_1800c0960`.
+
+The Alternate record is assembled as two shared float-vector references:
+`FUN_1800b8b20` wraps the retrieved weight and bias vectors, and
+`FUN_1800c0320` moves those references into record offsets `+0x08`
+(weights) and `+0x18` (bias). The constructor path does not call the
+Banked packing helper `FUN_1800d47c0`; that helper belongs to the distinct
+Banked-linear branch and performs its own bank-axis rearrangement.
+
+At execution, `FUN_1800c72d0` reads the stored weight-vector pointer
+directly and calls `FUN_1800c3740` with:
+
+```text
+M   = outputFeatures
+N   = 2 * inputPositions
+K   = inputFeatures * 3
+lda = K
+ldb = N
+ldc = N
+```
+
+Its weight pointer is the GEMM A matrix, with one contiguous row per output
+feature and three adjacent kernel taps for each input feature. The operator
+first interpolates every input position to two positions (0.75 current plus
+0.25 adjacent sample), builds zero-padded left/centre/right windows, performs
+the GEMM, and adds one bias value per output feature.
+
+For the installed AI Megpoid V7 tensors, metadata `[32,32,3,1]` gives
+3072 values and matches a row-major `[output=32][input=32][tap=3]`
+matrix, flattened as `[output][input * 3 + tap]`. Bias metadata is
+`[32]`. Android's `S5MegpoidAlternateTemporalProjection` uses that
+same layout; `S5MegpoidSequenceOperatorTensorIndex` validates the native
+metadata and element count, decodes the three index pairs, and passes the
+decoded weight arrays to the projection without Banked packing.
+`S5VoicebankModelPackage.createMegpoidV7AlternateSequenceTransitionPipeline()`
+builds all three such stages and connects them to the reverse sequence
+pipeline.
+
+Regression tests verify the 3072/32 tensor shapes, equality of decoded
+weight/bias arrays with the source float vectors, the per-input-channel
+tap flattening order, edge interpolation, zero-padded windows, GEMM result,
+and bias addition. The native typed-vector helper
+`FUN_180010ba0` is included in the current Ghidra follow-up to verify its
+copy semantics independently; no extra axis transform is currently
+implemented or assumed in the Android load path.
+
 ## 3. Multi-part feature/modulation branch
 
 When root `+0x3404` is enabled and the count at root `+0x3400` is at least
