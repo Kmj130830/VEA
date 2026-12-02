@@ -118,10 +118,11 @@ data class S5ApiDefaultPhoneFeatureDescriptor(
          * Decodes only the verified fields from an in-memory native descriptor.
          *
          * All offsets are relative to descriptor base. The function does not
-         * read or infer the opaque fields before +0x10 or mode-specific fields
-         * after +0x26. It is a transport/parser boundary for a future captured
-         * S5API context; the current Android renderer does not own this native
-         * Windows object.
+         * read the opaque prefix before +0x10 or interpret the two raw dwords
+         * at +0x28/+0x2C; when those complete fields are present it preserves
+         * their bits unchanged. The +0x30 frame period is decoded separately.
+         * This is a transport/parser boundary for a captured S5API context;
+         * the current Android renderer does not own the native Windows object.
          */
         fun fromNativeBytes(bytes: ByteArray, baseOffset: Int = 0): S5ApiDefaultPhoneFeatureDescriptor {
             require(baseOffset >= 0) { "Descriptor base offset cannot be negative." }
