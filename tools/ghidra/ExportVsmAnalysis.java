@@ -165,6 +165,7 @@ public class ExportVsmAnalysis extends GhidraScript {
             out.println("| Export | Table slot | Owner offset | Caller | Entry | Call site | Instruction |");
             out.println("|---|---:|---:|---|---:|---:|---|");
             String[][] indirectExportSlots = {
+                {"Func_5fd62874", "6", "180"},
                 {"Func_417eec3e", "10", "1a0"},
                 {"Func_133d38ab", "21", "1f8"},
                 {"Func_6b47c126", "22", "200"},
@@ -244,6 +245,7 @@ public class ExportVsmAnalysis extends GhidraScript {
             out.println("| Export | Slot | Owner offset | Caller | Entry | Site | Base register(s) | Instruction |");
             out.println("|---|---:|---:|---|---:|---:|---|---|");
             String[][] slotAccessTargets = {
+                {"Func_5fd62874", "6", "180"},
                 {"Func_417eec3e", "10", "1a0"},
                 {"Func_133d38ab", "21", "1f8"},
                 {"Func_6b47c126", "22", "200"},
