@@ -11,6 +11,10 @@ package com.kmj.vea.engine
 data class KoreanG2pPreviewToken(
     val originalToken: String,
     val lexicalForm: String,
+    val preprocessedText: String,
+    val markerFlags: IntArray,
+    val sourceFlags: IntArray,
+    val preprocessingWarnings: List<String>,
     val syllablePhoneGroups: List<String>,
     val phoneLabels: List<String>,
     /** Labels routed to fallback by the currently recovered S5API static category table. */
@@ -52,8 +56,8 @@ data class KoreanG2pPreviewResult(
 
     companion object {
         private val MISSING_STAGES = listOf(
-            "FUN_180007390: Korean source-character flag generation",
-            "FUN_180008730: intermediate lyric/string transformation"
+            "FUN_180007390: hyphen-run transfer and medial-0x0c context rewrite",
+            "FUN_180008730: adjacent-syllable context rewrite rules"
         )
     }
 }
@@ -64,10 +68,13 @@ data class KoreanG2pPreviewResult(
  *
  * 1. Korean-manager punctuation normalization and token boundaries.
  * 2. The 32 literal lexical pronunciation rewrites from FUN_180007210.
- * 3. Hangul syllable-to-phone table and context rules from FUN_180007f80.
+ * 3. The recoverable source/marker flag and filler handling from
+ *    FUN_180007390.
+ * 4. Hangul syllable-to-phone table and context rules from FUN_180007f80.
  *
- * It intentionally does not generate missing source flags, infer timing,
- * or declare its output to be a production Yamaha phonemizer.
+ * The two independent flag planes are retained. The later
+ * FUN_180008730 context rewrite is still incomplete, so this does not infer
+ * Yamaha timing or declare its output to be a production phonemizer.
  */
 data class KoreanG2pScheduledNotePreview(
     val noteId: String,
@@ -115,19 +122,28 @@ object KoreanG2pPreviewEngine {
         val sourceTokens = KoreanG2pInputTokenizer.tokenize(normalized)
         val previewTokens = sourceTokens.map { token ->
             val lexical = KoreanG2pLexicalNormalizer.rewriteKnownPronunciations(token)
-            val groups = KoreanHangulPhoneMapper.phonemizeSyllables(lexical)
+            val prepared = KoreanG2pSourceFlagPreprocessor.process(lexical)
+            val groups = KoreanHangulPhoneMapper.phonemizeSyllables(
+                text = prepared.text,
+                markerFlags = prepared.markerFlags
+            )
             val labels = groups.flatMap { group ->
                 group.trim().split(Regex("\\s+")).filter(String::isNotEmpty)
             }
             val ignored = lexical
                 .filterNot { character ->
-                    character.code in HANGUL_FIRST..HANGUL_LAST || character == '-'
+                    character.code in HANGUL_FIRST..HANGUL_LAST ||
+                        character == '-' || character == '.' || character == '/'
                 }
                 .toList()
                 .distinct()
             KoreanG2pPreviewToken(
                 originalToken = token,
                 lexicalForm = lexical,
+                preprocessedText = prepared.text,
+                markerFlags = prepared.markerFlags,
+                sourceFlags = prepared.sourceFlags,
+                preprocessingWarnings = prepared.unresolvedRules,
                 syllablePhoneGroups = groups,
                 phoneLabels = labels,
                 categoryFallbackLabels = labels.filter { label ->
