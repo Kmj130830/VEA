@@ -1,6 +1,54 @@
 package com.kmj.vea.engine
 
 /**
+ * Copy-isolated output batch from the generic S5API frame loop.
+ *
+ * The result contains only post-projection frames after the caller-supplied
+ * output-latency window has been discarded. It is a feature-vector batch,
+ * not an acoustic spectrum or PCM buffer.
+ */
+class S5ApiFrameModelFrameBatchResult(
+    val historyPrimeFrameCount: Int,
+    val outputLatencyFrameCount: Int,
+    frames: List<FloatArray>
+) {
+    private val outputFrames = frames.map { it.copyOf() }
+
+    init {
+        require(historyPrimeFrameCount >= 0 && outputLatencyFrameCount >= 0)
+        require(outputFrames.isNotEmpty()) {
+            "A completed native frame batch must contain at least one output frame."
+        }
+        val width = outputFrames.first().size
+        require(width > 0 && outputFrames.all { it.size == width && it.all(Float::isFinite) }) {
+            "Native frame batch outputs must have one consistent finite feature width."
+        }
+    }
+
+    val frameCount: Int get() = outputFrames.size
+    val outputFeatures: Int get() = outputFrames.first().size
+
+    fun copyFrame(frameIndex: Int): FloatArray {
+        require(frameIndex in outputFrames.indices) {
+            "Output frame index is outside the completed batch."
+        }
+        return outputFrames[frameIndex].copyOf()
+    }
+
+    fun copyFrameMajor(): FloatArray {
+        val total = frameCount.toLong() * outputFeatures.toLong()
+        require(total <= Int.MAX_VALUE.toLong()) {
+            "Frame batch exceeds the supported FloatArray size."
+        }
+        val result = FloatArray(total.toInt())
+        outputFrames.forEachIndexed { index, frame ->
+            frame.copyInto(result, destinationOffset = index * outputFeatures)
+        }
+        return result
+    }
+}
+
+/**
  * Prepared streaming session for the generic S5API frame graph.
  *
  * Model-owned matrices, typed tensors, parameter history, and stage operator
@@ -32,7 +80,8 @@ class S5ApiFrameModelFrameSession private constructor(
         parameterHistoryParam9: Float = 0f,
         sideInputRowIndicesByStage: List<IntArray> = emptyList(),
         initialResidual: FloatArray? = null,
-        capLeakyReluAtFour: Boolean = false
+        capLeakyReluAtFour: Boolean = false,
+        runPostProjectionStack: Boolean = true
     ): S5ApiFrameModelFrameResult {
         if (modelTree.preStageEnabled) {
             val prefix = requireNotNull(preStagePrefixFeatures) {
@@ -67,9 +116,11 @@ class S5ApiFrameModelFrameSession private constructor(
             initialResidual = initialResidual,
             capLeakyReluAtFour = capLeakyReluAtFour
         )
-        val postProjectionOutput = projectionStack?.forward(
-            frameResult.terminalSequence.copyActivatedOutput()
-        )
+        val postProjectionOutput = if (runPostProjectionStack) {
+            projectionStack?.forward(frameResult.terminalSequence.copyActivatedOutput())
+        } else {
+            null
+        }
         return S5ApiFrameModelFrameResult(
             initialStageFrame = frameResult.copyInitialStageFrame(),
             stageSequence = frameResult.stageSequence,
@@ -105,7 +156,8 @@ class S5ApiFrameModelFrameSession private constructor(
         parameterHistoryParam9: Float = 0f,
         sideInputRowIndicesByStage: List<IntArray> = emptyList(),
         initialResidual: FloatArray? = null,
-        capLeakyReluAtFour: Boolean = false
+        capLeakyReluAtFour: Boolean = false,
+        runPostProjectionStack: Boolean = true
     ): S5ApiFrameModelFrameResult {
         val preparedInput = preProjectionChain.buildFrameInputWithPitchDistribution(
             input = baseFrameFeatures,
@@ -132,7 +184,8 @@ class S5ApiFrameModelFrameSession private constructor(
             parameterHistoryParam9 = parameterHistoryParam9,
             sideInputRowIndicesByStage = sideInputRowIndicesByStage,
             initialResidual = initialResidual,
-            capLeakyReluAtFour = capLeakyReluAtFour
+            capLeakyReluAtFour = capLeakyReluAtFour,
+            runPostProjectionStack = runPostProjectionStack
         )
     }
 
@@ -158,7 +211,8 @@ class S5ApiFrameModelFrameSession private constructor(
         parameterHistoryParam9: Float = 0f,
         sideInputRowIndicesByStage: List<IntArray> = emptyList(),
         initialResidual: FloatArray? = null,
-        capLeakyReluAtFour: Boolean = false
+        capLeakyReluAtFour: Boolean = false,
+        runPostProjectionStack: Boolean = true
     ): S5ApiFrameModelFrameResult {
         val preparedInput = preProjectionChain.buildFrameInputWithPitchDistributionRow(
             input = baseFrameFeatures,
@@ -184,7 +238,8 @@ class S5ApiFrameModelFrameSession private constructor(
             parameterHistoryParam9 = parameterHistoryParam9,
             sideInputRowIndicesByStage = sideInputRowIndicesByStage,
             initialResidual = initialResidual,
-            capLeakyReluAtFour = capLeakyReluAtFour
+            capLeakyReluAtFour = capLeakyReluAtFour,
+            runPostProjectionStack = runPostProjectionStack
         )
     }
 
@@ -216,7 +271,8 @@ class S5ApiFrameModelFrameSession private constructor(
         parameterHistoryParam9: Float = 0f,
         sideInputRowIndicesByStage: List<IntArray> = emptyList(),
         initialResidual: FloatArray? = null,
-        capLeakyReluAtFour: Boolean = false
+        capLeakyReluAtFour: Boolean = false,
+        runPostProjectionStack: Boolean = true
     ): S5ApiFrameModelFrameResult {
         require(alignedPhoneFeatures.frameCount == frameAlignment.frameCount) {
             "Aligned phone-feature rows and native phone-frame metadata must have the same frame count."
@@ -249,13 +305,136 @@ class S5ApiFrameModelFrameSession private constructor(
             parameterHistoryParam9 = parameterHistoryParam9,
             sideInputRowIndicesByStage = sideInputRowIndicesByStage,
             initialResidual = initialResidual,
-            capLeakyReluAtFour = capLeakyReluAtFour
+            capLeakyReluAtFour = capLeakyReluAtFour,
+            runPostProjectionStack = runPostProjectionStack
         )
     }
 
-    /** Clears all circular history at the start of a new utterance. */
+    /**
+     * Runs the native FUN_18003ab70 frame-loop policy over an already-prepared
+     * [frame][feature] input matrix.
+     *
+     * Native order:
+     * 1. Repeat the first input frame for the state-reported history-prime count,
+     *    executing FUN_180076080 without the FUN_180077520 output projection.
+     * 2. Execute outputLatencyFrameCount + frameCount input ticks.
+     * 3. Clamp input selection to the last available frame during the trailing
+     *    latency flush, run both frame functions, and retain only ticks after
+     *    the output latency.
+     *
+     * Both counts are explicit because the native values come from render-state
+     * fields (FUN_180028cf0 and the selected +0xE0 latency entry). They are
+     * never guessed from the phone matrix or FFT geometry. The input matrix
+     * must already match this session's initial-ring feature width; this method
+     * does not build the VTB2/VTMG model input or infer a pitch track.
+     */
     @Synchronized
-    fun resetHistory() = workspace.reset()
+    fun processAlignedFrameBatch(
+        preparedFrameInputs: S5ApiFrameAlignedPhoneFeatureMatrix,
+        historyPrimeFrameCount: Int,
+        outputLatencyFrameCount: Int,
+        nativeMode: Int,
+        finalActivationSelector: Int,
+        initialTerminalOutput: FloatArray,
+        preStagePrefixFeatures: FloatArray? = null,
+        preStagePrefixFeaturesByFrame: List<FloatArray>? = null,
+        parameterHistoryFrameIndex: Int = 0,
+        parameterHistoryFrameIndexByFrame: IntArray? = null,
+        parameterHistoryParam8: Float = -1f,
+        parameterHistoryParam9: Float = 0f,
+        sideInputRowIndicesByStage: List<IntArray> = emptyList(),
+        initialResidual: FloatArray? = null,
+        capLeakyReluAtFour: Boolean = false
+    ): S5ApiFrameModelFrameBatchResult {
+        require(preparedFrameInputs.frameCount > 0) {
+            "Native frame batching requires at least one prepared input frame."
+        }
+        require(preparedFrameInputs.featureWidth == initialInputFeatures) {
+            "Prepared frame input width ${preparedFrameInputs.featureWidth} does not match " +
+                "the native initial ring width $initialInputFeatures."
+        }
+        require(historyPrimeFrameCount >= 0 && outputLatencyFrameCount >= 0) {
+            "Native history-prime and output-latency counts must be non-negative."
+        }
+        val totalTicks = outputLatencyFrameCount.toLong() +
+            preparedFrameInputs.frameCount.toLong()
+        require(totalTicks in 1..Int.MAX_VALUE.toLong()) {
+            "Native frame batch tick count exceeds the supported Int range."
+        }
+        check(projectionStack != null) {
+            "The native frame loop requires the FUN_180077520 projection stack before it can emit output frames."
+        }
+        require(preStagePrefixFeaturesByFrame == null ||
+            preStagePrefixFeaturesByFrame.size == preparedFrameInputs.frameCount) {
+            "Per-frame pre-stage prefixes must contain one row per prepared input frame."
+        }
+        require(parameterHistoryFrameIndexByFrame == null ||
+            parameterHistoryFrameIndexByFrame.size == preparedFrameInputs.frameCount) {
+            "Per-frame parameter-history selectors must contain one value per prepared input frame."
+        }
+        require(initialTerminalOutput.size == modelTree.finalOutputVectorWidth) {
+            "Initial terminal output must match the native frame graph's final output width."
+        }
+
+        fun prefixFor(frameIndex: Int): FloatArray? =
+            preStagePrefixFeaturesByFrame?.get(frameIndex) ?: preStagePrefixFeatures
+
+        fun historyIndexFor(frameIndex: Int): Int =
+            parameterHistoryFrameIndexByFrame?.get(frameIndex) ?: parameterHistoryFrameIndex
+
+        val firstInput = preparedFrameInputs.frame(0)
+        repeat(historyPrimeFrameCount) {
+            processFrame(
+                inputFrame = firstInput,
+                nativeMode = nativeMode,
+                finalActivationSelector = finalActivationSelector,
+                initialTerminalOutput = initialTerminalOutput.copyOf(),
+                preStagePrefixFeatures = prefixFor(0),
+                parameterHistoryFrameIndex = historyIndexFor(0),
+                parameterHistoryParam8 = parameterHistoryParam8,
+                parameterHistoryParam9 = parameterHistoryParam9,
+                sideInputRowIndicesByStage = sideInputRowIndicesByStage,
+                initialResidual = initialResidual,
+                capLeakyReluAtFour = capLeakyReluAtFour,
+                runPostProjectionStack = false
+            )
+        }
+
+        val outputFrames = ArrayList<FloatArray>(preparedFrameInputs.frameCount)
+        for (tick in 0 until totalTicks.toInt()) {
+            val sourceFrameIndex = minOf(tick, preparedFrameInputs.frameCount - 1)
+            val result = processFrame(
+                inputFrame = preparedFrameInputs.frame(sourceFrameIndex),
+                nativeMode = nativeMode,
+                finalActivationSelector = finalActivationSelector,
+                initialTerminalOutput = initialTerminalOutput.copyOf(),
+                preStagePrefixFeatures = prefixFor(sourceFrameIndex),
+                parameterHistoryFrameIndex = historyIndexFor(sourceFrameIndex),
+                parameterHistoryParam8 = parameterHistoryParam8,
+                parameterHistoryParam9 = parameterHistoryParam9,
+                sideInputRowIndicesByStage = sideInputRowIndicesByStage,
+                initialResidual = initialResidual,
+                capLeakyReluAtFour = capLeakyReluAtFour,
+                runPostProjectionStack = true
+            )
+            if (tick >= outputLatencyFrameCount) {
+                outputFrames += requireNotNull(result.copyPostProjectionOutput()) {
+                    "FUN_180077520 did not produce the required output frame."
+                }
+            }
+        }
+
+        check(outputFrames.size == preparedFrameInputs.frameCount) {
+            "Native frame batch produced ${outputFrames.size} outputs; expected ${preparedFrameInputs.frameCount}."
+        }
+        return S5ApiFrameModelFrameBatchResult(
+            historyPrimeFrameCount = historyPrimeFrameCount,
+            outputLatencyFrameCount = outputLatencyFrameCount,
+            frames = outputFrames
+        )
+    }
+
+
 
     /** Immutable description of the prepared model-owned input dimensions. */
     val initialInputFeatures: Int
