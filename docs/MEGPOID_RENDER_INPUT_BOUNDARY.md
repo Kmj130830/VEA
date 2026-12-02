@@ -519,3 +519,22 @@ The earlier constructor-match claim is withdrawn. The verified field
 offsets consumed by `FUN_18006c720` remain valid, but their active values
 and actual owner construction path still need to be recovered from the
 `Func_417eec3e` caller side and its render-context setup.
+
+## Direct timed-phone event-builder callsite pointers
+
+Separate callsite windows in `S5API_RENDER_HOT_PATH.md` establish the actual
+first-argument expressions for the two generic VSM event-feature builders:
+
+| Export/caller | Direct target | Callsite | Descriptor pointer expression |
+|---|---|---:|---|
+| `Func_417eec3e` | `FUN_18003ab70` | `0x180086187` | `R14 + 0xD0` |
+| `Func_133d38ab` | `FUN_18003ab70` | `0x1800845F8` | `RBX + 0x288` |
+| `Func_5fd62874` | `FUN_180056d60` | `0x18008EEB7` | `RBX + 0xD0` |
+
+The `Func_5fd62874` row is a separate structure-writer call, not a direct
+`FUN_18003ab70` event-builder call. Its descriptor layout matches offsets
+consumed by the phone-feature code, but the current static evidence does not
+establish that it initializes either of the two event-builder objects.
+Pointer identity, lifetime sharing and any cross-export handoff remain
+unproven; Android must not merge the three paths based only on matching
+offset values.
