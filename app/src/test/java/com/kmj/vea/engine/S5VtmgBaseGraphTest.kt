@@ -87,7 +87,10 @@ class S5VtmgBaseGraphTest {
         )
         // Native source order is [row][column][matrix]:
         // row0 = (1,10), (2,20), (3,30); row1 = (4,40), (5,50), (6,60).
-        val weights = FloatArray(12) { index -> (index + 1).toFloat() }
+        val weights = floatArrayOf(
+            1f, 10f, 2f, 20f, 3f, 30f,
+            4f, 40f, 5f, 50f, 6f, 60f
+        )
         val layer = S5VtmgGraphLayerWeights(
             spec = spec,
             weight = weights,
