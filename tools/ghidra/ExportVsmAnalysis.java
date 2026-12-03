@@ -177,12 +177,12 @@ public class ExportVsmAnalysis extends GhidraScript {
             }
             out.println();
 
-            // The S5API export table is resolved into owner +0x150. Its
-            // Func_417eec3e entry is slot 10, therefore owner +0x1A0. Trace
-            // indirect CALL memory operands using that exact displacement;
-            // checking only +0x158 (slot 1) misses the timed phone-feature
-            // builder call and its caller-side descriptor setup.
-            // The resolver writes an inline function-pointer array starting
+            // The S5API export table is resolved into owner +0x150. The
+            // resolver stores Func_4cd84bb7 in slot 1 (owner +0x158) and
+            // Func_417eec3e in slot 10 (owner +0x1A0). Both are tracked:
+            // the first is the VTMG base-graph factory, the second builds
+            // timed phone-event features. The resolver writes an inline
+            // function-pointer array starting
             // at owner +0x150. A method may either call owner+0x150+slot*8
             // directly, or LEA the table base and then call [table+slot*8].
             // The latter uses offsets 0x30/0x50/0xa8/0xb0/0xc8, not the
@@ -194,6 +194,7 @@ public class ExportVsmAnalysis extends GhidraScript {
             out.println("| Export | Slot | Table offset | Caller | Entry | Site | Register provenance | Instruction |");
             out.println("|---|---:|---:|---|---:|---:|---|---|");
             String[][] tableRelativeSlots = {
+                {"Func_4cd84bb7", "1", "8"},
                 {"Func_5fd62874", "6", "30"},
                 {"Func_417eec3e", "10", "50"},
                 {"Func_133d38ab", "21", "a8"},
@@ -500,6 +501,7 @@ public class ExportVsmAnalysis extends GhidraScript {
             out.println("| Export | Table slot | Owner offset | Caller | Entry | Call site | Instruction |");
             out.println("|---|---:|---:|---|---:|---:|---|");
             String[][] indirectExportSlots = {
+                {"Func_4cd84bb7", "1", "158"},
                 {"Func_5fd62874", "6", "180"},
                 {"Func_417eec3e", "10", "1a0"},
                 {"Func_133d38ab", "21", "1f8"},
@@ -580,6 +582,7 @@ public class ExportVsmAnalysis extends GhidraScript {
             out.println("| Export | Slot | Owner offset | Caller | Entry | Site | Base register(s) | Instruction |");
             out.println("|---|---:|---:|---|---:|---:|---|---|");
             String[][] slotAccessTargets = {
+                {"Func_4cd84bb7", "1", "158"},
                 {"Func_5fd62874", "6", "180"},
                 {"Func_417eec3e", "10", "1a0"},
                 {"Func_133d38ab", "21", "1f8"},
