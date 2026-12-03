@@ -583,16 +583,18 @@ public class ExportVsmAnalysis extends GhidraScript {
             out.println("| Slot | Vtable offset | Target | Function |");
             out.println("|---:|---:|---:|---|");
             int sequenceManagerFunctionCount = 0;
-            int unresolvedSequenceManagerSlots = 0;
             ArrayDeque<Function> sequenceManagerMethods = new ArrayDeque<>();
-            for (int slot = 0; slot < 80; slot++) {
+            // The next qword after slot 53 is the RTTI locator for the
+            // adjacent table. Keep this scan to the exact 54-entry
+            // SequenceManager vtable; do not walk into neighboring vtables.
+            for (int slot = 0; slot < 54; slot++) {
                 monitor.checkCancelled();
                 Address slotAddress = sequenceManagerVftable.add((long)slot * 8L);
                 if (!currentProgram.getMemory().contains(slotAddress)) break;
                 long targetValue = currentProgram.getMemory().getLong(slotAddress);
                 if (targetValue == 0L) {
-                    unresolvedSequenceManagerSlots++;
-                    if (unresolvedSequenceManagerSlots >= 2) break;
+                    out.printf("| %d | +0x%x | null | null slot |%n",
+                        slot, slot * 8);
                     continue;
                 }
                 Address targetAddress = toAddr(Long.toHexString(targetValue));
@@ -603,13 +605,10 @@ public class ExportVsmAnalysis extends GhidraScript {
                         .getFunctionContaining(targetAddress);
                 }
                 if (targetFunction == null) {
-                    unresolvedSequenceManagerSlots++;
                     out.printf("| %d | +0x%x | `%s` | function not recovered |%n",
                         slot, slot * 8, targetAddress);
-                    if (unresolvedSequenceManagerSlots >= 2) break;
                     continue;
                 }
-                unresolvedSequenceManagerSlots = 0;
                 sequenceManagerFunctionCount++;
                 out.printf("| %d | +0x%x | `%s` | `%s` |%n",
                     slot, slot * 8, targetAddress, targetFunction.getName());
