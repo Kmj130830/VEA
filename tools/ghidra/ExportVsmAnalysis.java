@@ -361,6 +361,119 @@ public class ExportVsmAnalysis extends GhidraScript {
             }
             out.println();
 
+            // Follow the object returned from the VSM per-sequence
+            // factory. FUN_180031800 calls FUN_180039a80, then runs the
+            // model-path/cache initializers before retaining the object in
+            // the manager. The S5API loader writes its handle and inline
+            // function table into the owner at +0x238 and +0x150. These
+            // functions are explicit seeds so their ownership/call chain is
+            // not cut off by unrelated VSM vtable references.
+            out.println("## S5API owner lifecycle and VSM sequence factory");
+            out.println();
+            out.println("| Function | Entry | Prototype |");
+            out.println("|---|---:|---|");
+            String[][] ownerLifecycleTargets = {
+                {"180031800", "VSM sequence/resource factory"},
+                {"180039a80", "per-sequence S5API owner constructor"},
+                {"18003b8a0", "VOCALOID7 model-path initializer"},
+                {"18003b6a0", "VSM cache-path initializer"},
+                {"18003b380", "S5API.dll loader and export-table setup"},
+                {"180086750", "S5API GetProcAddress table resolver"},
+                {"180031a60", "sequence-owner collection growth helper"}
+            };
+            for (String[] target : ownerLifecycleTargets) {
+                Address address = toAddr(target[0]);
+                Function function = currentProgram.getFunctionManager().getFunctionAt(address);
+                if (function == null) {
+                    function = currentProgram.getFunctionManager().getFunctionContaining(address);
+                }
+                if (function == null) {
+                    out.printf("| %s at %s | - | function not recovered |%n", target[1], address);
+                    continue;
+                }
+                if (!selected.containsKey(function.getEntryPoint()) &&
+                    selected.size() < MAX_FUNCTIONS) {
+                    selected.put(function.getEntryPoint(), function);
+                    queue.addLast(new Work(function, 0));
+                }
+                out.printf("| %s | %s | `%s %s(%s)` |%n",
+                    target[1], function.getEntryPoint(),
+                    function.getReturnType().getDisplayName(),
+                    function.getName(), parameters(function));
+            }
+            out.println();
+
+            out.println("| Target | Direct caller | Caller entry | Reference site |");
+            out.println("|---|---|---:|---:|");
+            int ownerCallerCount = 0;
+            for (String[] target : ownerLifecycleTargets) {
+                Address targetAddress = toAddr(target[0]);
+                ReferenceIterator refs = currentProgram.getReferenceManager()
+                    .getReferencesTo(targetAddress);
+                while (refs.hasNext()) {
+                    monitor.checkCancelled();
+                    Reference reference = refs.next();
+                    if (!reference.getReferenceType().isCall()) continue;
+                    Function caller = currentProgram.getFunctionManager()
+                        .getFunctionContaining(reference.getFromAddress());
+                    if (caller == null) continue;
+                    ownerCallerCount++;
+                    if (!selected.containsKey(caller.getEntryPoint()) &&
+                        selected.size() < MAX_FUNCTIONS) {
+                        selected.put(caller.getEntryPoint(), caller);
+                        queue.addLast(new Work(caller, 0));
+                    }
+                    out.printf("| %s | %s | %s | %s |%n",
+                        targetAddress, caller.getName(), caller.getEntryPoint(),
+                        reference.getFromAddress());
+                }
+            }
+            if (ownerCallerCount == 0) {
+                out.println("| - | no direct owner lifecycle callers recovered | - | - |");
+            }
+            out.println();
+
+            out.println("## Owner lifecycle callsite instruction windows");
+            out.println();
+            out.println("Callsite windows preserve register and stack setup for the factory, model/cache initializers and loader. They are used to determine whether the function-table owner or the returned per-sequence object is carried into an S5API export call.");
+            out.println();
+            for (String[] target : ownerLifecycleTargets) {
+                Address targetAddress = toAddr(target[0]);
+                ReferenceIterator refs = currentProgram.getReferenceManager()
+                    .getReferencesTo(targetAddress);
+                while (refs.hasNext()) {
+                    monitor.checkCancelled();
+                    Reference reference = refs.next();
+                    if (!reference.getReferenceType().isCall()) continue;
+                    Function caller = currentProgram.getFunctionManager()
+                        .getFunctionContaining(reference.getFromAddress());
+                    if (caller == null) continue;
+                    out.println("### " + caller.getName() + " at " + caller.getEntryPoint() +
+                        " -> " + target[1] + " at " + targetAddress);
+                    out.println();
+                    InstructionIterator instructions = currentProgram.getListing()
+                        .getInstructions(caller.getBody(), true);
+                    ArrayDeque<Instruction> preceding = new ArrayDeque<>();
+                    while (instructions.hasNext()) {
+                        monitor.checkCancelled();
+                        Instruction instruction = instructions.next();
+                        if (instruction.getAddress().equals(reference.getFromAddress())) {
+                            out.println("~~~asm");
+                            for (Instruction prior : preceding) {
+                                out.println(prior.getAddress() + "  " + prior.toString());
+                            }
+                            out.println(instruction.getAddress() + "  " + instruction.toString());
+                            out.println("~~~");
+                            out.println();
+                            break;
+                        }
+                        preceding.addLast(instruction);
+                        while (preceding.size() > 36) preceding.removeFirst();
+                    }
+                }
+            }
+
+            out.println();
             out.println("## Indirect calls to S5API render/phone exports");
             out.println();
             out.println("| Export | Table slot | Owner offset | Caller | Entry | Call site | Instruction |");
