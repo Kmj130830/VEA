@@ -50,6 +50,27 @@ public class ExportVsmAnalysis extends GhidraScript {
 
         LinkedHashMap<Address, Function> selected = new LinkedHashMap<>();
         ArrayDeque<Work> queue = new ArrayDeque<>();
+
+        // Prioritize the owner factory and S5API loader chain before the
+        // broad export/vtable reference scan consumes the bounded function
+        // budget. These functions determine the owner identity that contains
+        // the +0x150 export table and +0x238 module handle.
+        String[] priorityOwnerLifecycleSeeds = {
+            "180031800", "180039a80", "18003b8a0", "18003b6a0",
+            "18003b380", "180086750", "180031a60"
+        };
+        for (String seedHex : priorityOwnerLifecycleSeeds) {
+            Address seedAddress = toAddr(seedHex);
+            Function seed = currentProgram.getFunctionManager().getFunctionAt(seedAddress);
+            if (seed == null) {
+                seed = currentProgram.getFunctionManager().getFunctionContaining(seedAddress);
+            }
+            if (seed != null && !selected.containsKey(seed.getEntryPoint())) {
+                selected.put(seed.getEntryPoint(), seed);
+                queue.addLast(new Work(seed, 0));
+            }
+        }
+
         try (PrintWriter out = new PrintWriter(Files.newBufferedWriter(outFile.toPath(), StandardCharsets.UTF_8))) {
             out.println("# VSM.dll focused static analysis");
             out.println();
