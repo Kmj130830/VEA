@@ -496,6 +496,73 @@ public class ExportVsmAnalysis extends GhidraScript {
             }
 
             out.println();
+            // FUN_18003b380 has no recovered direct call from the
+            // sequence factory. Inspect data references and class/vtable
+            // symbols too: the loader may be registered as a virtual method
+            // or initialization callback on the SequenceManager owner.
+            out.println("## All references to S5API owner loader and SequenceManager symbols");
+            out.println();
+            out.println("| Target | Reference type | From address | Containing function | Symbol at source |");
+            out.println("|---|---|---:|---|---|");
+            String[][] ownerReferenceTargets = {
+                {"18003b380", "S5API loader and owner table initializer"},
+                {"180039a80", "SequenceManager object constructor"},
+                {"180031800", "sequence/resource factory"},
+                {"18003b8a0", "VOCALOID7 path initializer"},
+                {"18003b6a0", "VSM cache path initializer"}
+            };
+            int allOwnerReferenceCount = 0;
+            for (String[] target : ownerReferenceTargets) {
+                Address targetAddress = toAddr(target[0]);
+                ReferenceIterator refs = currentProgram.getReferenceManager()
+                    .getReferencesTo(targetAddress);
+                while (refs.hasNext()) {
+                    monitor.checkCancelled();
+                    Reference reference = refs.next();
+                    allOwnerReferenceCount++;
+                    Function sourceFunction = currentProgram.getFunctionManager()
+                        .getFunctionContaining(reference.getFromAddress());
+                    if (sourceFunction != null &&
+                        !selected.containsKey(sourceFunction.getEntryPoint()) &&
+                        selected.size() < MAX_FUNCTIONS) {
+                        selected.put(sourceFunction.getEntryPoint(), sourceFunction);
+                        queue.addLast(new Work(sourceFunction, 0));
+                    }
+                    Symbol sourceSymbol = currentProgram.getSymbolTable()
+                        .getPrimarySymbol(reference.getFromAddress());
+                    out.printf("| %s at %s | %s | %s | %s | %s |%n",
+                        target[1], targetAddress, reference.getReferenceType(),
+                        reference.getFromAddress(),
+                        sourceFunction == null ? "-" :
+                            sourceFunction.getName() + " at " + sourceFunction.getEntryPoint(),
+                        sourceSymbol == null ? "-" : sourceSymbol.getName());
+                }
+            }
+            if (allOwnerReferenceCount == 0) {
+                out.println("| - | - | - | no references recovered | - |");
+            }
+            out.println();
+
+            out.println("### SequenceManager-related symbols");
+            out.println();
+            out.println("| Symbol | Address | Type |");
+            out.println("|---|---:|---|");
+            int sequenceManagerSymbolCount = 0;
+            SymbolIterator sequenceManagerSymbols =
+                currentProgram.getSymbolTable().getAllSymbols(true);
+            while (sequenceManagerSymbols.hasNext()) {
+                monitor.checkCancelled();
+                Symbol symbol = sequenceManagerSymbols.next();
+                if (!symbol.getName().toLowerCase().contains("sequencemanager")) continue;
+                sequenceManagerSymbolCount++;
+                out.printf("| `%s` | `%s` | %s |%n",
+                    symbol.getName(), symbol.getAddress(), symbol.getSymbolType());
+            }
+            if (sequenceManagerSymbolCount == 0) {
+                out.println("| - | - | no SequenceManager-labelled symbol recovered |");
+            }
+            out.println();
+
             out.println("## Indirect calls to S5API render/phone exports");
             out.println();
             out.println("| Export | Table slot | Owner offset | Caller | Entry | Call site | Instruction |");
