@@ -18,6 +18,21 @@ class S5VtmgBaseGraphTest {
         val pre1 = S5VtmgGraphTensorCatalog.layers.first()
         assertEquals("f8b15a70e9fe50b828e5803435580c63", pre1.weightKey)
         assertEquals("e0b8e91e6062dd010960e012a5410dfc", pre1.biasKey)
+        assertEquals(32, pre1.weightRowCount)
+        assertEquals(82, pre1.weightColumnCount)
+        assertEquals(1, pre1.weightMatrixCount)
+
+        val conv1 = S5VtmgGraphTensorCatalog.layers.single { it.layerName == "conv1" }
+        assertEquals(64, conv1.weightRowCount)
+        assertEquals(32, conv1.weightColumnCount)
+        assertEquals(3, conv1.weightMatrixCount)
+        val cond1 = S5VtmgGraphTensorCatalog.layers.single { it.layerName == "cond1" }
+        assertEquals(64, cond1.weightRowCount)
+        assertEquals(26, cond1.weightColumnCount)
+        assertEquals(1, cond1.weightMatrixCount)
+        val linear = S5VtmgGraphTensorCatalog.layers.single { it.layerName == "linear" }
+        assertEquals(3, linear.weightRowCount)
+        assertEquals(32, linear.weightColumnCount)
     }
 
     @Test
@@ -60,6 +75,67 @@ class S5VtmgBaseGraphTest {
         assertEquals(1664, graph.requireLayer("cond3").weight.size)
         assertEquals(96, graph.requireLayer("linear").weight.size)
         assertEquals(3, graph.requireLayer("linear").bias.size)
+    }
+
+    @Test
+    fun splitsInterleavedKernelAxisIntoEightAlignedColumnMajorMatrices() {
+        val spec = S5VtmgGraphTensorSpec(
+            layerName = "tiny-conv",
+            weightRowCount = 2,
+            weightColumnCount = 3,
+            weightMatrixCount = 2
+        )
+        // Native source order is [row][column][matrix]:
+        // row0 = (1,10), (2,20), (3,30); row1 = (4,40), (5,50), (6,60).
+        val weights = FloatArray(12) { index -> (index + 1).toFloat() }
+        val layer = S5VtmgGraphLayerWeights(
+            spec = spec,
+            weight = weights,
+            bias = floatArrayOf(101f, 202f)
+        )
+
+        val matrices = layer.materializeWeightMatrices()
+        assertEquals(2, matrices.size)
+        for (matrix in matrices) {
+            assertEquals(2, matrix.rowCount)
+            assertEquals(3, matrix.columnCount)
+            assertEquals(8, matrix.rowStrideElements)
+            assertEquals(24, matrix.copyStorage().size)
+        }
+
+        assertEquals(1f, matrices[0].valueAt(0, 0), 0f)
+        assertEquals(2f, matrices[0].valueAt(0, 1), 0f)
+        assertEquals(3f, matrices[0].valueAt(0, 2), 0f)
+        assertEquals(4f, matrices[0].valueAt(1, 0), 0f)
+        assertEquals(5f, matrices[0].valueAt(1, 1), 0f)
+        assertEquals(6f, matrices[0].valueAt(1, 2), 0f)
+
+        assertEquals(10f, matrices[1].valueAt(0, 0), 0f)
+        assertEquals(20f, matrices[1].valueAt(0, 1), 0f)
+        assertEquals(30f, matrices[1].valueAt(0, 2), 0f)
+        assertEquals(40f, matrices[1].valueAt(1, 0), 0f)
+        assertEquals(50f, matrices[1].valueAt(1, 1), 0f)
+        assertEquals(60f, matrices[1].valueAt(1, 2), 0f)
+
+        val bias = layer.materializeBiasMatrix()
+        assertEquals(2, bias.rowCount)
+        assertEquals(1, bias.columnCount)
+        assertEquals(8, bias.rowStrideElements)
+        assertEquals(101f, bias.valueAt(0, 0), 0f)
+        assertEquals(202f, bias.valueAt(1, 0), 0f)
+    }
+
+    @Test
+    fun rejectsMatrixElementCountsThatDoNotMatchNativeGeometry() {
+        assertThrows(IllegalArgumentException::class.java) {
+            S5VtmgGraphTensorSpec(
+                layerName = "bad",
+                weightRowCount = 2,
+                weightColumnCount = 3,
+                weightMatrixCount = 2,
+                biasElementCount = 1
+            )
+        }
     }
 
     @Test
