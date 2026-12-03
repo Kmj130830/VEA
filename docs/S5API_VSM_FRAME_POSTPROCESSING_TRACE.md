@@ -1104,11 +1104,19 @@ same native helper into a one-column matrix with the same eight-row
 alignment. This intermediate VTMG matrix representation is distinct from
 the 96-row-block `S5ApiBlockMatrix32` storage used by other S5API kernels.
 
-Android now records the nine shapes in `S5VtmgGraphTensorCatalog` and
-implements `S5VtmgColumnMajorMatrix` to split the interleaved kernel axis,
-reorder each plane and apply the native padded column stride. Regression
-tests check the two-plane ordering, padded storage and one-column bias
-matrix.
+The production named-layer preparation path already uses
+`S5MegpoidNamedLayerTensorIndex.packAllLayers()` and
+`NativeS5TensorBridge.packMatrixBank()`. The C++ implementation
+`vea_s5_pack_matrix_bank_f32` uses the same source index and destination
+offset above, so this path is the actual owner of the persistent descriptor
+storage. It is intentionally separate from `S5ApiBlockMatrix32`, which uses
+96-row blocks.
+
+The additional Kotlin `S5VtmgGraphTensorCatalog` and
+`S5VtmgColumnMajorMatrix` provide an inspectable reference representation
+of the nine-layer shapes and per-plane layout. Their regression tests check
+the two-plane ordering, eight-row padding and one-column bias matrix; they do
+not replace the production native parameter-set owner or execute inference.
 
 This completes the named VTMG tensor shape and materialization boundary.
 It does **not** by itself prove that these nine matrices are the frame-state
