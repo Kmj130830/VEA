@@ -664,6 +664,7 @@ public class ExportS5RendererPath extends GhidraScript {
                 {"18005df50", "frame matrix weight loader"},
                 {"180065510", "frame matrix bias loader"},
                 {"180060270", "nested frame-model object initializer"},
+                {"180064670", "typed VTMG tensor to BlockMatrix loader"},
                 {"180068190", "nine-layer VTMG model-object loader"}
             };
             Function[] frameStackOwners = {
@@ -674,7 +675,8 @@ public class ExportS5RendererPath extends GhidraScript {
                 currentProgram.getFunctionManager().getFunctionAt(toAddr("1800873a0")),
                 currentProgram.getFunctionManager().getFunctionAt(toAddr("180060270")),
                 currentProgram.getFunctionManager().getFunctionAt(toAddr("1800591d0")),
-                currentProgram.getFunctionManager().getFunctionAt(toAddr("18005a980"))
+                currentProgram.getFunctionManager().getFunctionAt(toAddr("18005a980")),
+                currentProgram.getFunctionManager().getFunctionAt(toAddr("180068190"))
             };
             String[] frameStackOwnerNames = {
                 "FUN_18003e920",
@@ -684,7 +686,8 @@ public class ExportS5RendererPath extends GhidraScript {
                 "Func_47a12a73",
                 "FUN_180060270",
                 "FUN_1800591d0",
-                "FUN_18005a980"
+                "FUN_18005a980",
+                "FUN_180068190"
             };
 
             for (int ownerIndex = 0; ownerIndex < frameStackOwners.length; ownerIndex++) {
