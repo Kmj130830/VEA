@@ -563,6 +563,117 @@ public class ExportVsmAnalysis extends GhidraScript {
             }
             out.println();
 
+            // SequenceManager::vftable is installed by FUN_180039a80. Its
+            // RTTI complete-object locator is stored immediately before the
+            // first virtual slot. The VSM loader FUN_18003b380 is slot 24
+            // (+0xC0). Enumerate this exact vtable and inspect only its methods
+            // for accesses to the S5API function-table owner offsets. This
+            // removes unrelated C++ vtables that coincidentally use +0x158,
+            // +0x180 or +0x1A0.
+            out.println("## SequenceManager vtable and its S5API export-slot methods");
+            out.println();
+            Address sequenceManagerVftable = toAddr("18035b358");
+            Address sequenceManagerColAddress = sequenceManagerVftable.subtract(8);
+            long sequenceManagerCol = currentProgram.getMemory().getLong(sequenceManagerColAddress);
+            out.println("- Vftable: `" + sequenceManagerVftable + "`");
+            out.println("- RTTI complete-object locator pointer at vftable - 8: `" +
+                toAddr(Long.toHexString(sequenceManagerCol)) + "`");
+            out.println("- Loader method: slot 24 at owner vtable offset +0xC0 (`FUN_18003b380`).");
+            out.println();
+            out.println("| Slot | Vtable offset | Target | Function |");
+            out.println("|---:|---:|---:|---|");
+            int sequenceManagerFunctionCount = 0;
+            int unresolvedSequenceManagerSlots = 0;
+            ArrayDeque<Function> sequenceManagerMethods = new ArrayDeque<>();
+            for (int slot = 0; slot < 80; slot++) {
+                monitor.checkCancelled();
+                Address slotAddress = sequenceManagerVftable.add((long)slot * 8L);
+                if (!currentProgram.getMemory().contains(slotAddress)) break;
+                long targetValue = currentProgram.getMemory().getLong(slotAddress);
+                if (targetValue == 0L) {
+                    unresolvedSequenceManagerSlots++;
+                    if (unresolvedSequenceManagerSlots >= 2) break;
+                    continue;
+                }
+                Address targetAddress = toAddr(Long.toHexString(targetValue));
+                Function targetFunction = currentProgram.getFunctionManager()
+                    .getFunctionAt(targetAddress);
+                if (targetFunction == null) {
+                    targetFunction = currentProgram.getFunctionManager()
+                        .getFunctionContaining(targetAddress);
+                }
+                if (targetFunction == null) {
+                    unresolvedSequenceManagerSlots++;
+                    out.printf("| %d | +0x%x | `%s` | function not recovered |%n",
+                        slot, slot * 8, targetAddress);
+                    if (unresolvedSequenceManagerSlots >= 2) break;
+                    continue;
+                }
+                unresolvedSequenceManagerSlots = 0;
+                sequenceManagerFunctionCount++;
+                out.printf("| %d | +0x%x | `%s` | `%s` |%n",
+                    slot, slot * 8, targetAddress, targetFunction.getName());
+                if (!selected.containsKey(targetFunction.getEntryPoint()) &&
+                    selected.size() < MAX_FUNCTIONS) {
+                    selected.put(targetFunction.getEntryPoint(), targetFunction);
+                    queue.addLast(new Work(targetFunction, 0));
+                }
+                if (!sequenceManagerMethods.contains(targetFunction)) {
+                    sequenceManagerMethods.addLast(targetFunction);
+                }
+            }
+            out.println();
+            out.println("### S5API slot accesses inside SequenceManager methods");
+            out.println();
+            out.println("| Method | Entry | Site | S5API owner offset | Instruction |");
+            out.println("|---|---:|---:|---:|---|");
+            String[] sequenceS5Offsets = {"158", "180", "1a0"};
+            int sequenceManagerS5AccessCount = 0;
+            for (Function method : sequenceManagerMethods) {
+                InstructionIterator methodInstructions =
+                    currentProgram.getListing().getInstructions(method.getBody(), true);
+                while (methodInstructions.hasNext()) {
+                    monitor.checkCancelled();
+                    Instruction instruction = methodInstructions.next();
+                    long matchedOffset = -1L;
+                    boolean isCall = instruction.getFlowType().isCall();
+                    for (int operand = 0; operand < instruction.getNumOperands(); operand++) {
+                        boolean hasRegister = false;
+                        long operandOffset = -1L;
+                        for (Object operandObject : instruction.getOpObjects(operand)) {
+                            if (operandObject instanceof ghidra.program.model.lang.Register) {
+                                hasRegister = true;
+                            } else if (operandObject instanceof ghidra.program.model.scalar.Scalar) {
+                                long value = ((ghidra.program.model.scalar.Scalar)operandObject)
+                                    .getUnsignedValue();
+                                for (String offset : sequenceS5Offsets) {
+                                    if (value == Long.parseLong(offset, 16)) {
+                                        operandOffset = value;
+                                        break;
+                                    }
+                                }
+                            }
+                        }
+                        if (hasRegister && operandOffset >= 0) {
+                            matchedOffset = operandOffset;
+                            break;
+                        }
+                    }
+                    if (matchedOffset < 0) continue;
+                    sequenceManagerS5AccessCount++;
+                    out.printf("| `%s` | `%s` | `%s` | +0x%x | `%s`%n",
+                        method.getName(), method.getEntryPoint(), instruction.getAddress(),
+                        matchedOffset, instruction.toString());
+                }
+            }
+            if (sequenceManagerS5AccessCount == 0) {
+                out.println("| - | - | - | - | no accesses to the three S5API owner slot offsets in this vtable |");
+            }
+            out.println();
+            out.println("- Enumerated SequenceManager methods: " + sequenceManagerFunctionCount);
+            out.println("- Candidate S5API slot accesses in those methods: " + sequenceManagerS5AccessCount);
+            out.println();
+
             out.println("## Indirect calls to S5API render/phone exports");
             out.println();
             out.println("| Export | Table slot | Owner offset | Caller | Entry | Call site | Instruction |");
