@@ -1052,3 +1052,67 @@ phone-category map and its derived size. The independently established
 callsite source table remains the authoritative map for the
 `FUN_180056d60` arguments. Semantic meanings for the intermediate settings
 block remain unresolved; it is not merged into the Android phone descriptor.
+
+## Nine-layer VTMG base-graph matrix contract — 2026-12-03
+
+The callsite windows captured in `FUN_180068190` identify the arguments
+passed to `FUN_180064670` for all nine named `VOCALOID7.vtmg` layers.
+The native x64 argument mapping is:
+
+| Argument | ABI location | Meaning in this call path |
+|---|---|---|
+| `param_1` | RCX | VTMG base-graph destination object |
+| `param_2` | RDX | decoded VTMG object/property owner |
+| `param_3` | R8 | layer property key (`pre1`, `conv1`, etc.) |
+| `param_4` | R9D | input column count |
+| `param_5` | stack `+0x20` | output row count |
+| `param_6` | stack `+0x28` | independent matrix-plane count |
+| `param_7` | stack `+0x30` | destination slot in the base-graph object |
+| `param_8` | stack `+0x38` | native allocation/context argument |
+
+The first dimensions are sourced from the caller's retained values:
+`ESI=32` is the base channel width, `EDI=82` is the first pre-layer
+input width, `EDI=64` is later set to `2 * ESI` for convolution output
+rows, and `R14D=26` supplies the conditioning input width. The final
+layer uses a fixed output row count of 3.
+
+| Layer | Call site | Output rows | Input columns | Matrix planes | Weight values | Destination slot |
+|---|---:|---:|---:|---:|---:|---:|
+| `pre1` | `0x1800690ac` | 32 | 82 | 1 | 2624 | `+0x10` |
+| `pre2` | `0x180069149` | 32 | 32 | 1 | 1024 | `+0x20` |
+| `conv1` | `0x1800691f8` | 64 | 32 | 3 | 6144 | `+0x30` |
+| `cond1` | `0x18006929c` | 64 | 26 | 1 | 1664 | `+0x40` |
+| `conv2` | `0x180069340` | 64 | 32 | 3 | 6144 | `+0x50` |
+| `cond2` | `0x1800693e4` | 64 | 26 | 1 | 1664 | `+0x60` |
+| `conv3` | `0x180069488` | 64 | 32 | 3 | 6144 | `+0x70` |
+| `cond3` | `0x18006952f` | 64 | 26 | 1 | 1664 | `+0x80` |
+| `linear` | `0x1800695e3` | 3 | 32 | 1 | 96 | `+0x90` |
+
+These native calls confirm output-row/input-column orientation and the
+number of parallel matrix planes. `FUN_180064670` reads each source tensor
+in `[row][column][matrix]` order. For matrix plane `m`, the source index
+is:
+
+```text
+sourceIndex = ((row * inputColumnCount) + column) * matrixPlaneCount + m
+```
+
+The loader creates one destination matrix per plane with
+`rowStride = alignUp(outputRowCount, 8)`. Destination values are stored
+column-major at `column * rowStride + row`. The bias is decoded by the
+same native helper into a one-column matrix with the same eight-row
+alignment. This intermediate VTMG matrix representation is distinct from
+the 96-row-block `S5ApiBlockMatrix32` storage used by other S5API kernels.
+
+Android now records the nine shapes in `S5VtmgGraphTensorCatalog` and
+implements `S5VtmgColumnMajorMatrix` to split the interleaved kernel axis,
+reorder each plane and apply the native padded column stride. Regression
+tests check the two-plane ordering, padded storage and one-column bias
+matrix.
+
+This completes the named VTMG tensor shape and materialization boundary.
+It does **not** by itself prove that these nine matrices are the frame-state
+vtable operators used by the generic `FUN_180076080` graph, or map them
+onto the AI Megpoid VTB2 Alternate sequence pipeline. Those graph/operator
+bindings remain a separate requirement before this base graph can be used
+as a synthesis runtime.
