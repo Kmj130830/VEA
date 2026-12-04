@@ -860,7 +860,7 @@ public class ExportVsmAnalysis extends GhidraScript {
             out.println();
             out.println("The following functions contain offsets that numerically match S5API slots, but their base objects are independently identified and must not be treated as S5API owners:");
             out.println();
-            out.println("- `FUN_18003f670`: constructs a 0x2C0-byte Sequence wrapper with vftable 0x18035B728. It zero-initializes the object qwords, including +0x158..+0x230. The paired `FUN_18003b100` cleanup releases 28 repeated 0x18-byte members at +0x20, +0x38, ..., +0x2A8. These are wrapper members, not copied S5API pointers.");
+            out.println("- `FUN_18003f670`: constructs a 0x2C0-byte `Yamaha::VOCALOID::VSM::Clipboard` object (RTTI TypeDescriptor `.?AVClipboard@VSM@VOCALOID@Yamaha@@`, vftable 0x18035B728). It zero-initializes the object qwords, including +0x158..+0x230. The paired `FUN_18003b100` cleanup releases 28 repeated 0x18-byte members at +0x20, +0x38, ..., +0x2A8. These are Clipboard members, not copied S5API pointers.");
             out.println("- `FUN_18003a1b0`: after RTTI-casting a track to `MidiTrack`, reads +0x1A0 and +0x1A8 as the begin/end pointers of its 0x10-byte-stride MIDI-part vector. These fields belong to the MidiTrack object, not an S5API table.");
             out.println();
             out.println("## Instructions containing S5API owner-offset constants");
