@@ -104,6 +104,32 @@ displacements that numerically match the S5API owner offsets. Such hits remain
 unclassified until the instruction's base register is proven to be the
 S5API owner.
 
+## Public VSM interface wrappers also use the same displacements
+
+The exported VSM interface wrappers perform their own RTTI checks and then
+dispatch through the first qword of the supplied interface object. For
+example, `VIS_VSM_WIVSMSequence_rendererConcurrency` checks the Sequence RTTI
+and calls `(*param_1 + 0x158)`; the adjacent Sequence wrappers use
+`+0x160`, `+0x168`, and further offsets for renderer-concurrency and block
+rendering properties. These are Sequence C++ vtable entries, not S5API export
+slots.
+
+The same pattern occurs in the VSM Clipboard wrappers
+(`VIS_VSM_WIVSMClipboard_*`) and MidiTrack/MidiPart wrappers. Their
+`CALL [RAX + displacement]` instructions are virtual interface dispatch
+after the wrapper has resolved the interface object's vftable. The matching
+number in the S5API owner-slot map is incidental.
+
+This gives three independently observed collision sources:
+
+1. the Sequence and SequenceManager C++ vtables;
+2. the Clipboard object's own class layout and its repeated members;
+3. the MidiTrack object's MIDI-Part vector fields.
+
+A displacement-only search is therefore useful only for collecting leads.
+It cannot establish an S5API dispatch path, even when the instruction is an
+indirect `CALL`.
+
 ## Evidence classification
 
 | Evidence | What it establishes | What it does not establish |
