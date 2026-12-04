@@ -3,21 +3,42 @@ package com.kmj.vea.engine
 /**
  * One phone-aligned event at the S5API input boundary.
  *
- * The recovered 0x38-byte native row contains an interval, an owned phone
- * label string and an opaque uint32 copied from the caller's 0x28-byte row.
- * The uint32 is kept bit-for-bit as an Int; its vendor meaning is not named.
+ * Func_417eec3e consumes 0x28-byte caller records. It converts each record
+ * into a separate 0x38-byte event row (interval, owned phone label and
+ * opaque uint32) and a 0x58-byte working row. This portable event keeps the
+ * source float at +0x10, raw bytes at +0x14/+0x15, and uint32 at +0x20
+ * without assigning undocumented semantics to them. The source label starts
+ * at +0x16 and becomes an owned string. These Kotlin fields are not a packed
+ * native ABI structure; they are a lossless semantic representation of the
+ * fields observed in the conversion path.
  */
 data class VsmPhoneEvent(
     val startSeconds: Double,
     val endSeconds: Double,
     val phoneLabel: String,
-    val opaqueSourceU32: Int
+    val opaqueSourceU32: Int,
+    /**
+     * Raw value copied from offset +0x10 of Func_417eec3e's 0x28-byte
+     * caller record. The native adapter widens it to double in its separate
+     * 0x58-byte working row; its semantic role is not yet established.
+     */
+    val opaqueSourceF32: Float = 0f,
+    /** Raw byte copied from source record offset +0x14; meaning unresolved. */
+    val opaqueSourceU8At14: Int = 0,
+    /** Raw byte copied from source record offset +0x15; meaning unresolved. */
+    val opaqueSourceU8At15: Int = 0
 ) {
     init {
         require(startSeconds.isFinite() && endSeconds.isFinite()) {
             "Phone event times must be finite."
         }
         require(phoneLabel.isNotEmpty()) { "Phone label must not be empty." }
+        require(opaqueSourceF32.isFinite()) {
+            "The preserved source float at +0x10 must be finite."
+        }
+        require(opaqueSourceU8At14 in 0..0xFF && opaqueSourceU8At15 in 0..0xFF) {
+            "Preserved source bytes at +0x14 and +0x15 must fit in unsigned bytes."
+        }
     }
 
     val durationSeconds: Double
