@@ -987,7 +987,7 @@ public class ExportVsmAnalysis extends GhidraScript {
             }
             if (compact.startsWith("LEARBP,[RSP") ||
                 compact.startsWith("MOVRBP,RSP") ||
-                (raxWasCopiedFromRsp && compact.startsWith("LEARBP,[RAX")) {
+                (raxWasCopiedFromRsp && compact.startsWith("LEARBP,[RAX"))) {
                 found = true;
                 break;
             }
