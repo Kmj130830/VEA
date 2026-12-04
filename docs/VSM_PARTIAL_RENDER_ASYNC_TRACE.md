@@ -54,7 +54,7 @@ separate function and is not part of this body.
 
 Observed actions:
 
-1. It saves the first argument in `RSI` (the session/worker pointer).
+1. It saves the first argument in `RSI` (the session/worker pointer`.
 2. It checks an associated object from a stack argument using
    `FUN_1802C0234`, a type/cast helper, and returns through cleanup when the
    result is null.
@@ -66,18 +66,18 @@ Observed actions:
 5. It calls `FUN_1801294D0` with the checked object and a local request
    record.
 6. It builds a further object/handle through `FUN_1800780D0`. That helper
-   allocates `0x120) bytes, initializes an object whose vftable pointer is
+   allocates `0x120` bytes, initializes an object whose vftable pointer is
    `0x18035E638`, copies the supplied scalar/pointer request fields, and
    returns an owning handle in the caller-provided output pair. The class
    name and full semantic role of this object remain unresolved.
-7. It invokes `FUN_18007D000` with destination `session + 0x30) and the
+7. It invokes `FUN_18007D000` with destination `session + 0x30` and the
    temporary owning-handle pair. The helper releases the old shared control
    block when required, moves the pointer and state byte into the destination,
    and clears the source pointer. Thus this call is shared-ownership transfer,
    not the actual renderer or S5API function dispatch.
 
 The setup function also inspects the resulting handle and a state byte at
-`session + 0x38), and returns a boolean-like result. The exact async
+`session + 0x38`, and returns a boolean-like result. The exact async
 scheduler/thread boundary still needs to be traced through the object created
 by `FUN_1800780D0` and its vtable.
 
@@ -93,7 +93,7 @@ lea  rbp, [rax - 0x3d8]
 sub  rsp, 0x498
 ```
 
-It first calls `FUN_180074D20` at `0x180064830), passing the object stored
+It first calls `FUN_180074D20` at `0x180064830`, passing the object stored
 at `[worker + 0x00]` and a pointer to a local record at `RBP + 0x70`.
 It then examines local status fields and performs additional request and
 buffer preparation. It calls `FUN_180065460` at two separate call sites,
@@ -110,15 +110,15 @@ until the vtable/callback edge is recovered.
 Function start: `0x180074D20`.
 
 The function establishes a stack frame with
-`RBP = RSP - 0x210`, then reserves a further `0x310) bytes. It stores a
-stack cookie at `RBP + 0x208). Consequently, its matching operands at
-`RBP + 0x158`, `+0x160), `+0x180), `+0x1A0), `+0x200), and
-`+0x208) are stack-local request/temporary fields, not S5API owner slots.
+`RBP = RSP - 0x210`, then reserves a further `0x310` bytes. It stores a
+stack cookie at `RBP + 0x208`. Consequently, its matching operands at
+`RBP + 0x158`, `+0x160`, `+0x180`, `+0x1A0`, `+0x200`, and
+`+0x208` are stack-local request/temporary fields, not S5API owner slots.
 
 It retains its first argument in `RSI`, reads a context-like pointer from
-`[RSI + 0x10]`, and accesses a collection through `[RSI + 0x20]). The
-collection's begin/end pointers are read from offsets `+0x438) and
-`+0x440); the element stride is 16 bytes. Elements are checked and invoked
+`[RSI + 0x10]`, and accesses a collection through `[RSI + 0x20]`. The
+collection's begin/end pointers are read from offsets `+0x438` and
+`+0x440`; the element stride is 16 bytes. Elements are checked and invoked
 through their own virtual interfaces.
 
 For a state-selected branch it passes `context + 0x150` to direct internal
@@ -129,26 +129,26 @@ function table. The data type at `context + 0x150` remains unresolved.
 
 ## Buffer/service processing: `FUN_180065460`
 
-The function reserves `0x310) bytes with `SUB RSP, 0x310`. Its many
+The function reserves `0x310` bytes with `SUB RSP, 0x310`. Its many
 accesses at `[RSP + 0x158..0x230]` are therefore local workspace and are
 not S5API owner-relative references.
 
 A service/interface object is obtained through an indirect virtual call at
-`0x180065CD8` (vtable displacement `+0xB8`). The returned object is then
-used through virtual methods at displacements `+0x20), `+0x30),
-`+0x10), `+0x38), `+0x40), and later `+0x58). The code builds a
+`0x180065CD8` (vtable displacement `+0xB8``. The returned object is then
+used through virtual methods at displacements `+0x20`, `+0x30`,
+`+0x10`, `+0x38`, `+0x40`, and later `+0x58`. The code builds a
 descriptor-like structure in local memory and passes it to those methods.
 
 The function iterates over records with a 64-byte stride. For each record it
 copies several 32-bit fields, derives a count from a pair of pointers using
-a 4-byte element stride, copies a 64-bit value at record offset `+0x28),
-and invokes the interface's `+0x40) method with the converted descriptor.
-It also makes a separate `+0x38) call with a computed record count and
-constant `0xC0F).
+a 4-byte element stride, copies a 64-bit value at record offset `+0x28`,
+and invokes the interface's `+0x40` method with the converted descriptor.
+It also makes a separate `+0x38` call with a computed record count and
+constant `0xC0F`.
 
 This is evidence of a VSM service/buffer handoff and record conversion. It
 does **not** by itself establish that the records are final audio samples,
-that the `+0x38/+0x40) methods are PCM writers, or that this function
+that the `+0x38/+0x40` methods are PCM writers, or that this function
 performs the Megpoid neural inference stage.
 
 ## S5API dispatch conclusion
@@ -157,23 +157,23 @@ This trace has not recovered a call of the form:
 
 - a base register proven to be the per-sequence S5API owner, followed by
   `CALL [owner + 0x158..0x230]`; or
-- a table-base register proven to be `owner + 0x150), followed by a
+- a table-base register proven to be `owner + 0x150`, followed by a
   call through one of the 28 table-relative slots.
 
-The `+0x150) access in `FUN_180074D20` is passed to internal helper
+The `+0x150` access in `FUN_180074D20` is passed to internal helper
 functions; the `+0x158..0x230` references in `FUN_180074D20`,
-`FUN_1800647F0), and `FUN_180065460` are stack locals. Similar numeric
+`FUN_1800647F0`, and `FUN_180065460` are stack locals. Similar numeric
 collisions in C++ vtables, Clipboard members and MidiTrack vector fields
 are documented in `S5API_VSM_DISPATCH_BOUNDARY.md`.
 
 ## Next evidence targets
 
 1. Recover the vftable/RTTI identity at `0x18035E638` and trace its callback
-   slot to determine how the object created by `FUN_1800780D0) reaches a
+   slot to determine how the object created by `FUN_1800780D0` reaches a
    worker.
 2. Establish whether that callback reaches `FUN_1800647F0`, or whether the
    latter is invoked by a separate scheduler.
-3. Recover the class/interface returned by the `+0xB8) call in
+3. Recover the class/interface returned by the `+0xB8` call in
    `FUN_180065460`, including the contracts for `+0x20/+0x30/+0x10/+0x38/
    +0x40/+0x58).
 4. Only then attempt to identify PCM buffer format and the handoff from VSM
