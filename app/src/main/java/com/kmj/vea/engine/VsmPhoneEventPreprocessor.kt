@@ -10,7 +10,9 @@ package com.kmj.vea.engine
  * without assigning undocumented semantics to them. The source label starts
  * at +0x16 and becomes an owned string. These Kotlin fields are not a packed
  * native ABI structure; they are a lossless semantic representation of the
- * fields observed in the conversion path.
+ * fields observed in the conversion path. In particular, the source float
+ * remains float32 here: widening to double occurs only in the native adapter's
+ * separate working-row layout, not in this portable event model.
  */
 data class VsmPhoneEvent(
     val startSeconds: Double,
