@@ -22,7 +22,7 @@ Windows binaries. No target code is executed.
 The observed setup path is:
 
 - `VIS_VSM_CreateManager` calls `FUN_180031800`.
-- `FUN_180031800` allocates a `0x590)-byte per-sequence owner and calls
+- `FUN_180031800` allocates a `0x590`-byte per-sequence owner and calls
   `FUN_180039a80` to construct it.
 - `FUN_180039a80` initializes the SequenceManager vtable at the owner base
   and initializes the embedded S5API owner fields.
@@ -30,20 +30,20 @@ The observed setup path is:
   at `owner + 0x238`.
 - On successful load, it calls
   `FUN_180086750(owner + 0x150, owner + 0x238)`.
-- `FUN_180086750` resolves 28 exports in recovered `GetProcAddress) order
+- `FUN_180086750` resolves 28 exports in recovered `GetProcAddress` order
   and writes the resulting function pointers into the inline table beginning
-  at `owner + 0x150). Slot 1 is at `owner + 0x158); slot 28 is at
-  `owner + 0x230).
+  at `owner + 0x150`. Slot 1 is at `owner + 0x158`; slot 28 is at
+  `owner + 0x230`.
 
 The resolver order and offsets are now represented once in
 `tools/ghidra/ExportVsmAnalysis.java`. The resolved table-relative offset is
-`ownerRelativeOffset - 0x150); for example, slot 10
-(`Func_417eec3e`) is table-relative `+0x50) and owner-relative `+0x1A0).
+`ownerRelativeOffset - 0x150`; for example, slot 10
+(`Func_417eec3e`) is table-relative `+0x50` and owner-relative `+0x1A0`.
 
 ## Distinct C++ interface vtables
 
 The VSM exported wrapper `VIS_VSM_WIVSMSequence_startAsyncRendering` first
-checks the object RTTI against the Sequence type at `0x1803f9350), then
+checks the object RTTI against the Sequence type at `0x1803f9350`, then
 dispatches through the first qword of the Sequence object:
 
 ```c
@@ -59,7 +59,7 @@ check and dispatches through:
 
 Here `*param_1` is the Sequence object's first qword, i.e. its C++ vtable
 pointer. These are virtual-interface calls. They are not evidence that
-`param_1) is the per-sequence S5API owner, nor that `*param_1) is the
+`param_1` is the per-sequence S5API owner, nor that `*param_1` is the
 S5API table base.
 
 The SequenceManager has a separate recovered 54-entry vtable at
