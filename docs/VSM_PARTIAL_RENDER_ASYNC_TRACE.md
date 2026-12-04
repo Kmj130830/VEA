@@ -1,0 +1,184 @@
+# VSM partial-render async path trace
+
+Date: 2026-12-04
+
+## Scope and evidence
+
+This note follows the exported VSM partial-render wrapper into its async
+request setup and a related worker-processing path. The evidence is static
+Ghidra/PE disassembly of the supplied Windows x64 `VSM.dll`. No target code
+is executed.
+
+The trace deliberately distinguishes the following:
+- the VSM async request/session machinery;
+- a later worker callback and its local request structures;
+- the S5API export table owned by the VSM per-sequence owner.
+
+The first two are visible in this trace. A call from this worker path through
+the third structure has not yet been established.
+
+## Wrapper: `VIS_VSM_WIVSMMidiPart_renderPartiallyAsync`
+
+Export address: `0x1800247E0`.
+
+The wrapper checks `param_1` and `param_7`. If the last argument is null,
+it writes status value `2` to `part + 0x18`. Otherwise it loads a related
+object pointer from `part + 0x20`. If that pointer is null, it writes
+`0x40` to `part + 0x18` and returns.
+
+When the related object has a non-null pointer at `+0x3A0`, the wrapper
+calls:
+
+```c
+FUN_180074880(
+    *(longlong *)(relatedObject + 0x3A0),
+    &localStart,
+    &localEnd,
+    &localFlag,
+    part,
+    &param_5,
+    &param_6,
+    param_7
+);
+```
+
+The values are copied to stack locals before the call. The object at
+`relatedObject + 0x3A0` is the first argument to the async setup function;
+the decompilation does not identify it as the S5API per-sequence owner.
+
+## Async setup: `FUN_180074880`
+
+Function range from disassembly: `0x180074880..0x180074A26`.
+The next function begins at `0x180074A30`; `FUN_180074D20` is another
+separate function and is not part of this body.
+
+Observed actions:
+
+1. It saves the first argument in `RSI` (the session/worker pointer).
+2. It checks an associated object from a stack argument using
+   `FUN_1802C0234`, a type/cast helper, and returns through cleanup when the
+   result is null.
+3. It calls `FUN_180150EB0` with `session + 0x30`, then clears bytes at
+   `session + 0x41` and `session + 0x40`.
+4. It follows an interface pointer from the checked object and calls its
+   first virtual method to obtain a status-like value. The result is compared
+   with `2`; the underlying interface type is not resolved here.
+5. It calls `FUN_1801294D0` with the checked object and a local request
+   record.
+6. It builds a further object/handle through `FUN_1800780D0`. That helper
+   allocates `0x120) bytes, initializes an object whose vftable pointer is
+   `0x18035E638`, copies the supplied scalar/pointer request fields, and
+   returns an owning handle in the caller-provided output pair. The class
+   name and full semantic role of this object remain unresolved.
+7. It invokes `FUN_18007D000` with destination `session + 0x30) and the
+   temporary owning-handle pair. The helper releases the old shared control
+   block when required, moves the pointer and state byte into the destination,
+   and clears the source pointer. Thus this call is shared-ownership transfer,
+   not the actual renderer or S5API function dispatch.
+
+The setup function also inspects the resulting handle and a state byte at
+`session + 0x38), and returns a boolean-like result. The exact async
+scheduler/thread boundary still needs to be traced through the object created
+by `FUN_1800780D0` and its vtable.
+
+## Related callback: `FUN_1800647F0`
+
+This is a distinct large worker function. Its entry sequence is:
+
+```asm
+mov  rax, rsp
+push rbp
+...
+lea  rbp, [rax - 0x3d8]
+sub  rsp, 0x498
+```
+
+It first calls `FUN_180074D20` at `0x180064830), passing the object stored
+at `[worker + 0x00]` and a pointer to a local record at `RBP + 0x70`.
+It then examines local status fields and performs additional request and
+buffer preparation. It calls `FUN_180065460` at two separate call sites,
+including `0x180064B85` and `0x180064F4D`, passing the worker/context and
+addresses of local input/output records.
+
+The current evidence does not yet prove that `FUN_1800647F0` is invoked by
+the particular `FUN_1800780D0` object created by the exported
+`renderPartiallyAsync` wrapper. Treat them as a related VSM worker path
+until the vtable/callback edge is recovered.
+
+## Worker callback: `FUN_180074D20`
+
+Function start: `0x180074D20`.
+
+The function establishes a stack frame with
+`RBP = RSP - 0x210`, then reserves a further `0x310) bytes. It stores a
+stack cookie at `RBP + 0x208). Consequently, its matching operands at
+`RBP + 0x158`, `+0x160), `+0x180), `+0x1A0), `+0x200), and
+`+0x208) are stack-local request/temporary fields, not S5API owner slots.
+
+It retains its first argument in `RSI`, reads a context-like pointer from
+`[RSI + 0x10]`, and accesses a collection through `[RSI + 0x20]). The
+collection's begin/end pointers are read from offsets `+0x438) and
+`+0x440); the element stride is 16 bytes. Elements are checked and invoked
+through their own virtual interfaces.
+
+For a state-selected branch it passes `context + 0x150` to direct internal
+helpers `FUN_180143560` or `FUN_180143760`; another path calls
+`FUN_1801439D0` on that subobject. The instructions are direct calls to
+known internal addresses, not an indirect call through the S5API 28-entry
+function table. The data type at `context + 0x150` remains unresolved.
+
+## Buffer/service processing: `FUN_180065460`
+
+The function reserves `0x310) bytes with `SUB RSP, 0x310`. Its many
+accesses at `[RSP + 0x158..0x230]` are therefore local workspace and are
+not S5API owner-relative references.
+
+A service/interface object is obtained through an indirect virtual call at
+`0x180065CD8` (vtable displacement `+0xB8`). The returned object is then
+used through virtual methods at displacements `+0x20), `+0x30),
+`+0x10), `+0x38), `+0x40), and later `+0x58). The code builds a
+descriptor-like structure in local memory and passes it to those methods.
+
+The function iterates over records with a 64-byte stride. For each record it
+copies several 32-bit fields, derives a count from a pair of pointers using
+a 4-byte element stride, copies a 64-bit value at record offset `+0x28),
+and invokes the interface's `+0x40) method with the converted descriptor.
+It also makes a separate `+0x38) call with a computed record count and
+constant `0xC0F).
+
+This is evidence of a VSM service/buffer handoff and record conversion. It
+does **not** by itself establish that the records are final audio samples,
+that the `+0x38/+0x40) methods are PCM writers, or that this function
+performs the Megpoid neural inference stage.
+
+## S5API dispatch conclusion
+
+This trace has not recovered a call of the form:
+
+- a base register proven to be the per-sequence S5API owner, followed by
+  `CALL [owner + 0x158..0x230]`; or
+- a table-base register proven to be `owner + 0x150), followed by a
+  call through one of the 28 table-relative slots.
+
+The `+0x150) access in `FUN_180074D20` is passed to internal helper
+functions; the `+0x158..0x230` references in `FUN_180074D20`,
+`FUN_1800647F0), and `FUN_180065460` are stack locals. Similar numeric
+collisions in C++ vtables, Clipboard members and MidiTrack vector fields
+are documented in `S5API_VSM_DISPATCH_BOUNDARY.md`.
+
+## Next evidence targets
+
+1. Recover the vftable/RTTI identity at `0x18035E638` and trace its callback
+   slot to determine how the object created by `FUN_1800780D0) reaches a
+   worker.
+2. Establish whether that callback reaches `FUN_1800647F0`, or whether the
+   latter is invoked by a separate scheduler.
+3. Recover the class/interface returned by the `+0xB8) call in
+   `FUN_180065460`, including the contracts for `+0x20/+0x30/+0x10/+0x38/
+   +0x40/+0x58).
+4. Only then attempt to identify PCM buffer format and the handoff from VSM
+   service records to S5API frame/model functions.
+
+Until those edges are recovered, the Android adapter should not fabricate
+this path or label the independently implemented PCM16 WAV writer as a
+working voice-render backend.
