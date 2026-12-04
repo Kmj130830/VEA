@@ -971,6 +971,7 @@ public class ExportVsmAnalysis extends GhidraScript {
         if (cached != null) return cached.booleanValue();
 
         boolean found = false;
+        boolean raxWasCopiedFromRsp = false;
         InstructionIterator instructions =
             currentProgram.getListing().getInstructions(function.getBody(), true);
         int inspected = 0;
@@ -978,7 +979,12 @@ public class ExportVsmAnalysis extends GhidraScript {
             Instruction instruction = instructions.next();
             inspected++;
             String compact = instruction.toString().toUpperCase().replaceAll("\\s+", "");
-            if (compact.startsWith("LEARBP,[RSP") || compact.startsWith("MOVRBP,RSP")) {
+            if (compact.startsWith("MOVRAX,RSP")) {
+                raxWasCopiedFromRsp = true;
+            }
+            if (compact.startsWith("LEARBP,[RSP") ||
+                compact.startsWith("MOVRBP,RSP") ||
+                (raxWasCopiedFromRsp && compact.startsWith("LEARBP,[RAX")) {
                 found = true;
                 break;
             }
