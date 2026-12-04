@@ -1,0 +1,126 @@
+# VSM / S5API dispatch boundary
+
+Date: 2026-12-04
+
+## Purpose
+
+This note separates three different native structures that share overlapping
+numeric offsets in the Windows x64 build:
+
+1. the VSM `SequenceManager` C++ vtable;
+2. a VSM `Sequence` interface object's C++ vtable;
+3. the inline S5API function-pointer array stored inside a per-sequence owner.
+
+A memory operand such as `CALL [RAX + 0x218]` is not enough to identify which
+structure it accesses. The base pointer must be traced first.
+
+All observations below come from static Ghidra analysis of the supplied
+Windows binaries. No target code is executed.
+
+## Confirmed per-sequence S5API owner setup
+
+The observed setup path is:
+
+- `VIS_VSM_CreateManager` calls `FUN_180031800`.
+- `FUN_180031800` allocates a `0x590)-byte per-sequence owner and calls
+  `FUN_180039a80` to construct it.
+- `FUN_180039a80` initializes the SequenceManager vtable at the owner base
+  and initializes the embedded S5API owner fields.
+- `FUN_18003b380(owner, ...)` loads `S5API.dll`. The module handle is stored
+  at `owner + 0x238`.
+- On successful load, it calls
+  `FUN_180086750(owner + 0x150, owner + 0x238)`.
+- `FUN_180086750` resolves 28 exports in recovered `GetProcAddress) order
+  and writes the resulting function pointers into the inline table beginning
+  at `owner + 0x150). Slot 1 is at `owner + 0x158); slot 28 is at
+  `owner + 0x230).
+
+The resolver order and offsets are now represented once in
+`tools/ghidra/ExportVsmAnalysis.java`. The resolved table-relative offset is
+`ownerRelativeOffset - 0x150); for example, slot 10
+(`Func_417eec3e`) is table-relative `+0x50) and owner-relative `+0x1A0).
+
+## Distinct C++ interface vtables
+
+The VSM exported wrapper `VIS_VSM_WIVSMSequence_startAsyncRendering` first
+checks the object RTTI against the Sequence type at `0x1803f9350), then
+dispatches through the first qword of the Sequence object:
+
+```c
+(**(code **)(*param_1 + 0x140))(param_1);
+```
+
+Likewise, `VIS_VSM_WIVSMSequence_canUndo` performs the same Sequence RTTI
+check and dispatches through:
+
+```c
+(**(code **)(*param_1 + 0x218))(param_1);
+```
+
+Here `*param_1` is the Sequence object's first qword, i.e. its C++ vtable
+pointer. These are virtual-interface calls. They are not evidence that
+`param_1) is the per-sequence S5API owner, nor that `*param_1) is the
+S5API table base.
+
+The SequenceManager has a separate recovered 54-entry vtable at
+`0x18035b358`. Its entries also contain methods whose instructions mention
+displacements that numerically match the S5API owner offsets. Such hits remain
+unclassified until the instruction's base register is proven to be the
+S5API owner.
+
+## Evidence classification
+
+| Evidence | What it establishes | What it does not establish |
+|---|---|---|
+| `LoadLibraryExW("S5API.dll")` and owner field writes | Per-sequence S5API module load | That a render request calls a particular export |
+| `FUN_180086750(owner+0x150, owner+0x238)` | 28 export pointers are resolved into the owner table | That a specific wrapper reaches the table |
+| `CALL [RAX + 0x218]` after Sequence RTTI check | Sequence C++ virtual dispatch at that vtable offset | S5API slot 25 call |
+| Any register-relative operand matching `+0x158..+0x230` | A numeric displacement collision candidate | The base register is the S5API owner |
+| `LEA reg,[owner+0x150]` followed by `CALL [reg+tableOffset]` | A positively traced table-base call, subject to the scanner's register-flow limits | Calls that use unsupported pointer transformations |
+
+The Ghidra report therefore keeps three result classes separate:
+
+- positively traced calls through a LEA-derived S5API table base;
+- unclassified call/access candidates that only match a numeric owner offset;
+- instructions containing those constants, which are cross-reference hints only.
+
+The positive scanner now covers all 28 resolver slots. It follows only simple
+`LEA reg,[owner+0x150]`, table-relative memory-indirect calls, and
+`MOV reg,[trackedTable+slot]` followed by `CALL reg). It does not yet
+track every possible direct owner-relative access or arbitrary register
+transformations. An empty positive table is therefore a limit of current
+coverage, not proof that VSM never calls S5API.
+
+## Relevant export-side work paths
+
+The S5API exports below are confirmed in the resolver table and decompiled
+independently inside S5API:
+
+- Slot 10 / `Func_417eec3e` (`owner +0x1A0)): converts caller phone-event
+  records into internal event and working rows, then invokes
+  `FUN_18003ab70` in its default branch.
+- Slot 22 / `Func_6b47c126` (`owner +0x200)): creates a large runtime
+  context from a render/configuration descriptor and input buffers.
+- Slot 25 / `Func_92864e29` (`owner +0x218)): performs a frame/model-side
+  processing path and calls internal frame/model helpers.
+
+These exports should not be assumed to form one simple linear pipeline only
+because they occupy adjacent or similarly named slots. Their caller-side
+pointer handoff and descriptor construction still need to be traced.
+
+## Next proof required
+
+Before replacing the Android render stub with a VSM-compatible S5API call
+sequence, the remaining static/dynamic evidence must identify:
+
+1. the exact object pointer passed as the S5API owner at render time;
+2. the path from the Sequence render request into the owner or its table;
+3. the actual export call and argument registers/stack values;
+4. the creation path and field semantics for the phone-event records and
+   descriptor used by that call;
+5. the relationship between generated features, frame/model state, and the
+   spectral output buffers.
+
+The independent `Pcm16WavEncoder` is only a PCM container writer. It does not
+supply any of these missing synthesis-stage calls and does not make the
+VOCALOID adapter render-ready.
