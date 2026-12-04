@@ -130,6 +130,55 @@ A displacement-only search is therefore useful only for collecting leads.
 It cannot establish an S5API dispatch path, even when the instruction is an
 indirect `CALL`.
 
+## Async partial-render worker and stack-local displacement collisions
+
+The exported `VIS_VSM_WIVSMMidiPart_renderPartiallyAsync` wrapper at
+`0x1800247E0` checks the MIDI-part object and retrieves a worker/session
+pointer from `*(part + 0x20) + 0x3A0`. If this pointer is non-null, it calls
+`FUN_180074880` with the session pointer, local copies of the requested
+range/flags, the MIDI-part pointer and the remaining request arguments.
+
+`FUN_180074880` is a separate function beginning at `0x180074880` and
+ending at `0x180074A26`. Its observed path:
+
+1. Uses a dynamic-cast/helper path on the MIDI-part's associated object.
+2. Resets session flags at `session + 0x40` and `session + 0x41`.
+3. Creates a request/work object through `FUN_1800780D0`, passing local
+   request state and the session-related context.
+4. Uses `FUN_18007D000` to move a shared-ownership handle into
+   `session + 0x30`. That helper decrements any previous control-block
+   reference count, transfers the pointer and state byte, and clears the
+   source pointer. It is a shared-pointer ownership helper, not the renderer
+   dispatch function.
+
+`FUN_180074D20` begins at `0x180074D20` and is a distinct worker/callback
+function; it is not part of `FUN_180074880`. Its prologue establishes a
+stack frame with `RBP = RSP - 0x210` and reserves a further `0x310` bytes.
+Consequently, accesses such as `[RBP + 0x158]`, `[RBP + 0x1A0]`,
+`[RBP + 0x200]`, and `[RBP + 0x208]` are stack-local state, not S5API
+owner fields. It obtains a context-like pointer from `[RSI + 0x10]` and
+passes `context + 0x150` to internal helpers
+`FUN_180143560`, `FUN_180143760` and `FUN_1801439D0`. These are direct
+internal calls; no S5API function-table indirect call is established by
+those instructions.
+
+`FUN_1800647F0` establishes its stack frame through the compiler pattern
+`MOV RAX,RSP; LEA RBP,[RAX - 0x3D8]` and reserves `0x498) bytes. Its
+many accesses at `[RBP + 0x158..0x238]` are local request/descriptor
+temporaries. `FUN_180065460` reserves `0x310) bytes directly from RSP;
+its many `[RSP + 0x158..0x230]` accesses are also stack workspace, not
+owner-relative S5API pointers.
+
+The Ghidra scanner now excludes these two proven stack-address forms from
+the broad displacement candidate tables:
+- RBP only when the function prologue establishes it from RSP, directly or
+  through the compiler's initial RAX copy of RSP;
+- RSP only when the displacement lies within a fixed `SUB RSP, immediate`
+  frame allocation detected near the function entry.
+
+This is a conservative static filter. Unrecognized stack prologues and
+register transformations remain candidates and require manual review.
+
 ## Evidence classification
 
 | Evidence | What it establishes | What it does not establish |
@@ -148,7 +197,7 @@ The Ghidra report therefore keeps three result classes separate:
 
 The positive scanner now covers all 28 resolver slots. It follows only simple
 `LEA reg,[owner+0x150]`, table-relative memory-indirect calls, and
-`MOV reg,[trackedTable+slot]` followed by `CALL reg). It does not yet
+`MOV reg,[trackedTable+slot]` followed by `CALL reg`. It does not yet
 track every possible direct owner-relative access or arbitrary register
 transformations. An empty positive table is therefore a limit of current
 coverage, not proof that VSM never calls S5API.
@@ -158,12 +207,12 @@ coverage, not proof that VSM never calls S5API.
 The S5API exports below are confirmed in the resolver table and decompiled
 independently inside S5API:
 
-- Slot 10 / `Func_417eec3e` (`owner +0x1A0)): converts caller phone-event
+- Slot 10 / `Func_417eec3e` (`owner +0x1A0`): converts caller phone-event
   records into internal event and working rows, then invokes
   `FUN_18003ab70` in its default branch.
-- Slot 22 / `Func_6b47c126` (`owner +0x200)): creates a large runtime
+- Slot 22 / `Func_6b47c126` (`owner +0x200`): creates a large runtime
   context from a render/configuration descriptor and input buffers.
-- Slot 25 / `Func_92864e29` (`owner +0x218)): performs a frame/model-side
+- Slot 25 / `Func_92864e29` (`owner +0x218`): performs a frame/model-side
   processing path and calls internal frame/model helpers.
 
 These exports should not be assumed to form one simple linear pipeline only
