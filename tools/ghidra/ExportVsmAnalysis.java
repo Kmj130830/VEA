@@ -177,30 +177,59 @@ public class ExportVsmAnalysis extends GhidraScript {
             }
             out.println();
 
-            // The S5API export table is resolved into owner +0x150. The
-            // resolver stores Func_4cd84bb7 in slot 1 (owner +0x158) and
-            // Func_417eec3e in slot 10 (owner +0x1A0). Both are tracked:
-            // the first is the VTMG base-graph factory, the second builds
-            // timed phone-event features. The resolver writes an inline
-            // function-pointer array starting
-            // at owner +0x150. A method may either call owner+0x150+slot*8
-            // directly, or LEA the table base and then call [table+slot*8].
-            // The latter uses offsets 0x30/0x50/0xa8/0xb0/0xc8, not the
-            // owner-relative offsets scanned below. Track simple register
-            // provenance so ordinary C++ vtable calls at the same numeric
-            // displacement are not mislabeled as S5API export calls.
+            // The S5API export table is resolved into owner +0x150; all 28
+            // exports are scanned using table-relative offsets derived from
+            // the same resolver-order mapping used by the owner-offset scans.
+            // A call is classified as a resolved-table call only when this
+            // pass tracks LEA reg,[owner+0x150] and then CALL [reg+slot], or
+            // MOV reg,[trackedTable+slot] followed by CALL reg. This is a
+            // deliberately narrow, positive-provenance test. Direct
+            // owner-relative calls and more complex register transformations
+            // are not yet covered, so an empty result is not proof of no use.
             out.println("## Calls through the resolved S5API function-table base");
             out.println();
             out.println("| Export | Slot | Table offset | Caller | Entry | Site | Register provenance | Instruction |");
             out.println("|---|---:|---:|---|---:|---:|---|---|");
-            String[][] tableRelativeSlots = {
-                {"Func_4cd84bb7", "1", "8"},
-                {"Func_5fd62874", "6", "30"},
-                {"Func_417eec3e", "10", "50"},
-                {"Func_133d38ab", "21", "a8"},
-                {"Func_6b47c126", "22", "b0"},
-                {"Func_92864e29", "25", "c8"}
+            // Exact resolver order and owner-relative offsets from FUN_180086750.
+            // The table base is owner +0x150, so derive every table-relative
+            // displacement from this single 28-entry source of truth.
+            String[][] s5ApiOwnerSlots = {
+                {"Func_4cd84bb7", "1", "158"},
+                {"Func_7b0b2f07", "2", "160"},
+                {"Func_ab21a6d2", "3", "168"},
+                {"Func_9cbce37f", "4", "170"},
+                {"Func_cfc85a30", "5", "178"},
+                {"Func_5fd62874", "6", "180"},
+                {"Func_68617beb", "7", "188"},
+                {"Func_95d13855", "8", "190"},
+                {"Func_efe389ac", "9", "198"},
+                {"Func_417eec3e", "10", "1a0"},
+                {"Func_236a1ecf", "11", "1a8"},
+                {"Func_95031259", "12", "1b0"},
+                {"Func_52f85f15", "13", "1b8"},
+                {"Func_2db29822", "14", "1c0"},
+                {"Func_47a12a73", "15", "1c8"},
+                {"Func_34c88d60", "16", "1d0"},
+                {"Func_b8d5dd29", "17", "1d8"},
+                {"Func_e7f8fafc", "18", "1e0"},
+                {"Func_2c6cd280", "19", "1e8"},
+                {"Func_b2d96da8", "20", "1f0"},
+                {"Func_133d38ab", "21", "1f8"},
+                {"Func_6b47c126", "22", "200"},
+                {"Func_0425ac3f", "23", "208"},
+                {"Func_a5e8ddbb", "24", "210"},
+                {"Func_92864e29", "25", "218"},
+                {"Func_0ecc5890", "26", "220"},
+                {"Func_2c8b9800", "27", "228"},
+                {"Func_2b8131bb", "28", "230"}
             };
+            String[][] tableRelativeSlots = new String[s5ApiOwnerSlots.length][3];
+            for (int slotIndex = 0; slotIndex < s5ApiOwnerSlots.length; slotIndex++) {
+                tableRelativeSlots[slotIndex][0] = s5ApiOwnerSlots[slotIndex][0];
+                tableRelativeSlots[slotIndex][1] = s5ApiOwnerSlots[slotIndex][1];
+                long ownerOffset = Long.parseLong(s5ApiOwnerSlots[slotIndex][2], 16);
+                tableRelativeSlots[slotIndex][2] = Long.toHexString(ownerOffset - 0x150L);
+            }
             java.util.Map<String, String> tableBaseRegisters = new java.util.HashMap<>();
             java.util.Map<String, String> loadedExportRegisters = new java.util.HashMap<>();
             Function currentScanFunction = null;
@@ -570,7 +599,7 @@ public class ExportVsmAnalysis extends GhidraScript {
             // for accesses to the S5API function-table owner offsets. This
             // removes unrelated C++ vtables that coincidentally use +0x158,
             // +0x180 or +0x1A0.
-            out.println("## SequenceManager vtable and its S5API export-slot methods");
+            out.println("## SequenceManager vtable and matching owner-offset candidates");
             out.println();
             Address sequenceManagerVftable = toAddr("18035b358");
             Address sequenceManagerColAddress = sequenceManagerVftable.subtract(8);
@@ -622,44 +651,16 @@ public class ExportVsmAnalysis extends GhidraScript {
                 }
             }
             out.println();
-            out.println("### S5API slot accesses inside SequenceManager methods");
+            out.println("### Unclassified owner-offset candidates inside SequenceManager methods");
             out.println();
-            out.println("| Method | Entry | Site | S5API owner offset | Instruction |");
+            out.println("These instructions use a displacement that matches one of the 28 resolved owner slots. The base register is not proven to be the S5API owner; equal numeric offsets also occur in C++ vtables and ordinary object fields.");
+            out.println();
+            out.println("| Method | Entry | Site | Matching owner offset | Instruction |");
             out.println("|---|---:|---:|---:|---|");
             // Resolver order is the recovered VSM GetProcAddress order. The
             // module handle occupies +0x150; these are the 28 function pointers
             // at owner offsets +0x158 through +0x230 (one-based report slots).
-            String[][] s5ApiOwnerSlots = {
-                {"Func_4cd84bb7", "1", "158"},
-                {"Func_7b0b2f07", "2", "160"},
-                {"Func_ab21a6d2", "3", "168"},
-                {"Func_9cbce37f", "4", "170"},
-                {"Func_cfc85a30", "5", "178"},
-                {"Func_5fd62874", "6", "180"},
-                {"Func_68617beb", "7", "188"},
-                {"Func_95d13855", "8", "190"},
-                {"Func_efe389ac", "9", "198"},
-                {"Func_417eec3e", "10", "1a0"},
-                {"Func_236a1ecf", "11", "1a8"},
-                {"Func_95031259", "12", "1b0"},
-                {"Func_52f85f15", "13", "1b8"},
-                {"Func_2db29822", "14", "1c0"},
-                {"Func_47a12a73", "15", "1c8"},
-                {"Func_34c88d60", "16", "1d0"},
-                {"Func_b8d5dd29", "17", "1d8"},
-                {"Func_e7f8fafc", "18", "1e0"},
-                {"Func_2c6cd280", "19", "1e8"},
-                {"Func_b2d96da8", "20", "1f0"},
-                {"Func_133d38ab", "21", "1f8"},
-                {"Func_6b47c126", "22", "200"},
-                {"Func_0425ac3f", "23", "208"},
-                {"Func_a5e8ddbb", "24", "210"},
-                {"Func_92864e29", "25", "218"},
-                {"Func_0ecc5890", "26", "220"},
-                {"Func_2c8b9800", "27", "228"},
-                {"Func_2b8131bb", "28", "230"}
-            };
-            String[] sequenceS5Offsets = new String[s5ApiOwnerSlots.length];
+                        String[] sequenceS5Offsets = new String[s5ApiOwnerSlots.length];
             for (int slotIndex = 0; slotIndex < s5ApiOwnerSlots.length; slotIndex++) {
                 sequenceS5Offsets[slotIndex] = s5ApiOwnerSlots[slotIndex][2];
             }
@@ -706,13 +707,15 @@ public class ExportVsmAnalysis extends GhidraScript {
             }
             out.println();
             out.println("- Enumerated SequenceManager methods: " + sequenceManagerFunctionCount);
-            out.println("- Candidate S5API slot accesses in those methods: " + sequenceManagerS5AccessCount);
+            out.println("- Unclassified offset candidates in those methods: " + sequenceManagerS5AccessCount);
             out.println();
 
-            out.println("## Indirect calls to S5API render/phone exports");
+            out.println("## Indirect calls matching S5API owner-slot displacements (base unproven)");
             out.println();
-            out.println("| Export | Table slot | Owner offset | Caller | Entry | Call site | Instruction |");
+            out.println("| Candidate export by displacement | Slot | Matching owner offset | Caller | Entry | Call site | Instruction |");
             out.println("|---|---:|---:|---|---:|---:|---|");
+            out.println();
+            out.println("A displacement match alone does not prove that the base register points to the S5API owner or its inline function table. Treat these as cross-reference candidates only; this scan intentionally does not label them confirmed S5API calls.");
             String[][] indirectExportSlots = s5ApiOwnerSlots;
             int indirectExportCallCount = 0;
             ghidra.program.model.listing.Listing exportListing = currentProgram.getListing();
@@ -783,10 +786,12 @@ public class ExportVsmAnalysis extends GhidraScript {
             // longer carries the owner-relative displacement. Preserve every
             // register-relative memory access to the known export-slot offsets
             // as a candidate and decompile its containing function. The candidate set covers all 28 resolved exports, not only the previously sampled six.
-            out.println("## S5API export-slot memory access candidates");
+            out.println("## Unclassified register-relative accesses matching S5API slot displacements");
             out.println();
-            out.println("| Export | Slot | Owner offset | Caller | Entry | Site | Base register(s) | Instruction |");
+            out.println("| Candidate export by displacement | Slot | Matching owner offset | Caller | Entry | Site | Base register(s) | Instruction |");
             out.println("|---|---:|---:|---|---:|---:|---|---|");
+            out.println();
+            out.println("These are not confirmed S5API table accesses until the base register is traced to the allocated owner or to its +0x150 table base.");
             String[][] slotAccessTargets = s5ApiOwnerSlots;
             int slotAccessCount = 0;
             InstructionIterator slotAccessInstructions =
@@ -851,9 +856,9 @@ public class ExportVsmAnalysis extends GhidraScript {
             }
             out.println();
 
-            out.println("## Instructions using S5API export-table owner offsets");
+            out.println("## Instructions containing S5API owner-offset constants");
             out.println();
-            out.println("The module handle is stored at owner +0x150; the 28 function pointers occupy owner +0x158 through +0x230. Report slots are one-based and follow the recovered GetProcAddress resolver order.");
+            out.println("The module handle is stored at owner +0x238; the inline table begins at owner +0x150 and its 28 function pointers occupy owner +0x158 through +0x230. These scalar/operand matches are cross-reference candidates, not owner-pointer proof.");
             out.println();
             out.println("| Function | Entry | Instruction |");
             out.println("|---|---:|---|");
