@@ -52,7 +52,9 @@ withdrawn. Raw x64 disassembly of the complete function shows that it does
 FUN_18003f670(local_res10, param_1, sequencePointer);
 ```
 
-The first argument is an output pointer. `FUN_18003f670` allocates a
+The first argument is an output pointer. The vftable's Complete Object Locator at `0x18035B720` points to the
+MSVC TypeDescriptor name `.?AVClipboard@VSM@VOCALOID@Yamaha@@`, identifying
+the class as `Yamaha::VOCALOID::VSM::Clipboard`. `FUN_18003f670` allocates a
 `0x2C0`-byte object, sets its vftable pointer to `0x18035B728`, stores the
 Sequence pointer at object `+0x08`, stores its third argument at `+0x10`,
 and zero-initializes the remainder of the object through `+0x2B8`. In
@@ -60,18 +62,17 @@ particular, the qwords at `+0x158..+0x230` are written from a register that
 was explicitly cleared to zero at function entry. The function then stores
 the new object through its output pointer and returns that output pointer.
 
-`FUN_18003b100` inserts the allocated object into its per-sequence collection.
+`FUN_18003b100` inserts the Clipboard object into its per-sequence collection.
 Its cleanup path invokes `FUN_18000E9D0` on 28 repeated member locations:
-`+0x20, +0x38, +0x50, ... , +0x2A8`, i.e. a `0x18`-byte stride. This is
-consistent with a sequence wrapper containing 28 repeated 0x18-byte members;
+`+0x20, +0x38, +0x50, ... , +0x2A8`, i.e. a `0x18`-byte stride. The Clipboard class contains 28 repeated 0x18-byte member locations;
 the exact C++ member type is not named here. It is not the S5API function
 table. Some member addresses happen to equal S5API owner-slot displacements
 (e.g. `+0x158`, `+0x170`, `+0x188`), which explains several earlier
 false-positive displacement matches.
 
 Accordingly, the writes at `FUN_18003F670` and destructor calls in
-`FUN_18003B100` are now classified as accesses to this separate sequence
-wrapper object, not S5API pointer initialization or dispatch. This does not
+`FUN_18003B100` are now classified as Clipboard-object initialization and
+cleanup, not S5API pointer initialization or dispatch. This does not
 rule out other real accesses to the S5API owner; those still require base
 pointer provenance.
 
