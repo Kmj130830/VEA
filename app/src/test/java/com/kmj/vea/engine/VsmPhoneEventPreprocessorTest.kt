@@ -110,6 +110,39 @@ class VsmPhoneEventPreprocessorTest {
     }
 
     @Test
+    fun preservesOpaqueFieldsFromTheNativePhoneInputRecord() {
+        val source = VsmPhoneEvent(
+            startSeconds = 0.0,
+            endSeconds = 0.02,
+            phoneLabel = "a",
+            opaqueSourceU32 = 0x76543210,
+            opaqueSourceF32 = 0.375f,
+            opaqueSourceU8At14 = 0xA5,
+            opaqueSourceU8At15 = 0x5A
+        )
+
+        val output = VsmPhoneEventPreprocessor.preprocess(listOf(source)).single()
+
+        assertEquals(source.opaqueSourceU32, output.opaqueSourceU32)
+        assertEquals(source.opaqueSourceF32, output.opaqueSourceF32, 0f)
+        assertEquals(source.opaqueSourceU8At14, output.opaqueSourceU8At14)
+        assertEquals(source.opaqueSourceU8At15, output.opaqueSourceU8At15)
+    }
+
+    @Test
+    fun rejectsNonFiniteOrOutOfRangeOpaqueSourceFields() {
+        assertThrows(IllegalArgumentException::class.java) {
+            VsmPhoneEvent(0.0, 0.02, "a", 0, Float.NaN)
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            VsmPhoneEvent(0.0, 0.02, "a", 0, 0f, -1)
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            VsmPhoneEvent(0.0, 0.02, "a", 0, 0f, 0, 256)
+        }
+    }
+
+    @Test
     fun emptyInputProducesEmptyOutput() {
         assertTrue(VsmPhoneEventPreprocessor.preprocess(emptyList()).isEmpty())
     }
