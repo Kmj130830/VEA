@@ -53,7 +53,7 @@ FUN_18003f670(local_res10, param_1, sequencePointer);
 ```
 
 The first argument is an output pointer. `FUN_18003f670` allocates a
-`0x2C0)-byte object, sets its vftable pointer to `0x18035B728`, stores the
+`0x2C0`-byte object, sets its vftable pointer to `0x18035B728`, stores the
 Sequence pointer at object `+0x08`, stores its third argument at `+0x10`,
 and zero-initializes the remainder of the object through `+0x2B8`. In
 particular, the qwords at `+0x158..+0x230` are written from a register that
@@ -62,7 +62,7 @@ the new object through its output pointer and returns that output pointer.
 
 `FUN_18003b100` inserts the allocated object into its per-sequence collection.
 Its cleanup path invokes `FUN_18000E9D0` on 28 repeated member locations:
-`+0x20, +0x38, +0x50, ... , +0x2A8`, i.e. a `0x18)-byte stride. This is
+`+0x20, +0x38, +0x50, ... , +0x2A8`, i.e. a `0x18`-byte stride. This is
 consistent with a sequence wrapper containing 28 repeated 0x18-byte members;
 the exact C++ member type is not named here. It is not the S5API function
 table. Some member addresses happen to equal S5API owner-slot displacements
