@@ -24,6 +24,7 @@ import java.util.regex.Pattern;
 
 public class ExportVsmAnalysis extends GhidraScript {
     private final Map<Address, Boolean> stackFrameRbpCache = new HashMap<>();
+    private final Map<Address, Long> stackFrameRspAllocationCache = new HashMap<>();
     private static final int MAX_FUNCTIONS = 240;
     private static final int MAX_DEPTH = 3;
     private static final Pattern TARGET = Pattern.compile(
@@ -699,7 +700,7 @@ public class ExportVsmAnalysis extends GhidraScript {
                         }
                     }
                     if (matchedOffset < 0) continue;
-                    if (isStackFrameRbpDisplacement(method, instruction, matchedOffset)) continue;
+                    if (isStackFrameDisplacement(method, instruction, matchedOffset)) continue;
                     sequenceManagerS5AccessCount++;
                     out.printf("| `%s` | `%s` | `%s` | +0x%x | `%s`%n",
                         method.getName(), method.getEntryPoint(), instruction.getAddress(),
@@ -770,7 +771,7 @@ public class ExportVsmAnalysis extends GhidraScript {
                 Function caller = currentProgram.getFunctionManager()
                     .getFunctionContaining(instruction.getAddress());
                 if (caller == null) continue;
-                if (isStackFrameRbpDisplacement(caller, instruction, displacement)) continue;
+                if (isStackFrameDisplacement(caller, instruction, displacement)) continue;
                 indirectExportCallCount++;
                 if (!selected.containsKey(caller.getEntryPoint()) && selected.size() < MAX_FUNCTIONS) {
                     selected.put(caller.getEntryPoint(), caller);
@@ -846,7 +847,7 @@ public class ExportVsmAnalysis extends GhidraScript {
                 Function caller = currentProgram.getFunctionManager()
                     .getFunctionContaining(instruction.getAddress());
                 if (caller == null) continue;
-                if (isStackFrameRbpDisplacement(caller, instruction, matchedDisplacement)) continue;
+                if (isStackFrameDisplacement(caller, instruction, matchedDisplacement)) continue;
                 slotAccessCount++;
                 if (!selected.containsKey(caller.getEntryPoint()) && selected.size() < MAX_FUNCTIONS) {
                     selected.put(caller.getEntryPoint(), caller);
@@ -987,28 +988,78 @@ public class ExportVsmAnalysis extends GhidraScript {
     }
 
     /**
-     * Tests whether the matched displacement belongs to an RBP-based local
-     * stack operand in a function whose prologue explicitly establishes RBP
-     * from RSP. Other registers and unknown base provenance remain candidates.
+     * Returns the fixed stack allocation introduced by the function prologue.
+     * We conservatively recognize only SUB RSP, immediate in the first 32
+     * instructions. Other stack-pointer transformations remain unclassified.
      */
-    private boolean isStackFrameRbpDisplacement(
+    private long stackFrameRspAllocation(Function function) {
+        Address entry = function.getEntryPoint();
+        Long cached = stackFrameRspAllocationCache.get(entry);
+        if (cached != null) return cached.longValue();
+
+        long allocation = 0L;
+        InstructionIterator instructions =
+            currentProgram.getListing().getInstructions(function.getBody(), true);
+        int inspected = 0;
+        while (instructions.hasNext() && inspected < 32) {
+            Instruction instruction = instructions.next();
+            inspected++;
+            if (!"SUB".equalsIgnoreCase(instruction.getMnemonicString()) ||
+                instruction.getNumOperands() < 2) continue;
+
+            boolean destinationIsRsp = false;
+            long immediate = -1L;
+            for (Object object : instruction.getOpObjects(0)) {
+                if (object instanceof ghidra.program.model.lang.Register &&
+                    "RSP".equalsIgnoreCase(
+                        ((ghidra.program.model.lang.Register)object).getName())) {
+                    destinationIsRsp = true;
+                }
+            }
+            for (Object object : instruction.getOpObjects(1)) {
+                if (object instanceof ghidra.program.model.scalar.Scalar) {
+                    immediate = ((ghidra.program.model.scalar.Scalar)object).getUnsignedValue();
+                }
+            }
+            if (destinationIsRsp && immediate >= 0L) {
+                allocation = Math.max(allocation, immediate);
+            }
+        }
+
+        stackFrameRspAllocationCache.put(entry, Long.valueOf(allocation));
+        return allocation;
+    }
+
+    /**
+     * Tests whether a matching displacement belongs to a proven local stack
+     * operand. RBP is filtered only if the prologue explicitly establishes
+     * RBP from RSP. RSP is filtered only for displacements within a fixed SUB
+     * RSP allocation observed near the function entry. Unknown bases remain
+     * candidates for manual review.
+     */
+    private boolean isStackFrameDisplacement(
             Function function, Instruction instruction, long displacement) {
-        if (!usesStackFrameRbp(function)) return false;
+        boolean hasRbpFrame = usesStackFrameRbp(function);
+        long rspAllocation = stackFrameRspAllocation(function);
         for (int operand = 0; operand < instruction.getNumOperands(); operand++) {
             boolean usesRbp = false;
+            boolean usesRsp = false;
             boolean usesDisplacement = false;
             for (Object operandObject : instruction.getOpObjects(operand)) {
                 if (operandObject instanceof ghidra.program.model.lang.Register) {
                     ghidra.program.model.lang.Register register =
                         (ghidra.program.model.lang.Register) operandObject;
                     if ("RBP".equalsIgnoreCase(register.getName())) usesRbp = true;
+                    if ("RSP".equalsIgnoreCase(register.getName())) usesRsp = true;
                 } else if (operandObject instanceof ghidra.program.model.scalar.Scalar) {
                     long value = ((ghidra.program.model.scalar.Scalar)operandObject)
                         .getUnsignedValue();
                     if (value == displacement) usesDisplacement = true;
                 }
             }
-            if (usesRbp && usesDisplacement) return true;
+            if (usesDisplacement && usesRbp && hasRbpFrame) return true;
+            if (usesDisplacement && usesRsp && rspAllocation > 0L &&
+                displacement <= rspAllocation) return true;
         }
         return false;
     }
