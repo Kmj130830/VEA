@@ -144,6 +144,27 @@ class VsmPhoneEventPreprocessorTest {
     }
 
     @Test
+    fun breakToSilenceNormalizationPreservesOpaqueSourceFields() {
+        val source = VsmPhoneEvent(
+            startSeconds = 0.0,
+            endSeconds = 0.025,
+            phoneLabel = "br",
+            opaqueSourceU32 = 0x10203040,
+            opaqueSourceF32 = 0.625f,
+            opaqueSourceU8At14 = 0x12,
+            opaqueSourceU8At15 = 0x34
+        )
+
+        val normalized = VsmPhoneEventPreprocessor.preprocess(listOf(source)).single()
+
+        assertEquals("sil", normalized.phoneLabel)
+        assertEquals(source.opaqueSourceU32, normalized.opaqueSourceU32)
+        assertEquals(source.opaqueSourceF32, normalized.opaqueSourceF32, 0f)
+        assertEquals(source.opaqueSourceU8At14, normalized.opaqueSourceU8At14)
+        assertEquals(source.opaqueSourceU8At15, normalized.opaqueSourceU8At15)
+    }
+
+    @Test
     fun emptyInputProducesEmptyOutput() {
         assertTrue(VsmPhoneEventPreprocessor.preprocess(emptyList()).isEmpty())
     }
