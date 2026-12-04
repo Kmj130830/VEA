@@ -1,0 +1,117 @@
+# S5API phone-event input ABI notes
+
+Date: 2026-12-04
+
+## Scope
+
+This note records the input conversion performed by the analyzed S5API export
+`Func_417eec3e` at `0x180085d10`. It describes a Windows x64 caller-record
+layout recovered by static Ghidra analysis. It is not an Android-native
+calling convention and it does not establish that a VSM SequenceManager
+currently passes this export through its resolved S5API function table.
+
+The related implementation is `VsmPhoneEvent`. That Kotlin class is a
+portable value object, not a packed 0x28- or 0x38-byte native memory image.
+
+## Export argument contract
+
+The decompilation uses:
+
+- `param_1`: render/context pointer candidate; the function reads branch
+  flags at `+0xCE4` and `+0x104`, and passes `param_1 + 0xD0` as the
+  phone-feature descriptor to `FUN_18003ab70` in the default branch.
+- `param_2`: pointer to a vector-like input. `*param_2` points to the
+  first input record and `param_2[1]` is the record count.
+- `param_3`: output/result pointer used later by this adapter.
+
+The source record stride is `0x28` bytes. The function constructs two
+separate internal arrays: an event-row array with `0x38`-byte elements and
+a working-row array with `0x58`-byte elements.
+
+## Source-record fields directly observed
+
+| Source byte offset | Read / conversion | Destination evidence | Meaning |
+|---:|---|---|---|
+| `+0x00` | Copies 8 bytes unchanged | `+0x00` in both internal rows | Interval endpoint field A; treated by downstream feature builder as a double-valued time |
+| `+0x08` | Copies 8 bytes unchanged | `+0x08` in both internal rows | Interval endpoint field B; treated by downstream feature builder as a double-valued time |
+| `+0x10` | Reads float32 and widens to double | working row `+0x50` | Opaque float; semantic role unresolved |
+| `+0x14` | Copies one byte | working row `+0x48` | Opaque byte; semantic role unresolved |
+| `+0x15` | Copies one byte | working row `+0x49` | Opaque byte; semantic role unresolved |
+| `+0x16` | Scans a NUL-terminated label and constructs an owned string | `std::string` at `+0x10` in both internal rows | Phone/phoneme label |
+| `+0x20` | Copies a 32-bit value | event row `+0x30`; also inserted into a working-row auxiliary vector | Opaque uint32; semantic role unresolved |
+
+The source record is 40 bytes. The label begins at `+0x16`; the observed
+decompilation scans until a NUL terminator rather than reading an explicit
+length field. Do not infer a fixed semantic label capacity solely from this
+loop.
+
+## Internal records are different layouts
+
+The `0x38` event row contains two copied 8-byte interval values, an owned
+MSVC `std::string` beginning at `+0x10), and the copied uint32 at `+0x30`.
+The internal string object is process/compiler ABI state; it must not be
+serialized or copied as a raw struct into Android.
+
+The `0x58` working row retains the interval and string, carries the two
+source bytes at `+0x48/+0x49), and stores the widened source float at
+`+0x50). It also owns an auxiliary vector populated from the source uint32.
+This is why the portable phone event preserves all four opaque source values
+(the float, two bytes, and uint32), instead of reducing an event to interval
+and label only.
+
+## Default feature-builder path
+
+When the byte at `param_1 + 0xCE4` is zero, the adapter prepares two frame
+workspaces and calls:
+
+```text
+FUN_18003ab70(
+    param_1 + 0xD0,
+    internalLabelBatch,
+    internalEventRows,
+    sourceRecordCount,
+    ...
+)
+```
+
+The callsite at `0x180086187` supplies the `param_1 + 0xD0` descriptor.
+The alternate branch delegates to `Func_efe389ac`; this note does not
+generalize the default-branch conversion to that alternate path.
+
+`FUN_18003ab70` is the timed phone-event feature builder. It performs
+context-dependent category lookup and frame/feature preparation. The event
+conversion alone is not the final model-ready tensor and does not execute the
+neural forward graph.
+
+## Android representation and validation
+
+`VsmPhoneEvent` now retains:
+
+- the two interval endpoints as doubles;
+- the owned phone label string;
+- the opaque uint32 from source `+0x20`;
+- the opaque float32 from source `+0x10`;
+- the two opaque byte values from source `+0x14` and `+0x15`.
+
+The float is required to be finite. Each byte is range-checked to 0..255.
+The values remain unnamed by vendor meaning and are copied through
+`VsmPhoneEventPreprocessor` transformations using ordinary data-class
+copying. Note-aligned synthetic events keep their default zero values until a
+verified upstream source supplies these native fields.
+
+## Evidence limits and next targets
+
+1. This trace establishes an S5API internal export-to-feature-builder call,
+   not the VSM object's actual handoff into the S5API resolved export table.
+2. The precise meaning of the float, two bytes, and uint32 remains unresolved.
+3. The full public/native creation path for these 0x28-byte records is not yet
+   proven.
+4. The event rows are only one part of the acoustic input. The context-owned
+   phone category map, descriptor dimensions, frame selectors, pitch/F0
+   conditioning and model output state must still be joined from verified
+   producer paths.
+5. No PCM/WAV voice synthesis is claimed by this adapter trace.
+
+Source: `ghidra/S5API_RENDER_HOT_PATH.md`, `Func_417eec3e` decompilation and
+callsite `0x180086187`; corroborating call chain documented in
+`docs/MEGPOID_RENDER_INPUT_BOUNDARY.md`.
