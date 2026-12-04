@@ -870,6 +870,9 @@ public class ExportVsmAnalysis extends GhidraScript {
             out.println("- `FUN_18003f670`: constructs a 0x2C0-byte `Yamaha::VOCALOID::VSM::Clipboard` object (RTTI TypeDescriptor `.?AVClipboard@VSM@VOCALOID@Yamaha@@`, vftable 0x18035B728). It zero-initializes the object qwords, including +0x158..+0x230. The paired `FUN_18003b100` cleanup releases 28 repeated 0x18-byte members at +0x20, +0x38, ..., +0x2A8. These are Clipboard members, not copied S5API pointers.");
             out.println("- `FUN_18003a1b0`: after RTTI-casting a track to `MidiTrack`, reads +0x1A0 and +0x1A8 as the begin/end pointers of its 0x10-byte-stride MIDI-part vector. These fields belong to the MidiTrack object, not an S5API table.");
             out.println("- Exported `VIS_VSM_WIVSMSequence_*`, `VIS_VSM_WIVSMClipboard_*`, and `VIS_VSM_WIVSMMidiTrack_*` wrappers RTTI-check their interface object and call through its first-qword vftable at matching displacements such as +0x158, +0x160, and +0x168. Those are C++ interface virtual calls, not S5API-table calls.");
+            out.println("- `FUN_1800647f0`: copies entry RSP into RAX, establishes RBP from RAX-0x3D8, and reserves 0x498 bytes. Its RBP+0x158..+0x238 operands are stack-local request/descriptor state.");
+            out.println("- `FUN_180065460`: reserves 0x310 bytes with SUB RSP. Its RSP+0x158..+0x230 operands are stack workspace, not S5API owner fields.");
+            out.println("- `FUN_180074d20`: establishes RBP as RSP-0x210 and reserves 0x310 bytes. Its RBP+0x158..+0x230 operands are stack-local worker state.");
             out.println();
             out.println("## Instructions containing S5API owner-offset constants");
             out.println();
