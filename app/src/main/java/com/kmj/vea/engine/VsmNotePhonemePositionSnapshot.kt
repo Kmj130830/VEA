@@ -20,6 +20,27 @@ data class VsmEditedPhonemePositionOverride(
 }
 
 /**
+ * One position resolved from a VSM Note into the sequence/render timebase.
+ *
+ * The index and note-relative uint32 tick offset are retained alongside the
+ * absolute sequence tick and rounded output sample so later phone-label
+ * association can be validated without losing the source coordinates.
+ */
+data class VsmResolvedPhonemePosition(
+    val index: Int,
+    val offsetTicksU32: Long,
+    val absoluteTick: Long,
+    val sampleIndex: Long
+) {
+    init {
+        require(index >= 0) { "Phoneme-position index cannot be negative." }
+        require(VsmNotePhonemePositionSnapshot.isUnsignedU32(offsetTicksU32)) {
+            "Resolved phoneme offset must fit an unsigned 32-bit value."
+        }
+    }
+}
+
+/**
  * Lossless app-owned snapshot of a VSM Note's original phoneme-position
  * vector and its sparse edited-position override tree.
  *
@@ -106,6 +127,58 @@ data class VsmNotePhonemePositionSnapshot(
     ): Long? = editedOverrideAbsoluteTick(notePositionTick, index)?.let { absoluteTick ->
         tempoMap.sampleAt(absoluteTick, sampleRate)
     }
+
+    /**
+     * Returns the position that VSM exposes at [index].
+     *
+     * FUN_180135590/FUN_1801356b0 use a stored sparse override only when
+     * the owning Note's MIDI Part / manager edit-state predicate succeeds
+     * (the recovered manager state equals 2). The caller must supply that
+     * predicate result; this snapshot does not infer runtime manager state.
+     */
+    fun effectivePositionRawU32(index: Int, overridesEligible: Boolean): Long {
+        val original = originalPositionRaw(index)
+        return if (overridesEligible) {
+            editedOverrideAt(index)?.rawValueU32 ?: original
+        } else {
+            original
+        }
+    }
+
+    /**
+     * Materializes VSM's effective position view: one output value per
+     * original-vector index, preserving order. Tree entries beyond the
+     * original vector are not appended to the view.
+     */
+    fun effectivePositionsRawU32(overridesEligible: Boolean): List<Long> =
+        originalRawU32.indices.map { index ->
+            effectivePositionRawU32(index, overridesEligible)
+        }
+
+    /**
+     * Resolves the effective Note-relative offsets into the absolute
+     * sequence tick and rounded output sample timebase.
+     *
+     * The returned list deliberately retains position indices. It does not
+     * assume that an index corresponds to a phone token or that these values
+     * are interval starts/ends; that G2PA-to-S5API association is a separate
+     * unresolved contract.
+     */
+    fun resolveEffectivePositions(
+        notePositionTick: Long,
+        overridesEligible: Boolean,
+        tempoMap: VsmTempoMap,
+        sampleRate: Int = VsmTempoMap.DEFAULT_SAMPLE_RATE
+    ): List<VsmResolvedPhonemePosition> =
+        effectivePositionsRawU32(overridesEligible).mapIndexed { index, offsetTicks ->
+            val absoluteTick = absoluteSequenceTick(notePositionTick, offsetTicks)
+            VsmResolvedPhonemePosition(
+                index = index,
+                offsetTicksU32 = offsetTicks,
+                absoluteTick = absoluteTick,
+                sampleIndex = tempoMap.sampleAt(absoluteTick, sampleRate)
+            )
+        }
 
     fun editedOverrideAt(index: Int): VsmEditedPhonemePositionOverride? =
         editedOverrides.firstOrNull { it.index == index }
