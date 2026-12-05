@@ -197,3 +197,55 @@ split `phonemes`, normalize aliases, assign phone durations, or convert
 syllable segments into `VsmPhoneEvent`. Tests cover whitespace preservation,
 empty strings and an empty result array. This is a portable result container
 only; it is not yet connected to a live language-specific G2PA backend.
+
+
+## Note phoneme-position storage facts — Ghidra run #10
+
+The focused VSM wrapper report confirms two distinct position collections on
+the concrete Note object:
+
+- **Original position vector:** begin pointer at Note `+0xD0`, end pointer
+  at `+0xD8`; element stride is 4 bytes. The original count is
+  `(end - begin) / 4`. `originalPhonemePosition(index)` reads a uint32
+  element from this vector (out-of-range returns zero in the wrapper).
+- **Edited position view:** the wrapper obtains a temporary begin/end view
+  through `FUN_180135590(note, localVectorView)`. The current edited count
+  is also `(end - begin) / 4`. `phonemePosition(index)` and
+  `beginPhonemePosition()` call `FUN_1801356b0` to read an edited value.
+  `endPhonemePosition()` reads the last edited value when available and
+  otherwise falls back to the 32-bit field at Note `+0x30`.
+- **Edit path:** `setEditedPhonemePosition(index, value)` first calls
+  `FUN_18013c530(note)` as a validity/editability check, then calls
+  `FUN_180135b60(note, index, valueAndFlags)`. The reset wrappers use the
+  same helper with reset-mode flag bits. The exact flag semantics and helper
+  validation are still being decompiled.
+- **Range query:** `acceptablePhonemePositionRange(index)` invokes
+  `FUN_1801361f0(note, local16ByteResult, index)` and returns the first
+  64-bit qword from the result. Until that helper is inspected, this return
+  must not be treated as an ordinary single numeric bound.
+- **Consonant offset:** the wrapper dispatches through Note vtable offset
+  `+0x330`; on a null/wrong interface it returns `0x80000000`. Its unit
+  and relationship to the position array are not yet established.
+
+The Android snapshot model
+`VsmNotePhonemePositionSnapshot(originalRawU32, editedRawU32)` now keeps
+both arrays separate and preserves values as unsigned 32-bit integers carried
+in Kotlin `Long`. It deliberately assigns no time unit and provides no
+conversion to seconds, sample positions, ticks, or note-normalized fractions.
+Regression tests cover the unsigned boundary values, different original and
+edited counts, and independent array preservation.
+
+**Still unknown:** the actual units, origin and conversion of these raw
+position integers; how G2PA syllable results populate the Note's edited
+position view; and how the resulting positions become the S5API 0x28-byte
+source event records. The new snapshot is a lossless ABI-side value model,
+not a completed timing bridge.
+
+Evidence: `VEA-VSM-S5API-owner-slots` artifact from Ghidra run #10,
+`VSM_G2P_PHONE_ABI.md`, Note wrappers at RVAs corresponding to
+`VIS_VSM_WIVSMNote_originalPhonemePosition`,
+`VIS_VSM_WIVSMNote_phonemePosition`,
+`VIS_VSM_WIVSMNote_numOriginalPhonemePosition`,
+`VIS_VSM_WIVSMNote_numPhonemePosition`,
+`VIS_VSM_WIVSMNote_setEditedPhonemePosition`, and
+`VIS_VSM_WIVSMNote_endPhonemePosition`.
