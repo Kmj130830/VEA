@@ -55,9 +55,10 @@ The relevant PhonemeService virtual targets are:
 This closes the earlier implementation-class lookup: the public export
 wrappers at `0x180038B50` and `0x180038BB0` dispatch to concrete
 PhonemeService methods at `0x1800340E0` and `0x1800343F0`,
-respectively. Their function bodies are being emitted by the focused
-Ghidra report before defining the remaining argument and ownership
-contracts.
+respectively. Their concrete bodies and the relevant adapter helpers are
+included in the focused static report. The verified
+setSyllableSegArrayByLangID handoff and cursor-return sequence are
+summarized near the end of this document.
 
 Other exported service methods include
 `setLyricsAndPhonemesByAutoPriority`,
@@ -1010,3 +1011,84 @@ lyric tokens, timing groups, or renderer events. This change preserves the
 language-manager output without assigning those semantics. The remaining
 trace target is the VSM PhonemeService caller that consumes the returned
 outer array and applies it to Note phoneme strings / position state.
+
+
+### VSM setSyllableSegArray handoff, mode source, and returned cursor
+
+The focused VSM G2P ABI report (Ghidra artifact from workflow run
+[47509248474](https://github.com/Kmj130830/VEA/actions/runs/47509248474))
+allows the setSyllableSegArrayByLangID call boundary to be traced through
+the concrete service helpers. This is static decompilation; neither VSM nor
+the language manager was executed.
+
+**Call order**
+
+1. Export wrapper VIS_VSM_PhonemeService_setSyllableSegArrayByLangID
+   (0x180038BB0) validates the service pointer and output pointer, then
+   dispatches through the PhonemeService interface vtable at +0x70.
+2. Concrete target FUN_1800343F0 calls the caller object's virtual
+   +0x3A0 method to obtain its G2PA context object, then dispatches to
+   PhonemeService vtable slot +0x68 (FUN_1800344B0). It supplies the
+   selected inner syllable array and a local output cursor. On success,
+   it converts the returned IG2PANote adapter to the concrete VSM
+   G2PANote object and exposes the embedded Note pointer to its caller.
+3. FUN_1800344B0 obtains the starting IG2PANote through the adapter's
+   first virtual slot. Its +0x00 adapter method
+   (FUN_1801333C0) resolves the owning VSM MidiPart and returns its
+   G2PAMidiPart adapter stored at MidiPart +0x828.
+4. The G2PAMidiPart adapter's +0x20 method
+   (FUN_180120800) computes a one-byte context-mode value from the
+   current VSM track/voice context. This value is not the Note language
+   ID and is not the Note phoneme-write gate at Note +0x110.
+5. FUN_1800344B0 looks up the language manager in the PhonemeService
+   manager tree using its language-ID argument. If found, it calls that
+   language manager's vtable slot +0x38 with the starting Note cursor,
+   selected inner syllable array, the context-mode value, and an output
+   count for Notes consumed.
+6. When the language manager reports success, FUN_1800344B0 advances
+   the same-key Note cursor by the returned consumed count using the Note
+   adapter's +0x10 next-cursor method. It stores that resulting adapter
+   cursor for FUN_1800343F0 to convert to the VSM Note pointer returned
+   to the caller. A null cursor is preserved as the end-of-chain result.
+
+**Consequences for the Japanese manager**
+
+The Japanese setSyllableSegArray implementation receives the context-mode
+value from step 4 as its mode argument. Its zero branch invokes
+FUN_180003770, the contextual next-Note lookup; its nonzero branch invokes
+FUN_180003660, the fixed nasal-phoneme path. Thus the Android planner's
+CONTEXTUAL_NEXT_NOTE / FIXED_NASAL choice must eventually be driven by
+this part/track context value. It must not be inferred from the language ID,
+the current lyric, or the Note write-block flag.
+
+The language-specific method itself performs the per-segment Note updates
+and its surrounding-Note tail pass before returning the consumed count.
+VSM then performs the cursor advancement described above. An Android
+integration must preserve this order and must not advance the cursor a
+second time if it consumes the returned cursor from the VSM bridge.
+
+**Observed setter ordering and guards**
+
+For the Japanese manager's per-segment loop, each consumed segment is
+handled in this order:
+
+- compare the segment syllable with the current Note lyric and call the
+  lyric setter only when they differ;
+- read the Note phoneme-write gate; when blocked, skip that phoneme write;
+- otherwise compare phoneme text, validity, and Note language ID with the
+  manager language ID; skip the phoneme setter only when all three already
+  match, otherwise call the phoneme setter;
+- increment the consumed-Note count and advance the same-key cursor.
+
+After that loop, the manager performs its separate tail pass using the
+context-mode value. Its Note phoneme writes are independently guarded by
+the Japanese nasal-alias test, Note language ID, the write-block gate, and
+the existing phoneme text/validity state.
+
+**ABI boundary retained**
+
+This establishes the call ordering and mode-value source, not a portable
+native object layout or a safe JNI signature. The current Android
+G2paSyllableSegArrayPlanner and
+G2paJapaneseNasalTailUpdatePlanner remain read-only plans. They do not
+invoke the VSM setters, create adapter objects, or mutate Note state.
