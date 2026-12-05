@@ -33,10 +33,21 @@ data class G2paNoteUpdate(
  * outer SyllableSegArrayArray candidate collection.
  */
 data class G2paSyllableSegArrayApplicationPlan(
+    val requestedSegmentCount: Int,
     val updates: List<G2paNoteUpdate>,
-    val cursorAdvance: G2paNoteCursorAdvance
+    val cursorAdvance: G2paNoteCursorAdvance,
+    /**
+     * The Japanese manager performs a further cursor-range pass after the
+     * per-segment loop. Its mode flag and surrounding-note mutations are not
+     * represented by this read-only plan.
+     */
+    val requiresLanguageManagerTailProcessing: Boolean = true
 ) {
     init {
+        require(requestedSegmentCount >= 0)
+        require(updates.size <= requestedSegmentCount) {
+            "Applied segment count cannot exceed the requested segment count."
+        }
         require(updates.size == cursorAdvance.consumedNoteCount) {
             "One update entry must be retained for each consumed Note."
         }
@@ -44,6 +55,10 @@ data class G2paSyllableSegArrayApplicationPlan(
             "Update cursor indices must match the consumed cursor range in order."
         }
     }
+
+    /** Segment entries the native per-Note loop could not consume before its cursor ended. */
+    val unprocessedSegmentCount: Int
+        get() = requestedSegmentCount - updates.size
 }
 
 /**
@@ -61,10 +76,16 @@ data class G2paSyllableSegArrayApplicationPlan(
  * - otherwise skips a phoneme write only when the text is already equal,
  *   the Note phoneme-validity flag is true, and the Note language ID matches
  *   the manager language ID;
- * - consumes one Note cursor position for every processed inner-array item.
+ * - consumes one Note cursor position for every processed inner-array item;
+ * - stops the per-Note loop if the same-key Note cursor reaches its end, even
+ *   when the selected inner array contains more entries.
+ *
+ * The native manager then performs a separate surrounding-Note pass whose
+ * behavior depends on an opaque mode flag. This planner marks that tail pass
+ * as pending instead of pretending to reproduce it.
  *
  * This class does not infer phone timing, split phoneme text, choose an outer
- * candidate, or modify the supplied Note snapshots.
+ * candidate, execute the tail pass, or modify the supplied Note snapshots.
  */
 object G2paSyllableSegArrayPlanner {
     fun plan(
@@ -76,11 +97,10 @@ object G2paSyllableSegArrayPlanner {
         require(startCursorIndex in 0..cursorNotes.size) {
             "Start cursor index must identify a Note or the end of the cursor chain."
         }
-        require(selectedSegments.size <= cursorNotes.size - startCursorIndex) {
-            "The selected G2PA segment array extends beyond the available cursor chain."
-        }
+        val availableCursorNotes = cursorNotes.size - startCursorIndex
+        val perNoteSegmentCount = minOf(selectedSegments.size, availableCursorNotes)
 
-        val updates = selectedSegments.segments.mapIndexed { segmentIndex, segment ->
+        val updates = selectedSegments.segments.take(perNoteSegmentCount).mapIndexed { segmentIndex, segment ->
             val cursorIndex = startCursorIndex + segmentIndex
             val current = cursorNotes[cursorIndex]
             val shouldSetPhonemes = !current.phonemeWriteBlocked &&
@@ -100,10 +120,11 @@ object G2paSyllableSegArrayPlanner {
         }
 
         return G2paSyllableSegArrayApplicationPlan(
+            requestedSegmentCount = selectedSegments.size,
             updates = updates,
             cursorAdvance = G2paNoteCursorAdvance(
                 startCursorIndex = startCursorIndex,
-                consumedNoteCount = selectedSegments.size,
+                consumedNoteCount = updates.size,
                 cursorNoteCount = cursorNotes.size
             )
         )
