@@ -29,6 +29,33 @@ class VsmNotePhonemePositionSnapshotTest {
     }
 
     @Test
+    fun convertsOriginalNoteRelativeOffsetsToAbsoluteSequenceTicks() {
+        val snapshot = VsmNotePhonemePositionSnapshot(
+            originalRawU32 = listOf(0L, 96L, 0xFFFF_FFFFL),
+            editedOverrides = emptyList()
+        )
+
+        assertEquals(12_345L, snapshot.originalPositionAbsoluteTick(12_345L, 0))
+        assertEquals(12_441L, snapshot.originalPositionAbsoluteTick(12_345L, 1))
+        assertEquals(4_294_979_640L, snapshot.originalPositionAbsoluteTick(12_345L, 2))
+    }
+
+    @Test
+    fun convertsStoredOverrideWithoutReplacingOriginalPosition() {
+        val snapshot = VsmNotePhonemePositionSnapshot(
+            originalRawU32 = listOf(100L, 200L),
+            editedOverrides = listOf(
+                VsmEditedPhonemePositionOverride(index = 1, rawValueU32 = 90L)
+            )
+        )
+
+        assertEquals(700L, snapshot.originalPositionAbsoluteTick(500L, 1))
+        assertEquals(590L, snapshot.editedOverrideAbsoluteTick(500L, 1))
+        assertNull(snapshot.editedOverrideAbsoluteTick(500L, 0))
+        assertEquals(200L, snapshot.originalPositionRaw(1))
+    }
+
+    @Test
     fun sparseOverridesDoNotChangeTheOriginalVectorCount() {
         val snapshot = VsmNotePhonemePositionSnapshot(
             originalRawU32 = listOf(100L, 200L, 300L, 400L),
@@ -67,6 +94,21 @@ class VsmNotePhonemePositionSnapshotTest {
                 originalRawU32 = listOf(-1L),
                 editedOverrides = emptyList()
             )
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            VsmNotePhonemePositionSnapshot.absoluteSequenceTick(100L, -1L)
+        }
+    }
+
+    @Test
+    fun rejectsAbsoluteTickOverflowInsteadOfWrapping() {
+        val snapshot = VsmNotePhonemePositionSnapshot(
+            originalRawU32 = listOf(1L),
+            editedOverrides = emptyList()
+        )
+
+        assertThrows(ArithmeticException::class.java) {
+            snapshot.originalPositionAbsoluteTick(Long.MAX_VALUE, 0)
         }
     }
 
