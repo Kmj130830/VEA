@@ -40,7 +40,11 @@ object G2paJapaneseNasalTailWriteContract {
     /** FUN_180133550 appends this option word before calling FUN_180139420. */
     const val NATIVE_OPTION_FLAGS: Int = 0x0F
 
-    /** FUN_180133550 appends this 16-bit mode before calling FUN_180139420. */
+    /**
+     * FUN_180133550 appends this 16-bit mode before calling FUN_180139420.
+     * Bits 0x02/0x04/0x20 make FUN_18013C0F0 clear first, last, and all
+     * stored Note +0xE8 edited phoneme-position entries with undo support.
+     */
     const val NATIVE_MODE: Int = 0x26
 }
 
