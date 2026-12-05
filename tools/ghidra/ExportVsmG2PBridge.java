@@ -454,6 +454,7 @@ public class ExportVsmG2PBridge extends GhidraScript {
             }
 
             dumpDirectCallers(out, 0x180032600L, "PhonemeService constructor", 48);
+            dumpDirectCallers(out, 0x18003b360L, "SequenceManager context-provider setter", 48);
 
             out.println("## Concrete MidiTrack +0xC0 implementation decompilation");
             out.println();
