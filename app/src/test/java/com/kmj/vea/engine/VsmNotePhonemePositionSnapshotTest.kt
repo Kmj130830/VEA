@@ -56,6 +56,48 @@ class VsmNotePhonemePositionSnapshotTest {
     }
 
     @Test
+    fun convertsOriginalAndEditedPositionsThroughTempoMapToSamples() {
+        val snapshot = VsmNotePhonemePositionSnapshot(
+            originalRawU32 = listOf(96L, 192L),
+            editedOverrides = listOf(
+                VsmEditedPhonemePositionOverride(index = 1, rawValueU32 = 240L)
+            )
+        )
+        val tempoMap = VsmTempoMap()
+
+        // Note onset 240 + original offset 96 = tick 336 = 0.35 seconds.
+        assertEquals(
+            15_435L,
+            snapshot.originalPositionSample(240L, 0, tempoMap, 44_100)
+        )
+        // The sparse override remains separate: 240 + 240 = tick 480.
+        assertEquals(
+            22_050L,
+            snapshot.editedOverrideSample(240L, 1, tempoMap, 44_100)
+        )
+        assertEquals(192L, snapshot.originalPositionRaw(1))
+    }
+
+    @Test
+    fun phonemeSampleConversionUsesPiecewiseTempoChanges() {
+        val snapshot = VsmNotePhonemePositionSnapshot(
+            originalRawU32 = listOf(192L),
+            editedOverrides = emptyList()
+        )
+        val tempoMap = VsmTempoMap(
+            changes = listOf(
+                VsmTempoChange(tick = 480, tempoHundredthsBpm = 6_000)
+            )
+        )
+
+        // Note onset 384 + offset 192 = tick 576; the last 96 ticks use 60 BPM.
+        assertEquals(
+            30_870L,
+            snapshot.originalPositionSample(384L, 0, tempoMap, 44_100)
+        )
+    }
+
+    @Test
     fun sparseOverridesDoNotChangeTheOriginalVectorCount() {
         val snapshot = VsmNotePhonemePositionSnapshot(
             originalRawU32 = listOf(100L, 200L, 300L, 400L),
