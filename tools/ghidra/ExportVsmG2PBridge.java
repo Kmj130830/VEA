@@ -18,7 +18,9 @@ import java.io.PrintWriter;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.ArrayDeque;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.LinkedHashSet;
 import java.util.Map;
 import java.util.Set;
@@ -312,6 +314,8 @@ public class ExportVsmG2PBridge extends GhidraScript {
             dumpVtable(out, "Yamaha::VOCALOID::VSM::G2PANote adapter", 0x180363b68L, 13);
             dumpVtable(out, "Yamaha::VOCALOID::VSM::G2PAMidiPart adapter", 0x180363378L, 9);
             dumpVtable(out, "Yamaha::VOCALOID::VSM::IMidiTrack interface", 0x18035a280L, 26);
+            List<Address> concreteMidiTrackSlotC0Targets =
+                dumpConcreteMidiTrackVtables(out);
             out.println();
 
             out.println("## Note phoneme-position helper decompilation");
@@ -403,6 +407,43 @@ public class ExportVsmG2PBridge extends GhidraScript {
                 helperDecompiler.dispose();
             }
 
+            out.println("## Concrete MidiTrack +0xC0 implementation decompilation");
+            out.println();
+            DecompInterface midiTrackDecompiler = new DecompInterface();
+            midiTrackDecompiler.setOptions(new DecompileOptions());
+            midiTrackDecompiler.openProgram(currentProgram);
+            try {
+                for (Address target : concreteMidiTrackSlotC0Targets) {
+                    monitor.checkCancelled();
+                    Function function = currentProgram.getFunctionManager().getFunctionAt(target);
+                    if (function == null) {
+                        function = currentProgram.getFunctionManager().getFunctionContaining(target);
+                    }
+                    out.println("### Target " + target);
+                    if (function == null) {
+                        out.println("- No function body is defined at this target.");
+                        out.println();
+                        continue;
+                    }
+                    out.println("- Function: `" + function.getName() + "`");
+                    out.println("- Prototype: `" + prototype(function) + "`");
+                    DecompileResults result = midiTrackDecompiler.decompileFunction(function, 45, monitor);
+                    if (result != null && result.decompileCompleted() &&
+                        result.getDecompiledFunction() != null) {
+                        out.println();
+                        out.println("~~~c");
+                        out.println(result.getDecompiledFunction().getC());
+                        out.println("~~~");
+                    } else {
+                        out.println("- Decompilation unavailable: " +
+                            (result == null ? "no result" : result.getErrorMessage()));
+                    }
+                    out.println();
+                }
+            } finally {
+                midiTrackDecompiler.dispose();
+            }
+
             out.println("## Interpretation boundary");
             out.println();
             out.println("- The exported VSM wrappers expose C++ interface dispatch and may not contain the implementation themselves.");
@@ -413,6 +454,83 @@ public class ExportVsmG2PBridge extends GhidraScript {
         println("VSM G2P bridge report written: " + output.getAbsolutePath());
     }
 
+    private List<Address> dumpConcreteMidiTrackVtables(PrintWriter out) throws Exception {
+        List<Address> slotTargets = new ArrayList<>();
+        String decoratedTypeName = ".?AVMidiTrack@VSM@VOCALOID@Yamaha@@";
+        byte[] nameBytes = decoratedTypeName.getBytes(StandardCharsets.US_ASCII);
+        Address nameAddress = currentProgram.getMemory().findBytes(
+            currentProgram.getMinAddress(), currentProgram.getMaxAddress(),
+            nameBytes, null, true, monitor);
+        out.println("## RTTI-resolved concrete MidiTrack vtables");
+        out.println();
+        if (nameAddress == null || nameAddress.getOffset() < 0x10L) {
+            out.println("- Concrete MidiTrack TypeDescriptor name string was not found.");
+            out.println();
+            return slotTargets;
+        }
+
+        Address typeDescriptor = nameAddress.subtract(0x10L);
+        long imageBase = currentProgram.getImageBase().getOffset();
+        long typeDescriptorRva = typeDescriptor.getOffset() - imageBase;
+        out.println("- Decorated TypeDescriptor name: `" + decoratedTypeName + "`");
+        out.println("- TypeDescriptor: `" + typeDescriptor + "`");
+        out.println();
+
+        LinkedHashSet<Address> locators = new LinkedHashSet<>();
+        for (ghidra.program.model.mem.MemoryBlock block : currentProgram.getMemory().getBlocks()) {
+            if (!block.isInitialized() || block.isExecute()) continue;
+            Address cursor = block.getStart();
+            while (cursor.add(0x18L).compareTo(block.getEnd()) <= 0) {
+                monitor.checkCancelled();
+                if (currentProgram.getMemory().getInt(cursor) == 1 &&
+                    Integer.toUnsignedLong(currentProgram.getMemory().getInt(cursor.add(0x0cL))) == typeDescriptorRva &&
+                    Integer.toUnsignedLong(currentProgram.getMemory().getInt(cursor.add(0x14L))) == cursor.getOffset() - imageBase) {
+                    locators.add(cursor);
+                }
+                cursor = cursor.add(4L);
+            }
+        }
+        out.println("- Matching x64 Complete Object Locators: " + locators.size());
+
+        LinkedHashSet<Address> vftables = new LinkedHashSet<>();
+        for (Address locator : locators) {
+            out.println("- COL: `" + locator + "`");
+            for (ghidra.program.model.mem.MemoryBlock block : currentProgram.getMemory().getBlocks()) {
+                if (!block.isInitialized() || block.isExecute()) continue;
+                Address cursor = block.getStart();
+                while (cursor.add(8L).compareTo(block.getEnd()) <= 0) {
+                    monitor.checkCancelled();
+                    if (currentProgram.getMemory().getLong(cursor) == locator.getOffset()) {
+                        vftables.add(cursor.add(8L));
+                    }
+                    cursor = cursor.add(8L);
+                }
+            }
+        }
+
+        out.println("- Vftable references to those COLs: " + vftables.size());
+        out.println();
+        int index = 0;
+        for (Address vftable : vftables) {
+            monitor.checkCancelled();
+            Address slotAddress = vftable.add(0xc0L);
+            if (!currentProgram.getMemory().contains(slotAddress) ||
+                !currentProgram.getMemory().contains(slotAddress.add(7L))) continue;
+            long rawTarget = currentProgram.getMemory().getLong(slotAddress);
+            Address target = toAddr(Long.toHexString(rawTarget));
+            out.println("### Concrete MidiTrack candidate " + index);
+            out.println("- Vftable: `" + vftable + "`");
+            out.println("- +0xC0 target: `" + target + "`");
+            dumpVtable(out, "Concrete MidiTrack candidate " + index, vftable.getOffset(), 26);
+            slotTargets.add(target);
+            index++;
+        }
+        if (vftables.isEmpty()) {
+            out.println("- No concrete MidiTrack vftable reference was recovered from the matching COLs.");
+        }
+        out.println();
+        return slotTargets;
+    }
     private void dumpVtable(PrintWriter out, String name, long rawAddress, int slots)
             throws Exception {
         Address table = toAddr(Long.toHexString(rawAddress));
