@@ -1503,7 +1503,19 @@ binary package does not yet provide a recovered call site that takes
 the object returned by `VDM_createDatabaseManager` and passes it to
 `VIS_VSM_WIVSMMSequenceManager_setDatabaseManager`. Until that link is
 traced, describe the VDM implementation as the ABI-matched concrete
-candidate rather than a runtime-confirmed assignment. The boolean at VoiceBank `+0x100` is the raw mode byte consumed
+candidate rather than a runtime-confirmed assignment.
+
+The uploaded `Editor.zip` analysis covers 11 PE modules. Its VSM and
+VDM import tables have no direct dependency on each other, so their
+cross-DLL connection is not established by static imports. The included
+`VOCALOID7.exe` is a small .NET apphost-style launcher (254,728 bytes)
+that names `VOCALOID7.dll`; that named main assembly is not among the
+11 extracted modules. The only separately identified managed assembly
+in this archive is `UriTemplate.Core.dll`. Consequently the relevant
+host-side wiring code is outside the currently supplied module set.
+This import-table observation does not rule out dynamic loading; it
+only records that the required host call site is not present in the
+analyzed package subset. The boolean at VoiceBank `+0x100` is the raw mode byte consumed
 by VSM: `1` when the signed major version is at least six, otherwise
 `0`. The VSM fallback remains `1` when the manager or bank lookup
 fails.
