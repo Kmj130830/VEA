@@ -250,6 +250,61 @@ public class ExportVsmG2PBridge extends GhidraScript {
             }
             out.println();
 
+            out.println("## Note phoneme-position helper decompilation");
+            out.println();
+            long[] helperAddresses = {
+                0x180135590L, 0x1801356b0L, 0x1801357c0L,
+                0x180135b60L, 0x1801361f0L, 0x18013c530L,
+                0x180022180L
+            };
+            DecompileOptions helperOptions = new DecompileOptions();
+            DecompInterface helperDecompiler = new DecompInterface();
+            helperDecompiler.setOptions(helperOptions);
+            helperDecompiler.openProgram(currentProgram);
+            try {
+                for (long rawAddress : helperAddresses) {
+                    monitor.checkCancelled();
+                    Address address = toAddr(Long.toHexString(rawAddress));
+                    Function helper = currentProgram.getFunctionManager().getFunctionAt(address);
+                    if (helper == null) {
+                        helper = currentProgram.getFunctionManager().getFunctionContaining(address);
+                    }
+                    if (helper == null) continue;
+                    out.println("### " + helper.getName() + " at " + helper.getEntryPoint());
+                    out.println();
+                    out.println("- Prototype: `" + prototype(helper) + "`");
+                    out.println("- Body bytes: " + helper.getBody().getNumAddresses());
+                    ReferenceIterator references =
+                        currentProgram.getReferenceManager().getReferencesTo(helper.getEntryPoint());
+                    int referenceCount = 0;
+                    while (references.hasNext() && referenceCount < 80) {
+                        Reference reference = references.next();
+                        if (!reference.getReferenceType().isCall()) continue;
+                        Function caller = currentProgram.getFunctionManager()
+                            .getFunctionContaining(reference.getFromAddress());
+                        out.println("- Call site: " + reference.getFromAddress() +
+                            " in " + (caller == null ? "<unknown>" :
+                                caller.getName() + " at " + caller.getEntryPoint()));
+                        referenceCount++;
+                    }
+                    DecompileResults result =
+                        helperDecompiler.decompileFunction(helper, 45, monitor);
+                    if (result != null && result.decompileCompleted() &&
+                        result.getDecompiledFunction() != null) {
+                        out.println();
+                        out.println("~~~c");
+                        out.println(result.getDecompiledFunction().getC());
+                        out.println("~~~");
+                    } else {
+                        out.println("- Decompilation unavailable: " +
+                            (result == null ? "no result" : result.getErrorMessage()));
+                    }
+                    out.println();
+                }
+            } finally {
+                helperDecompiler.dispose();
+            }
+
             out.println("## Interpretation boundary");
             out.println();
             out.println("- The exported VSM wrappers expose C++ interface dispatch and may not contain the implementation themselves.");
