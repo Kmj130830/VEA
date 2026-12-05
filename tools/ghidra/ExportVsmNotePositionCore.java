@@ -9,13 +9,16 @@ import ghidra.program.model.address.Address;
 import ghidra.program.model.listing.Function;
 import ghidra.program.model.listing.Instruction;
 import ghidra.program.model.listing.InstructionIterator;
+import ghidra.program.model.scalar.Scalar;
 import ghidra.program.model.symbol.Reference;
 import ghidra.program.model.symbol.ReferenceIterator;
 import java.io.File;
 import java.io.PrintWriter;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 
 public class ExportVsmNotePositionCore extends GhidraScript {
@@ -126,6 +129,64 @@ public class ExportVsmNotePositionCore extends GhidraScript {
                 }
             } finally {
                 decompiler.dispose();
+            }
+
+
+            // Inventory concrete memory operands that use a 0x2c displacement.
+            // This is an xref inventory only: it does not assume every hit is a Note.
+            out.println("## Memory-displacement inventory for +0x2c");
+            out.println();
+            out.println("The following entries are instructions whose memory operand contains a scalar displacement of 0x2c. A hit is not automatically a Note-field access; callers and object types must be checked.");
+            out.println();
+            Map<Address, List<String>> offsetHits = new LinkedHashMap<>();
+            Map<Address, Function> offsetOwners = new LinkedHashMap<>();
+            InstructionIterator allInstructions = currentProgram.getListing()
+                .getInstructions(currentProgram.getMinAddress(), true);
+            while (allInstructions.hasNext()) {
+                monitor.checkCancelled();
+                Instruction instruction = allInstructions.next();
+                Function owner = currentProgram.getFunctionManager()
+                    .getFunctionContaining(instruction.getAddress());
+                if (owner == null) continue;
+                boolean matched = false;
+                for (int operandIndex = 0;
+                     operandIndex < instruction.getNumOperands(); operandIndex++) {
+                    String representation =
+                        instruction.getDefaultOperandRepresentation(operandIndex);
+                    if (representation == null ||
+                        !representation.contains("[") ||
+                        !representation.contains("]")) continue;
+                    Object[] operandObjects = instruction.getOpObjects(operandIndex);
+                    for (Object operandObject : operandObjects) {
+                        if (operandObject instanceof Scalar &&
+                            ((Scalar) operandObject).getUnsignedValue() == 0x2cL) {
+                            matched = true;
+                            break;
+                        }
+                    }
+                    if (matched) break;
+                }
+                if (matched) {
+                    Address entry = owner.getEntryPoint();
+                    offsetOwners.put(entry, owner);
+                    List<String> lines = offsetHits.get(entry);
+                    if (lines == null) {
+                        lines = new ArrayList<>();
+                        offsetHits.put(entry, lines);
+                    }
+                    if (lines.size() < 16) {
+                        lines.add(instruction.getAddress() + "  " + instruction.toString());
+                    }
+                }
+            }
+            out.println("- Functions containing a +0x2c memory displacement: " + offsetHits.size());
+            out.println();
+            for (Map.Entry<Address, List<String>> entry : offsetHits.entrySet()) {
+                Function owner = offsetOwners.get(entry.getKey());
+                out.println("### " + owner.getName() + " at " + owner.getEntryPoint());
+                out.println();
+                for (String line : entry.getValue()) out.println("- `" + line + "`");
+                out.println();
             }
 
             out.println("## Interpretation guardrails");
