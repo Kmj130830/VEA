@@ -309,7 +309,7 @@ public class ExportVsmG2PBridge extends GhidraScript {
             dumpVtable(out, "Yamaha::VOCALOID::VSM::PhonemeService", 0x18035a6c0L, 34);
             dumpVtable(out, "Yamaha::VOCALOID::VSM::CandidateSyllableArray", 0x18035a620L, 12);
             dumpVtable(out, "Yamaha::VOCALOID::VSM::G2PANote adapter", 0x180363b68L, 13);
-            dumpVtable(out, "Yamaha::VOCALOID::VSM::G2PAMidiPart adapter", 0x180363378L, 40);
+            dumpVtable(out, "Yamaha::VOCALOID::VSM::G2PAMidiPart adapter", 0x180363378L, 9);
             out.println();
 
             out.println("## Note phoneme-position helper decompilation");
@@ -325,9 +325,12 @@ public class ExportVsmG2PBridge extends GhidraScript {
                 0x1801333c0L, 0x180133420L, 0x180133430L, 0x180133480L,
                 0x1801334d0L, 0x1801334f0L, 0x180133510L, 0x180133520L,
                 0x180133550L, 0x1801335b0L, 0x1801335c0L, 0x1801335f0L,
-                // Initial G2PAMidiPart adapter methods.
+                // Shared G2PA adapter terminal / scalar-deleting slot.
+                0x1800161b0L,
+                // G2PAMidiPart adapter methods and its note-resolution helper.
                 0x180120690L, 0x180120700L, 0x180120720L, 0x180120770L,
                 0x180120800L, 0x1801208b0L, 0x180120960L, 0x180120a20L,
+                0x180120ad0L,
                 // Existing Note position and conversion helpers.
                 0x180135590L, 0x1801356b0L, 0x1801357c0L,
                 0x180135b60L, 0x1801361f0L, 0x18013c530L,
