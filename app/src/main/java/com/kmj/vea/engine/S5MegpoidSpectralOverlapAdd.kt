@@ -99,23 +99,27 @@ class S5MegpoidSpectralOverlapAdd(
             "The time-domain frame contains a non-finite value."
         }
 
+        // Build the candidate ring frame off to the side. Native state must
+        // not be changed until geometry and output validation both succeed.
         val writeSlot = ringWriteIndex and ringMaskAt1C
         val writeBase = checkedNonNegativeProduct(writeSlot, fftSize)
-        for (sample in 0 until fftSize) {
-            ring[writeBase + sample] = timeDomainFrame[sample] * frameWindow[sample]
+        val windowedCurrentFrame = FloatArray(fftSize) { sample ->
+            timeDomainFrame[sample] * frameWindow[sample]
+        }
+        require(windowedCurrentFrame.all { it.isFinite() }) {
+            "Frame-window multiplication produced a non-finite sample."
         }
 
-        // Native code increments descriptor +0x20 before reading newest-first.
-        ringWriteIndex += 1
-
+        // FUN_18012c740 increments the cursor before reading newest-first.
+        // Compute that cursor locally so failures leave the live cursor intact.
+        val nextWriteIndex = ringWriteIndex + 1
         val output = FloatArray(outputSamples)
         val frameHalf = (fftSize + 1) / 2
         val geometryHalf = geometryParameterAt04 / 2
 
         for (contributionIndex in 0 until overlapContributionCountAt14) {
-            val slot = ((ringWriteIndex.toLong() - contributionIndex.toLong() - 1L) and
+            val slot = ((nextWriteIndex.toLong() - contributionIndex.toLong() - 1L) and
                 ringMaskAt1C.toLong()).toInt()
-            val ringBase = checkedNonNegativeProduct(slot, fftSize)
             val relativeOffset = windowOffsetAt10.toLong() - contributionIndex.toLong()
 
             // Reproduces the clamped source interval selected by FUN_18012c740.
@@ -142,8 +146,22 @@ class S5MegpoidSpectralOverlapAdd(
             }
 
             val outputStart = outputStartValue.toInt()
+            val sourceIsCurrentFrame = slot == writeSlot
+            val ringBase = if (sourceIsCurrentFrame) {
+                0
+            } else {
+                checkedNonNegativeProduct(slot, fftSize)
+            }
             for (sample in 0 until copyCount) {
-                output[outputStart + sample] += ring[ringBase + sourceStart + sample]
+                val sourceIndex = sourceStart + sample
+                val sourceValue = if (sourceIsCurrentFrame) {
+                    // Handles overlap counts larger than the ring: every
+                    // wrapped reference to the just-written slot sees this frame.
+                    windowedCurrentFrame[sourceIndex]
+                } else {
+                    ring[ringBase + sourceIndex]
+                }
+                output[outputStart + sample] += sourceValue
             }
         }
 
@@ -153,6 +171,10 @@ class S5MegpoidSpectralOverlapAdd(
                 "Overlap-add produced a non-finite output sample."
             }
         }
+
+        // Commit only after the complete output block has passed validation.
+        windowedCurrentFrame.copyInto(ring, writeBase)
+        ringWriteIndex = nextWriteIndex
         return output
     }
 
