@@ -270,10 +270,16 @@ field effects:
   arguments set to `1`, it first queues an
   `UpdateEditedPhonemePositionCommand` for undo, then updates the
   owning MidiPart's edited-position min/max range and calls
-  `FUN_180135920` to refresh dependent state. Therefore the
-  Japanese writer's mode `0x26` resets all edited phoneme-position
-  entries when new phoneme text is committed; it is not merely a
-  boundary read or a display-only flag.
+  `FUN_180129090`. That helper locks the MidiPart position-cache
+  mutex at `+0x380`, invokes the cached object's vtable `+0x18`
+  when present, clears the cached pointer at `+0x378`, and unlocks.
+  `FUN_180135920` additionally enqueues Note update event
+  `(0x17, 0x0B)` on the owning part. Therefore the Japanese writer's
+  mode `0x26` resets all edited phoneme-position entries when new
+  phoneme text is committed, records the reset for undo, refreshes the
+  edited-position range, invalidates its cached range object, and emits
+  the Note update event; it is not merely a boundary read or a
+  display-only flag.
 - A distinct alternate Note update path `FUN_180133BD0` calls the
   same writer with option word `0x0E` and mode `0`, so these
   defaults are specific to the Japanese G2PA adapter path rather than
