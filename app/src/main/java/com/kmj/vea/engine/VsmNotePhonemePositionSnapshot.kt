@@ -63,6 +63,21 @@ data class VsmNotePhonemePositionSnapshot(
 
     fun originalPositionRaw(index: Int): Long = originalRawU32[index]
 
+    /**
+     * Converts one original Note-relative offset into an absolute sequence
+     * tick. This does not apply any sparse edited-position override.
+     */
+    fun originalPositionAbsoluteTick(notePositionTick: Long, index: Int): Long =
+        absoluteSequenceTick(notePositionTick, originalPositionRaw(index))
+
+    /**
+     * Converts a stored override into an absolute sequence tick without
+     * deciding whether VSM's MIDI Part / DSE state makes it render-effective.
+     * Returns null when the index has no stored override.
+     */
+    fun editedOverrideAbsoluteTick(notePositionTick: Long, index: Int): Long? =
+        editedOverrideAt(index)?.let { absoluteSequenceTick(notePositionTick, it.rawValueU32) }
+
     fun editedOverrideAt(index: Int): VsmEditedPhonemePositionOverride? =
         editedOverrides.firstOrNull { it.index == index }
 
@@ -73,5 +88,17 @@ data class VsmNotePhonemePositionSnapshot(
 
         fun isUnsignedU32(value: Long): Boolean =
             value in 0L..MAX_UNSIGNED_U32
+
+        /**
+         * Note-relative VSM offsets are uint32 values, while the sequence
+         * tick domain is represented by signed Long. Fail on overflow rather
+         * than wrapping to an unrelated sequence position.
+         */
+        fun absoluteSequenceTick(notePositionTick: Long, offsetTicksU32: Long): Long {
+            require(isUnsignedU32(offsetTicksU32)) {
+                "Note-relative phoneme offset must fit an unsigned 32-bit value."
+            }
+            return Math.addExact(notePositionTick, offsetTicksU32)
+        }
     }
 }
