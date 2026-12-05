@@ -1483,35 +1483,34 @@ binary package does not yet provide a recovered call site that takes
 the object returned by `VDM_createDatabaseManager` and passes it to
 `VIS_VSM_WIVSMMSequenceManager_setDatabaseManager`. Until that link is
 traced, describe the VDM implementation as the ABI-matched concrete
-candidate rather than a runtime-confirmed assignment. The boolean at
-VoiceBank `+0x100` is the raw flag consumed by VSM; the meaning of
-VoiceBank field `+0x30` beyond the observed comparison against six
-remains unknown.
+candidate rather than a runtime-confirmed assignment. The boolean at VoiceBank `+0x100` is the raw mode byte consumed
+by VSM: `1` when the signed major version is at least six, otherwise
+`0`. The VSM fallback remains `1` when the manager or bank lookup
+fails.
 
-### Android-side voiceBankID mode-resolution seam
+### Android-side voiceBankID version-resolution seam
 
 The app-side pure planner now has an overload that accepts the owning
 track `voiceBankId` and an injected
-`G2paJapaneseVoiceBankModeProvider`. The provider is expected to query
-the same bank-keyed context source eventually exposed by the native
-`SequenceManager.databaseManager()` object. No per-bank bytes are hard-coded because
-the mapping table has not yet been recovered.
+`G2paJapaneseVoiceBankVersionProvider`. It supplies the VoiceBank's
+signed major-version component; the resolver applies the recovered
+`majorVersion >= 6 ? 1 : 0` rule. The native Android-side bank metadata
+reader is not yet connected.
 
 The resolver preserves an empty but non-null ID as a lookup key and
 matches the observed `FUN_180120800` fallback: missing track/provider/
-entry resolves as raw byte `1`, hence `FIXED_NASAL`. Returned values are
-validated as unsigned bytes; zero selects contextual next-Note lookup,
-and nonzero selects the fixed `N\\` phoneme.
+entry resolves as raw byte `1`, hence `FIXED_NASAL`. A present VoiceBank
+whose version major is `-1` remains a valid lookup result and maps to
+raw byte `0`, exactly like the native signed comparison.
 
-The resolver also exposes
-`rawModeByteFromVdmVoiceBankField30(field30)`, mirroring the VDM
-VoiceBank `+0x100` implementation exactly:
-`field30 >= 6 ? 1 : 0` using a signed 32-bit comparison. Unit tests
-cover values `-1`, `5`, `6`, and `Int.MAX_VALUE`, in addition to
-bank-key forwarding, empty IDs, fallback behavior, byte-range
-validation, and the planner overload. This still does not read the
-native VDM object or load a per-bank metadata field on Android; the
-provider must supply that field from a verified portable source.
+The resolver exposes
+`rawModeByteFromVdmVoiceBankMajorVersion(majorVersion)`, reproducing
+the native signed 32-bit threshold. Unit tests cover `-1`, `5`,
+`6`, `Int.MIN_VALUE`, and `Int.MAX_VALUE`, along with bank-key
+forwarding, empty IDs, missing-bank fallback, the initialized-to-minus-one
+version state, and planner behavior. It still does not read a native VDM
+object or load per-bank metadata on Android; the injected provider must
+supply the actual major version from a verified portable source.
 
 
 ### SequenceManager wrapper RTTI check clarified
