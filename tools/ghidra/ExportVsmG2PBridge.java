@@ -326,6 +326,7 @@ public class ExportVsmG2PBridge extends GhidraScript {
             dumpVtable(out, "Yamaha::VOCALOID::VSM::G2PANote adapter", 0x180363b68L, 13);
             dumpVtable(out, "Yamaha::VOCALOID::VSM::G2PAMidiPart adapter", 0x180363378L, 9);
             dumpVtable(out, "Yamaha::VOCALOID::VSM::IMidiTrack interface", 0x18035a280L, 26);
+            dumpVtable(out, "Yamaha::VOCALOID::VSM::SequenceManager", 0x18035b358L, 54);
             List<Address> concreteMidiTrackSlotC0Targets =
                 dumpConcreteMidiTrackVtables(out);
             List<Address> sequenceManagerSlotA0Targets =
@@ -345,7 +346,7 @@ public class ExportVsmG2PBridge extends GhidraScript {
             out.println();
             long[] helperAddresses = {
                 // PhonemeService constructor, context provider and vtable targets:
-                0x180032600L, 0x180034910L,
+                0x180032600L, 0x180034910L, 0x18003b350L,
                 // +0x08 setG2PAManager, +0x18 setLangPriority,
                 // +0x40 auto-priority G2P, +0x50 language G2P,
                 // +0x60 set phonemes, +0x70 set syllable segments.
