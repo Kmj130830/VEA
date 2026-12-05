@@ -2,66 +2,82 @@ package com.kmj.vea.engine
 
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
 import org.junit.Test
 
 class VsmNotePhonemePositionSnapshotTest {
     @Test
-    fun preservesOriginalAndEditedArraysAsIndependentUnsignedRawValues() {
+    fun preservesOriginalVectorAndSparseOverridesAsSeparateStructures() {
         val snapshot = VsmNotePhonemePositionSnapshot(
             originalRawU32 = listOf(0L, 120L, 0x8000_0000L, 0xFFFF_FFFFL),
-            editedRawU32 = listOf(0L, 96L, 0x8000_0000L)
+            editedOverrides = listOf(
+                VsmEditedPhonemePositionOverride(index = 1, rawValueU32 = 96L),
+                VsmEditedPhonemePositionOverride(index = 3, rawValueU32 = 0xFFFF_FFFEL)
+            )
         )
 
         assertEquals(4, snapshot.originalCount)
-        assertEquals(3, snapshot.editedCount)
-        assertEquals(0xFFFF_FFFFL, snapshot.originalPositionRaw(3))
-        assertEquals(96L, snapshot.editedPositionRaw(1))
+        assertEquals(120L, snapshot.originalPositionRaw(1))
+        assertEquals(96L, snapshot.editedOverrideAt(1)!!.rawValueU32)
+        assertEquals(0xFFFF_FFFEL, snapshot.editedOverrideAt(3)!!.rawValueU32)
+        assertNull(snapshot.editedOverrideAt(2))
         assertArrayEquals(
             longArrayOf(0L, 120L, 0x8000_0000L, 0xFFFF_FFFFL),
             snapshot.copyOriginalRawU32()
         )
-        assertArrayEquals(
-            longArrayOf(0L, 96L, 0x8000_0000L),
-            snapshot.copyEditedRawU32()
-        )
     }
 
     @Test
-    fun rejectsValuesOutsideUnsigned32BitRange() {
+    fun sparseOverridesDoNotChangeTheOriginalVectorCount() {
+        val snapshot = VsmNotePhonemePositionSnapshot(
+            originalRawU32 = listOf(100L, 200L, 300L, 400L),
+            editedOverrides = listOf(
+                VsmEditedPhonemePositionOverride(index = 2, rawValueU32 = 290L)
+            )
+        )
+
+        assertEquals(4, snapshot.originalCount)
+        assertEquals(1, snapshot.editedOverrides.size)
+    }
+
+    @Test
+    fun rejectsDuplicateOverrideIndices() {
+        assertThrows(IllegalArgumentException::class.java) {
+            VsmNotePhonemePositionSnapshot(
+                originalRawU32 = listOf(100L, 200L),
+                editedOverrides = listOf(
+                    VsmEditedPhonemePositionOverride(index = 1, rawValueU32 = 90L),
+                    VsmEditedPhonemePositionOverride(index = 1, rawValueU32 = 80L)
+                )
+            )
+        }
+    }
+
+    @Test
+    fun rejectsNegativeIndicesAndUnsignedOverflow() {
+        assertThrows(IllegalArgumentException::class.java) {
+            VsmEditedPhonemePositionOverride(index = -1, rawValueU32 = 0L)
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            VsmEditedPhonemePositionOverride(index = 0, rawValueU32 = 0x1_0000_0000L)
+        }
         assertThrows(IllegalArgumentException::class.java) {
             VsmNotePhonemePositionSnapshot(
                 originalRawU32 = listOf(-1L),
-                editedRawU32 = emptyList()
-            )
-        }
-        assertThrows(IllegalArgumentException::class.java) {
-            VsmNotePhonemePositionSnapshot(
-                originalRawU32 = emptyList(),
-                editedRawU32 = listOf(0x1_0000_0000L)
+                editedOverrides = emptyList()
             )
         }
     }
 
     @Test
-    fun allowsOriginalAndEditedPositionCountsToDiffer() {
-        val snapshot = VsmNotePhonemePositionSnapshot(
-            originalRawU32 = listOf(100L, 200L, 300L),
-            editedRawU32 = listOf(90L, 210L)
-        )
-
-        assertEquals(3, snapshot.originalCount)
-        assertEquals(2, snapshot.editedCount)
-    }
-
-    @Test
-    fun emptyPositionArraysAreValid() {
+    fun acceptsEmptyOriginalVectorAndEmptyOverrideTree() {
         val snapshot = VsmNotePhonemePositionSnapshot(
             originalRawU32 = emptyList(),
-            editedRawU32 = emptyList()
+            editedOverrides = emptyList()
         )
 
         assertEquals(0, snapshot.originalCount)
-        assertEquals(0, snapshot.editedCount)
+        assertEquals(0, snapshot.editedOverrides.size)
     }
 }
