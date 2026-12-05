@@ -345,10 +345,11 @@ If the required context chain cannot be resolved, it returns `1`.
 Consequently, the nonzero/simple branch (`FUN_180003660`, fixed
 `N\\`) is the fallback/default when that context is unavailable; the
 context-lookahead branch (`FUN_180003770`) is selected when the returned
-byte is zero. The semantic name and user-facing setting behind vtable
-slot `+0x100` remain unresolved, so Android must preserve it as an
-opaque boolean-like mode value instead of naming it as a specific
-pronunciation option.
+byte is zero. The bundled VDM exposes the matching VoiceBank slot
+`+0x100` through public API `VDM_VoiceBank_isAi`; its implementation
+returns `majorVersion >= 6`. The VDM-side semantic is therefore AI
+VoiceBank classification, although the host-side object wiring from
+VDM to VSM remains unproven.
 
 
 The output side of the look-ahead table is now decoded from the
