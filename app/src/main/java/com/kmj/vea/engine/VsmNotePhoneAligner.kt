@@ -1,6 +1,17 @@
 package com.kmj.vea.engine
 
 /**
+ * Provenance of the timing assigned to a phone event.
+ *
+ * Only the explicit equal-sample subdivision is currently implemented.
+ * A native note-phoneme-position or G2PA-derived source must be added only
+ * after its units and interval origin are recovered from the VSM ABI.
+ */
+enum class VsmPhoneTimingSource {
+    EXPLICIT_EQUAL_SAMPLE_SUBDIVISION
+}
+
+/**
  * Result of turning an already scheduled note stream into timed phone events.
  *
  * The phone labels are taken only from each note's explicit [VsmScheduledNote.phoneme]
@@ -12,7 +23,10 @@ data class VsmNotePhoneAlignmentResult(
     val explicitPhoneCount: Int,
     val silenceEventCount: Int,
     /** Labels that the recovered 14-category map routes to its native fallback category. */
-    val fallbackPhoneLabels: List<String>
+    val fallbackPhoneLabels: List<String>,
+    /** Makes the current heuristic timing policy explicit to downstream callers. */
+    val timingSource: VsmPhoneTimingSource =
+        VsmPhoneTimingSource.EXPLICIT_EQUAL_SAMPLE_SUBDIVISION
 )
 
 /**
