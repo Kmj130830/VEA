@@ -66,8 +66,47 @@ interface SynthesisEngine {
  */
 class VocaloidAiEngineAdapter(
     private val packageRegistry: VoicebankModelPackageRegistry =
-        VoicebankModelPackageRegistry.withMegpoidV7()
+        VoicebankModelPackageRegistry.withMegpoidV7(),
+    private val g2paVersionProvider: G2paJapaneseVoiceBankVersionProvider? = null
 ) : SynthesisEngine {
+    companion object {
+        /**
+         * Creates an adapter whose G2PA VoiceBank version source comes from
+         * the verified manifest held by an installed Megpoid package.
+         */
+        fun withInstalledMegpoid(
+            installedPackage: MegpoidV7PackageInstaller.InstalledPackage,
+            packageRegistry: VoicebankModelPackageRegistry =
+                VoicebankModelPackageRegistry.withMegpoidV7()
+        ): VocaloidAiEngineAdapter = VocaloidAiEngineAdapter(
+            packageRegistry = packageRegistry,
+            g2paVersionProvider = installedPackage.g2paVoiceBankVersionProvider()
+        )
+    }
+
+    /**
+     * Plans the Japanese G2PA post-segment tail writes for one real track
+     * cursor chain. The range and manager language are supplied by the
+     * caller that owns native segmentation state; this method does not
+     * invent cursor advancement or phoneme timing.
+     */
+    fun planJapaneseNasalTailUpdates(
+        track: VeaTrack,
+        cursorNotes: List<G2paNoteSnapshot>,
+        range: G2paJapaneseNasalTailRange,
+        managerLanguageId: Int
+    ): G2paJapaneseNasalTailUpdatePlan {
+        require(track.kind != "AUDIO") {
+            "Audio tracks cannot request Japanese G2PA phoneme updates."
+        }
+        return G2paJapaneseNasalTailUpdatePlanner.plan(
+            cursorNotes = cursorNotes,
+            range = range,
+            managerLanguageId = managerLanguageId,
+            voiceBankId = track.singerId,
+            versionProvider = g2paVersionProvider
+        )
+    }
     override fun status(): EngineStatus {
         val vsmMessage = if (NativeVsmCallbackBridge.isLoaded) {
             "VSM callback bridge loaded (ABI 0x%08X, %d Hz transport). ".format(
