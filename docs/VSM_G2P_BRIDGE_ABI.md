@@ -1466,6 +1466,14 @@ The confirmed facts are limited to the member accessors:
 - The exported wrapper names expose these as
   `databaseManager()` and `setDatabaseManager()`.
 
+The SequenceManager constructor `FUN_180039A80` initializes
+`param_1[0x28]` to null; this array slot is byte offset `+0x140`.
+The same constructor separately allocates the PhonemeService and stores
+it at `+0x4C0` via `FUN_180032600`. No DatabaseManager instance is
+constructed or assigned to `+0x140` in this constructor path. A non-null
+value must therefore be supplied later, through the exposed setter or
+another owner-side assignment path.
+
 The object held at `+0x140` is therefore the API's DatabaseManager
 member, but its concrete class name, vtable, and slot `+0x50`
 implementation have not yet been recovered. The corrected Ghidra
