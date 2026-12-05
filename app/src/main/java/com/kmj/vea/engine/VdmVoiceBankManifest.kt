@@ -34,8 +34,8 @@ data class VdmVoiceBankManifest(
 object VdmVoiceBankManifestReader {
     const val V7_MANIFEST_FORMAT = "vocaloid/7/voice-bank-manifest.v1"
 
-    private val keyValuePattern = Regex("""^\\s*([A-Za-z][A-Za-z0-9_]*)\\s*=\\s*(.*?)\\s*$""")
-    private val quotedValuePattern = Regex(""""([^"\\r\\n]*)"""")
+    private val keyValuePattern = Regex("""^\s*([A-Za-z][A-Za-z0-9_]*)\s*=\s*(.*?)\s*$""")
+    private val quotedValuePattern = Regex("^\"([^\"\\r\\n]*)\"$")
 
     fun parse(contents: String): VdmVoiceBankManifest? {
         val lines = contents.removePrefix("\uFEFF").lineSequence().toList()
