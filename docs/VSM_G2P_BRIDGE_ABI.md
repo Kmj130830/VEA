@@ -1175,7 +1175,7 @@ also inventories the exported MidiTrack property wrappers. It confirms:
 | `secondaryVoiceBankID` | `0x180026D10` | Calls Track vtable `+0xC8` → `FUN_18011D630`, member `+0x248` |
 | `setVoiceBank` | `0x180026EC0` | Calls `FUN_18011D680` after the Track RTTI check |
 | `setVoiceBankID` | `0x180026F70` | Calls Track vtable `+0x138` → `FUN_18011D930` → `FUN_18011DBE0` |
-| `setSecondaryVoiceBankID` | `0x180026FD0` | Calls Track vtable `+0x140` → `FUN_18011D960` |
+| `setSecondaryVoiceBankID` | `0x180026FD0` | Calls Track vtable `+0x140` → `FUN_18011D960` → `FUN_18011DE10` |
 
 No `VIS_VSM_WIVSMMidiTrack_voiceBank` getter export was found in the
 run #12 inventory. The string `VIS_VSM_WIVSMMidiTrack_voiceBank` appears
@@ -1202,11 +1202,21 @@ resolves the ambiguous string getter used by `FUN_180120800`:
    slot `+0x10`, compares it against the current member at `+0x228`,
    and performs bank update helpers when the IDs differ.
 5. The lower-level `setVoiceBankID` wrapper invokes Track slot
-   `+0x138`, whose concrete target is `FUN_18011D930`.
+   `+0x138`, whose concrete target is `FUN_18011D930`; this calls
+   `FUN_18011DBE0` with flags `0xF` to write the primary ID, refresh
+   its G2PA mode cache, create the undo command and invalidate attached
+   parts through `FUN_18011D260`.
+6. The `setSecondaryVoiceBankID` wrapper invokes slot `+0x140`,
+   target `FUN_18011D960`, which calls `FUN_18011DE10` with flags
+   `0xF`. That helper writes `track +0x248`, creates an
+   `UpdateSecondaryVoiceBankIDCommand`, and invalidates attached parts.
+7. The `setVoiceTypeID` wrapper invokes slot `+0x148`, target
+   `FUN_18011D990`, which calls `FUN_18011DF90` with flags `0xF`;
+   that helper writes the independent type-ID member at `track +0x268`.
 
 This closes the key-name ambiguity in the tail context source: the
 one-byte contextual/fixed-nasal mode is looked up using the active
-track voice-bank ID. The mode byte still comes from the returned
+track `voiceBankID`. The mode byte still comes from the returned
 lookup object virtual method `+0x100`; this evidence does not yet
 establish its per-bank values or make native VSM calls portable to JNI.
 
@@ -1251,8 +1261,11 @@ its ID from the VoiceBank interface slot `+0x10` and its voice-type ID
 from slot `+0x68`. When the primary bank ID differs, it invokes both
 the primary bank-ID update (`FUN_18011DBE0`) and voice-type update
 (`FUN_18011DF90`). It also checks whether the current secondary bank ID
-(`track +0x248`) is compatible with the new primary bank; if the lookup
-fails, it clears the secondary bank ID through `FUN_18011DE10`.
+(`track +0x248`) is compatible with the new primary bank. The check is
+only performed when the secondary-ID string is non-empty; if the
+VoiceBank lookup object rejects the primary/secondary pair, the code
+calls `FUN_18011DE10` with the empty string and flags `0xF`, clearing
+the secondary ID through the normal command/update path.
 
 The voice-type setter is separate: `VIS_VSM_WIVSMMidiTrack_setVoiceTypeID`
 dispatches through slot `+0x148` to `FUN_18011D990`, which calls
@@ -1276,3 +1289,29 @@ This remains static Windows AMD64 evidence. The `0xF` setter flags and
 the observed command/update sequence are useful for reproducing the
 behavior, but the native C++ object pointers and calling convention
 must not be passed directly through JNI without a dedicated safe bridge.
+
+
+### Secondary voice-bank setter confirmation
+
+Ghidra workflow run [47526653581](https://github.com/Kmj130830/VEA/actions/runs/47526653581)
+confirms the secondary-ID mutation path. The exported setter
+`VIS_VSM_WIVSMMidiTrack_setSecondaryVoiceBankID` calls the primary
+MidiTrack vtable slot `+0x140`, implemented by `FUN_18011D960`.
+That wrapper passes flags `0xF` to `FUN_18011DE10`, which:
+
+- creates `MidiTrack::UpdateSecondaryVoiceBankIDCommand` with the
+  previous string at `track +0x248` when undo-command recording is enabled;
+- writes the new secondary ID into `track +0x248`;
+- invokes `FUN_18011D260` to invalidate/update the track’s attached parts;
+- queues the track command/notification according to the supplied flags.
+
+`FUN_18011D260` walks the MidiTrack part collection, marks each concrete
+MidiPart update flag at `+0x88`, writes its invalidation marker at `+0x80`,
+and calls `FUN_180129090` for that part. It is therefore a per-part
+refresh/invalidation pass, not merely a string setter.
+
+The run #16/#17 target list did not resolve a
+`VIS_VSM_WIVSMMidiTrack_setVoiceName` function, although the
+`voiceName` getter is present. This is recorded as “no matching setter
+export resolved in the supplied VSM.dll”, not as proof that no internal
+voice-name mutation path exists.
