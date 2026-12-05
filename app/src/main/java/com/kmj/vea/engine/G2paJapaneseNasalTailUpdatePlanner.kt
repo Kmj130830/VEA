@@ -1,0 +1,95 @@
+package com.kmj.vea.engine
+
+/**
+ * Selects which Japanese G2PA tail rule should be planned.
+ *
+ * The VSM mode byte selects contextual look-ahead when it is zero and the
+ * fixed N\u005c phoneme path when it is nonzero.
+ */
+enum class G2paJapaneseNasalTailMode {
+    CONTEXTUAL_NEXT_NOTE,
+    FIXED_NASAL
+}
+
+data class G2paJapaneseNasalTailUpdate(
+    val cursorIndex: Int,
+    val phonemes: String
+) {
+    init {
+        require(cursorIndex >= 0)
+    }
+}
+
+/**
+ * Read-only list of phoneme writes requested by the Japanese G2PA tail pass.
+ * Notes that are not nasal aliases, are in another language, are blocked,
+ * or already have valid matching phonemes are intentionally omitted.
+ */
+data class G2paJapaneseNasalTailUpdatePlan(
+    val range: G2paJapaneseNasalTailRange,
+    val updates: List<G2paJapaneseNasalTailUpdate>
+) {
+    init {
+        require(updates.all { it.cursorIndex in range.cursorIndices }) {
+            "Every tail update must target a Note inside the exclusive tail range."
+        }
+        require(updates.map { it.cursorIndex } == updates.map { it.cursorIndex }.distinct().sorted()) {
+            "Tail updates must be unique and ordered by cursor index."
+        }
+    }
+}
+
+/**
+ * Recreates the Japanese manager's post-segment phoneme write decisions.
+ *
+ * This is a pure planner: it does not call the native G2PA setter or mutate
+ * Note snapshots. It models both tail helpers after the caller has produced
+ * the correct exclusive cursor range.
+ */
+object G2paJapaneseNasalTailUpdatePlanner {
+    fun plan(
+        cursorNotes: List<G2paNoteSnapshot>,
+        range: G2paJapaneseNasalTailRange,
+        managerLanguageId: Int,
+        mode: G2paJapaneseNasalTailMode
+    ): G2paJapaneseNasalTailUpdatePlan {
+        require(range.endExclusive <= cursorNotes.size) {
+            "Tail range must fit inside the supplied same-key cursor chain."
+        }
+
+        val updates = range.cursorIndices.mapNotNull { cursorIndex ->
+            val current = cursorNotes[cursorIndex]
+            if (current.languageId != managerLanguageId) return@mapNotNull null
+            if (!G2paJapaneseNasalContextResolver.isNasalCarrierLyric(current.lyric)) {
+                return@mapNotNull null
+            }
+            if (current.phonemeWriteBlocked) return@mapNotNull null
+
+            val targetPhonemes = when (mode) {
+                G2paJapaneseNasalTailMode.CONTEXTUAL_NEXT_NOTE ->
+                    G2paJapaneseNasalContextResolver.resolveNextNote(
+                        nextNote = cursorNotes.getOrNull(cursorIndex + 1),
+                        managerLanguageId = managerLanguageId
+                    )
+                G2paJapaneseNasalTailMode.FIXED_NASAL -> "N\\"
+            }
+
+            val alreadyMatches = current.phonemes == targetPhonemes &&
+                current.phonemesValid &&
+                current.languageId == managerLanguageId
+            if (alreadyMatches) {
+                null
+            } else {
+                G2paJapaneseNasalTailUpdate(
+                    cursorIndex = cursorIndex,
+                    phonemes = targetPhonemes
+                )
+            }
+        }
+
+        return G2paJapaneseNasalTailUpdatePlan(
+            range = range,
+            updates = updates
+        )
+    }
+}
