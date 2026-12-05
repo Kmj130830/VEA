@@ -1,0 +1,68 @@
+name: VEA focused VSM tick-time-frame conversion trace
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "Editor.zip"
+      - "tools/inspect_editor_zip.py"
+      - "tools/ghidra/ExportVsmTimebaseTrace.java"
+      - ".github/workflows/vsm-timebase-trace.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  vsm-timebase:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "25"
+
+      - name: Extract supplied Editor package
+        run: |
+          set -euo pipefail
+          python3 tools/inspect_editor_zip.py
+          test -s build/editor-package/modules/VSM.dll
+
+      - name: Download and verify Ghidra 12.2
+        shell: bash
+        run: |
+          set -euo pipefail
+          archive=/tmp/ghidra_12.2_PUBLIC_20261016.zip
+          curl --fail --location --retry 3 "https://github.com/NationalSecurityAgency/ghidra/releases/download/Ghidra_12.2_build/ghidra_12.2_PUBLIC_20261016.zip" -o "$archive"
+          echo "2c2cd776db3c1f6a097ba418922378ac3649cadd5e844a6f5f088ae628a7be67  $archive" | sha256sum --check
+          mkdir -p /tmp/ghidra
+          unzip -q "$archive" -d /tmp/ghidra
+          tool="$(find /tmp/ghidra -path '*/support/analyzeHeadless' -type f -print -quit)"
+          test -n "$tool"
+          echo "GHIDRA_HEADLESS=$tool" >> "$GITHUB_ENV"
+
+      - name: Decompile VSM timebase conversion and direct callers
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p build/vsm-timebase/ghidra build/vsm-timebase/project
+          "$GHIDRA_HEADLESS" "$PWD/build/vsm-timebase/project" VEA_VSM_TIMEBASE             -import "$PWD/build/editor-package/modules/VSM.dll"             -scriptPath "$PWD/tools/ghidra"             -postScript ExportVsmTimebaseTrace.java "$PWD/build/vsm-timebase/ghidra/VSM_TIMEBASE_TRACE.md"             -analysisTimeoutPerFile 600 -deleteProject
+          test -s build/vsm-timebase/ghidra/VSM_TIMEBASE_TRACE.md
+
+      - name: Record static-only scope
+        run: |
+          cat > build/vsm-timebase/SCOPE.txt <<'EOF'
+          Static Ghidra decompilation of the supplied Windows AMD64 VSM.dll.
+          Focus: FUN_18005e9c0 and FUN_18005ebc0 plus direct call-site callers.
+          No native target code was executed.
+          EOF
+
+      - name: Upload VSM timebase trace
+        uses: actions/upload-artifact@v4
+        with:
+          name: VEA-VSM-Timebase-Trace
+          path: build/vsm-timebase/
+          if-no-files-found: error
+          retention-days: 30
