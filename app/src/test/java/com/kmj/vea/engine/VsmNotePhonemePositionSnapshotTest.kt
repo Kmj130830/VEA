@@ -98,6 +98,68 @@ class VsmNotePhonemePositionSnapshotTest {
     }
 
     @Test
+    fun effectivePositionViewUsesSparseOverridesOnlyWhenEditStateIsActive() {
+        val snapshot = VsmNotePhonemePositionSnapshot(
+            originalRawU32 = listOf(100L, 200L, 300L),
+            editedOverrides = listOf(
+                VsmEditedPhonemePositionOverride(index = 1, rawValueU32 = 180L),
+                VsmEditedPhonemePositionOverride(index = 7, rawValueU32 = 700L)
+            )
+        )
+
+        assertEquals(listOf(100L, 200L, 300L), snapshot.effectivePositionsRawU32(false))
+        assertEquals(listOf(100L, 180L, 300L), snapshot.effectivePositionsRawU32(true))
+        assertEquals(3, snapshot.effectivePositionsRawU32(true).size)
+    }
+
+    @Test
+    fun resolvesEffectivePositionsInOriginalIndexOrderToSamples() {
+        val snapshot = VsmNotePhonemePositionSnapshot(
+            originalRawU32 = listOf(96L, 192L),
+            editedOverrides = listOf(
+                VsmEditedPhonemePositionOverride(index = 1, rawValueU32 = 240L)
+            )
+        )
+        val tempoMap = VsmTempoMap(
+            changes = listOf(
+                VsmTempoChange(tick = 480, tempoHundredthsBpm = 6_000)
+            )
+        )
+
+        val resolved = snapshot.resolveEffectivePositions(
+            notePositionTick = 384L,
+            overridesEligible = true,
+            tempoMap = tempoMap,
+            sampleRate = 44_100
+        )
+
+        assertEquals(listOf(0, 1), resolved.map { it.index })
+        assertEquals(listOf(96L, 240L), resolved.map { it.offsetTicksU32 })
+        assertEquals(listOf(480L, 624L), resolved.map { it.absoluteTick })
+        assertEquals(listOf(22_050L, 35_280L), resolved.map { it.sampleIndex })
+    }
+
+    @Test
+    fun inactiveEditStateDoesNotLeakStoredOverrideIntoResolvedTimeline() {
+        val snapshot = VsmNotePhonemePositionSnapshot(
+            originalRawU32 = listOf(192L),
+            editedOverrides = listOf(
+                VsmEditedPhonemePositionOverride(index = 0, rawValueU32 = 240L)
+            )
+        )
+
+        val resolved = snapshot.resolveEffectivePositions(
+            notePositionTick = 0L,
+            overridesEligible = false,
+            tempoMap = VsmTempoMap(),
+            sampleRate = 44_100
+        )
+
+        assertEquals(192L, resolved.single().offsetTicksU32)
+        assertEquals(19_845L, resolved.single().sampleIndex)
+    }
+
+    @Test
     fun sparseOverridesDoNotChangeTheOriginalVectorCount() {
         val snapshot = VsmNotePhonemePositionSnapshot(
             originalRawU32 = listOf(100L, 200L, 300L, 400L),
