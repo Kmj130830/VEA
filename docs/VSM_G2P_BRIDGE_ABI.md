@@ -249,3 +249,64 @@ Evidence: `VEA-VSM-S5API-owner-slots` artifact from Ghidra run #10,
 `VIS_VSM_WIVSMNote_numPhonemePosition`,
 `VIS_VSM_WIVSMNote_setEditedPhonemePosition`, and
 `VIS_VSM_WIVSMNote_endPhonemePosition`.
+
+
+### Corrected edit storage: sparse override tree, not a second array
+
+The internal helper report resolves an important ambiguity in the earlier
+“edited position array” description. The edited values are stored sparsely in
+a balanced tree rooted at Note `+0xE8`, not in a second flat uint32 vector.
+Each non-sentinel tree node uses:
+
+- node `+0x20` (`plVar[4]`): the phoneme-position index;
+- node `+0x28` (`plVar[5]`): the raw 32-bit edited position value.
+
+`FUN_180135590` walks the Note's original position vector at `+0xD0`,
+checks the tree for an override at each index, and builds a temporary vector
+view. If an indexed override exists and `FUN_18013c530(note)` says the
+associated MIDI-part edit state is active, the override value is used;
+otherwise that index falls back to its original uint32 value. The helper
+appends each effective value through `FUN_180036930`.
+
+`FUN_1801356b0(note, out, index)` performs the corresponding indexed read:
+it returns the tree override only when the edit-state check passes; otherwise
+it returns the original value at `+0xD0 + index * 4`. It also reports a
+separate validity byte to its caller. This means an override is a stored
+edit candidate, while the effective Note view depends on runtime edit state.
+
+`FUN_1801357c0(note)` traverses the override tree and returns the maximum
+stored index plus one; this is not the number of original positions and not
+necessarily the number of populated tree nodes. The public
+`numPhonemePosition` wrapper instead builds the effective temporary view and
+computes its size from that view's pointer range divided by four.
+
+The setter's native call chain is:
+
+```text
+VIS_VSM_WIVSMNote_setEditedPhonemePosition(note, index, value)
+  -> FUN_18013c530(note)                 // edit-state eligibility
+  -> FUN_180135b60(note, index, valueAndFlags)
+       -> FUN_180136490 / FUN_180136620 // neighboring-position context
+       -> FUN_180135e60(...)             // mutation / validation path
+```
+
+The setter's third argument contains a low 32-bit position value plus a
+separate upper flag byte/word assembled by the wrapper. Reset operations call
+the same mutation helper using reset-mode flags. The exact mutation status
+codes and all upper flag meanings are still under analysis.
+
+Android's model is therefore now
+`VsmNotePhonemePositionSnapshot(originalRawU32, editedOverrides)`, where
+`editedOverrides` is a list of unique `(index, rawValueU32)` entries. It no
+longer models edited positions as a second complete array. The snapshot
+preserves the stored data and deliberately does not apply overrides itself,
+because doing so would require the same Note/MidiPart edit-state check and
+possibly additional G2PA/DSE state.
+
+The units are still unresolved. In particular, the constants `0x78` (120)
+and `0x0A` used by `FUN_1801361f0` participate in acceptable-range
+calculation, but their presence alone does not identify the underlying time
+unit or the note-relative origin. That helper obtains previous/next MIDI
+context and clamps candidate positions using Note fields such as `+0x2C`;
+these values must not be relabeled as ticks or samples without tracing the
+remaining context helpers.
