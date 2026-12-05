@@ -227,17 +227,17 @@ Two concrete PhonemeService implementations connect the exported service
 methods to their internal language-manager handlers:
 
 - `FUN_1800340E0`, behind `setLyricsAndPhonemesByLangID` at service
-  slot `+0x50), obtains the caller's G2PA Note cursor through the input
+  slot `+0x50`, obtains the caller's G2PA Note cursor through the input
   object's `+0x3A0` accessor and delegates to the service's internal
-  `+0x48) handler.
+  `+0x48` handler.
 - `FUN_1800343F0`, behind `setSyllableSegArrayByLangID` at service
-  slot `+0x70), follows the same output-cast path but delegates through
-  internal service slot `+0x68).
+  slot `+0x70`, follows the same output-cast path but delegates through
+  internal service slot `+0x68`.
 
 Both handlers return a G2PA Note cursor. On success, the export wrapper
 RTTI-casts the returned `G2PA5::IG2PANote` cursor to the VSM
 `Yamaha::VOCALOID::VSM::G2PANote` adapter and returns the underlying
-VSM Note pointer stored at adapter `+0x08).
+VSM Note pointer stored at adapter `+0x08`.
 
 ## Language-specific G2P dispatch and consumed-Note cursor
 
@@ -249,7 +249,7 @@ The internal PhonemeService handlers are:
 | `+0x68` | `FUN_1800344B0` | `+0x38` | apply a syllable-segment array |
 
 Both handlers select a language-specific manager from the balanced lookup
-tree rooted at PhonemeService `+0x18), keyed by the requested language ID.
+tree rooted at PhonemeService `+0x18`, keyed by the requested language ID.
 They obtain the G2PAMidiPart adapter through the incoming G2PANote cursor's
 `+0x00` method, then call adapter slot `+0x20`
 (`FUN_180120800`) to obtain a context/status value that is passed to the
@@ -266,7 +266,7 @@ offset into the whole MidiPart Note vector.
 
 The concrete implementation behind G2PANote slot `+0x10`,
 `FUN_180134FF0`, resolves the owning MidiPart, searches its Note vector
-using the 32-bit field at Note `+0x2C), and returns the next Note whose
+using the 32-bit field at Note `+0x2C`, and returns the next Note whose
 `+0x2C` value matches the current Note. Slot `+0x18`,
 `FUN_1801350B0`, performs the corresponding reverse traversal. The
 semantic name of Note `+0x2C` is not established, so it is referred to
