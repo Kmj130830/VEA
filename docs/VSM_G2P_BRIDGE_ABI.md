@@ -1446,6 +1446,11 @@ The VDM RTTI scan of the supplied `VDM.dll` recovered:
 - Its slot `+0x100` points to `0x1800EB6F0`; the function
   compares the signed 32-bit value at `+0x30` against `6` and returns
   the predicate in `AL`.
+- Its public semantic name is AI classification: export
+  `VDM_VoiceBank_isAi` at `0x1800068A0` invokes the same VoiceBank
+  vtable slot `+0x100`. Thus the boolean consumed by VSM's G2PA tail
+  path is the VDM `isAi` result: false for major versions below six,
+  true for major versions six and later.
 - The field at `+0x30` is the first component (major) of the VoiceBank
   version tuple, not an unnamed mode flag. Public export
   `VDM_VoiceBank_version` at `0x180006630` calls VoiceBank vtable
@@ -1493,8 +1498,9 @@ fails.
 The app-side pure planner now has an overload that accepts the owning
 track `voiceBankId` and an injected
 `G2paJapaneseVoiceBankVersionProvider`. It supplies the VoiceBank's
-signed major-version component; the resolver applies the recovered
-`majorVersion >= 6 ? 1 : 0` rule. The native Android-side bank metadata
+signed major-version component; the resolver exposes the native
+`isAiVoiceBankFromVdmMajorVersion` predicate and converts that result to
+the one-byte mode consumed by VSM. The native Android-side bank metadata
 reader is not yet connected.
 
 The resolver preserves an empty but non-null ID as a lookup key and
