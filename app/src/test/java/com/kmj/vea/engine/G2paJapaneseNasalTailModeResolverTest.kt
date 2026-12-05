@@ -143,6 +143,6 @@ class G2paJapaneseNasalTailModeResolverTest {
             voiceBankId = "test-bank",
             versionProvider = G2paJapaneseVoiceBankVersionProvider { 6 }
         )
-        assertEquals("N\\\\", fixed.updates.single().phonemes)
+        assertEquals("N\\", fixed.updates.single().phonemes)
     }
 }
