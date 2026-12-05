@@ -99,6 +99,10 @@ public class ExportVdmAnalysis extends GhidraScript {
                 "Minor",
                 "Revision"
             });
+            dumpRttiClassVtables(out, new String[] {
+                ".?AVDatabaseManager",
+                ".?AVVoiceBank"
+            }, 32);
             out.println("## Database / voicebank exports");
             out.println();
             out.println("| Export | Address | Recovered prototype |");
@@ -181,6 +185,107 @@ public class ExportVdmAnalysis extends GhidraScript {
             }
         }
         println("VDM report written: " + output.getAbsolutePath());
+    }
+
+    private void dumpRttiClassVtables(PrintWriter out, String[] decoratedPrefixes,
+            int maxSlots) throws Exception {
+        out.println("## RTTI class vtable recovery for DatabaseManager and VoiceBank");
+        out.println();
+        long imageBase = currentProgram.getImageBase().getOffset();
+        for (String decoratedPrefix : decoratedPrefixes) {
+            monitor.checkCancelled();
+            out.println("### RTTI prefix " + decoratedPrefix);
+            out.println();
+            byte[] prefixBytes = decoratedPrefix.getBytes(StandardCharsets.US_ASCII);
+            Address search = currentProgram.getMinAddress();
+            LinkedHashMap<Address, Address> vftableToCol = new LinkedHashMap<>();
+            int typeNameCount = 0;
+            while (search.compareTo(currentProgram.getMaxAddress()) <= 0) {
+                monitor.checkCancelled();
+                Address nameAddress = currentProgram.getMemory().findBytes(
+                    search, currentProgram.getMaxAddress(), prefixBytes, null, true, monitor);
+                if (nameAddress == null) break;
+                typeNameCount++;
+                search = nameAddress.add(1L);
+                if (nameAddress.getOffset() < 0x10L) continue;
+                Address typeDescriptor = nameAddress.subtract(0x10L);
+                long typeDescriptorRva = typeDescriptor.getOffset() - imageBase;
+                out.println("- Decorated name at " + nameAddress + ": " +
+                    readAsciiCString(nameAddress, 512));
+                out.println("  - Candidate TypeDescriptor: " + typeDescriptor);
+
+                LinkedHashSet<Address> locators = new LinkedHashSet<>();
+                for (ghidra.program.model.mem.MemoryBlock block :
+                        currentProgram.getMemory().getBlocks()) {
+                    if (!block.isInitialized() || block.isExecute()) continue;
+                    Address cursor = block.getStart();
+                    while (cursor.add(0x18L).compareTo(block.getEnd()) <= 0) {
+                        monitor.checkCancelled();
+                        if (currentProgram.getMemory().getInt(cursor) == 1 &&
+                            Integer.toUnsignedLong(currentProgram.getMemory().getInt(cursor.add(0x0cL))) == typeDescriptorRva &&
+                            Integer.toUnsignedLong(currentProgram.getMemory().getInt(cursor.add(0x14L))) == cursor.getOffset() - imageBase) {
+                            locators.add(cursor);
+                        }
+                        cursor = cursor.add(4L);
+                    }
+                }
+                out.println("  - Matching COLs: " + locators.size());
+                for (Address locator : locators) {
+                    int objectOffset = currentProgram.getMemory().getInt(locator.add(4L));
+                    out.println("  - COL " + locator + " objectOffset=0x" +
+                        Integer.toHexString(objectOffset));
+                    for (ghidra.program.model.mem.MemoryBlock block :
+                            currentProgram.getMemory().getBlocks()) {
+                        if (!block.isInitialized() || block.isExecute()) continue;
+                        Address cursor = block.getStart();
+                        while (cursor.add(8L).compareTo(block.getEnd()) <= 0) {
+                            monitor.checkCancelled();
+                            if (currentProgram.getMemory().getLong(cursor) == locator.getOffset()) {
+                                vftableToCol.put(cursor.add(8L), locator);
+                            }
+                            cursor = cursor.add(8L);
+                        }
+                    }
+                }
+            }
+            out.println("- Matching decorated-name strings: " + typeNameCount);
+            out.println("- Vftables recovered: " + vftableToCol.size());
+            for (Map.Entry<Address, Address> entry : vftableToCol.entrySet()) {
+                monitor.checkCancelled();
+                Address vtable = entry.getKey();
+                out.println();
+                out.println("#### Vftable " + vtable + " (COL " + entry.getValue() + ")");
+                out.println();
+                out.println("| Slot | Offset | Target | Function | Prototype |");
+                out.println("|---:|---:|---:|---|---|");
+                for (int slot = 0; slot < maxSlots; slot++) {
+                    Address slotAddress = vtable.add((long)slot * 8L);
+                    if (!currentProgram.getMemory().contains(slotAddress) ||
+                        !currentProgram.getMemory().contains(slotAddress.add(7L))) break;
+                    Address target = toAddr(Long.toHexString(
+                        currentProgram.getMemory().getLong(slotAddress)));
+                    Function function = currentProgram.getFunctionManager().getFunctionAt(target);
+                    if (function == null) {
+                        function = currentProgram.getFunctionManager().getFunctionContaining(target);
+                    }
+                    out.printf("| %d | +0x%x | %s | %s | %s |%n",
+                        slot, slot * 8, target,
+                        function == null ? "<unresolved>" : escape(function.getName()),
+                        function == null ? "-" : escape(prototype(function)));
+                }
+            }
+            out.println();
+        }
+    }
+
+    private String readAsciiCString(Address address, int maxBytes) throws Exception {
+        StringBuilder builder = new StringBuilder();
+        for (int i = 0; i < maxBytes; i++) {
+            byte value = currentProgram.getMemory().getByte(address.add(i));
+            if (value == 0) break;
+            builder.append((char)(value & 0xff));
+        }
+        return builder.toString();
     }
 
     private void dumpMetadataStringXrefs(PrintWriter out, String[] values)
