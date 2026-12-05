@@ -1433,19 +1433,25 @@ line up across the boundary:
 | `FUN_180120960`: returned bank object `+0x58(index)` | Read an indexed value | `VDM5::VoiceBank` vtable `+0x58`, target `0x1800EB430` |
 | `FUN_180120A20`: returned bank object `+0x48()` | Return a 32-bit property | `VDM5::VoiceBank` vtable `+0x48`, target `0x1800EB400` |
 
-The VDM RTTI scan of the supplied `VDM.dll` recovered:
+The VDM RTTI scan of the supplied `VDM.dll` was rerun in
+[workflow 47536292563](https://github.com/Kmj130830/VEA/actions/runs/47536292563).
+The generated `VDM_VOICEBANK.md` report recovers one concrete COL and
+vtable for each class:
 
 - `VDM5::DatabaseManager` TypeDescriptor at `0x180187368`, COL at
   `0x18015EBE0`, and concrete vtable at `0x18015C3F0`.
-- Its slot `+0x50` points to `0x180006EC0`. The function receives
-  `this` in `RCX` and the lookup key in `RDX`, iterates the manager's
-  two bank collections, compares each candidate's stored string with
-  that key, and returns the matching candidate pointer or null.
+  Its vtable slot index 10 (byte offset `+0x50`) points to
+  `0x180006EC0`, prototype
+  `longlong FUN_180006EC0(longlong this, wchar_t *voiceBankID)`.
+  The implementation searches its two bank collections, compares each
+  candidate's stored identifier string against the key, and returns
+  the matching VoiceBank pointer or null.
 - `VDM5::VoiceBank` TypeDescriptor at `0x180187AF0`, COL at
   `0x18015FCE8`, and concrete vtable at `0x18015E070`.
-- Its slot `+0x100` points to `0x1800EB6F0`; the function
-  compares the signed 32-bit value at `+0x30` against `6` and returns
-  the predicate in `AL`.
+  Its vtable slot index 32 (byte offset `+0x100`) points to
+  `0x1800EB6F0`, prototype
+  `bool FUN_1800EB6F0(longlong this)`; it compares the signed 32-bit
+  Major component at `+0x30` against `6` and returns the predicate.
 - Its public semantic name is AI classification: export
   `VDM_VoiceBank_isAi` at `0x1800068A0` invokes the same VoiceBank
   vtable slot `+0x100`. Thus the boolean consumed by VSM's G2PA tail
@@ -1480,7 +1486,7 @@ The VDM RTTI scan of the supplied `VDM.dll` recovered:
     offsets. Its callers include `FUN_1800E5370`.
 - Therefore the Megpoid V7 manifest version is not merely a display label:
   the VDM V7 manifest path parses `Version="7.0.0"` and copies
-  `(7, 0, 0){bt} into the VoiceBank version tuple. The VoiceBank
+  `(7, 0, 0)` into the VoiceBank version tuple. The VoiceBank
   `+0x100`/`VDM_VoiceBank_isAi` predicate then returns true
   when the signed Major component at `+0x30` is at least six.
 - Its other methods used by the VSM helpers read the scalar at
