@@ -51,9 +51,9 @@ public class ExportVdmAnalysis extends GhidraScript {
             out.println("- Compiler: `" + currentProgram.getCompilerSpec().getCompilerSpecID().getIdAsString() + "`");
             out.println("- Image base: `" + currentProgram.getImageBase() + "`");
             out.println();
-            out.println("## Focused VoiceBank version metadata parser seeds");
+            out.println("## Focused VoiceBank metadata and VSM slot-ABI seeds");
             out.println();
-            long[] metadataSeeds = { 0x1800dd570L, 0x1800dfa70L };
+            long[] metadataSeeds = { 0x1800dd570L, 0x1800dfa70L, 0x180006ec0L, 0x180005b20L };
             for (long rawSeed : metadataSeeds) {
                 monitor.checkCancelled();
                 Address seedAddress = toAddr(Long.toHexString(rawSeed));
