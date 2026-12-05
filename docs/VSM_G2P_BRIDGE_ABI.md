@@ -1444,9 +1444,12 @@ The VDM RTTI scan of the supplied `VDM.dll` recovered:
 - `VDM5::VoiceBank` TypeDescriptor at `0x180187AF0`, COL at
   `0x18015FCE8`, and concrete vtable at `0x18015E070`.
 - Its slot `+0x100` points to `0x1800EB6F0`; the function returns
-  `(uint32_t)(this + 0x30 >= 6)` as a boolean in `AL`. Its other
-  methods used by the VSM helpers read the scalar at `+0x164` and the
-  integer array spanning `+0x168` to `+0x170`.
+  `(int32_t)*(this + 0x30) >= 6` as a boolean in `AL`. The VoiceBank
+  constructor `0x1800EB0E0` initializes the 64-bit field at `+0x30`
+  to all ones (signed `-1`), so the predicate is initially false until
+  later metadata population changes that field. Its other methods used
+  by the VSM helpers read the scalar at `+0x164` and the integer array
+  spanning `+0x168` to `+0x170`.
 
 The VDM factory path is also present in this package:
 `VDM_createDatabaseManager` (`0x180005D60`) and
