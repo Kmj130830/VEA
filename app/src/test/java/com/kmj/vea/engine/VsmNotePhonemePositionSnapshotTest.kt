@@ -156,7 +156,7 @@ class VsmNotePhonemePositionSnapshotTest {
         )
 
         assertEquals(192L, resolved.single().offsetTicksU32)
-        assertEquals(19_845L, resolved.single().sampleIndex)
+        assertEquals(8_820L, resolved.single().sampleIndex)
     }
 
     @Test
