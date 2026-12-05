@@ -311,9 +311,19 @@ public class ExportVsmG2PBridge extends GhidraScript {
             dumpVtable(out, "Yamaha::VOCALOID::VSM::CandidateSyllableArray", 0x18035a620L, 5);
             dumpVtable(out, "Yamaha::VOCALOID::VSM::G2PANote adapter", 0x180363b68L, 13);
             dumpVtable(out, "Yamaha::VOCALOID::VSM::G2PAMidiPart adapter", 0x180363378L, 9);
+            dumpVtable(out, "Yamaha::VOCALOID::VSM::IMidiTrack interface", 0x18035a280L, 26);
             out.println();
 
             out.println("## Note phoneme-position helper decompilation");
+            out.println();
+            Address midiTrackInterfaceVtable = toAddr("18035a280");
+            long midiTrackSlotC0Target = currentProgram.getMemory().getLong(
+                midiTrackInterfaceVtable.add(0xc0L));
+            out.println("### IMidiTrack vtable +0xC0 target");
+            out.println();
+            out.println("- Vtable: `0x18035a280`");
+            out.println("- Slot byte offset: `+0xC0` (slot 24)");
+            out.println("- Target: `0x" + Long.toHexString(midiTrackSlotC0Target) + "`");
             out.println();
             long[] helperAddresses = {
                 // Concrete PhonemeService vtable targets:
@@ -339,6 +349,7 @@ public class ExportVsmG2PBridge extends GhidraScript {
                 0x180120690L, 0x180120700L, 0x180120720L, 0x180120770L,
                 0x180120800L, 0x1801208b0L, 0x180120960L, 0x180120a20L,
                 0x180120ad0L,
+                midiTrackSlotC0Target,
                 // Existing Note position and conversion helpers.
                 0x180135590L, 0x1801356b0L, 0x1801357c0L,
                 0x180135b60L, 0x1801361f0L, 0x18013c530L,
