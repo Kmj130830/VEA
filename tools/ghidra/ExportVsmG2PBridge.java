@@ -268,7 +268,8 @@ public class ExportVsmG2PBridge extends GhidraScript {
                       symbolName.contains("G2PANote") ||
                       symbolName.contains("IG2PAMidiPart") ||
                       symbolName.contains("G2PAMidiPart") ||
-                      symbolName.contains("SyllableSegArray"))) {
+                      symbolName.contains("SyllableSegArray") ||
+                      symbolName.contains("MidiTrack"))) {
                     continue;
                 }
                 metadataSymbolCount++;
