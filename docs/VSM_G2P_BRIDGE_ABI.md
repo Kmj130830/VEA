@@ -424,16 +424,26 @@ and these language/rest rules. The exact current-lyric trigger is exposed as
 `isNasalCarrierLyric(lyric)` and recognizes `ん`, `ン`, `nn`, `n`,
 and `m`.
 
-The phoneme-write gate, context-mode selection, and actual Note
-mutation remain separate. The exclusive post-processing cursor interval is
-now represented by `G2paJapaneseNasalTailRangePlanner`: it begins at the
-previous same-key Note (or the input Note when there is no previous cursor)
-and ends at the cursor left after the per-segment loop. Its tests cover the
-previous-Note inclusion, empty-consumption case, and null-cursor endpoint.
-This range model is not yet wired to apply phoneme updates. The main
-`G2paSyllableSegArrayPlanner` therefore continues to mark the native
-language-manager tail pass as required rather than claiming it is fully
-implemented.
+The exclusive post-processing cursor interval is represented by
+`G2paJapaneseNasalTailRangePlanner`: it begins at the previous same-key
+Note (or the input Note when there is no previous cursor) and ends at the
+cursor left after the per-segment loop. Its tests cover previous-Note
+inclusion, empty consumption, and the null-cursor endpoint.
+
+`G2paJapaneseNasalTailUpdatePlanner` consumes that interval, the Note
+snapshots, the manager language ID, and the selected mode. It returns only
+the phoneme writes required by the native conditions: current Note language
+match, exact nasal-carrier alias, open phoneme-write gate, and not already
+valid with matching text/language. Its contextual mode uses the next Note
+filter and six-group table; its fixed mode requests `N\\`. Tests cover
+both modes, blocked/foreign/non-alias Notes, valid no-op Notes, and the
+exclusive cursor endpoint being usable as look-ahead context.
+
+Both planners are read-only app-side models. They do not invoke a VSM setter,
+mutate Note state, or yet participate in the actual editor's phoneme-update
+flow. The main `G2paSyllableSegArrayPlanner` therefore continues to mark
+the native language-manager tail pass as required rather than claiming it
+is fully integrated.
 
 Evidence: Ghidra static analysis run #301 supplies the functions and
 `.rdata` output strings; run #304 additionally exports
