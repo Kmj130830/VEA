@@ -1358,8 +1358,17 @@ Therefore the mode lookup chain is now:
 → provider vtable `+0x50(voiceBankID)` → returned bank context object
 → context vtable `+0x100()` → one-byte Japanese tail mode.
 
-The exact concrete `SequenceManager +0xA0` target and the provider/context
-RTTI types remain the next trace target.
+The SequenceManager owner-flow report from workflow run
+[47525929213](https://github.com/Kmj130830/VEA/actions/runs/47525929213)
+already resolves the concrete vftable at `0x18035B358`. Its slot `+0xA0`
+(slot 20) maps to `FUN_18003B350` at `0x18003B350`. This is the exact
+virtual target invoked by `FUN_180120800` through the object stored at
+`PhonemeService +0x10`. The function is only 8 bytes long; the next
+Ghidra pass explicitly decompiles that accessor and dumps the full
+SequenceManager table to recover the pointed-to member offset.
+
+The provider/context RTTI types and the implementation of the returned
+object methods `+0x50` and `+0x100` remain unresolved.
 
 This is a VSM.dll static-analysis result only; the object pointer remains
 process-local and must not be treated as an Android/JNI-stable handle.
