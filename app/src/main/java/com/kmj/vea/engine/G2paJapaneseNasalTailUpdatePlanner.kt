@@ -35,7 +35,11 @@ enum class G2paJapaneseNasalTailMode {
 
 data class G2paJapaneseNasalTailUpdate(
     val cursorIndex: Int,
-    val phonemes: String
+    val phonemes: String,
+    /** The native Japanese G2PA writer supplies byte value 1 for valid phonemes. */
+    val phonemesValid: Boolean = true,
+    /** Native Note +0xCC value written with the phoneme text; null means unspecified. */
+    val languageId: Int? = null
 ) {
     init {
         require(cursorIndex >= 0)
@@ -126,7 +130,9 @@ object G2paJapaneseNasalTailUpdatePlanner {
             } else {
                 G2paJapaneseNasalTailUpdate(
                     cursorIndex = cursorIndex,
-                    phonemes = targetPhonemes
+                    phonemes = targetPhonemes,
+                    phonemesValid = true,
+                    languageId = managerLanguageId
                 )
             }
         }
