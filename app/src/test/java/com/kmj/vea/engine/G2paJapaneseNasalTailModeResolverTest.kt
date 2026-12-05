@@ -5,6 +5,22 @@ import org.junit.Test
 
 class G2paJapaneseNasalTailModeResolverTest {
     @Test
+    fun exposesTheNativeVdmVoiceBankAiPredicate() {
+        assertEquals(
+            false,
+            G2paJapaneseNasalTailModeResolver.isAiVoiceBankFromVdmMajorVersion(-1)
+        )
+        assertEquals(
+            false,
+            G2paJapaneseNasalTailModeResolver.isAiVoiceBankFromVdmMajorVersion(5)
+        )
+        assertEquals(
+            true,
+            G2paJapaneseNasalTailModeResolver.isAiVoiceBankFromVdmMajorVersion(6)
+        )
+    }
+
+    @Test
     fun decodesVdmVoiceBankMajorVersionUsingTheNativeSignedThreshold() {
         assertEquals(
             0,
