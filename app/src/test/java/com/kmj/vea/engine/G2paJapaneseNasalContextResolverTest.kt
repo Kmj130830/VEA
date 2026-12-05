@@ -1,0 +1,36 @@
+package com.kmj.vea.engine
+
+import org.junit.Assert.assertEquals
+import org.junit.Test
+
+class G2paJapaneseNasalContextResolverTest {
+    @Test
+    fun resolvesTheSixRecoveredJapaneseContextGroups() {
+        assertEquals("N\\", G2paJapaneseNasalContextResolver.resolve("あ"))
+        assertEquals("N'", G2paJapaneseNasalContextResolver.resolve("gye"))
+        assertEquals("N", G2paJapaneseNasalContextResolver.resolve("ご"))
+        assertEquals("m'", G2paJapaneseNasalContextResolver.resolve("pye"))
+        assertEquals("m", G2paJapaneseNasalContextResolver.resolve("ぽ"))
+        assertEquals("J", G2paJapaneseNasalContextResolver.resolve("nyu"))
+    }
+
+    @Test
+    fun lowercasesRomanizedContextBeforeLookup() {
+        assertEquals("N'", G2paJapaneseNasalContextResolver.resolve("KYA"))
+        assertEquals("m", G2paJapaneseNasalContextResolver.resolve("PO"))
+    }
+
+    @Test
+    fun usesTheNativeFallbackForMissingOrUnmatchedContext() {
+        assertEquals("n", G2paJapaneseNasalContextResolver.resolve(null))
+        assertEquals("n", G2paJapaneseNasalContextResolver.resolve(""))
+        assertEquals("n", G2paJapaneseNasalContextResolver.resolve("た"))
+    }
+
+    @Test
+    fun recognizesTheThreeRecoveredSeparatorAndLongVowelKeys() {
+        assertEquals("N\\", G2paJapaneseNasalContextResolver.resolve("ー"))
+        assertEquals("N\\", G2paJapaneseNasalContextResolver.resolve("−"))
+        assertEquals("N\\", G2paJapaneseNasalContextResolver.resolve("-"))
+    }
+}
