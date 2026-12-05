@@ -69,6 +69,26 @@ data class G2paJapaneseNasalTailUpdatePlan(
  * the correct exclusive cursor range.
  */
 object G2paJapaneseNasalTailUpdatePlanner {
+    /**
+     * Plans the same tail pass from the owning track voice-bank context.
+     *
+     * VSM resolves this mode through the active MidiTrack voiceBankID. The
+     * provider is intentionally injected: no per-bank mode table is assumed
+     * until it has been recovered from the native configuration source.
+     * Missing track/provider/entry follows VSM adapter fallback byte 1.
+     */
+    fun plan(
+        cursorNotes: List<G2paNoteSnapshot>,
+        range: G2paJapaneseNasalTailRange,
+        managerLanguageId: Int,
+        voiceBankId: String?,
+        modeProvider: G2paJapaneseVoiceBankModeProvider?
+    ): G2paJapaneseNasalTailUpdatePlan = plan(
+        cursorNotes = cursorNotes,
+        range = range,
+        managerLanguageId = managerLanguageId,
+        mode = G2paJapaneseNasalTailModeResolver.resolve(voiceBankId, modeProvider)
+    )
     fun plan(
         cursorNotes: List<G2paNoteSnapshot>,
         range: G2paJapaneseNasalTailRange,
