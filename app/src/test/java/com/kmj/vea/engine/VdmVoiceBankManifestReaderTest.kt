@@ -107,7 +107,7 @@ class VdmVoiceBankManifestReaderTest {
     }
 
     @Test
-    fun rejectsUnquotedVersionRatherThanAcceptingAnAmbiguousManifestValue() {
+    fun acceptsAnUnquotedVersionValueAfterParsingTheSameThreeComponents() {
         val manifest = megpoidManifest.replace("Version=\"7.0.0\"", "Version=7.0.0")
         assertEquals(
             VdmVoiceBankVersion(7, 0, 0),
