@@ -146,7 +146,7 @@ public class ExportVsmS5ApiOwnerSlots extends GhidraScript {
                     }
                     if (base != null && displacement == OWNER_TABLE_BASE_OFFSET) {
                         tableBaseRegisters.put(destination,
-                            base + " + 0x150 (owner identity unverified)");
+                            base + " + 0x150 (base object identity unverified)");
                     } else if (base != null && displacement == 0L &&
                         tableBaseRegisters.containsKey(base)) {
                         tableBaseRegisters.put(destination, tableBaseRegisters.get(base));
@@ -217,7 +217,7 @@ public class ExportVsmS5ApiOwnerSlots extends GhidraScript {
             out.println();
             out.println("## Candidate indirect calls");
             out.println();
-            out.println("| Candidate export | Owner offset | Caller | Entry | Call site | Base / provenance | Classification |");
+            out.println("| Candidate export by offset | Matched displacement | Caller | Entry | Call site | Base / provenance | Classification |");
             out.println("|---|---:|---|---:|---:|---|---|");
             for (CallRecord call : calls) {
                 String exportName = call.slot == 0x180L ? "Func_5fd62874" : "Func_417eec3e";
@@ -324,8 +324,15 @@ public class ExportVsmS5ApiOwnerSlots extends GhidraScript {
             out.println("- Candidate callsites: " + calls.size());
             out.println("- Distinct candidate caller functions: " + functions.size());
             out.println("- Context functions: " + contextFunctions.size());
-            out.println("- The table-relative form is reported only after an LEA-derived +0x150 base.");
-            out.println("- A matching displacement alone is not proof of S5API owner identity.");
+            int tableDerivedCalls = 0;
+            for (CallRecord call : calls) {
+                if (call.kind.contains("LEA-derived") || call.kind.contains("LEA-derived S5API")) {
+                    tableDerivedCalls++;
+                }
+            }
+            out.println("- LEA-derived +0x150 table-base calls: " + tableDerivedCalls);
+            out.println("- Every other row is an offset-only candidate with unverified base-object identity.");
+            out.println("- A matching displacement alone is not proof of an S5API export call.");
         }
         println("VSM S5API owner-slot callsite report written: " + output.getAbsolutePath());
     }
@@ -350,7 +357,7 @@ public class ExportVsmS5ApiOwnerSlots extends GhidraScript {
             long ownerOffset = normalizeOffset(displacement, base, tableBases);
             if (base != null && ownerOffset >= 0L) {
                 String provenance = tableBases.containsKey(base)
-                    ? tableBases.get(base) : "base register " + base + " (owner not proven)";
+                    ? tableBases.get(base) : "base register " + base + " (object identity unverified)";
                 String kind = (displacement == 0x30L || displacement == 0x50L)
                     ? "direct call via LEA-derived table-relative offset"
                     : "direct call via unproven object-base offset";
@@ -379,7 +386,7 @@ public class ExportVsmS5ApiOwnerSlots extends GhidraScript {
                 String kind = (displacement == 0x30L || displacement == 0x50L)
                     ? "table-relative +0x150 base"
                     : "unproven object-base offset";
-                return new MemorySlot(ownerOffset, base + " (" + kind + ")", kind);
+                return new MemorySlot(ownerOffset, base, kind);
             }
         }
         return null;
