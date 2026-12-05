@@ -107,6 +107,7 @@ class VocaloidAiEngineAdapter(
             versionProvider = g2paVersionProvider
         )
     }
+
     override fun status(): EngineStatus {
         val vsmMessage = if (NativeVsmCallbackBridge.isLoaded) {
             "VSM callback bridge loaded (ABI 0x%08X, %d Hz transport). ".format(
