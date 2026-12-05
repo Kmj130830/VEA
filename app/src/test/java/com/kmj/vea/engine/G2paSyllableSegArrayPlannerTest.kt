@@ -9,10 +9,10 @@ class G2paSyllableSegArrayPlannerTest {
     @Test
     fun mapsEachInnerSegmentToTheFollowingNoteInOrder() {
         val notes = listOf(
-            note("n0", "old0", "old", valid = true, language = 1),
-            note("n1", "old1", "old", valid = true, language = 1),
-            note("n2", "old2", "old", valid = true, language = 1),
-            note("n3", "old3", "old", valid = true, language = 1)
+            note("old0", "old", valid = true, language = 1),
+            note("old1", "old", valid = true, language = 1),
+            note("old2", "old", valid = true, language = 1),
+            note("old3", "old", valid = true, language = 1)
         )
         val selected = segments(
             G2paSyllableSegment("きゃ", "ky a"),
@@ -36,7 +36,7 @@ class G2paSyllableSegArrayPlannerTest {
     @Test
     fun skipsPhonemeSetterWhenTextIsValidAndLanguageMatches() {
         val selected = segments(G2paSyllableSegment("か", "k a"))
-        val notes = listOf(note("n0", "か", "k a", valid = true, language = 7))
+        val notes = listOf(note("か", "k a", valid = true, language = 7))
 
         val update = G2paSyllableSegArrayPlanner.plan(
             selectedSegments = selected,
@@ -52,7 +52,7 @@ class G2paSyllableSegArrayPlannerTest {
     @Test
     fun phonemeSetterRunsWhenTextDiffersEvenWhenExistingTextIsValid() {
         val selected = segments(G2paSyllableSegment("か", "k aː"))
-        val notes = listOf(note("n0", "か", "k a", valid = true, language = 7))
+        val notes = listOf(note("か", "k a", valid = true, language = 7))
 
         val update = G2paSyllableSegArrayPlanner.plan(
             selectedSegments = selected,
@@ -68,7 +68,7 @@ class G2paSyllableSegArrayPlannerTest {
     @Test
     fun phonemeSetterRunsWhenTextMatchesButPhonemesAreInvalid() {
         val selected = segments(G2paSyllableSegment("か", "k a"))
-        val notes = listOf(note("n0", "か", "k a", valid = false, language = 7))
+        val notes = listOf(note("か", "k a", valid = false, language = 7))
 
         val update = G2paSyllableSegArrayPlanner.plan(
             selectedSegments = selected,
@@ -83,7 +83,7 @@ class G2paSyllableSegArrayPlannerTest {
     @Test
     fun phonemeSetterRunsWhenTextMatchesButLanguageDoesNot() {
         val selected = segments(G2paSyllableSegment("か", "k a"))
-        val notes = listOf(note("n0", "か", "k a", valid = true, language = 3))
+        val notes = listOf(note("か", "k a", valid = true, language = 3))
 
         val update = G2paSyllableSegArrayPlanner.plan(
             selectedSegments = selected,
@@ -99,7 +99,7 @@ class G2paSyllableSegArrayPlannerTest {
     fun blockedNoteStillAcceptsChangedLyricButSkipsPhonemeWrite() {
         val selected = segments(G2paSyllableSegment("きゃ", "ky a"))
         val notes = listOf(
-            note("n0", "き", "k i", valid = false, language = 1, blocked = true)
+            note("き", "k i", valid = false, language = 1, blocked = true)
         )
 
         val update = G2paSyllableSegArrayPlanner.plan(
@@ -120,8 +120,8 @@ class G2paSyllableSegArrayPlannerTest {
             G2paSyllableSegment("き", "k i")
         )
         val notes = listOf(
-            note("n0", "か", "k a", valid = true, language = 2),
-            note("n1", "き", "k i", valid = true, language = 2)
+            note("か", "k a", valid = true, language = 2),
+            note("き", "k i", valid = true, language = 2)
         )
 
         val plan = G2paSyllableSegArrayPlanner.plan(
@@ -140,7 +140,7 @@ class G2paSyllableSegArrayPlannerTest {
     fun emptyInnerArrayLeavesCursorUnchanged() {
         val plan = G2paSyllableSegArrayPlanner.plan(
             selectedSegments = G2paSyllableSegArray(emptyList()),
-            notes = listOf(note("n0", "か", "k a", valid = true, language = 2)),
+            notes = listOf(note("か", "k a", valid = true, language = 2)),
             startNoteIndex = 1,
             managerLanguageId = 2
         )
@@ -157,7 +157,7 @@ class G2paSyllableSegArrayPlannerTest {
                 G2paSyllableSegment("か", "k a"),
                 G2paSyllableSegment("き", "k i")
             ),
-            notes = listOf(note("n0", "か", "k a", valid = true, language = 2)),
+            notes = listOf(note("か", "k a", valid = true, language = 2)),
             startNoteIndex = 0,
             managerLanguageId = 2
         )
@@ -177,7 +177,6 @@ class G2paSyllableSegArrayPlannerTest {
         G2paSyllableSegArray(values.toList())
 
     private fun note(
-        ignoredId: String,
         lyric: String,
         phonemes: String,
         valid: Boolean,
