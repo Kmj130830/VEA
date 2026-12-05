@@ -73,8 +73,9 @@ object G2paJapaneseNasalTailUpdatePlanner {
      * Plans the same tail pass from the owning track voice-bank context.
      *
      * VSM resolves the VoiceBank by active MidiTrack voiceBankID and derives
-     * the mode from its signed major-version component. The provider is
-     * injected until the Android-side bank metadata source is connected.
+     * the mode from its signed major-version component. The Megpoid installer
+     * exposes a provider backed by the SHA-256-verified V7 manifest; other
+     * bank IDs remain unresolved until their metadata readers are added.
      * Missing track/provider/entry follows VSM adapter fallback byte 1.
      */
     fun plan(
