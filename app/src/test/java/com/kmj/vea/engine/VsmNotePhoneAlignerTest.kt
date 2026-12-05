@@ -24,6 +24,10 @@ class VsmNotePhoneAlignerTest {
         assertEquals(1, result.alignedNoteCount)
         assertEquals(3, result.explicitPhoneCount)
         assertEquals(1, result.silenceEventCount)
+        assertEquals(
+            VsmPhoneTimingSource.EXPLICIT_EQUAL_SAMPLE_SUBDIVISION,
+            result.timingSource
+        )
     }
 
     @Test
