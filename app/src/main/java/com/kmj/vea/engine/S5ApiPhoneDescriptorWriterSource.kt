@@ -8,11 +8,12 @@ package com.kmj.vea.engine
  * the source offsets belong to the Func_5fd62874 owner object, not to the
  * descriptor itself and not to Func_417eec3e's independently supplied context.
  *
- * The category width is supplied as the return value of
- * FUN_180047cb0(categoryMap) + 1. No phone category IDs are synthesized here.
+ * FUN_180047cb0(categoryMap) returns the greatest category index stored in
+ * the native phone-category tree; Func_5fd62874 adds one before writing
+ * descriptor +0x10. No phone category IDs are synthesized here.
  */
 data class S5ApiPhoneDescriptorWriterSource(
-    val categoryMapWidthMinusOne: Int,
+    val maximumPhoneCategoryIndex: Int,
     val minimumPhoneSecondsAt48: Float,
     val maximumPhoneSecondsAt4C: Float,
     val followingContextCountAtA0: Int,
@@ -28,8 +29,8 @@ data class S5ApiPhoneDescriptorWriterSource(
     val contextFlagRawAtCE1: Int
 ) {
     init {
-        require(categoryMapWidthMinusOne >= S5ApiPhoneCategoryMap.CATEGORY_COUNT - 1) {
-            "The native category-width helper result cannot fit all recovered phone categories."
+        require(maximumPhoneCategoryIndex >= S5ApiPhoneCategoryMap.CATEGORY_COUNT - 1) {
+            "The native category tree's maximum index cannot fit all recovered phone categories."
         }
         require(minimumPhoneSecondsAt48.isFinite() && minimumPhoneSecondsAt48 > 0f) {
             "The +0x48 phone-duration lower bound must be finite and positive."
@@ -66,7 +67,7 @@ data class S5ApiPhoneDescriptorWriterSource(
      * before division, matching CVTDQ2PS followed by DIVSS in native code.
      */
     fun toDescriptor(): S5ApiDefaultPhoneFeatureDescriptor {
-        val categoryWidth = Math.addExact(categoryMapWidthMinusOne, 1)
+        val categoryWidth = Math.addExact(maximumPhoneCategoryIndex, 1)
         val framePeriodSeconds = framePeriodNumeratorIntAt50.toFloat() /
             framePeriodDenominatorFloatAt54
         return S5ApiDefaultPhoneFeatureDescriptor(
