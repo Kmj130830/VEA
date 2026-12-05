@@ -1475,9 +1475,20 @@ The VDM RTTI scan of the supplied `VDM.dll` recovered:
 The VDM factory path is also present in this package:
 `VDM_createDatabaseManager` (`0x180005D60`) and
 `CreateDatabaseManager` (`0x18000BCF0`) both route through
-`FUN_18000BE40`. The factory constructs concrete
-`VDM5::DatabaseManager` instances through `FUN_18000C2F0`, whose
-constructor assigns the `VDM5::DatabaseManager` vftable.
+`FUN_18000BE40`. That factory locks the VDM manager registry returned
+by `FUN_18000BD30`, checks for an existing manager by the supplied
+database path, and otherwise constructs a new
+`VDM5::DatabaseManager` through `FUN_18000C2F0`. It registers the
+new object in the shared manager list and returns the object pointer
+from `VDM_createDatabaseManager`. The alternate
+`CreateDatabaseManager` wrapper invokes the same factory but discards
+its return value.
+
+Export `HasDatabaseManager` (`0x180005DC0`) checks whether a supplied
+pointer is present in that same registry. This provides a public VDM
+identity check for a manager pointer, but it is not called by the VSM
+setter wrapper: VSM's setter RTTI-checks its own `SequenceManager`
+receiver and passes the second argument through to slot `+0xB0`.
 
 This is a strong ABI-level match: VSM calls DatabaseManager slot
 `+0x50` with a voiceBankID and then calls the returned object's
