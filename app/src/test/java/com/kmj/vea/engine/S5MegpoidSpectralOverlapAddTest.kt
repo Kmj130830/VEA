@@ -131,14 +131,15 @@ class S5MegpoidSpectralOverlapAddTest {
                 outputSamples = 4,
                 geometry = 8,
                 fftSize = 8,
-                windowOffset = 1,
+                // The fifth contribution wraps to the slot written by this frame.
+                windowOffset = 5,
                 overlapCount = 5,
                 ringMask = 3
             )
         )
 
         val output = overlap.processFrame(FloatArray(8) { (it + 1).toFloat() })
-        assertEquals(4, output.size)
+        assertEquals(listOf(1f, 2f, 3f, 4f), output.toList())
         assertTrue(output.all { it.isFinite() })
     }
 
