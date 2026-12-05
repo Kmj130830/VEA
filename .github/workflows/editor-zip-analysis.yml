@@ -7,6 +7,7 @@ on:
       - "Editor.zip"
       - "tools/inspect_editor_zip.py"
       - "tools/ghidra/ExportVsmAnalysis.java"
+      - "tools/ghidra/ExportVsmG2PBridge.java"
       - "tools/ghidra/ExportVsmS5ApiOwnerSlots.java"
       - "tools/ghidra/ExportS5ApiAnalysis.java"
       - "tools/ghidra/ExportVdmAnalysis.java"
@@ -89,6 +90,17 @@ jobs:
           test -s build/editor-package/modules/VSM.dll
           "$GHIDRA_HEADLESS" "$PWD/build/editor-ghidra-projects" VEA_VSM             -import "$PWD/build/editor-package/modules/VSM.dll"             -scriptPath "$PWD/tools/ghidra"             -postScript ExportVsmAnalysis.java "$PWD/build/editor-analysis/ghidra/VSM_RENDER_BOUNDARY.md"             -analysisTimeoutPerFile 600 -deleteProject
           test -s build/editor-analysis/ghidra/VSM_RENDER_BOUNDARY.md
+
+      - name: Trace VSM G2P service and note phoneme APIs
+        shell: bash
+        run: |
+          set -euo pipefail
+          "$GHIDRA_HEADLESS" "$PWD/build/editor-ghidra-projects" VEA_VSM_G2P_BRIDGE \
+            -import "$PWD/build/editor-package/modules/VSM.dll" \
+            -scriptPath "$PWD/tools/ghidra" \
+            -postScript ExportVsmG2PBridge.java "$PWD/build/editor-analysis/ghidra/VSM_G2P_PHONE_ABI.md" \
+            -analysisTimeoutPerFile 600 -deleteProject
+          test -s build/editor-analysis/ghidra/VSM_G2P_PHONE_ABI.md
 
       - name: Decompile S5API opaque exports and bounded callers
         shell: bash
