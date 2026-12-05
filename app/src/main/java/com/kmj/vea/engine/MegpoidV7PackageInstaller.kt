@@ -137,7 +137,7 @@ object MegpoidV7PackageInstaller {
          */
         fun g2paVoiceBankVersionProvider(): G2paJapaneseVoiceBankVersionProvider =
             G2paJapaneseVoiceBankVersionProvider { voiceBankId ->
-                versionMajorForVoiceBankId(voiceBankId, manifest)
+                MegpoidV7PackageInstaller.versionMajorForVoiceBankId(voiceBankId, manifest)
             }
     }
 
