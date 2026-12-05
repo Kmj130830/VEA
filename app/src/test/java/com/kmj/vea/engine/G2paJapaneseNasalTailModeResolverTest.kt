@@ -118,7 +118,7 @@ class G2paJapaneseNasalTailModeResolverTest {
             voiceBankId = "test-bank",
             versionProvider = G2paJapaneseVoiceBankVersionProvider { 5 }
         )
-        assertEquals("N\\u0027", contextual.updates.single().phonemes)
+        assertEquals("N'", contextual.updates.single().phonemes)
 
         val fixed = G2paJapaneseNasalTailUpdatePlanner.plan(
             cursorNotes = notes,
