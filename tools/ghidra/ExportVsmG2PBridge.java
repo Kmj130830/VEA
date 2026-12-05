@@ -350,6 +350,11 @@ public class ExportVsmG2PBridge extends GhidraScript {
                 dumpConcreteSequenceManagerVtables(out);
             dumpRttiTypeVtables(out, 0x1803f93d0L, "SequenceManager RTTI comparison target", 0xb0L);
             dumpRttiTypeVtables(out, 0x1803f90c8L, "VSM Note setter RTTI comparison target", 0x1f0L);
+            int[] notePhonemeSlots = { 20, 21, 62 }; // +0xA0 getter, +0xA8 validity, +0x1F0 setter.
+            dumpSelectedVtableMethods(out, "VSM Note RTTI candidate object offset +0x8",
+                0x180363ea8L, notePhonemeSlots);
+            dumpSelectedVtableMethods(out, "VSM Note RTTI candidate object offset +0x0",
+                0x180363f38L, notePhonemeSlots);
             out.println();
 
             out.println("## Note phoneme-position helper decompilation");
@@ -1004,6 +1009,54 @@ public class ExportVsmG2PBridge extends GhidraScript {
         }
         return function.getEntryPoint();
     }
+    private void dumpSelectedVtableMethods(PrintWriter out, String name,
+            long rawAddress, int[] slots) throws Exception {
+        Address table = toAddr(Long.toHexString(rawAddress));
+        LinkedHashMap<Address, Function> functions = new LinkedHashMap<>();
+        for (int slot : slots) {
+            monitor.checkCancelled();
+            Address slotAddress = table.add((long)slot * 8L);
+            Address target = toAddr(Long.toHexString(currentProgram.getMemory().getLong(slotAddress)));
+            Function function = currentProgram.getFunctionManager().getFunctionAt(target);
+            if (function == null) {
+                function = currentProgram.getFunctionManager().getFunctionContaining(target);
+            }
+            if (function != null) {
+                functions.put(function.getEntryPoint(), function);
+            }
+            out.println("## " + name + " slot " + slot + " (+0x" +
+                Long.toHexString((long)slot * 8L) + ")");
+            out.println("- Vtable: `" + table + "`");
+            out.println("- Target: `" + target + "`");
+            if (function == null) {
+                out.println("- Target function is unresolved.");
+                out.println();
+            } else {
+                out.println("- Function: `" + function.getName() + "`");
+                out.println("- Prototype: `" + prototype(function) + "`");
+                DecompInterface decompiler = new DecompInterface();
+                decompiler.setOptions(new DecompileOptions());
+                decompiler.openProgram(currentProgram);
+                try {
+                    DecompileResults result = decompiler.decompileFunction(function, 45, monitor);
+                    if (result != null && result.decompileCompleted() &&
+                        result.getDecompiledFunction() != null) {
+                        out.println();
+                        out.println("~~~c");
+                        out.println(result.getDecompiledFunction().getC());
+                        out.println("~~~");
+                    } else {
+                        out.println("- Decompilation unavailable: " +
+                            (result == null ? "no result" : result.getErrorMessage()));
+                    }
+                } finally {
+                    decompiler.dispose();
+                }
+                out.println();
+            }
+        }
+    }
+
     private void dumpVtableFunctionBodies(PrintWriter out, String name, long rawAddress, int slots)
             throws Exception {
         Address table = toAddr(Long.toHexString(rawAddress));
