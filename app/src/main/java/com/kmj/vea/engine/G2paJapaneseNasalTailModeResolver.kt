@@ -22,13 +22,9 @@ object G2paJapaneseNasalTailModeResolver {
     const val VSM_MISSING_CONTEXT_FALLBACK: Int = 1
 
     /**
-     * Recreates VDM5::VoiceBank vtable slot +0x100.
-     *
-     * VoiceBank slot +0x20 exposes the version tuple at +0x30/+0x34/+0x38.
-     * Slot +0x100 compares the signed 32-bit major component at +0x30
-     * against six and returns the result as a one-byte boolean.
+     * Recreates VDM_VoiceBank_isAi, whose public wrapper calls VoiceBank
+     * vtable slot +0x100. The implementation checks signed major >= 6.
      */
-    /** VDM's public VDM_VoiceBank_isAi export calls VoiceBank slot +0x100. */
     fun isAiVoiceBankFromVdmMajorVersion(majorVersion: Int): Boolean =
         majorVersion >= 6
 
