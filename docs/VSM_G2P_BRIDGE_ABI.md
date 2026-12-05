@@ -1,0 +1,168 @@
+# VSM / G2PA phoneme-generation bridge
+
+Date: 2026-12-05
+
+## Purpose and safety boundary
+
+This note records the public VSM phoneme-service and G2PA manager interfaces
+recovered from the supplied Windows x64 modules. All observations are from
+static Ghidra decompilation. No VSM, G2PAManager, or language-specific G2PA
+DLL code was executed.
+
+The current Android editor's `VeaNote.phoneme` value is a display/editing
+string, often produced by the app-side X-SAMPA fallback. It is not the
+vendor G2PA result and must not be treated as a set of timed renderer phones.
+
+## VSM-side service interface
+
+The VSM module exposes a SequenceManager getter:
+
+- `VIS_VSM_WIVSMSequenceManager_phonemeService` checks the
+  `Yamaha::VOCALOID::VSM::SequenceManager` RTTI type and calls its
+  interface vtable at `+0xA8` to return the phoneme-service object.
+
+The exported PhonemeService wrappers dispatch through that returned
+interface object's vtable. The recovered method offsets are:
+
+| VSM export | Interface vtable offset | Observation |
+|---|---:|---|
+| `setG2PAManager` | `+0x08` | attach a G2PA manager |
+| `setLyricsAndPhonemesByLangID` | `+0x50` | language-specific lyric/phoneme operation |
+| `setPhonemesByLangID` | `+0x60` | language-specific phoneme operation |
+
+Other exported service methods include
+`setLyricsAndPhonemesByAutoPriority`,
+`setSyllableSegArrayByLangID`, `candidatePhonemes`,
+`defaultLyricsSegment`, user-default language/lyric/phoneme accessors,
+and lyric/phoneme normalization APIs. Their exact argument and ownership
+contracts are being recovered separately.
+
+The VSM service API is distinct from the S5API slot-6/slot-10 renderer path.
+It does not, by itself, prove how a generated phone sequence is serialized
+into the 0x28-byte S5API phone-event records.
+
+## Common G2PAManager wrapper ABI
+
+The common `G2PAManager.dll` exports wrappers around a language-specific
+manager interface. For the `WG2PAManager` object, the decompiled wrappers
+use these virtual offsets:
+
+| Operation | G2PA manager vtable offset |
+|---|---:|
+| `defaultLyric` | `+0x10` |
+| `inputtingLyrics` | `+0x18` |
+| `setLyricsAndPhonemes` | `+0x20` |
+| `canConvert` | `+0x28` |
+| `setPhonemes` | `+0x30` |
+| `setSyllableSegArray` | `+0x38` |
+| `deleteNote` | `+0x40` |
+| `normalizeAllPhonemes` | `+0x48` |
+| `normalizeRangedPhonemes` | `+0x50` |
+| `normalizeAllLyrics` | `+0x58` |
+
+These are interface dispatch offsets, not stable JNI/native ABI function
+signatures. The exported wrappers validate null arguments before invoking
+the interface. The interface and syllable-array wrappers include RTTI
+checks against the common G2PA5 interface classes.
+
+The common module also exports:
+- `WG2PAManagerIF_createManager`;
+- `WG2PAManagerIF_createSyllableSegArray`;
+- `SyllableSegArrayArray_create/destroy/size/syllableSegArray/append`;
+- `SyllableSegArray_create/destroy/append/size/syllable/phonemes`.
+
+This establishes a separate syllable-segment result container with
+syllable and phoneme accessors. It does not yet establish that these
+segments contain renderer-time positions.
+
+## Language-specific manager implementation: Korean sample
+
+The supplied `G2PAManager_KOR.dll` exports
+`G2PACreateManager(languageValue, wideString)`. Its constructor creates a
+`G2PA5::G2PAManager` object of 0x48 bytes, stores the first argument as a
+32-bit value at object `+0x10`, and copies the wide string into an owned
+field beginning at object `+0x18`. The semantic meaning of the string
+argument and its lifetime contract are not yet confirmed.
+
+The manager's referenced candidate vtable includes:
+- `+0x20` -> `FUN_1800052a0`, consistent with
+  `setLyricsAndPhonemes`;
+- `+0x28` -> `FUN_180005760`, consistent with `canConvert`;
+- `+0x30` -> `FUN_180005780`, consistent with `setPhonemes`;
+- `+0x38` -> `FUN_1800057f0`, consistent with
+  `setSyllableSegArray`;
+- `+0x40` -> `FUN_180005800`, consistent with `deleteNote`;
+- `+0x48` -> `FUN_1800058c0`, consistent with
+  `normalizeAllPhonemes`.
+
+The `setLyricsAndPhonemes` implementation is note-aware: it enumerates
+objects through an input interface, obtains per-item string data, invokes
+interface methods to update phonemes, and returns an output count through
+an integer pointer. It also normalizes two specific Unicode marks before
+processing: U+30FC and U+2212 are rewritten as ASCII hyphen U+002D. The
+precise types and meanings of all its opaque arguments are not yet proven.
+
+The `setPhonemes` implementation validates the supplied interface and
+string input, then invokes a virtual setter with a local flag and the
+manager's stored language value. The `normalizeAllPhonemes` implementation
+iterates note-like objects, checks language IDs, and invokes phoneme-related
+methods on each object. These observations indicate that G2PA is integrated
+with a structured note/part interface; it is not merely a stateless
+`String -> String` function.
+
+Other language modules (English, Japanese, Chinese and Spanish) are
+separate DLLs with their own code/data. A future Android implementation
+must keep language-specific model/configuration data pluggable rather than
+hard-code the Korean implementation as the universal G2P backend.
+
+## VSM Note and MidiPart phone-related API surface
+
+The VSM export inventory contains the following note and part methods:
+
+| API family | Recovered methods of interest |
+|---|---|
+| MidiPart | `g2paManagerTargetNote`, `getG2PAMidiPart` |
+| Note | `getG2PANote`, `phonemes`, `setPhonemes`, `isValidPhonemes`, `langID`, `setLangID`, `lyric`, `setLyric` |
+| Note phoneme positions | `numPhonemePosition`, `phonemePosition`, `numOriginalPhonemePosition`, `originalPhonemePosition`, `setEditedPhonemePosition`, `resetEditedPhonemePosition`, `resetAllEditedPhonemePosition`, `beginPhonemePosition`, `endPhonemePosition`, `acceptablePhonemePositionRange`, `consonantOffset` |
+
+This provides a concrete lead for the missing timing bridge: the editor
+has note-level phoneme-position state in addition to a phoneme string.
+Those position APIs must be inspected before deriving phone intervals from
+the note's total duration. Their units, normalization range, relation to
+G2PA syllable segments, and conversion to seconds/frames remain unproven.
+
+## Android consequences
+
+Do not replace `VsmNotePhoneAligner`'s equal-duration subdivision with a
+new guessed formula. Its output remains a temporary explicit-phone testing
+path, not Yamaha timing.
+
+The next bridge should recover, in order:
+
+1. the exact argument contract of VSM
+   `setLyricsAndPhonemesByLangID` and
+   `setSyllableSegArrayByLangID`;
+2. the identity and lifetime of the G2PA manager attached to the
+   SequenceManager phoneme service;
+3. how G2PA syllable segments are applied to VSM Note objects;
+4. the units and reference origin of Note phoneme positions;
+5. how those note-level phone positions become the S5API 0x28 source
+   records and the later 0x38 event rows.
+
+Until those steps are confirmed, Android should keep lyrics, explicit
+phoneme text, G2PA output, and timed renderer phone events as separate
+models. The current Megpoid Dense input builder must not consume an
+equal-subdivision approximation as though it were a native render input.
+
+## Evidence sources
+
+- `G2PAManager.dll` static report, Ghidra run #286:
+  `VEA-G2P-decompilation-reports/G2PAManager.md`.
+- `G2PAManager_KOR.dll` static report, Ghidra run #286:
+  `VEA-G2P-decompilation-reports/G2PAManager_KOR.md`.
+- `VSM.dll` export inventory and wrapper decompilation, Editor analysis
+  run #40 and focused G2P bridge trace run #41.
+- `docs/S5API_PHONE_EVENT_INPUT_ABI.md` for the separate S5API input
+  record layout.
+
+All findings are static observations. No Windows native DLL was executed.
