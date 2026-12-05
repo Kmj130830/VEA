@@ -79,6 +79,27 @@ class VdmVoiceBankManifestReaderTest {
     }
 
     @Test
+    fun parsedMegpoidManifestSelectsTheNativeAiVoiceBankNasalTailMode() {
+        val manifest = requireNotNull(VdmVoiceBankManifestReader.parse(megpoidManifest))
+        val provider = G2paJapaneseVoiceBankVersionProvider { voiceBankId ->
+            MegpoidV7PackageInstaller.versionMajorForVoiceBankId(voiceBankId, manifest)
+        }
+
+        assertEquals(
+            G2paJapaneseNasalTailMode.FIXED_NASAL,
+            G2paJapaneseNasalTailModeResolver.resolve("ai_megpoid_v7", provider)
+        )
+        assertEquals(
+            G2paJapaneseNasalTailMode.FIXED_NASAL,
+            G2paJapaneseNasalTailModeResolver.resolve("BEAF64G3DYXLRECA", provider)
+        )
+        assertEquals(
+            G2paJapaneseNasalTailMode.FIXED_NASAL,
+            G2paJapaneseNasalTailModeResolver.resolve("unknown-bank", provider)
+        )
+    }
+
+    @Test
     fun rejectsUnsupportedManifestFormat() {
         val unsupported = megpoidManifest.replace(
             VdmVoiceBankManifestReader.V7_MANIFEST_FORMAT,
