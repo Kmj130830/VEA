@@ -1486,10 +1486,17 @@ The resolver preserves an empty but non-null ID as a lookup key and
 matches the observed `FUN_180120800` fallback: missing track/provider/
 entry resolves as raw byte `1`, hence `FIXED_NASAL`. Returned values are
 validated as unsigned bytes; zero selects contextual next-Note lookup,
-and nonzero selects the fixed `N\\` phoneme. Unit tests cover the exact
-bank-key forwarding, empty IDs, fallback behavior, byte-range validation,
-and the planner overload. This remains a pure test seam; it does not yet
-call a VSM object or read native per-bank configuration.
+and nonzero selects the fixed `N\\` phoneme.
+
+The resolver also exposes
+`rawModeByteFromVdmVoiceBankField30(field30)`, mirroring the VDM
+VoiceBank `+0x100` implementation exactly:
+`field30 >= 6 ? 1 : 0` using a signed 32-bit comparison. Unit tests
+cover values `-1`, `5`, `6`, and `Int.MAX_VALUE`, in addition to
+bank-key forwarding, empty IDs, fallback behavior, byte-range
+validation, and the planner overload. This still does not read the
+native VDM object or load a per-bank metadata field on Android; the
+provider must supply that field from a verified portable source.
 
 
 ### SequenceManager wrapper RTTI check clarified
