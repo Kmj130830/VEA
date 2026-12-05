@@ -414,12 +414,18 @@ other foreign-language lyrics leave the lookup input empty and therefore
 select the fallback `n`. If there is no next cursor Note, the lookup input
 is also empty.
 
-Android now has the pure lookup helper
-`G2paJapaneseNasalContextResolver.resolve(nextCursorLyric)` with unit
-tests for all six outputs, case-normalized romanization, the three separator
-keys, and the fallback. The caller-side language/rest filtering, the current
-Note alias gate, the phoneme-write gate, the mode selection, and the actual
-Note mutation remain separate. The main
+Android now has the pure lookup helpers
+`G2paJapaneseNasalContextResolver.resolve(nextCursorLyric)` and
+`resolveNextNote(nextNote, managerLanguageId)`. The latter mirrors the
+native next-cursor filter: it accepts any lyric from a same-language Note,
+but only the exact `-` marker from a foreign-language Note. Unit tests cover
+all six output groups, case-normalized romanization, separators, fallback,
+and these language/rest rules. The exact current-lyric trigger is exposed as
+`isNasalCarrierLyric(lyric)` and recognizes `ん`, `ン`, `nn`, `n`,
+and `m`.
+
+The phoneme-write gate, context-mode selection, cursor-range traversal,
+and actual Note mutation remain separate. The main
 `G2paSyllableSegArrayPlanner` therefore continues to mark the native
 language-manager tail pass as required rather than claiming it is fully
 implemented.
