@@ -1539,9 +1539,19 @@ supply the actual major version from a verified portable source.
 
 ### SequenceManager wrapper RTTI check clarified
 
-Ghidra workflow [47529140248](https://github.com/Kmj130830/VEA/actions/runs/47529140248)
-shows the x64 call sequence in
-`VIS_VSM_WIVSMMSequenceManager_setDatabaseManager`:
+The corrected RTTI scan was rerun successfully in Ghidra workflows
+[47529880765](https://github.com/Kmj130830/VEA/actions/runs/47529880765)
+and
+[47529880789](https://github.com/Kmj130830/VEA/actions/runs/47529880789).
+The generated report resolves the comparison operand
+`0x1803F93D0` back to TypeDescriptor `0x1803F93C8`, reads the
+decorated SequenceManager name at `0x1803F93D8`, and recovers the
+single matching COL and vftable at `0x18035B358`. In that same
+vtable scan, slot `+0xB0` resolves to `FUN_18003B360`, whose body
+stores `param_2` at `this +0x140`.
+
+The earlier x64 disassembly of
+`VIS_VSM_WIVSMMSequenceManager_setDatabaseManager` shows:
 
 - The wrapper saves incoming `RCX` (`this`) in `RBX`.
 - It calls `__RTtypeid` while `RCX` still holds that saved object pointer.
@@ -1575,9 +1585,8 @@ value must therefore be supplied later, through the exposed setter or
 another owner-side assignment path.
 
 The object held at `+0x140` is the API's DatabaseManager
-member. Its most likely concrete implementation in the supplied Editor
-package is now identified by a cross-DLL vtable match described below.
-The exact host-side call that passes a VDM-created instance to the VSM
-setter has not yet been recovered. The corrected Ghidra script treats
-`0x1803F93D0` as a SequenceManager RTTI comparison operand rather than
-a decorated-name pointer.
+member. Its ABI-compatible implementation in the supplied Editor
+package is identified by the cross-DLL vtable match above. What remains
+unproven is the host-side assignment that passes the VDM factory's
+returned pointer to the VSM setter; the supplied Editor module subset
+does not include a recovered call site for that handoff.
