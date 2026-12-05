@@ -1392,7 +1392,6 @@ The G2PA context path is consequently:
 Ghidra run #25 also scanned indirect callsites for slot `+0xB0`. Most
 offset-only matches belong to unrelated vtables and must not be treated
 as SequenceManager callers. The definitive SequenceManager match is
-`VIS_VSM_WIVSMMSequenceManager_setDatabaseManager` /
 `VIS_VSM_WIVSMMSequenceManager_setDatabaseManager` at `0x180030C60`: its
 RTTI check and public API identity prove that its second argument is
 the DatabaseManager object. The concrete decorated RTTI class name and
@@ -1409,7 +1408,7 @@ The app-side pure planner now has an overload that accepts the owning
 track `voiceBankId` and an injected
 `G2paJapaneseVoiceBankModeProvider`. The provider is expected to query
 the same bank-keyed context source eventually exposed by the native
-`SequenceManager +0xA0` object. No per-bank bytes are hard-coded because
+`SequenceManager.databaseManager()` object. No per-bank bytes are hard-coded because
 the mapping table has not yet been recovered.
 
 The resolver preserves an empty but non-null ID as a lookup key and
