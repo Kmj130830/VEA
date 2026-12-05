@@ -80,7 +80,7 @@ fun VeaApp() {
     // Keep the synthesis adapter bound to the exact hash-verified manifest
     // restored or installed above. It is not yet an available PCM renderer.
     val megpoidEngine = remember(installedMegpoidPackage) {
-        installedMegpoidPackage?.let(VocaloidAiEngineAdapter::withInstalledMegpoid)
+        installedMegpoidPackage?.let { VocaloidAiEngineAdapter.withInstalledMegpoid(it) }
     }
     val megpoidEngineStatus = remember(megpoidEngine) {
         megpoidEngine?.status()
