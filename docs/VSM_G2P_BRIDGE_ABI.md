@@ -29,6 +29,35 @@ interface object's vtable. The recovered method offsets are:
 | `setG2PAManager` | `+0x08` | attach a G2PA manager |
 | `setLyricsAndPhonemesByLangID` | `+0x50` | language-specific lyric/phoneme operation |
 | `setPhonemesByLangID` | `+0x60` | language-specific phoneme operation |
+| `setSyllableSegArrayByLangID` | `+0x70` | language-specific syllable-segment operation |
+
+### RTTI-resolved concrete PhonemeService
+
+The VSM.dll RTTI/type-descriptor records resolve a concrete class named
+`Yamaha::VOCALOID::VSM::PhonemeService`, with its vftable at
+`0x18035A6C0`. The VSM `CandidateSyllableArray` class has a separate
+vftable at `0x18035A620`. These addresses were recovered from the
+MSVC complete-object-locator records and cross-checked against the
+decorated type names in VSM.dll; they are not guessed from exported
+symbol-name strings.
+
+The relevant PhonemeService virtual targets are:
+
+| Interface method | Vtable offset | Concrete target |
+|---|---:|---:|
+| `setG2PAManager` | `+0x08` | `FUN_180032980` |
+| `setLangPriority` | `+0x18` | `FUN_180032AB0` |
+| `setLyricsAndPhonemesByAutoPriority` | `+0x40` | `FUN_180032C00` |
+| `setLyricsAndPhonemesByLangID` | `+0x50` | `FUN_1800340E0` |
+| `setPhonemesByLangID` | `+0x60` | `FUN_1800342D0` |
+| `setSyllableSegArrayByLangID` | `+0x70` | `FUN_1800343F0` |
+
+This closes the earlier implementation-class lookup: the public export
+wrappers at `0x180038B50` and `0x180038BB0` dispatch to concrete
+PhonemeService methods at `0x1800340E0` and `0x1800343F0`,
+respectively. Their function bodies are being emitted by the focused
+Ghidra report before defining the remaining argument and ownership
+contracts.
 
 Other exported service methods include
 `setLyricsAndPhonemesByAutoPriority`,
@@ -117,6 +146,16 @@ hard-code the Korean implementation as the universal G2P backend.
 
 ## VSM Note and MidiPart phone-related API surface
 
+The Note bridge exposes a concrete G2PA adapter subobject.
+`VIS_VSM_WIVSMNote_getG2PANote` checks the decorated
+`Yamaha::VOCALOID::VSM::G2PANote` type and, on success, returns the
+pointer stored at Note `+0x338`. VSM.dll contains both the
+`G2PANote` implementation type and the `G2PA5::IG2PANote` interface
+type. This establishes that a VSM Note can expose a G2PA-facing Note
+adapter; it does not establish a portable layout for that native object
+or the lifetime of the returned pointer.
+
+
 The VSM export inventory contains the following note and part methods:
 
 | API family | Recovered methods of interest |
@@ -130,6 +169,24 @@ has note-level phoneme-position state in addition to a phoneme string.
 Those position APIs must be inspected before deriving phone intervals from
 the note's total duration. Their units, normalization range, relation to
 G2PA syllable segments, and conversion to seconds/frames remain unproven.
+
+## Japanese G2PA nested result construction
+
+The Japanese manager's `FUN_180003B90` builds an intermediate ordered
+collection of syllable entries and calls `FUN_1800014B0` at callsite
+`0x1800040B9`. The helper allocates a
+`G2PA5::SyllableSegArrayArray`, then for each outer item allocates a
+`G2PA5::SyllableSegArray` and appends each pair of stored strings via
+the inner array vtable at `+0x20`. It appends each inner array to the
+outer array via `+0x18`. This confirms that the nested structure is
+constructed as the Japanese manager's result container.
+
+This result shape still does not identify whether the outer index is a
+Note index, a language group, or another manager-level grouping. Do not
+zip outer arrays to the VSM Note list without the concrete
+`FUN_1800340E0` / `FUN_1800343F0` implementation proving the association.
+The two strings in each inner item remain syllable and phoneme text, not
+timed intervals.
 
 ## Android consequences
 
