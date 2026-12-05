@@ -76,6 +76,12 @@ class VdmVoiceBankManifestReaderTest {
         assertNull(
             MegpoidV7PackageInstaller.versionMajorForVoiceBankId("ai_megpoid_v7", null)
         )
+        assertNull(
+            MegpoidV7PackageInstaller.versionMajorForVoiceBankId(
+                "ai_megpoid_v7",
+                VdmVoiceBankManifest("different_bank", VdmVoiceBankVersion(7, 0, 0))
+            )
+        )
     }
 
     @Test
