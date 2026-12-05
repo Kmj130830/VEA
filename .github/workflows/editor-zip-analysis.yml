@@ -73,6 +73,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          mkdir -p build/editor-analysis/ghidra build/editor-ghidra-projects
           "$GHIDRA_HEADLESS" "$PWD/build/editor-ghidra-projects" VEA_VSM_OWNER_SLOTS \
             -import "$PWD/build/editor-package/modules/VSM.dll" \
             -scriptPath "$PWD/tools/ghidra" \
