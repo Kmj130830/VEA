@@ -521,24 +521,32 @@ public class ExportVsmG2PBridge extends GhidraScript {
         println("VSM G2P bridge report written: " + output.getAbsolutePath());
     }
 
-    private void dumpRttiTypeVtables(PrintWriter out, long rawTypeNameAddress, String label,
+    private void dumpRttiTypeVtables(PrintWriter out, long rawTypeIdentityAddress, String label,
             long interestingSlotOffset) throws Exception {
-        Address typeNameAddress = toAddr(Long.toHexString(rawTypeNameAddress));
-        String decoratedName = readCString(typeNameAddress, 512);
+        // __std_type_info_compare receives the RTTI identity address at
+        // TypeDescriptor + 0x8, not the decorated-name pointer. MSVC x64
+        // TypeDescriptor stores its decorated name at TypeDescriptor + 0x10.
+        Address typeIdentityAddress = toAddr(Long.toHexString(rawTypeIdentityAddress));
+        if (typeIdentityAddress.getOffset() < 0x8L) {
+            throw new IllegalArgumentException("RTTI comparison address is below the image base");
+        }
+        Address typeDescriptor = typeIdentityAddress.subtract(0x8L);
+        Address decoratedNameAddress = typeDescriptor.add(0x10L);
+        String decoratedName = readCString(decoratedNameAddress, 512);
         out.println("## RTTI-derived vtables for " + label);
         out.println();
-        out.println("- RTTI name pointer: `" + typeNameAddress + "`");
+        out.println("- RTTI comparison target: `" + typeIdentityAddress + "`");
+        out.println("- Candidate x64 TypeDescriptor: `" + typeDescriptor + "`");
+        out.println("- Decorated name address: `" + decoratedNameAddress + "`");
         out.println("- Decorated type name: `" + escape(decoratedName) + "`");
-        if (decoratedName.isEmpty() || typeNameAddress.getOffset() < 0x10L) {
+        if (decoratedName.isEmpty()) {
             out.println("- Unable to read the decorated type name.");
             out.println();
             return;
         }
 
-        Address typeDescriptor = typeNameAddress.subtract(0x10L);
         long imageBase = currentProgram.getImageBase().getOffset();
         long typeDescriptorRva = typeDescriptor.getOffset() - imageBase;
-        out.println("- Candidate x64 TypeDescriptor: `" + typeDescriptor + "`");
         out.println("- TypeDescriptor RVA: `0x" + Long.toHexString(typeDescriptorRva) + "`");
         out.println();
 
