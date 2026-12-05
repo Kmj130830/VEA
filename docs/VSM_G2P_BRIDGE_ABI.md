@@ -1360,12 +1360,19 @@ Therefore the mode lookup chain is now:
 
 The SequenceManager owner-flow report from workflow run
 [47525929213](https://github.com/Kmj130830/VEA/actions/runs/47525929213)
-already resolves the concrete vftable at `0x18035B358`. Its slot `+0xA0`
+and the focused Ghidra run [47527817983](https://github.com/Kmj130830/VEA/actions/runs/47527817983)
+resolve the concrete vftable at `0x18035B358`. Its slot `+0xA0`
 (slot 20) maps to `FUN_18003B350` at `0x18003B350`. This is the exact
 virtual target invoked by `FUN_180120800` through the object stored at
-`PhonemeService +0x10`. The function is only 8 bytes long; the next
-Ghidra pass explicitly decompiles that accessor and dumps the full
-SequenceManager table to recover the pointed-to member offset.
+`PhonemeService +0x10`. Its decompilation is only:
+
+`return *(SequenceManager +0x140);`
+
+The SequenceManager constructor `FUN_180039A80` initializes its member
+at `+0x140` to null, so a later setup/update path must populate this
+provider pointer before a bank-specific mode can be returned. The next
+Ghidra pass dumps the concrete SequenceManager vtable method bodies to
+locate the write to this member and identify the provider class.
 
 The provider/context RTTI types and the implementation of the returned
 object methods `+0x50` and `+0x100` remain unresolved.
