@@ -321,8 +321,8 @@ It chooses one of two additional helpers according to its mode argument:
 
 | Helper | Dispatch condition | Recovered behavior |
 |---|---|---|
-| `FUN_180003770` | `param_4 == 0` | scans the supplied same-key Note cursor range; for Notes in the manager language whose lyric is `ん`, looks ahead to the next cursor Note's lyric, lowercases it, and selects a phoneme string from a static mapping table |
-| `FUN_180003660` | `param_4 != 0` | scans the supplied cursor range and handles same-language Notes whose lyric is `ん` using a constant phoneme string at `DAT_180015e28` |
+| `FUN_180003770` | `param_4 == 0` | scans the supplied same-key Note cursor range; for same-language Notes whose lyric passes `FUN_1800034f0`, looks ahead to the next cursor Note's lyric, lowercases it, and selects a phoneme string from a static mapping table |
+| `FUN_180003660` | `param_4 != 0` | scans the supplied cursor range and handles same-language Notes whose lyric passes `FUN_1800034f0` using a constant phoneme string at `DAT_180015e28` |
 
 Both helpers respect the G2PANote phoneme-write gate at slot `+0x08`,
 write through slot `+0x40`, and stop when the cursor reaches the supplied
@@ -349,6 +349,25 @@ select these output strings:
 The simple `FUN_180003660` path separately uses the literal `N\\`
 from `DAT_180015e28`. These are exact wide strings recovered from
 the `.rdata` bytes, not inferred phonetic categories.
+The predicate helper `FUN_1800034f0` first applies `towlower` to the
+current lyric, then compares it with a null-terminated alias list referenced
+from `PTR_DAT_180019670`. Decoding those pointers against the same
+`.rdata` bytes yields the exact accepted strings:
+
+| Pointer target | Accepted lyric |
+|---:|---|
+| `0x180015e50` | `んンnn` |
+| `0x180015e54` | `ンnn` |
+| `0x180015e58` | `nn` |
+| `0x180015e4c` | `n` |
+| `0x180015e44` | `m` |
+| `0x180015a00` | empty-string terminator |
+
+The strings intentionally overlap in the backing wide-character bytes:
+the first three pointers refer to successive suffixes of one stored string.
+Thus the trigger is not restricted to the single character `ん`; the
+table above records the exact comparisons observed in the helper.
+
 
 **Input-side limitation:** each context group's key-list pointer resolves
 to a `.data` address (starting at `0x18001e340`, `0x18001e280`,
