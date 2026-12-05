@@ -1132,14 +1132,26 @@ MidiTrack object at `+0x228`. When the string capacity at `+0x240` is
 greater than 7, it dereferences the first field at `+0x228` to return
 the heap-backed character buffer; otherwise it returns the inline
 small-string buffer. The function therefore returns a string key, not
-the one-byte tail mode itself. Its semantic property name is not yet established. The run #12 export inventory contains
-public wrappers for `name` and `voiceName`, plus `secondaryVoiceName`,
-`voiceBankID`, `secondaryVoiceBankID`, and `voiceTypeID`. It does not
-contain a `VIS_VSM_WIVSMMidiTrack_voiceBank` getter export. A
-`voiceBank` string label and the `setVoiceBank` setter are present, but
-neither establishes a getter for this field. The +0xC0 string must only be
-named after the concrete getter/setter implementations are matched to the
-same object offset.
+the one-byte tail mode itself. The property name is now established as `voiceBankID` by the run #14
+decompilation. `VIS_VSM_WIVSMMidiTrack_voiceBankID` at
+`0x180026CB0` dispatches through Track vtable slot `+0xC0`. The primary
+concrete MidiTrack vftable at `0x1803631E0` maps that same slot to
+`FUN_18011D610`, which returns the string member at `MidiTrack +0x228`
+(heap-backed when capacity at `+0x240` exceeds 7; otherwise inline SSO).
+The name, dispatch slot, and returned member therefore line up exactly:
+`MidiTrack +0x228` is the `voiceBankID` string.
+
+The `setVoiceBank` path independently corroborates this: its implementation
+`FUN_18011D680` extracts a string from the supplied VoiceBank interface
+through slot `+0x10`, compares it with the current `MidiTrack +0x228`
+string, and on a difference runs the voice-bank update helpers
+`FUN_18011DBE0` and `FUN_18011DF90`. The lower-level setter wrapper
+`VIS_VSM_WIVSMMidiTrack_setVoiceBankID` dispatches through slot `+0x138`,
+whose primary-vtable target is `FUN_18011D930`; that target body still
+needs a focused decompilation.
+
+Consequently, the context-mode chain in `FUN_180120800` is keyed by the
+current track `voiceBankID`, not by the track display name or voice name.
 
 The caller-side mode contract is unchanged: the Japanese manager
 branches on the byte passed by VSM, using zero for contextual lookup
@@ -1159,10 +1171,10 @@ also inventories the exported MidiTrack property wrappers. It confirms:
 | `name` | `0x180024FF0` | Dispatches through the concrete Track vtable at `+0x38` |
 | `voiceName` | `0x180026BF0` | Dispatches through the supplied Track vtable at `+0x118` |
 | `secondaryVoiceName` | `0x180026C50` | Export symbol resolved; dispatch implementation still needs comparison |
-| `voiceBankID` | `0x180026CB0` | Export symbol resolved; dispatch implementation still needs comparison |
+| `voiceBankID` | `0x180026CB0` | Calls Track vtable `+0xC0`, which returns the string at `MidiTrack +0x228` |
 | `secondaryVoiceBankID` | `0x180026D10` | Export symbol resolved; dispatch implementation still needs comparison |
 | `setVoiceBank` | `0x180026EC0` | Calls `FUN_18011D680` after the Track RTTI check |
-| `setVoiceBankID` | `0x180026F70` | Export symbol resolved; setter implementation still needs comparison |
+| `setVoiceBankID` | `0x180026F70` | Calls Track vtable `+0x138`, mapped to `FUN_18011D930` |
 | `setSecondaryVoiceBankID` | `0x180026FD0` | Export symbol resolved; setter implementation still needs comparison |
 
 No `VIS_VSM_WIVSMMidiTrack_voiceBank` getter export was found in the
@@ -1171,3 +1183,34 @@ as a data label in the module, which is not equivalent to an exported
 getter function. The `+0xC0` field remains semantically unnamed until
 the getter/setter implementations and the concrete MidiTrack member
 offsets are compared.
+
+
+### Confirmed G2PA context lookup key: MidiTrack voiceBankID
+
+Ghidra workflow run [47525929197](https://github.com/Kmj130830/VEA/actions/runs/47525929197)
+resolves the ambiguous string getter used by `FUN_180120800`:
+
+1. The exported `VIS_VSM_WIVSMMidiTrack_voiceBankID` wrapper
+   (`0x180026CB0`) performs the Track RTTI check and invokes virtual
+   slot `+0xC0`.
+2. The concrete primary `MidiTrack` vftable at `0x1803631E0` maps
+   slot `+0xC0` to `FUN_18011D610` (`0x18011D610`).
+3. `FUN_18011D610` returns the std::wstring-like member stored at
+   `MidiTrack +0x228`, using capacity at `+0x240` to select its heap
+   pointer or inline small-string buffer.
+4. The exported `setVoiceBank` wrapper calls `FUN_18011D680`. That
+   function extracts the supplied bank string through its interface
+   slot `+0x10`, compares it against the current member at `+0x228`,
+   and performs bank update helpers when the IDs differ.
+5. The lower-level `setVoiceBankID` wrapper invokes Track slot
+   `+0x138`, whose concrete target is `FUN_18011D930`.
+
+This closes the key-name ambiguity in the tail context source: the
+one-byte contextual/fixed-nasal mode is looked up using the active
+track voice-bank ID. The mode byte still comes from the returned
+lookup object virtual method `+0x100`; this evidence does not yet
+establish its per-bank values or make native VSM calls portable to JNI.
+
+The separate secondary voice-bank ID and voice-name wrappers are now
+included in the next trace pass so their member offsets can be kept
+distinct from the primary `voiceBankID`.
