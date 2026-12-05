@@ -1,0 +1,310 @@
+// Static Ghidra trace of VSM's public G2P/phoneme-service and Note ABI.
+// This identifies the VSM-side bridge to language-specific G2PA managers.
+// It does not execute G2PA code or claim that native structures are portable.
+import ghidra.app.decompiler.DecompInterface;
+import ghidra.app.decompiler.DecompileOptions;
+import ghidra.app.decompiler.DecompileResults;
+import ghidra.app.script.GhidraScript;
+import ghidra.program.model.address.Address;
+import ghidra.program.model.listing.Function;
+import ghidra.program.model.listing.Instruction;
+import ghidra.program.model.listing.InstructionIterator;
+import ghidra.program.model.symbol.Reference;
+import ghidra.program.model.symbol.ReferenceIterator;
+import ghidra.program.model.symbol.Symbol;
+import ghidra.program.model.symbol.SymbolIterator;
+import java.io.File;
+import java.io.PrintWriter;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.util.ArrayDeque;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.Map;
+import java.util.Set;
+
+public class ExportVsmG2PBridge extends GhidraScript {
+    private static final int MAX_DIRECT_CALLERS = 100;
+    private static final int MAX_CALLEES_PER_TARGET = 24;
+    private static final int WINDOW_BEFORE = 18;
+
+    private static final String[] TARGETS = {
+        "VIS_VSM_WIVSMSequenceManager_phonemeService",
+        "VIS_VSM_PhonemeService_candidatePhonemes",
+        "VIS_VSM_PhonemeService_defaultLyricsSegment",
+        "VIS_VSM_PhonemeService_deleteNoteByLangID",
+        "VIS_VSM_PhonemeService_langPriority",
+        "VIS_VSM_PhonemeService_normalizeAllLyrics",
+        "VIS_VSM_PhonemeService_normalizeAllPhonemes",
+        "VIS_VSM_PhonemeService_normalizeRangedPhonemes",
+        "VIS_VSM_PhonemeService_presetDefaultLyrics",
+        "VIS_VSM_PhonemeService_presetDefaultLyricsPhonemesCount",
+        "VIS_VSM_PhonemeService_presetDefaultPhonemes",
+        "VIS_VSM_PhonemeService_setG2PAManager",
+        "VIS_VSM_PhonemeService_setG2PAManagerIF",
+        "VIS_VSM_PhonemeService_setLangPriority",
+        "VIS_VSM_PhonemeService_setLyricsAndPhonemesByAutoPriority",
+        "VIS_VSM_PhonemeService_setLyricsAndPhonemesByLangID",
+        "VIS_VSM_PhonemeService_setPhonemesByLangID",
+        "VIS_VSM_PhonemeService_setSyllableSegArrayByLangID",
+        "VIS_VSM_PhonemeService_setUserDefaultLyrics",
+        "VIS_VSM_PhonemeService_setUserDefaultPhonemes",
+        "VIS_VSM_PhonemeService_setUserDefaultVoiceBankNativeLangID",
+        "VIS_VSM_PhonemeService_userDefaultLyrics",
+        "VIS_VSM_PhonemeService_userDefaultPhonemes",
+        "VIS_VSM_PhonemeService_userDefaultVoiceBankNativeLangID",
+        "VIS_VSM_CandidateSyllableArray_destroy",
+        "VIS_VSM_CandidateSyllableArray_langID",
+        "VIS_VSM_CandidateSyllableArray_size",
+        "VIS_VSM_CandidateSyllableArray_syllableSegArray",
+        "VIS_VSM_LyricsSegment_destroy",
+        "VIS_VSM_LyricsSegment_langID",
+        "VIS_VSM_LyricsSegment_lyrics",
+        "VIS_VSM_LyricsSegment_phonemes",
+        "VIS_VSM_WIVSMMidiPart_g2paManagerTargetNote",
+        "VIS_VSM_WIVSMMidiPart_getG2PAMidiPart",
+        "VIS_VSM_WIVSMMidiTrack_normalizeAllPhonemes",
+        "VIS_VSM_WIVSMNote_acceptablePhonemePositionRange",
+        "VIS_VSM_WIVSMNote_beginPhonemePosition",
+        "VIS_VSM_WIVSMNote_consonantOffset",
+        "VIS_VSM_WIVSMNote_endPhonemePosition",
+        "VIS_VSM_WIVSMNote_getG2PANote",
+        "VIS_VSM_WIVSMNote_isValidPhonemes",
+        "VIS_VSM_WIVSMNote_langID",
+        "VIS_VSM_WIVSMNote_lyric",
+        "VIS_VSM_WIVSMNote_numOriginalPhonemePosition",
+        "VIS_VSM_WIVSMNote_numPhonemePosition",
+        "VIS_VSM_WIVSMNote_originalPhonemePosition",
+        "VIS_VSM_WIVSMNote_phonemePosition",
+        "VIS_VSM_WIVSMNote_phonemes",
+        "VIS_VSM_WIVSMNote_resetAllEditedPhonemePosition",
+        "VIS_VSM_WIVSMNote_resetEditedPhonemePosition",
+        "VIS_VSM_WIVSMNote_setEditedPhonemePosition",
+        "VIS_VSM_WIVSMNote_setLangID",
+        "VIS_VSM_WIVSMNote_setLyric",
+        "VIS_VSM_WIVSMNote_setPhonemes"
+    };
+
+    @Override
+    public void run() throws Exception {
+        String[] args = getScriptArgs();
+        if (args.length < 1) {
+            throw new IllegalArgumentException("Usage: ExportVsmG2PBridge.java <output.md>");
+        }
+        File output = new File(args[0]);
+        if (output.getParentFile() != null) output.getParentFile().mkdirs();
+
+        Map<String, Function> targets = new LinkedHashMap<>();
+        Map<String, Symbol> symbols = new LinkedHashMap<>();
+        LinkedHashMap<Address, Function> callerFunctions = new LinkedHashMap<>();
+        LinkedHashMap<Address, Function> directCallees = new LinkedHashMap<>();
+
+        for (String targetName : TARGETS) {
+            monitor.checkCancelled();
+            Symbol symbol = findPrimarySymbol(targetName);
+            if (symbol == null) continue;
+            Function function = currentProgram.getFunctionManager().getFunctionAt(symbol.getAddress());
+            if (function == null) {
+                function = currentProgram.getFunctionManager().getFunctionContaining(symbol.getAddress());
+            }
+            if (function == null) continue;
+            targets.put(targetName, function);
+            symbols.put(targetName, symbol);
+
+            ReferenceIterator references =
+                currentProgram.getReferenceManager().getReferencesTo(function.getEntryPoint());
+            int callerCount = 0;
+            while (references.hasNext() && callerCount < MAX_DIRECT_CALLERS) {
+                monitor.checkCancelled();
+                Reference reference = references.next();
+                if (!reference.getReferenceType().isCall()) continue;
+                Function caller = currentProgram.getFunctionManager()
+                    .getFunctionContaining(reference.getFromAddress());
+                if (caller != null) {
+                    callerFunctions.put(caller.getEntryPoint(), caller);
+                    callerCount++;
+                }
+            }
+
+            InstructionIterator instructions =
+                currentProgram.getListing().getInstructions(function.getBody(), true);
+            int calleeCount = 0;
+            while (instructions.hasNext() && calleeCount < MAX_CALLEES_PER_TARGET) {
+                Instruction instruction = instructions.next();
+                for (Reference reference : instruction.getReferencesFrom()) {
+                    if (!reference.getReferenceType().isCall()) continue;
+                    Function callee = currentProgram.getFunctionManager()
+                        .getFunctionAt(reference.getToAddress());
+                    if (callee == null) callee = currentProgram.getFunctionManager()
+                        .getFunctionContaining(reference.getToAddress());
+                    if (callee != null && !callee.getEntryPoint().equals(function.getEntryPoint())) {
+                        directCallees.put(callee.getEntryPoint(), callee);
+                        calleeCount++;
+                    }
+                    if (calleeCount >= MAX_CALLEES_PER_TARGET) break;
+                }
+            }
+        }
+
+        try (PrintWriter out = new PrintWriter(Files.newBufferedWriter(
+                output.toPath(), StandardCharsets.UTF_8))) {
+            out.println("# VSM G2P and phone-editing ABI trace");
+            out.println();
+            out.println("> Static Ghidra analysis only. VSM.dll and G2P language modules are not executed.");
+            out.println();
+            out.println("- Program: `" + currentProgram.getName() + "`");
+            out.println("- Architecture: `" +
+                currentProgram.getLanguage().getLanguageID().getIdAsString() + "`");
+            out.println("- Requested symbols: " + TARGETS.length);
+            out.println("- Resolved functions: " + targets.size());
+            out.println("- Distinct direct callers: " + callerFunctions.size());
+            out.println("- Distinct direct callees: " + directCallees.size());
+            out.println();
+
+            out.println("## Resolved VSM entry points");
+            out.println();
+            out.println("| Export | Address | Prototype | Body bytes |");
+            out.println("|---|---:|---|---:|");
+            for (Map.Entry<String, Function> entry : targets.entrySet()) {
+                Function function = entry.getValue();
+                out.printf("| `%s` | `%s` | `%s` | %d |%n",
+                    entry.getKey(), function.getEntryPoint(), prototype(function),
+                    function.getBody().getNumAddresses());
+            }
+            out.println();
+
+            out.println("## Target decompilation and callsite windows");
+            out.println();
+            DecompInterface decompiler = new DecompInterface();
+            decompiler.setOptions(new DecompileOptions());
+            decompiler.openProgram(currentProgram);
+            try {
+                for (Map.Entry<String, Function> entry : targets.entrySet()) {
+                    monitor.checkCancelled();
+                    Function function = entry.getValue();
+                    Symbol symbol = symbols.get(entry.getKey());
+                    out.println("### " + entry.getKey());
+                    out.println();
+                    out.println("- Address: `" + function.getEntryPoint() + "`");
+                    out.println("- Symbol type: " + symbol.getSymbolType());
+                    out.println("- Prototype: `" + prototype(function) + "`");
+                    out.println("- Body bytes: " + function.getBody().getNumAddresses());
+                    out.println();
+                    out.println("**Direct callers**");
+                    out.println();
+                    ReferenceIterator references =
+                        currentProgram.getReferenceManager().getReferencesTo(function.getEntryPoint());
+                    int count = 0;
+                    while (references.hasNext() && count < MAX_DIRECT_CALLERS) {
+                        Reference reference = references.next();
+                        if (!reference.getReferenceType().isCall()) continue;
+                        Function caller = currentProgram.getFunctionManager()
+                            .getFunctionContaining(reference.getFromAddress());
+                        out.println("- " +
+                            (caller == null ? "<unknown>" : caller.getName() + " at " + caller.getEntryPoint()) +
+                            " / " + reference.getFromAddress() + " [" + reference.getReferenceType() + "]");
+                        if (caller != null) {
+                            out.println("~~~asm");
+                            printWindow(out, caller, reference.getFromAddress());
+                            out.println("~~~");
+                        }
+                        count++;
+                    }
+                    if (count == 0) out.println("- No direct call xrefs recovered; may be externally invoked.");
+                    DecompileResults result = decompiler.decompileFunction(function, 30, monitor);
+                    if (result != null && result.decompileCompleted() &&
+                        result.getDecompiledFunction() != null) {
+                        out.println();
+                        out.println("~~~c");
+                        out.println(result.getDecompiledFunction().getC());
+                        out.println("~~~");
+                    } else {
+                        out.println("- Decompilation unavailable: " +
+                            (result == null ? "no result" : result.getErrorMessage()));
+                    }
+                    out.println();
+                }
+            } finally {
+                decompiler.dispose();
+            }
+
+            out.println("## Direct caller function inventory");
+            out.println();
+            out.println("| Function | Entry | Body bytes | Prototype |");
+            out.println("|---|---:|---:|---|");
+            for (Function function : callerFunctions.values()) {
+                out.printf("| `%s` | `%s` | %d | `%s` |%n",
+                    function.getName(), function.getEntryPoint(),
+                    function.getBody().getNumAddresses(), prototype(function));
+            }
+            out.println();
+
+            out.println("## Direct callees referenced by target wrappers");
+            out.println();
+            out.println("| Function | Entry | Body bytes | Prototype |");
+            out.println("|---|---:|---:|---|");
+            for (Function function : directCallees.values()) {
+                out.printf("| `%s` | `%s` | %d | `%s` |%n",
+                    function.getName(), function.getEntryPoint(),
+                    function.getBody().getNumAddresses(), prototype(function));
+            }
+            out.println();
+
+            out.println("## Interpretation boundary");
+            out.println();
+            out.println("- The exported VSM wrappers expose C++ interface dispatch and may not contain the implementation themselves.");
+            out.println("- A getter named getG2PANote or getG2PAMidiPart is not automatically a portable record serializer.");
+            out.println("- A phoneme-position getter/setter establishes a VSM edit position API, not automatically the time units or source-record field units.");
+            out.println("- The VSM-to-S5API phone-event record producer remains a separate question; this report must not be used to invent the 0x28-byte S5API record.");
+        }
+        println("VSM G2P bridge report written: " + output.getAbsolutePath());
+    }
+
+    private Symbol findPrimarySymbol(String name) {
+        SymbolIterator iterator = currentProgram.getSymbolTable().getAllSymbols(true);
+        while (iterator.hasNext()) {
+            Symbol symbol = iterator.next();
+            if (name.equals(symbol.getName())) return symbol;
+        }
+        return null;
+    }
+
+    private String prototype(Function function) {
+        StringBuilder builder = new StringBuilder(function.getReturnType().getDisplayName())
+            .append(" ").append(function.getName()).append("(");
+        ghidra.program.model.listing.Parameter[] parameters = function.getParameters();
+        for (int index = 0; index < parameters.length; index++) {
+            if (index > 0) builder.append(", ");
+            builder.append(parameters[index].getDataType().getDisplayName())
+                .append(" ").append(parameters[index].getName());
+        }
+        if (function.hasVarArgs()) {
+            if (parameters.length > 0) builder.append(", ");
+            builder.append("...");
+        }
+        return builder.append(")").toString();
+    }
+
+    private void printWindow(PrintWriter out, Function caller, Address target) {
+        InstructionIterator instructions =
+            currentProgram.getListing().getInstructions(caller.getBody(), true);
+        ArrayDeque<Instruction> previous = new ArrayDeque<>();
+        while (instructions.hasNext()) {
+            Instruction instruction = instructions.next();
+            if (instruction.getAddress().equals(target)) {
+                for (Instruction prior : previous) {
+                    out.println(prior.getAddress() + "  " + prior.toString());
+                }
+                out.println(target + "  " + instruction.toString());
+                return;
+            }
+            previous.addLast(instruction);
+            while (previous.size() > WINDOW_BEFORE) previous.removeFirst();
+        }
+        out.println("Callsite address was not present in the caller body.");
+    }
+
+    private String escape(String value) {
+        return value.replace("|", "\\|").replace("\n", " ");
+    }
+}
