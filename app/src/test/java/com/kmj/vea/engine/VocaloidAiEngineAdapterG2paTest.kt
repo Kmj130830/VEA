@@ -17,7 +17,12 @@ class VocaloidAiEngineAdapterG2paTest {
         )
 
         assertEquals(
-            listOf(G2paJapaneseNasalTailUpdate(0, "N" + '\\')),
+            listOf(G2paJapaneseNasalTailUpdate(
+                0,
+                "N" + '\\',
+                phonemesValid = true,
+                languageId = 7
+            )),
             plan.updates
         )
     }
@@ -33,7 +38,12 @@ class VocaloidAiEngineAdapterG2paTest {
         )
 
         assertEquals(
-            listOf(G2paJapaneseNasalTailUpdate(0, "N'")),
+            listOf(G2paJapaneseNasalTailUpdate(
+                0,
+                "N'",
+                phonemesValid = true,
+                languageId = 7
+            )),
             plan.updates
         )
     }
@@ -51,7 +61,12 @@ class VocaloidAiEngineAdapterG2paTest {
 
         // A failed lookup in native VSM falls back to nonzero byte 1.
         assertEquals(
-            listOf(G2paJapaneseNasalTailUpdate(0, "N" + '\\')),
+            listOf(G2paJapaneseNasalTailUpdate(
+                0,
+                "N" + '\\',
+                phonemesValid = true,
+                languageId = 7
+            )),
             plan.updates
         )
     }
