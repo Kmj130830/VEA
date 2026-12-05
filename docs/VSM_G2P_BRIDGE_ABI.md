@@ -1548,6 +1548,28 @@ version state, and planner behavior. It still does not read a native VDM
 object or load per-bank metadata on Android; the injected provider must
 supply the actual major version from a verified portable source.
 
+### Megpoid package version metadata boundary
+
+The supplied-package inspection workflow
+[47533041233](https://github.com/Kmj130830/VEA/actions/runs/47533041233)
+found the Megpoid archive manifest
+`BEAF64G3DYXLRECA.vmanifest`. Its version is stored as the text field
+`[VoiceBank] Version="7.0.0"`, not as the nested numeric JSON object
+`{"Version":{"Major":7,"Minor":0,"Revision":0}}` consumed by the
+recovered VDM JSON loader. The archive also contains
+`StylePreset/BEAF64G3DYXLRECA.json`, but no VDM-shaped numeric
+`Version` object was found in the supplied archive scan.
+
+The current `MegpoidV7PackageInstaller` intentionally installs only
+the five verified model members (`AI_Megpoid.vtb2`,
+`AI_Megpoid.vpit`, `COMMON7.vpit`, `VOCALOID7.vhnv`, and
+`VOCALOID7.vtmg`); it does not copy the `.vmanifest` into private
+storage. The human-readable catalog's `"7.0.0"` and the manifest's
+`Version="7.0.0"` must therefore not be silently converted into a VDM
+`Version.Major` source. The JSON-backed provider remains an adapter
+boundary only until the actual VDM metadata carrier or host-side
+VoiceBank object is connected.
+
 
 ### SequenceManager wrapper RTTI check clarified
 
