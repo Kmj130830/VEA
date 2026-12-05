@@ -1459,16 +1459,21 @@ The VDM RTTI scan of the supplied `VDM.dll` recovered:
   `(major, minor, revision)` at offsets `+0x30`, `+0x34`, and
   `+0x38`.
 - Constructor `0x1800EB0E0` initializes all three version components
-  to `-1`. A recovered VDM JSON parsing path at callsite
-  `0x1800E13A8` reads the nested `Version` object, then requests
-  `Major`, `Minor`, and `Revision`. It rejects negative components
-  and stores the 12-byte tuple at VoiceBank `+0x30) through `+0x38`
-  (the first two packed as a qword).
-- The app's current catalog string `version: "7.0.0"` is not itself
-  proven to be the same VDM `Version.Major/Minor/Revision` object.
-  The Android provider must use the actual bank metadata's numeric
-  `Version.Major`; do not infer it solely from the app catalog label. The
-  `+0x100` predicate therefore means `majorVersion >= 6`.
+  to `-1`. VDM loader `FUN_1800DFA70` opens a Windows Registry
+  subkey named `Version` beneath its incoming registry key handle
+  (`param_5`) using `RegOpenKeyExW`. It then reads the `Major`,
+  `Minor`, and `Revision` values with `RegQueryValueExW` as
+  four-byte values. Negative/missing components take the loader's error
+  path; on success, it stores Major/Minor at VoiceBank `+0x30` and
+  Revision at `+0x38`. Its direct caller is `FUN_1800E5370`
+  (call sites `0x1800E56E4` and `0x1800E5773` lead to the newer
+  and legacy loaders).
+- The VDM version fields therefore come from installed registry
+  metadata, not a JSON object parsed by `FUN_1800DFA70`. The app's
+  catalog `version: "7.0.0"` and its `.vmanifest` string remain
+  candidate package metadata only until the registry-population path
+  that relates them is traced. The `+0x100` predicate still means
+  `majorVersion >= 6`.
 - Its other methods used by the VSM helpers read the scalar at
   `+0x164` and the integer array spanning `+0x168` to `+0x170`.
 
@@ -1524,14 +1529,15 @@ fails.
 
 The app-side pure planner now has an overload that accepts the owning
 track `voiceBankId` and an injected
-`G2paJapaneseVoiceBankVersionProvider`. The
-`JsonVdmVoiceBankVersionProvider` adapter accepts an injected
-voiceBankID-to-metadata-JSON lookup, then extracts only the numeric
-nested `Version.Major` through `VdmVoiceBankVersionMetadataReader`.
+`G2paJapaneseVoiceBankVersionProvider`. This is deliberately only an
+injection seam: the Windows runtime source is a registry-backed
+VoiceBank version tuple, and Android has no equivalent Windows Registry.
+No JSON reader is wired into the planner. A portable Android metadata
+source or an explicit package-manifest-to-registry mapping still needs
+to be established before a concrete provider is added.
 The resolver exposes the native
 `isAiVoiceBankFromVdmMajorVersion` predicate and converts that result to
-the one-byte mode consumed by VSM. The actual Android-side ID-to-file or
-ID-to-database lookup is not yet connected.
+the one-byte mode consumed by VSM.
 
 The resolver preserves an empty but non-null ID as a lookup key and
 matches the observed `FUN_180120800` fallback: missing track/provider/
@@ -1553,22 +1559,28 @@ supply the actual major version from a verified portable source.
 The supplied-package inspection workflow
 [47533041233](https://github.com/Kmj130830/VEA/actions/runs/47533041233)
 found the Megpoid archive manifest
-`BEAF64G3DYXLRECA.vmanifest`. Its version is stored as the text field
-`[VoiceBank] Version="7.0.0"`, not as the nested numeric JSON object
-`{"Version":{"Major":7,"Minor":0,"Revision":0}}` consumed by the
-recovered VDM JSON loader. The archive also contains
-`StylePreset/BEAF64G3DYXLRECA.json`, but no VDM-shaped numeric
-`Version` object was found in the supplied archive scan.
+`BEAF64G3DYXLRECA.vmanifest`. It identifies itself with
+`Format="vocaloid/7/voice-bank-manifest.v1"` and contains
+`[VoiceBank] BankName="AI_Megpoid"` and
+`Version="7.0.0"`. Its accompanying
+`StylePreset/BEAF64G3DYXLRECA.json` contains singer name, ComponentID,
+DefaultStyle, and style IDs, but no VDM version tuple.
 
-The current `MegpoidV7PackageInstaller` intentionally installs only
-the five verified model members (`AI_Megpoid.vtb2`,
-`AI_Megpoid.vpit`, `COMMON7.vpit`, `VOCALOID7.vhnv`, and
-`VOCALOID7.vtmg`); it does not copy the `.vmanifest` into private
-storage. The human-readable catalog's `"7.0.0"` and the manifest's
-`Version="7.0.0"` must therefore not be silently converted into a VDM
-`Version.Major` source. The JSON-backed provider remains an adapter
-boundary only until the actual VDM metadata carrier or host-side
-VoiceBank object is connected.
+VDM.dll also contains UTF-16 strings for `.vmanifest`,
+`vocaloid/7/voice-bank-manifest.v1`, `BankName`, `Version`,
+`Languages`, and `DefaultStyleID`, as well as `Major`, `Minor`,
+and `Revision`. This establishes that manifest-related code and
+version-related code exist in VDM; it does not yet prove how the
+manifest's text version becomes the registry values consumed by
+`FUN_1800DFA70`.
+
+The current `MegpoidV7PackageInstaller` installs only the five
+verified model members (`AI_Megpoid.vtb2`, `AI_Megpoid.vpit`,
+`COMMON7.vpit`, `VOCALOID7.vhnv`, and `VOCALOID7.vtmg`) and does
+not copy the `.vmanifest` into private storage. The app catalog's
+`"7.0.0"` and the manifest's `Version="7.0.0"` must not yet be
+treated as the registry tuple without tracing the manifest/registry
+bridge. The Android provider therefore remains unconnected.
 
 
 ### SequenceManager wrapper RTTI check clarified
