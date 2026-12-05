@@ -1360,28 +1360,44 @@ Therefore the mode lookup chain is now:
 
 The SequenceManager owner-flow report from workflow run
 [47525929213](https://github.com/Kmj130830/VEA/actions/runs/47525929213)
-and the focused Ghidra runs [47527817983](https://github.com/Kmj130830/VEA/actions/runs/47527817983)
-and [47528102586](https://github.com/Kmj130830/VEA/actions/runs/47528102586)
+and focused Ghidra runs [47527817983](https://github.com/Kmj130830/VEA/actions/runs/47527817983),
+[47528102586](https://github.com/Kmj130830/VEA/actions/runs/47528102586),
+and [47528758893](https://github.com/Kmj130830/VEA/actions/runs/47528758893)
 resolve the concrete vftable at `0x18035B358`. The relevant entries are:
 
 | SequenceManager vtable slot | Target | Behavior |
 |---|---|---|
-| `+0xA0` (20) | `FUN_18003B350` | Returns `*(this +0x140)`; provider getter |
+| `+0xA0` (20) | `FUN_18003B350` | Returns `*(this +0x140)`; `databaseManager()` getter |
 | `+0xA8` (21) | `FUN_18003B580` | Returns `*(this +0x4C0)`; PhonemeService getter |
-| `+0xB0` (22) | `FUN_18003B360` | Writes `param_2` to `this +0x140`; provider setter |
+| `+0xB0` (22) | `FUN_18003B360` | Writes `param_2` to `this +0x140`; `setDatabaseManager()` setter |
 | `+0xB8` (23) | `FUN_18003B370` | Returns `*(this +0x148)` |
 
 The `+0xA0` getter is the exact virtual target invoked by
 `FUN_180120800` through the SequenceManager pointer stored at
-`PhonemeService +0x10`. The SequenceManager constructor
-`FUN_180039A80` initializes member `+0x140` to null; the matching
-`+0xB0` setter later injects the provider object into that field.
+`PhonemeService +0x10`. Its semantic identity is confirmed by the
+public wrappers: `VIS_VSM_WIVSMSequenceManager_databaseManager`
+(`0x180030C10`) calls slot `+0xA0`, and
+`VIS_VSM_WIVSMSequenceManager_setDatabaseManager` (`0x180030C60`)
+validates the argument against the RTTI name at `0x1803F93D0` before
+calling slot `+0xB0`. Therefore `SequenceManager +0x140` stores the
+`DatabaseManager` interface object, not an unnamed generic configuration
+provider.
 
-The provider class and the code that supplies its pointer to
-`FUN_18003B360` remain unresolved. Ghidra workflow #23 adds direct
-caller decompilation for that setter. The provider/context RTTI types
-and the implementation of its lookup methods `+0x50` and `+0x100`
-remain the following trace targets.
+The G2PA context path is consequently:
+
+`PhonemeService +0x10` → `SequenceManager.databaseManager()`
+→ `DatabaseManager` vtable `+0x50(voiceBankID)`
+→ bank context object vtable `+0x100()` → one-byte Japanese tail mode.
+
+Ghidra run #25 also scanned indirect callsites for slot `+0xB0`. Most
+offset-only matches belong to unrelated vtables and must not be treated
+as SequenceManager callers. The definitive SequenceManager match is
+`VIS_VSM_WIVSMMidiSequenceManager_setDatabaseManager` /
+`VIS_VSM_WIVSMMSequenceManager_setDatabaseManager` at `0x180030C60`: its
+RTTI check and public API identity prove that its second argument is
+the DatabaseManager object. The concrete decorated RTTI class name and
+the implementation of `DatabaseManager +0x50` remain the next trace
+targets; the RTTI name pointer is recorded as `0x1803F93D0`.
 
 This is a VSM.dll static-analysis result only; the object pointer remains
 process-local and must not be treated as an Android/JNI-stable handle.
@@ -1404,3 +1420,23 @@ and nonzero selects the fixed `N\\` phoneme. Unit tests cover the exact
 bank-key forwarding, empty IDs, fallback behavior, byte-range validation,
 and the planner overload. This remains a pure test seam; it does not yet
 call a VSM object or read native per-bank configuration.
+
+
+### DatabaseManager identity confirmed by public API wrapper
+
+In Ghidra workflow [47528758893](https://github.com/Kmj130830/VEA/actions/runs/47528758893),
+the SequenceManager API wrappers establish the type of member `+0x140`:
+
+- `VIS_VSM_WIVSMMidiSequenceManager_databaseManager` at `0x180030C10`
+  verifies the supplied object with the RTTI name pointer `0x1803F93D0`,
+  then invokes SequenceManager slot `+0xA0`.
+- `VIS_VSM_WIVSMMidiSequenceManager_setDatabaseManager` at `0x180030C60`
+  performs the same type comparison on its second argument and, when
+  valid and non-null, invokes SequenceManager slot `+0xB0` with it.
+- Slot `+0xA0` is `FUN_18003B350` (`return *(this +0x140)`). Slot `+0xB0`
+  is `FUN_18003B360` (`*(this +0x140) = param_2`).
+
+This confirms that the object queried by `FUN_180120800` is the
+SequenceManager DatabaseManager instance. The bank-key lookup method
+called at `DatabaseManager +0x50` is the next target; its actual type
+name will be read from the RTTI data rather than inferred from labels.
