@@ -402,6 +402,9 @@ public class ExportVsmG2PBridge extends GhidraScript {
                                 0x18011dba0L, 0x18011dbc0L,
                                 0x18011d260L, 0x18011dbe0L, 0x18011de10L,
                                 0x18011df90L,
+                // Trace the caller and four-argument owner of the S5API slot-21 candidate.
+                0x180081310L, 0x180082b80L, 0x180085d70L,
+                0x180088f60L, 0x18009ae70L,
                 // Note phoneme setter, mode handler, position mutation and refresh helpers.
                 0x1801393c0L, 0x180139420L, 0x18013c0f0L,
                 0x180135e60L, 0x180136490L, 0x180136620L,
@@ -488,8 +491,14 @@ public class ExportVsmG2PBridge extends GhidraScript {
             dumpFunctionInstructionListing(out, 0x180135e60L, "Note phoneme-position mutation", 220);
             dumpFunctionInstructionListing(out, 0x180135920L, "Note phoneme-position refresh", 160);
             dumpFunctionInstructionListing(out, 0x180129090L, "MidiPart edited-position range refresh", 160);
+            dumpFunctionInstructionListing(out, 0x180081310L, "Caller passing param_4 into FUN_180082B80", 240);
+            dumpFunctionInstructionListing(out, 0x180082b80L, "FUN_180082B80 receiver setup and slot-21 calls", 360);
+            dumpFunctionInstructionListing(out, 0x180085d70L, "FUN_180085D70 indirect slot-21 call", 100);
+            dumpFunctionInstructionListing(out, 0x18009ae70L, "FUN_18009AE70 param_2[4] virtual calls", 360);
 
             dumpDirectCallers(out, 0x180032600L, "PhonemeService constructor", 48);
+            dumpDirectCallers(out, 0x180082b80L, "FUN_180082B80 callers", 80);
+            dumpDirectCallers(out, 0x18009ae70L, "FUN_18009AE70 callers", 80);
             dumpDirectCallers(out, 0x18003b360L, "SequenceManager context-provider setter", 48);
             dumpIndirectCallsForVtableSlot(out, 0xb0L, "SequenceManager provider setter +0xB0", 160, 80);
 
