@@ -29,3 +29,22 @@ data class G2paSyllableSegArray(
 
     operator fun get(index: Int): G2paSyllableSegment = segments[index]
 }
+
+
+/**
+ * App-owned snapshot of the outer G2PA SyllableSegArrayArray result.
+ *
+ * Static analysis of the Japanese language manager shows an ordered outer
+ * collection containing multiple SyllableSegArray instances. Each inner
+ * array contains ordered (syllable, phonemes) string pairs. This model keeps
+ * both levels intact and assigns no Note identity or timing semantics to
+ * either index.
+ */
+data class G2paSyllableSegArrayArray(
+    val arrays: List<G2paSyllableSegArray>
+) {
+    val size: Int
+        get() = arrays.size
+
+    operator fun get(index: Int): G2paSyllableSegArray = arrays[index]
+}
