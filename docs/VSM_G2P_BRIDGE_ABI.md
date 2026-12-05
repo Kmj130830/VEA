@@ -1122,10 +1122,10 @@ The RTTI scan in Ghidra workflow run
 [47522657289](https://github.com/Kmj130830/VEA/actions/runs/47522657289)
 found three vftables associated with the concrete MidiTrack TypeDescriptor.
 The main MidiTrack candidate is the table at `0x1803631E0`; its slot
-`+0xC0` points to `FUN_18011D610` at `0x18011D610`. The other two
-candidate tables route that slot to a Panpot cleanup thunk and the
-Panpot `maxValue` wrapper, respectively, so they are secondary
-base/subobject tables rather than the main MidiTrack method table.
+`+0xC0` points to `FUN_18011D610` at `0x18011D610`. The other two candidate tables route that slot to an adjusted helper
+at `0x18012065C` and the Panpot `maxValue` wrapper at
+`0x180120394`, respectively. Their `+0xC0` entries do not match the
+string-key getter observed on the main MidiTrack candidate.
 
 `FUN_18011D610` returns a pointer to the string data stored in the
 MidiTrack object at `+0x228`. When the string capacity at `+0x240` is
