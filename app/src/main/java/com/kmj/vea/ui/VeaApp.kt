@@ -7,6 +7,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import com.kmj.vea.engine.MegpoidV7PackageInstaller
+import com.kmj.vea.engine.VocaloidAiEngineAdapter
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.fillMaxSize
@@ -74,6 +75,15 @@ fun VeaApp() {
         result.onSuccess { installedMegpoidPackage = it }
             .onFailure { megpoidModelLoadError = it.message.orEmpty() }
         megpoidInstallCheckComplete = true
+    }
+
+    // Keep the synthesis adapter bound to the exact hash-verified manifest
+    // restored or installed above. It is not yet an available PCM renderer.
+    val megpoidEngine = remember(installedMegpoidPackage) {
+        installedMegpoidPackage?.let(VocaloidAiEngineAdapter::withInstalledMegpoid)
+    }
+    val megpoidEngineStatus = remember(megpoidEngine) {
+        megpoidEngine?.status()
     }
 
     val history = remember(project.id) { ProjectHistory(project, limit = 200) }
@@ -255,6 +265,7 @@ fun VeaApp() {
                     isMegpoidModelInstalled = installedMegpoidPackage != null,
                     isMegpoidInstallCheckComplete = megpoidInstallCheckComplete,
                     megpoidModelLoadError = megpoidModelLoadError,
+                    megpoidEngineStatus = megpoidEngineStatus,
                     canUndo = canUndo,
                     canRedo = canRedo
                 )
