@@ -342,7 +342,8 @@ public class ExportVsmG2PBridge extends GhidraScript {
             out.println("- Target: `0x" + Long.toHexString(midiTrackSlotC0Target) + "`");
             out.println();
             long[] helperAddresses = {
-                // Concrete PhonemeService vtable targets:
+                // PhonemeService constructor, context provider and vtable targets:
+                0x180032600L, 0x180034910L,
                 // +0x08 setG2PAManager, +0x18 setLangPriority,
                 // +0x40 auto-priority G2P, +0x50 language G2P,
                 // +0x60 set phonemes, +0x70 set syllable segments.
@@ -426,6 +427,8 @@ public class ExportVsmG2PBridge extends GhidraScript {
             } finally {
                 helperDecompiler.dispose();
             }
+
+            dumpDirectCallers(out, 0x180032600L, "PhonemeService constructor", 48);
 
             out.println("## Concrete MidiTrack +0xC0 implementation decompilation");
             out.println();
@@ -608,6 +611,66 @@ public class ExportVsmG2PBridge extends GhidraScript {
                 out.println("- Function: `" + function.getName() + "`");
                 out.println("- Prototype: `" + prototype(function) + "`");
                 DecompileResults result = decompiler.decompileFunction(function, 45, monitor);
+                if (result != null && result.decompileCompleted() &&
+                    result.getDecompiledFunction() != null) {
+                    out.println();
+                    out.println("~~~c");
+                    out.println(result.getDecompiledFunction().getC());
+                    out.println("~~~");
+                } else {
+                    out.println("- Decompilation unavailable: " +
+                        (result == null ? "no result" : result.getErrorMessage()));
+                }
+                out.println();
+            }
+        } finally {
+            decompiler.dispose();
+        }
+    }
+    private void dumpDirectCallers(PrintWriter out, long rawTarget, String label, int maxCallers)
+            throws Exception {
+        Address targetAddress = toAddr(Long.toHexString(rawTarget));
+        Function target = currentProgram.getFunctionManager().getFunctionAt(targetAddress);
+        if (target == null) target = currentProgram.getFunctionManager().getFunctionContaining(targetAddress);
+        out.println("## Direct callers of " + label);
+        out.println();
+        if (target == null) {
+            out.println("- Target function not found at `" + targetAddress + "`.");
+            out.println();
+            return;
+        }
+        out.println("- Target: `" + target.getEntryPoint() + "` (`" + target.getName() + "`)");
+        LinkedHashMap<Address, Function> callers = new LinkedHashMap<>();
+        ReferenceIterator references = currentProgram.getReferenceManager()
+            .getReferencesTo(target.getEntryPoint());
+        int callsiteCount = 0;
+        while (references.hasNext() && callsiteCount < maxCallers) {
+            monitor.checkCancelled();
+            Reference reference = references.next();
+            if (!reference.getReferenceType().isCall()) continue;
+            Address callsite = reference.getFromAddress();
+            Function caller = currentProgram.getFunctionManager().getFunctionContaining(callsite);
+            Instruction instruction = currentProgram.getListing().getInstructionAt(callsite);
+            out.println("- Call site: `" + callsite + "` " +
+                (instruction == null ? "" : "`" + escape(instruction.toString()) + "`"));
+            if (caller != null) {
+                callers.put(caller.getEntryPoint(), caller);
+                out.println("  in `" + caller.getName() + "` at `" + caller.getEntryPoint() + "`");
+            }
+            callsiteCount++;
+        }
+        if (callsiteCount == 0) out.println("- No direct call references recovered.");
+        out.println();
+        DecompInterface decompiler = new DecompInterface();
+        decompiler.setOptions(new DecompileOptions());
+        decompiler.openProgram(currentProgram);
+        try {
+            for (Function caller : callers.values()) {
+                monitor.checkCancelled();
+                out.println("### Caller " + caller.getEntryPoint() + " / " + caller.getName());
+                out.println();
+                out.println("- Prototype: `" + prototype(caller) + "`");
+                DecompileResults result = decompiler.decompileFunction(caller, 45, monitor);
                 if (result != null && result.decompileCompleted() &&
                     result.getDecompiledFunction() != null) {
                     out.println();
