@@ -1,5 +1,5 @@
 // Trace the concrete SequenceManager "this" pointer into direct helper
-// calls and check whether any reachable method reads/calls S5API slots 6, 10 or 21.
+// calls and check whether any reachable method reads/calls S5API slots 6, 10, 21, 22 or 25.
 // Static Ghidra analysis only; no vendor code is executed.
 import ghidra.app.decompiler.DecompInterface;
 import ghidra.app.decompiler.DecompileOptions;
@@ -300,7 +300,7 @@ public class ExportVsmSequenceManagerOwnerFlow extends GhidraScript {
             if (edges.isEmpty()) out.println("| - | - | no direct helper handoff retained owner provenance | - | - |");
             out.println();
 
-            out.println("## Positively owner-derived calls to S5API slots 6 / 10 / 21");
+            out.println("## Positively owner-derived calls to S5API slots 6 / 10 / 21 / 22 / 25");
             out.println();
             out.println("| Export | Owner-relative slot | Caller | Entry | Call site | Form | Owner base |");
             out.println("|---|---:|---|---:|---:|---|---|");
@@ -312,7 +312,7 @@ public class ExportVsmSequenceManagerOwnerFlow extends GhidraScript {
                     escape(candidate.form), escape(candidate.ownerBase));
             }
             if (candidates.isEmpty()) {
-                out.println("| - | - | no owner-derived slot-6/10/21 call recovered | - | - | - | - |");
+                out.println("| - | - | no owner-derived slot-6/10/21/22/25 call recovered | - | - | - | - |");
             }
             out.println();
 
@@ -350,7 +350,7 @@ public class ExportVsmSequenceManagerOwnerFlow extends GhidraScript {
             out.println("- LEA, MOV, ADD and SUB register provenance is followed within each function.");
             out.println("- Windows x64 volatile registers are cleared after calls.");
             out.println("- Stack spills/reloads, indirect helper targets, arbitrary arithmetic, and hidden object-field pointer chains are not yet followed.");
-            out.println("- A zero candidate count means no slot-6/10/21 call was found in this bounded owner-provenance slice; it is not proof that no alternate dispatch path exists.");
+            out.println("- A zero candidate count means no slot-6/10/21/22/25 call was found in this bounded owner-provenance slice; it is not proof that no alternate dispatch path exists.");
         }
         println("SequenceManager owner-flow report written: " + output.getAbsolutePath());
     }
@@ -399,11 +399,14 @@ public class ExportVsmSequenceManagerOwnerFlow extends GhidraScript {
         if (offset == 0x180L) return "Func_5fd62874 (slot 6)";
         if (offset == 0x1a0L) return "Func_417eec3e (slot 10)";
         if (offset == 0x1f8L) return "Func_133d38ab (slot 21)";
+        if (offset == 0x200L) return "Func_6b47c126 (slot 22)";
+        if (offset == 0x218L) return "Func_92864e29 (slot 25)";
         return "unknown S5API export";
     }
 
     private boolean isTargetSlot(long value) {
-        return value == 0x180L || value == 0x1a0L || value == 0x1f8L;
+        return value == 0x180L || value == 0x1a0L || value == 0x1f8L ||
+            value == 0x200L || value == 0x218L;
     }
 
     private void clearVolatile(Map<String, Long> registers) {
