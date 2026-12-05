@@ -1210,7 +1210,7 @@ track voice-bank ID. The mode byte still comes from the returned
 lookup object virtual method `+0x100`; this evidence does not yet
 establish its per-bank values or make native VSM calls portable to JNI.
 
-The run #15 wrapper trace confirms the independent secondary properties:
+The run #15 wrapper trace ([Ghidra artifact](https://github.com/Kmj130830/VEA/actions/runs/47526097979)) confirms the independent secondary properties:
 
 - `secondaryVoiceBankID` at `0x180026D10` calls Track slot `+0xC8`.
   The primary concrete vtable maps this to `FUN_18011D630`, which
