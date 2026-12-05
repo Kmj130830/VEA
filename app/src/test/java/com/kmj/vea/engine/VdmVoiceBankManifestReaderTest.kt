@@ -52,6 +52,33 @@ class VdmVoiceBankManifestReaderTest {
     }
 
     @Test
+    fun resolvesManifestMajorOnlyForKnownMegpoidVoiceBankIdentifiers() {
+        val manifest = VdmVoiceBankManifest(
+            bankName = "AI_Megpoid",
+            version = VdmVoiceBankVersion(7, 0, 0)
+        )
+
+        assertEquals(
+            7,
+            MegpoidV7PackageInstaller.versionMajorForVoiceBankId("ai_megpoid_v7", manifest)
+        )
+        assertEquals(
+            7,
+            MegpoidV7PackageInstaller.versionMajorForVoiceBankId("BEAF64G3DYXLRECA", manifest)
+        )
+        assertEquals(
+            7,
+            MegpoidV7PackageInstaller.versionMajorForVoiceBankId("AI_Megpoid", manifest)
+        )
+        assertNull(
+            MegpoidV7PackageInstaller.versionMajorForVoiceBankId("some-other-bank", manifest)
+        )
+        assertNull(
+            MegpoidV7PackageInstaller.versionMajorForVoiceBankId("ai_megpoid_v7", null)
+        )
+    }
+
+    @Test
     fun rejectsUnsupportedManifestFormat() {
         val unsupported = megpoidManifest.replace(
             VdmVoiceBankManifestReader.V7_MANIFEST_FORMAT,
