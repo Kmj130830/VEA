@@ -68,7 +68,9 @@ public class ExportVsmG2PBridge extends GhidraScript {
         "VIS_VSM_WIVSMMidiTrack_name",
         "VIS_VSM_WIVSMMidiTrack_voiceBank",
         "VIS_VSM_WIVSMMidiTrack_voiceName",
+        "VIS_VSM_WIVSMMidiTrack_voiceBankID",
         "VIS_VSM_WIVSMMidiTrack_setVoiceBank",
+        "VIS_VSM_WIVSMMidiTrack_setVoiceBankID",
         "VIS_VSM_WIVSMMidiTrack_setVoiceName",
         "VIS_VSM_WIVSMMidiTrack_normalizeAllPhonemes",
         "VIS_VSM_WIVSMNote_acceptablePhonemePositionRange",
@@ -361,7 +363,8 @@ public class ExportVsmG2PBridge extends GhidraScript {
                 midiTrackSlotC0Target,
                                 // MidiTrack primary-vtable string/property methods near the +0xC0 accessor.
                                 0x18011a1d0L, 0x18011a1f0L, 0x18011a200L, 0x18011d530L,
-                                0x18011a450L, 0x18011d320L, 0x18011d610L, 0x18011d630L,
+                                0x18011a230L, 0x18011a450L, 0x18011d320L,
+                                0x18011d610L, 0x18011d630L, 0x18011d680L,
                 // Existing Note position and conversion helpers.
                 0x180135590L, 0x1801356b0L, 0x1801357c0L,
                 0x180135b60L, 0x1801361f0L, 0x18013c530L,
@@ -502,7 +505,18 @@ public class ExportVsmG2PBridge extends GhidraScript {
 
         LinkedHashSet<Address> vftables = new LinkedHashSet<>();
         for (Address locator : locators) {
-            out.println("- COL: `" + locator + "`");
+            int signature = currentProgram.getMemory().getInt(locator);
+            int colOffset = currentProgram.getMemory().getInt(locator.add(4L));
+            int cdOffset = currentProgram.getMemory().getInt(locator.add(8L));
+            long typeDescriptorRva = Integer.toUnsignedLong(currentProgram.getMemory().getInt(locator.add(0x0cL)));
+            long classDescriptorRva = Integer.toUnsignedLong(currentProgram.getMemory().getInt(locator.add(0x10L)));
+            long selfRva = Integer.toUnsignedLong(currentProgram.getMemory().getInt(locator.add(0x14L)));
+            out.println("- COL: `" + locator + "` / signature=" + signature +
+                " / object offset=0x" + Integer.toHexString(colOffset) +
+                " / cdOffset=0x" + Integer.toHexString(cdOffset) +
+                " / typeDescRva=0x" + Long.toHexString(typeDescriptorRva) +
+                " / classDescRva=0x" + Long.toHexString(classDescriptorRva) +
+                " / selfRva=0x" + Long.toHexString(selfRva));
             for (ghidra.program.model.mem.MemoryBlock block : currentProgram.getMemory().getBlocks()) {
                 if (!block.isInitialized() || block.isExecute()) continue;
                 Address cursor = block.getStart();
@@ -526,10 +540,23 @@ public class ExportVsmG2PBridge extends GhidraScript {
                 !currentProgram.getMemory().contains(slotAddress.add(7L))) continue;
             long rawTarget = currentProgram.getMemory().getLong(slotAddress);
             Address target = toAddr(Long.toHexString(rawTarget));
+            int colOffset = 0;
+            for (Address locator : locators) {
+                if (currentProgram.getMemory().getLong(vftable.subtract(8L)) == locator.getOffset()) {
+                    colOffset = currentProgram.getMemory().getInt(locator.add(4L));
+                    break;
+                }
+            }
             out.println("### Concrete MidiTrack candidate " + index);
             out.println("- Vftable: `" + vftable + "`");
+            out.println("- COL object offset: `0x" + Integer.toHexString(colOffset) + "`");
+            out.println("- +0x38 (public name getter) target: `" +
+                toAddr(Long.toHexString(currentProgram.getMemory().getLong(vftable.add(0x38L)))) + "`");
+            out.println("- +0x118 (public voiceName getter) target: `" +
+                toAddr(Long.toHexString(currentProgram.getMemory().getLong(vftable.add(0x118L)))) + "`");
             out.println("- +0xC0 target: `" + target + "`");
-            dumpVtable(out, "Concrete MidiTrack candidate " + index, vftable.getOffset(), 26);
+            dumpVtable(out, "Concrete MidiTrack candidate " + index, vftable.getOffset(),
+                colOffset == 0 ? 40 : 26);
             slotTargets.add(target);
             index++;
         }
