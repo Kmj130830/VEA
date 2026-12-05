@@ -387,24 +387,48 @@ Thus the trigger is not restricted to the single character `ん`; the
 table above records the exact comparisons observed in the helper.
 
 
-**Input-side limitation:** each context group's key-list pointer resolves
-to a `.data` address (starting at `0x18001e340`, `0x18001e280`,
-`0x18001e5d0`, `0x18001e1d0`, `0x18001e0a0`, and the null
-terminator) rather than to a string in the exported `.rdata` image.
-The run #301 artifact contains the Japanese DLL's `.rdata` dump but
-not its `.data` section or the original DLL. The key strings that
-trigger each of the six outputs therefore remain unresolved; no
-consonant/vowel class is assigned to a group.
+### Decoded next-lyric context key groups
 
-This is manager-level post-processing, not another item from the
-selected `SyllableSegArray`; the Android
-`G2paSyllableSegArrayPlanner` therefore continues to report that native
-language-manager tail processing is required rather than fabricating its
-output.
+The six key-list pointers were followed into the Japanese DLL's writable
+`.data` block, which contains pointer arrays to UTF-16 strings in
+`.rdata`. The arrays are null-terminated by a pointer to the empty string
+at `0x180015a00`. The manager lowercases the next lyric with
+`towlower`, tests groups in order, and uses the first matching output:
 
-Evidence: static decompilation of `G2PAManager_JPN.dll` functions
-`FUN_1800062D0`, `FUN_180003770`, `FUN_180003660`, and
-`FUN_1800034f0` in Ghidra run #301. No vendor code was executed.
+| Group | Output | Exact next-lyric keys |
+|---:|---|---|
+| 0 | `N\\` | Kana: `あ い う え お さ し す せ そ は ひ ふ へ ほ わ や ゆ よ を ゐ ゑ ア イ ウ エ オ サ シ ス セ ソ ハ ヒ フ ヘ ホ ワ ヤ ユ ヨ ヲ ヰ ヱ`; romanized: `a i u e o sa shi su se so si sha shu she sho ha hi fu he ho hya hyu hye hyo wa wi wu we wo ya yu ye yo`; marks: `ー − -` |
+| 1 | `N'` | Kana: `き ぎ キ ギ`; romanized: `kya ki kyu kye kyo gya gi gyu gye gyo` |
+| 2 | `N` | Kana: `か く け こ が ぐ げ ご カ ク ケ コ ガ グ ゲ ゴ`; romanized: `ka ku ke ko ga gu ge go` |
+| 3 | `m'` | Kana: `み び ぴ ミ ビ ピ`; romanized: `mya mi myu mye myo bya bi byu bye byo pya pi pyu pye pyo` |
+| 4 | `m` | Kana: `ま む め も ば ぶ べ ぼ ぱ ぷ ぺ ぽ マ ム メ モ バ ブ ベ ボ パ プ ペ ポ`; romanized: `ma mu me mo ba bu be bo pa pu pe po` |
+| 5 | `J` | Kana: `に ニ`; romanized: `nya ni nyu nye nyo` |
+| fallback | `n` | no key in groups 0–5 matched, including an empty/missing following lyric |
+
+The caller's next-Note filtering is significant. When the next cursor Note
+has the manager language ID, its lyric is used for the lookup. When it has a
+different language ID, only a lyric exactly equal to `-` is appended;
+other foreign-language lyrics leave the lookup input empty and therefore
+select the fallback `n`. If there is no next cursor Note, the lookup input
+is also empty.
+
+Android now has the pure lookup helper
+`G2paJapaneseNasalContextResolver.resolve(nextCursorLyric)` with unit
+tests for all six outputs, case-normalized romanization, the three separator
+keys, and the fallback. The caller-side language/rest filtering, the current
+Note alias gate, the phoneme-write gate, the mode selection, and the actual
+Note mutation remain separate. The main
+`G2paSyllableSegArrayPlanner` therefore continues to mark the native
+language-manager tail pass as required rather than claiming it is fully
+implemented.
+
+Evidence: Ghidra static analysis run #301 supplies the functions and
+`.rdata` output strings; run #304 additionally exports
+`G2PAManager_JPN.dll.data.bin` and resolves the six pointer arrays at
+`0x18001e340`, `0x18001e280`, `0x18001e5d0`,
+`0x18001e1d0`, `0x18001e0a0`, and `0x18001e300`.
+Workflow run [47512298511](https://github.com/Kmj130830/VEA/actions/runs/47512298511).
+No vendor code was executed.
 
 ## VSM CandidateSyllableArray view
 
