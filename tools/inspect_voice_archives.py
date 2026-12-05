@@ -167,7 +167,95 @@ def inspect_zip(zf: zipfile.ZipFile, label: str, depth: int = 0) -> None:
         )
 
         suffix = Path(item.filename).suffix.lower()
-        if suffix in {".json", ".vmanifest"}:
+        if suffix == ".vmanifest":
+            manifest_text = data.decode("utf-8-sig", errors="replace")
+            match = re.search(r'(?m)^Version\\s*=\\s*"([^"]+)"\\s*
+                parsed_json = json.loads(data.decode("utf-8-sig"))
+                if isinstance(parsed_json, dict):
+                    version = parsed_json.get("Version")
+                    if isinstance(version, dict):
+                        components = {
+                            key: version.get(key)
+                            for key in ("Major", "Minor", "Revision")
+                        }
+                        numeric = all(
+                            isinstance(value, int) and not isinstance(value, bool) and value >= 0
+                            for value in components.values()
+                        )
+                        print(
+                            f"VDM_VERSION_OBJECT_CANDIDATE {label}!/{item.filename} "
+                            f"components={components} all_non_negative_integers={numeric}"
+                        )
+            except (UnicodeDecodeError, json.JSONDecodeError):
+                pass
+        if suffix == ".dll":
+            exports, imports = pe_static_symbols(data)
+            if imports:
+                print(f"--- PE IMPORT DLLS {item.filename} ---")
+                print(", ".join(imports[:80]))
+            if exports:
+                print(f"--- PE EXPORTS {item.filename} ---")
+                print(", ".join(exports[:160]))
+            else:
+                print(f"PE_EXPORTS {item.filename}: no named exports decoded")
+        if suffix in {".vmanifest", ".json", ".xml", ".txt", ".md", ".ini", ".cfg", ".properties", ".vsstyle"}:
+            try:
+                decoded = data.decode("utf-8-sig").replace("\\x00", "")
+                visible = sum(char.isprintable() or char in "\\r\\n\\t" for char in decoded) / max(1, len(decoded))
+                if (visible > 0.70 or suffix == ".vmanifest") and len(decoded) <= 24000:
+                    print(f"--- TEXT {label}!/{item.filename} ---")
+                    print(decoded)
+            except UnicodeDecodeError:
+                pass
+
+        if suffix in {".vpit", ".vhnv", ".vtmg", ".vtb2", ".vmanifest"}:
+            strings = printable_strings(data)
+            if strings:
+                print(f"--- ASCII STRINGS {label}!/{item.filename} ---")
+                for value in strings[:MAX_STRING_OUTPUT]:
+                    print(value[:240])
+
+        name = item.filename.lower()
+        if depth < 2 and (
+            name.endswith(".zip") or name.endswith(".jar") or name.endswith(".nupkg")
+        ) and len(data) <= MAX_NESTED_ARCHIVE_BYTES:
+            try:
+                with zipfile.ZipFile(io.BytesIO(data)) as nested:
+                    inspect_zip(nested, f"{label}!/{item.filename}", depth + 1)
+            except Exception as exc:
+                print(f"NESTED_ARCHIVE_FAILED {item.filename}: {type(exc).__name__}: {exc}")
+
+
+def main() -> None:
+    for path in ARCHIVES:
+        if not path.exists():
+            print(f"MISSING {path}")
+            continue
+        data = path.read_bytes()
+        print(f"\n### TOP LEVEL: {path}")
+        print(
+            f"size={len(data)} sha256={hashlib.sha256(data).hexdigest()} "
+            f"magic={describe_magic(data[:512])}"
+        )
+        try:
+            with zipfile.ZipFile(path) as archive:
+                bad_member = archive.testzip()
+                print(f"ZIP_TEST={'OK' if bad_member is None else 'BAD:' + bad_member}")
+                inspect_zip(archive, str(path))
+        except Exception as exc:
+            print(f"ZIP_OPEN_FAILED {type(exc).__name__}: {exc}")
+
+
+if __name__ == "__main__":
+    main()
+, manifest_text)
+            if match:
+                print(
+                    f"VDM_MANIFEST_DISPLAY_VERSION {label}!/{item.filename} "
+                    f"version_string={match.group(1)!r} "
+                    "note=manifest string; not nested numeric JSON Version.Major"
+                )
+        if suffix == ".json":
             try:
                 parsed_json = json.loads(data.decode("utf-8-sig"))
                 if isinstance(parsed_json, dict):
