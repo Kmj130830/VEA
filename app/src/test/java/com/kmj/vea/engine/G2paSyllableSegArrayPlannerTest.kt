@@ -7,7 +7,7 @@ import org.junit.Test
 
 class G2paSyllableSegArrayPlannerTest {
     @Test
-    fun mapsEachInnerSegmentToTheFollowingNoteInOrder() {
+    fun mapsEachInnerSegmentToTheFollowingCursorNoteInOrder() {
         val cursorNotes = listOf(
             note("old0", "old", valid = true, language = 1),
             note("old1", "old", valid = true, language = 1),
@@ -21,7 +21,7 @@ class G2paSyllableSegArrayPlannerTest {
 
         val plan = G2paSyllableSegArrayPlanner.plan(
             selectedSegments = selected,
-            cursorNotes = notes,
+            cursorNotes = cursorNotes,
             startCursorIndex = 1,
             managerLanguageId = 1
         )
@@ -40,7 +40,7 @@ class G2paSyllableSegArrayPlannerTest {
 
         val update = G2paSyllableSegArrayPlanner.plan(
             selectedSegments = selected,
-            cursorNotes = notes,
+            cursorNotes = cursorNotes,
             startCursorIndex = 0,
             managerLanguageId = 7
         ).updates.single()
@@ -56,7 +56,7 @@ class G2paSyllableSegArrayPlannerTest {
 
         val update = G2paSyllableSegArrayPlanner.plan(
             selectedSegments = selected,
-            cursorNotes = notes,
+            cursorNotes = cursorNotes,
             startCursorIndex = 0,
             managerLanguageId = 7
         ).updates.single()
@@ -72,7 +72,7 @@ class G2paSyllableSegArrayPlannerTest {
 
         val update = G2paSyllableSegArrayPlanner.plan(
             selectedSegments = selected,
-            cursorNotes = notes,
+            cursorNotes = cursorNotes,
             startCursorIndex = 0,
             managerLanguageId = 7
         ).updates.single()
@@ -87,7 +87,7 @@ class G2paSyllableSegArrayPlannerTest {
 
         val update = G2paSyllableSegArrayPlanner.plan(
             selectedSegments = selected,
-            cursorNotes = notes,
+            cursorNotes = cursorNotes,
             startCursorIndex = 0,
             managerLanguageId = 7
         ).updates.single()
@@ -104,7 +104,7 @@ class G2paSyllableSegArrayPlannerTest {
 
         val update = G2paSyllableSegArrayPlanner.plan(
             selectedSegments = selected,
-            cursorNotes = notes,
+            cursorNotes = cursorNotes,
             startCursorIndex = 0,
             managerLanguageId = 7
         ).updates.single()
@@ -126,7 +126,7 @@ class G2paSyllableSegArrayPlannerTest {
 
         val plan = G2paSyllableSegArrayPlanner.plan(
             selectedSegments = selected,
-            cursorNotes = notes,
+            cursorNotes = cursorNotes,
             startCursorIndex = 0,
             managerLanguageId = 2
         )
