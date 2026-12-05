@@ -207,9 +207,17 @@ coverage, not proof that VSM never calls S5API.
 The S5API exports below are confirmed in the resolver table and decompiled
 independently inside S5API:
 
+- Slot 6 / `Func_5fd62874` (`owner +0x180`): constructs a
+  `0xD00`-byte context, writes its phone-feature descriptor at
+  `context +0xD0`, initializes nested context objects, and returns the
+  context pointer. This is a concrete descriptor-writer owner, but its
+  returned pointer is not yet proven to be the context supplied to slot 10.
 - Slot 10 / `Func_417eec3e` (`owner +0x1A0`): converts caller phone-event
   records into internal event and working rows, then invokes
-  `FUN_18003ab70` in its default branch.
+  `FUN_18003ab70` through a descriptor at its own `param_1 +0xD0`.
+- Slot 21 / `Func_133d38ab` (`owner +0x1F8`): a second timed-phone
+  event-builder entry. Its callsite uses a separate descriptor expression
+  `RBX +0x288`; do not assume it shares slot 6's `+0xD0) context.
 - Slot 22 / `Func_6b47c126` (`owner +0x200`): creates a large runtime
   context from a render/configuration descriptor and input buffers.
 - Slot 25 / `Func_92864e29` (`owner +0x218`): performs a frame/model-side
