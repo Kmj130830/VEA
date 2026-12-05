@@ -250,6 +250,58 @@ public class ExportVsmG2PBridge extends GhidraScript {
             }
             out.println();
 
+            out.println("## PhonemeService RTTI / vtable symbol and xref inventory");
+            out.println();
+            out.println("This inventory follows class metadata for the concrete PhonemeService implementation. RTTI/type-descriptor references are reported separately from exported interface wrappers; an interface vtable slot is not treated as an implementation body until a concrete target is found.");
+            out.println();
+            out.println("| Symbol | Address | Type | Reference source | Source function | Source instruction |");
+            out.println("|---|---:|---|---:|---|---|");
+            SymbolIterator allSymbols = currentProgram.getSymbolTable().getAllSymbols(true);
+            int metadataSymbolCount = 0;
+            int metadataReferenceCount = 0;
+            while (allSymbols.hasNext()) {
+                monitor.checkCancelled();
+                Symbol candidate = allSymbols.next();
+                String symbolName = candidate.getName();
+                if (!(symbolName.contains("PhonemeService") ||
+                      symbolName.contains("IG2PANote") ||
+                      symbolName.contains("G2PANote") ||
+                      symbolName.contains("IG2PAMidiPart") ||
+                      symbolName.contains("G2PAMidiPart") ||
+                      symbolName.contains("SyllableSegArray"))) {
+                    continue;
+                }
+                metadataSymbolCount++;
+                ReferenceIterator metadataReferences =
+                    currentProgram.getReferenceManager().getReferencesTo(candidate.getAddress());
+                int perSymbolReferences = 0;
+                while (metadataReferences.hasNext() && perSymbolReferences < 120) {
+                    monitor.checkCancelled();
+                    Reference reference = metadataReferences.next();
+                    Address sourceAddress = reference.getFromAddress();
+                    Function sourceFunction = currentProgram.getFunctionManager()
+                        .getFunctionContaining(sourceAddress);
+                    Instruction sourceInstruction =
+                        currentProgram.getListing().getInstructionAt(sourceAddress);
+                    out.printf("| `%s` | `%s` | %s | `%s` | %s | `%s` |%n",
+                        escape(symbolName), candidate.getAddress(), candidate.getSymbolType(),
+                        sourceAddress,
+                        sourceFunction == null ? "<data or unknown>" : escape(sourceFunction.getName()),
+                        sourceInstruction == null ? "<not an instruction>" :
+                            escape(sourceInstruction.toString()));
+                    perSymbolReferences++;
+                    metadataReferenceCount++;
+                }
+                if (perSymbolReferences == 0) {
+                    out.printf("| `%s` | `%s` | %s | - | - | - |%n",
+                        escape(symbolName), candidate.getAddress(), candidate.getSymbolType());
+                }
+            }
+            out.println();
+            out.println("- Matching RTTI / vtable / interface symbols: " + metadataSymbolCount);
+            out.println("- References to matching symbols: " + metadataReferenceCount);
+            out.println();
+
             out.println("## Note phoneme-position helper decompilation");
             out.println();
             long[] helperAddresses = {
