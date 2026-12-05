@@ -457,8 +457,10 @@ be documented as:
 
 The app should retain the Note's own `posTick` separately from each
 phoneme offset. It must not treat an offset as an absolute project tick,
-milliseconds, or audio-sample index. Conversion from ticks to seconds or
-samples still requires the sequence/tempo timebase and sample-rate mapping.
+milliseconds, or audio-sample index. The sequence's tempo-event map converts
+absolute ticks to elapsed seconds through `FUN_18005e9c0`; the render
+scheduler then applies the selected sample rate and rounds to an integer
+sample/frame position. The recovered conversion is documented below.
 
 **Evidence and limits**
 
@@ -475,3 +477,96 @@ samples still requires the sequence/tempo timebase and sample-rate mapping.
 - Still unresolved: the exact G2PA operation that populates original Note
   positions, edit-state and propagation behavior in an Android-side Note
   model, tempo-map conversion, and the subsequent S5API phone-event mapping.
+
+
+### Follow-up: Tempo Map tick-to-seconds conversion — VSM disassembly trace
+
+The VSM render and lyric-preparation paths call
+`FUN_18005e9c0(tempoMap, startTick, endTick)`. The function operates on a
+vector-like collection whose elements have an 8-byte stride:
+
+| Entry field | Width | Observed use |
+|---|---:|---|
+| `+0x00` | int32 | Tempo-change tick |
+| `+0x04` | int32 | Tempo value used by the time integrator |
+
+The function searches this ordered list for the tempo active at the start
+tick, then accumulates elapsed time across each tempo segment intersecting
+the requested tick interval. When no earlier tempo record exists, it uses
+the literal default `0x2EE0` (= 12000).
+
+The machine-code constants and arithmetic establish this per-segment
+calculation:
+
+```text
+tempoBpm       = tempoRaw / 100.0
+segmentSeconds = (segmentTicks / 480.0) * 60.0 / tempoBpm
+resultSeconds  = sign(endTick - startTick) * sum(segmentSeconds)
+```
+
+The constants are read as binary64 values: 480.0, 60.0 and 100.0. The
+default raw tempo 12000 therefore corresponds to 120.00 BPM under the
+observed `tempoRaw / 100` scaling. The function returns zero when the
+endpoints are equal and preserves direction by applying a sign when the
+requested interval is reversed.
+
+This is a **piecewise tempo integration**, not a constant-BPM multiplier.
+Tempo-change tick positions split the interval; each sub-interval uses the
+tempo value active at that point. The vector record layout and default
+value are direct observations; the interpretation of the integer tempo
+field as hundredths of BPM follows from the exact arithmetic and 12000
+default.
+
+**Tick-to-render-sample conversion**
+
+The VSM render callers take the returned seconds value and convert it using
+the active render sample rate. The observed rounding form is:
+
+```text
+sampleIndex = floor(elapsedSeconds * sampleRate + 0.5)
+```
+
+The render path then subtracts the current 256-sample chunk start to obtain
+the event's offset within that chunk. Thus the stages remain distinct:
+
+```text
+noteRelativePhonemeOffsetTicks
+  -> note.posTick + offsetTicks
+  -> tempoMapTickIntervalToSeconds(...)
+  -> floor(seconds * sampleRate + 0.5)
+  -> chunkIndex / frameOffset
+```
+
+This also explains why a raw phoneme-position integer must never be passed
+directly to the sample scheduler. It is first made absolute using the owning
+Note's `posTick`, then converted through the sequence tempo map.
+
+**VEA implementation boundary**
+
+The current Android `VsmMidiInputScheduler` still assumes a constant BPM
+because the current VEA project model stores one project tempo. That
+approximation is suitable only while the project has no tempo changes. A
+future variable-tempo implementation must store ordered tempo-change events
+and integrate them piecewise using the recovered rule. This step only
+documents the native timebase; it does not change the Android scheduler or
+claim a native render.
+
+**Evidence and limits**
+
+- `FUN_18005e9c0` is called from the VSM note lyric command path and the
+  VSM MIDI-to-audio event preparation/render-window paths. The existing
+  render report shows its result being multiplied by sample-rate values,
+  rounded, and reduced to chunk-relative sample offsets.
+- The machine code reads the tempo vector's begin/end pointers, uses
+  8-byte entries, reads the event tick at entry `+0x00` and tempo at
+  `+0x04`, and applies the 480 / 60 / 100 constants plus default 12000.
+- Existing renderer artifact:
+  [VSM renderer core static analysis run](https://github.com/Kmj130830/VEA/actions/runs/47363172985).
+- Focused timebase trace workflow:
+  [run 47504061119](https://github.com/Kmj130830/VEA/actions/runs/47504061119).
+  The script/API retry status is tracked separately; the formula above was
+  cross-checked against the supplied VSM.dll disassembly in the renderer
+  artifact.
+- Still unresolved in this stage: the producer/update ABI for tempo-map
+  entries, the full inverse mapping behavior in `FUN_18005ebc0`, and any
+  tick-to-phoneme alignment logic between G2PA and the Note position array.
