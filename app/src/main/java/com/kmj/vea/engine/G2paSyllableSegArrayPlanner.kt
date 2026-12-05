@@ -49,6 +49,11 @@ data class G2paSyllableSegArrayApplicationPlan(
 /**
  * Builds a read-only plan for applying selected G2PA syllable/phoneme pairs.
  *
+ * The current field-update policy is recovered from the Japanese
+ * `G2PAManager_JPN.dll` implementation of `setSyllableSegArray`.
+ * Other language modules are separate implementations and must be checked
+ * before reusing this exact policy for them.
+ *
  * The recovered Japanese manager:
  * - compares each segment syllable with the current Note lyric;
  * - updates the lyric only when different;
