@@ -332,3 +332,30 @@ Residual row 3, then Alternate[0]/Residual row 2,
 Alternate[1]/Residual row 1 and Alternate[2]/Residual row 0.
 The three Alternate stages each double the active position count. The
 standard Banked builder is guarded and rejects this model configuration.
+
+## Installed-package synthesis adapter and explicit-phone sequence entry — 2026-12-06
+
+`VeaApp` now creates and retains a `VocaloidAiEngineAdapter` from the
+`InstalledPackage` restored or installed at startup. The adapter receives
+the already hash-verified Megpoid V7 manifest provider; its engine status
+is passed into the voice selection dialog. The UI reports whether the
+manifest-backed Japanese G2PA VoiceBank mode provider is bound separately
+from whether an acoustic renderer is available. `EngineStatus.isAvailable`
+remains false because the full renderer is still incomplete.
+
+The adapter now exposes
+`processExplicitPhoneSequences(project, voicebank, descriptor)`. It
+prepares the verified Megpoid model runtime and runs each non-empty
+per-track note schedule through the existing explicit-phone
+Dense/Temporal/Alternate/Residual sequence graph. The result is one
+`PreparedMegpoidTrackSequenceOutput` per track, containing a
+`[32][positions]` feature tensor and its explicit-phone alignment record.
+This is a public synthesis-engine entry point for the model sequence stage;
+it is not a PCM renderer.
+
+The method requires the actual mode-0 S5API phone-feature descriptor and
+explicit phone labels already stored on the notes. It does not infer the
+descriptor, synthesize G2P labels, infer native per-phone timing, populate
+the live VSM G2P Note adapter, or generate the final model spectrum. The
+active multi-part spectrum and carrier stages remain separate calls with
+their own render-context inputs. No WAV/PCM output is claimed.
