@@ -478,6 +478,11 @@ public class ExportVsmG2PBridge extends GhidraScript {
                 helperDecompiler.dispose();
             }
 
+            dumpFunctionInstructionListing(out, 0x180133550L, "G2PANote adapter phoneme setter", 100);
+            dumpFunctionInstructionListing(out, 0x180133bd0L, "G2PANote alternate phoneme update method", 100);
+            dumpFunctionInstructionListing(out, 0x1801393c0L, "WIVSMNote setPhonemes vtable target", 80);
+            dumpFunctionInstructionListing(out, 0x180139420L, "Note phoneme write implementation", 260);
+
             dumpDirectCallers(out, 0x180032600L, "PhonemeService constructor", 48);
             dumpDirectCallers(out, 0x18003b360L, "SequenceManager context-provider setter", 48);
             dumpIndirectCallsForVtableSlot(out, 0xb0L, "SequenceManager provider setter +0xB0", 160, 80);
@@ -1057,6 +1062,35 @@ public class ExportVsmG2PBridge extends GhidraScript {
                 out.println();
             }
         }
+    }
+
+    private void dumpFunctionInstructionListing(PrintWriter out, long rawAddress,
+            String label, int maxInstructions) throws Exception {
+        Address address = toAddr(Long.toHexString(rawAddress));
+        Function function = currentProgram.getFunctionManager().getFunctionAt(address);
+        if (function == null) {
+            function = currentProgram.getFunctionManager().getFunctionContaining(address);
+        }
+        out.println("## Instruction listing: " + label);
+        out.println();
+        if (function == null) {
+            out.println("- No function recovered at " + address + ".");
+            out.println();
+            return;
+        }
+        out.println("- Function: " + function.getName() + " at " + function.getEntryPoint());
+        out.println("- Prototype: " + prototype(function));
+        InstructionIterator instructions =
+            currentProgram.getListing().getInstructions(function.getBody(), true);
+        int count = 0;
+        while (instructions.hasNext() && count < maxInstructions) {
+            monitor.checkCancelled();
+            Instruction instruction = instructions.next();
+            out.println(instruction.getAddress() + "  " + instruction.toString());
+            count++;
+        }
+        out.println("- Instructions emitted: " + count);
+        out.println();
     }
 
     private void dumpVtableFunctionBodies(PrintWriter out, String name, long rawAddress, int slots)
