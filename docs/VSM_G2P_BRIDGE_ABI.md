@@ -424,8 +424,13 @@ and these language/rest rules. The exact current-lyric trigger is exposed as
 `isNasalCarrierLyric(lyric)` and recognizes `ん`, `ン`, `nn`, `n`,
 and `m`.
 
-The phoneme-write gate, context-mode selection, cursor-range traversal,
-and actual Note mutation remain separate. The main
+The phoneme-write gate, context-mode selection, and actual Note
+mutation remain separate. The exclusive post-processing cursor interval is
+now represented by `G2paJapaneseNasalTailRangePlanner`: it begins at the
+previous same-key Note (or the input Note when there is no previous cursor)
+and ends at the cursor left after the per-segment loop. Its tests cover the
+previous-Note inclusion, empty-consumption case, and null-cursor endpoint.
+This range model is not yet wired to apply phoneme updates. The main
 `G2paSyllableSegArrayPlanner` therefore continues to mark the native
 language-manager tail pass as required rather than claiming it is fully
 implemented.
