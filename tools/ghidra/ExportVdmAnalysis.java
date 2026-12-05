@@ -8,6 +8,7 @@ import ghidra.program.model.listing.Function;
 import ghidra.program.model.listing.Instruction;
 import ghidra.program.model.listing.InstructionIterator;
 import ghidra.program.model.symbol.Reference;
+import ghidra.program.model.symbol.ReferenceIterator;
 import ghidra.program.model.symbol.Symbol;
 import ghidra.program.model.symbol.SymbolIterator;
 import java.io.File;
@@ -50,6 +51,43 @@ public class ExportVdmAnalysis extends GhidraScript {
             out.println("- Compiler: `" + currentProgram.getCompilerSpec().getCompilerSpecID().getIdAsString() + "`");
             out.println("- Image base: `" + currentProgram.getImageBase() + "`");
             out.println();
+            out.println("## Focused VoiceBank version metadata parser seeds");
+            out.println();
+            long[] metadataSeeds = { 0x1800dd570L, 0x1800dfa70L };
+            for (long rawSeed : metadataSeeds) {
+                monitor.checkCancelled();
+                Address seedAddress = toAddr(Long.toHexString(rawSeed));
+                Function seed = currentProgram.getFunctionManager().getFunctionAt(seedAddress);
+                if (seed == null) {
+                    seed = currentProgram.getFunctionManager().getFunctionContaining(seedAddress);
+                }
+                if (seed == null) {
+                    out.println("- No function recovered at `" + seedAddress + "`.");
+                    continue;
+                }
+                selected.put(seed.getEntryPoint(), seed);
+                queue.add(new Work(seed, 0));
+                out.println("- Seed: `" + seed.getName() + "` at `" + seed.getEntryPoint() +
+                    "` / offset `" + seedAddress + "` / prototype `" +
+                    seed.getReturnType().getDisplayName() + " " + seed.getName() +
+                    "(" + parameters(seed) + ")`");
+                ReferenceIterator references = currentProgram.getReferenceManager()
+                    .getReferencesTo(seed.getEntryPoint());
+                int callerCount = 0;
+                while (references.hasNext() && callerCount < 80) {
+                    Reference reference = references.next();
+                    if (!reference.getReferenceType().isCall()) continue;
+                    Function caller = currentProgram.getFunctionManager()
+                        .getFunctionContaining(reference.getFromAddress());
+                    out.println("  - Call reference `" + reference.getFromAddress() + "`" +
+                        (caller == null ? "" : " in `" + caller.getName() + "` at `" +
+                            caller.getEntryPoint() + "`"));
+                    callerCount++;
+                }
+                if (callerCount == 0) out.println("  - No direct call xrefs recovered.");
+            }
+            out.println();
+
             out.println("## Database / voicebank exports");
             out.println();
             out.println("| Export | Address | Recovered prototype |");
