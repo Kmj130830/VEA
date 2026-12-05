@@ -508,7 +508,7 @@ public class ExportVsmG2PBridge extends GhidraScript {
             int signature = currentProgram.getMemory().getInt(locator);
             int colOffset = currentProgram.getMemory().getInt(locator.add(4L));
             int cdOffset = currentProgram.getMemory().getInt(locator.add(8L));
-            long typeDescriptorRva = Integer.toUnsignedLong(currentProgram.getMemory().getInt(locator.add(0x0cL)));
+            long locatorTypeDescriptorRva = Integer.toUnsignedLong(currentProgram.getMemory().getInt(locator.add(0x0cL)));
             long classDescriptorRva = Integer.toUnsignedLong(currentProgram.getMemory().getInt(locator.add(0x10L)));
             long selfRva = Integer.toUnsignedLong(currentProgram.getMemory().getInt(locator.add(0x14L)));
             out.println("- COL: `" + locator + "` / signature=" + signature +
