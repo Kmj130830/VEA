@@ -193,3 +193,18 @@ own first-argument expression plus `0xD0`. It also does not resolve the
 active phone-category IDs for that separate event-builder context. The new
 value object is therefore a tested porting primitive, not a live render
 context provider and not a reason to enable Megpoid synthesis.
+
+
+### Category-width helper semantics — 2026-12-05
+
+The renderer-core Ghidra listing includes the complete body of
+`FUN_180047cb0` at `0x180047cb0` (120 bytes). The helper traverses the
+active phone-category tree and returns the greatest signed 32-bit category
+index stored in the tree nodes. At the `Func_5fd62874` callsite, the result
+is incremented by one before it is passed to `FUN_180056d60` as descriptor
+`+0x10`. Thus the destination category width is
+`max(categoryIndex) + 1`, not the raw maximum index and not a separately
+measured count of tree nodes. Android's typed snapshot names the source
+value `maximumPhoneCategoryIndex` and performs the +1 at descriptor
+construction. The active event-builder context's tree contents and pointer
+identity are still not established by this helper alone.
