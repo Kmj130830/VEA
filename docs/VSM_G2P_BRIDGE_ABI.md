@@ -331,6 +331,24 @@ end cursor or becomes null. The simple helper recognizes an already-valid
 stored at `DAT_180015e28` and the string pairs in the context lookup table
 have not yet been decoded, so they are not assumed to be identical to
 `N\\` or reproduced in Android.
+The mode byte is supplied by VSM, rather than being an intrinsic
+constant of the Japanese manager. In the concrete VSM handler
+`FUN_1800344B0`, VSM obtains the G2PAMidiPart adapter from the starting
+G2PANote cursor, calls its slot `+0x20` (`FUN_180120800`), and passes
+that returned byte as the Japanese manager's `param_4` when invoking
+manager slot `+0x38`.
+
+`FUN_180120800` resolves the owning MidiTrack and a track-associated
+context object, then returns that object's vtable slot `+0x100` result.
+If the required context chain cannot be resolved, it returns `1`.
+Consequently, the nonzero/simple branch (`FUN_180003660`, fixed
+`N\\`) is the fallback/default when that context is unavailable; the
+context-lookahead branch (`FUN_180003770`) is selected when the returned
+byte is zero. The semantic name and user-facing setting behind vtable
+slot `+0x100` remain unresolved, so Android must preserve it as an
+opaque boolean-like mode value instead of naming it as a specific
+pronunciation option.
+
 
 The output side of the look-ahead table is now decoded from the
 language DLL's `.rdata` pointer table. The six ordered context groups
