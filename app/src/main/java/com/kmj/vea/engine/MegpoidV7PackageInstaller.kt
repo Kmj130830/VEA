@@ -16,6 +16,10 @@ private const val V7_CONTAINER_PREFIX_SIZE = 16
 private const val V7_CONTAINER_CATALOG_OVERHEAD = 136
 private const val MAX_V7_ARCHIVE_ENTRY_BYTES = 512L * 1024L * 1024L
 private const val MAX_V7_ARCHIVE_EXPANDED_BYTES = 1024L * 1024L * 1024L
+private const val MEGPOID_MANIFEST_FILE_NAME = "BEAF64G3DYXLRECA.vmanifest"
+private const val MEGPOID_MANIFEST_SHA256 =
+    "133ae9efc140ecbadbf708c6a9a439d5fd4d34aa5032e74836b2f1099f23257a"
+private const val MAX_V7_MANIFEST_BYTES = 1024L * 1024L
 
 /**
  * Verifies the 16-byte S5API prefix used by the supplied VOCALOID7 model files.
@@ -71,6 +75,7 @@ object MegpoidV7PackageInstaller {
     private const val COMPONENT_ID = "BEAF64G3DYXLRECA"
     private const val DISPLAY_NAME = "AI Megpoid"
     private const val ENGINE_FAMILY = "VOCALOID7"
+    private const val MANIFEST_BANK_NAME = "AI_Megpoid"
 
     private data class ModelSpec(
         val fileName: String,
@@ -112,7 +117,9 @@ object MegpoidV7PackageInstaller {
     data class InstalledPackage internal constructor(
         val directory: File,
         val modelFiles: Map<String, File>,
-        val componentId: String
+        val componentId: String,
+        val manifestFile: File,
+        val manifest: VdmVoiceBankManifest
     ) {
         fun toVoicebankDescriptor(): VoicebankDescriptor = VoicebankDescriptor(
             id = BANK_ID,
@@ -145,6 +152,11 @@ object MegpoidV7PackageInstaller {
         if (!staging.mkdir()) throw IOException("Cannot create a temporary voicebank directory.")
 
         try {
+            extractVerifiedManifest(
+                appContext,
+                megpoidBankArchive,
+                staging
+            )
             extractVerifiedMembers(
                 appContext,
                 megpoidBankArchive,
@@ -187,6 +199,7 @@ object MegpoidV7PackageInstaller {
         if (!staging.mkdir()) throw IOException("Cannot create a temporary voicebank directory.")
 
         try {
+            copyBundledManifest(appContext, staging)
             val allSpecs = bankArchiveSpecs + sharedModelArchiveSpecs
             for (spec in allSpecs) {
                 val assetPath = "megpoid-models/${spec.fileName}"
@@ -231,7 +244,123 @@ object MegpoidV7PackageInstaller {
             verifyExistingFile(file, spec)
             files[spec.fileName] = file
         }
-        return InstalledPackage(directory, files.toMap(), COMPONENT_ID)
+        val manifestFile = File(directory, MEGPOID_MANIFEST_FILE_NAME)
+        val manifest = readVerifiedManifest(manifestFile)
+        if (manifest.bankName != MANIFEST_BANK_NAME) {
+            throw IOException("Unexpected Megpoid manifest bank name: ${manifest.bankName}.")
+        }
+        return InstalledPackage(
+            directory = directory,
+            modelFiles = files.toMap(),
+            componentId = COMPONENT_ID,
+            manifestFile = manifestFile,
+            manifest = manifest
+        )
+    }
+
+    /**
+     * Creates the G2PA version provider for this installed Megpoid package.
+     *
+     * The app bank ID, V7 ComponentID and VDM manifest BankName are accepted
+     * identifiers for this single bundled bank. Unknown IDs return null so the
+     * VSM adapter preserves its native missing-context fallback.
+     */
+    fun voiceBankVersionProvider(context: Context): G2paJapaneseVoiceBankVersionProvider {
+        val appContext = context.applicationContext
+        return G2paJapaneseVoiceBankVersionProvider { voiceBankId ->
+            if (voiceBankId != BANK_ID &&
+                voiceBankId != COMPONENT_ID &&
+                voiceBankId != MANIFEST_BANK_NAME
+            ) {
+                null
+            } else {
+                runCatching {
+                    readVerifiedManifest(
+                        File(
+                            appContext.filesDir,
+                            "voicebanks/$BANK_ID/$MEGPOID_MANIFEST_FILE_NAME"
+                        )
+                    ).version.major
+                }.getOrNull()
+            }
+        }
+    }
+
+    private fun extractVerifiedManifest(
+        context: Context,
+        archiveUri: Uri,
+        destination: File
+    ) {
+        val input = context.contentResolver.openInputStream(archiveUri)
+            ?: throw IOException("Cannot open the selected Megpoid archive: $archiveUri")
+        val outputFile = File(destination, MEGPOID_MANIFEST_FILE_NAME)
+        var found = false
+        var fileBytes = 0L
+        val buffer = ByteArray(16 * 1024)
+
+        ZipInputStream(BufferedInputStream(input)).use { zip ->
+            while (true) {
+                val entry = zip.nextEntry ?: break
+                val baseName = entry.name.replace('\\\\', '/').substringAfterLast('/')
+                if (!entry.isDirectory && baseName == MEGPOID_MANIFEST_FILE_NAME) {
+                    if (found) throw IOException("The archive contains duplicate Megpoid manifests.")
+                    found = true
+                    FileOutputStream(outputFile, false).use { output ->
+                        while (true) {
+                            val count = zip.read(buffer)
+                            if (count < 0) break
+                            fileBytes += count
+                            if (fileBytes > MAX_V7_MANIFEST_BYTES) {
+                                throw IOException("The Megpoid manifest exceeds the supported size limit.")
+                            }
+                            output.write(buffer, 0, count)
+                        }
+                        output.fd.sync()
+                    }
+                }
+                zip.closeEntry()
+            }
+        }
+        if (!found) throw IOException("The selected archive is missing $MEGPOID_MANIFEST_FILE_NAME.")
+        readVerifiedManifest(outputFile)
+    }
+
+    private fun copyBundledManifest(context: Context, destination: File) {
+        val outputFile = File(destination, MEGPOID_MANIFEST_FILE_NAME)
+        context.assets.open("megpoid-models/$MEGPOID_MANIFEST_FILE_NAME").use { input ->
+            FileOutputStream(outputFile, false).use { output ->
+                val buffer = ByteArray(16 * 1024)
+                var total = 0L
+                while (true) {
+                    val count = input.read(buffer)
+                    if (count < 0) break
+                    total += count
+                    if (total > MAX_V7_MANIFEST_BYTES) {
+                        throw IOException("The bundled Megpoid manifest exceeds the supported size limit.")
+                    }
+                    output.write(buffer, 0, count)
+                }
+                output.fd.sync()
+            }
+        }
+        readVerifiedManifest(outputFile)
+    }
+
+    private fun readVerifiedManifest(file: File): VdmVoiceBankManifest {
+        if (!file.isFile || file.length() <= 0L || file.length() > MAX_V7_MANIFEST_BYTES) {
+            throw IOException("Missing, empty, or oversized Megpoid manifest.")
+        }
+        val bytes = file.readBytes()
+        val actualHash = MessageDigest.getInstance("SHA-256").digest(bytes).toHexString()
+        if (!actualHash.equals(MEGPOID_MANIFEST_SHA256, ignoreCase = true)) {
+            throw IOException("SHA-256 mismatch for $MEGPOID_MANIFEST_FILE_NAME.")
+        }
+        val manifest = VdmVoiceBankManifestReader.parse(bytes.toString(Charsets.UTF_8))
+            ?: throw IOException("The Megpoid V7 manifest is invalid or unsupported.")
+        if (manifest.bankName != MANIFEST_BANK_NAME) {
+            throw IOException("Unexpected Megpoid manifest bank name: ${manifest.bankName}.")
+        }
+        return manifest
     }
 
     private fun extractVerifiedMembers(
