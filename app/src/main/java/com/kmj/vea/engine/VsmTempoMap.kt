@@ -1,5 +1,7 @@
 package com.kmj.vea.engine
 
+import kotlin.math.floor
+
 /**
  * One VSM tempo-change entry.
  *
@@ -97,6 +99,34 @@ data class VsmTempoMap(
     /** Returns elapsed seconds from sequence tick zero to [tick]. */
     fun secondsAt(tick: Long): Double = secondsBetween(0L, tick)
 
+    /**
+     * Converts an absolute sequence tick to a sample index using the
+     * piecewise tempo map and the VSM-observed nearest-sample rule:
+     * floor(seconds * sampleRate + 0.5).
+     *
+     * The signed result is intentional because [secondsAt] supports the
+     * native signed 32-bit tick domain. Render schedulers may impose a
+     * non-negative timeline constraint at their own boundary.
+     */
+    fun sampleAt(tick: Long, sampleRate: Int = DEFAULT_SAMPLE_RATE): Long {
+        require(sampleRate in 8_000..192_000) {
+            "Sample rate must be between 8000 and 192000 Hz."
+        }
+        val unrounded = secondsAt(tick) * sampleRate.toDouble()
+        require(unrounded.isFinite()) {
+            "Tick position exceeds the supported audio timeline."
+        }
+        val rounded = floor(unrounded + 0.5)
+        require(
+            rounded.isFinite() &&
+                rounded >= Long.MIN_VALUE.toDouble() &&
+                rounded < Long.MAX_VALUE.toDouble()
+        ) {
+            "Sample position exceeds the supported signed 64-bit range."
+        }
+        return rounded.toLong()
+    }
+
     private fun lastChangeAtOrBefore(tick: Long): Int {
         var low = 0
         var high = changes.lastIndex
@@ -115,6 +145,7 @@ data class VsmTempoMap(
     }
 
     companion object {
+        const val DEFAULT_SAMPLE_RATE: Int = 44_100
         const val TICKS_PER_QUARTER: Int = 480
         const val TEMPO_SCALE: Int = 100
         const val DEFAULT_TEMPO_HUNDREDTHS_BPM: Int = 12_000
