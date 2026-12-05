@@ -53,7 +53,7 @@ public class ExportVdmAnalysis extends GhidraScript {
             out.println();
             out.println("## Focused VoiceBank, manifest parser, and version-registry seeds");
             out.println();
-            long[] metadataSeeds = { 0x1800dd570L, 0x1800dfa70L, 0x180006ec0L, 0x180005b20L, 0x180007de0L, 0x1800d9640L, 0x1800d78d0L, 0x1800e4140L, 0x1800e58a0L, 0x1800e5370L };
+            long[] metadataSeeds = { 0x1800dd570L, 0x1800dfa70L, 0x180006ec0L, 0x180005b20L, 0x180007de0L, 0x1800d9640L, 0x1800d78d0L, 0x1800d9340L, 0x1800dac00L, 0x1800e4140L, 0x1800e58a0L, 0x1800e5370L };
             for (long rawSeed : metadataSeeds) {
                 monitor.checkCancelled();
                 Address seedAddress = toAddr(Long.toHexString(rawSeed));
@@ -103,6 +103,12 @@ public class ExportVdmAnalysis extends GhidraScript {
                 ".?AVDatabaseManager",
                 ".?AVVoiceBank"
             }, 32);
+            dumpImportedApiCallers(out, new String[] {
+                "RegSetValueExW",
+                "RegCreateKeyExW",
+                "RegOpenKeyExW",
+                "RegQueryValueExW"
+            }, 30);
             out.println("## Database / voicebank exports");
             out.println();
             out.println("| Export | Address | Recovered prototype |");
@@ -275,6 +281,67 @@ public class ExportVdmAnalysis extends GhidraScript {
                 }
             }
             out.println();
+        }
+    }
+
+    private void dumpImportedApiCallers(PrintWriter out, String[] apiNames,
+            int maxCallers) throws Exception {
+        out.println("## Registry API caller inventory");
+        out.println();
+        DecompInterface decompiler = new DecompInterface();
+        decompiler.setOptions(new DecompileOptions());
+        decompiler.openProgram(currentProgram);
+        try {
+            for (String apiName : apiNames) {
+                monitor.checkCancelled();
+                out.println("### " + apiName);
+                out.println();
+                SymbolIterator symbols = currentProgram.getSymbolTable().getAllSymbols(true);
+                LinkedHashMap<Address, Function> callers = new LinkedHashMap<>();
+                int symbolMatches = 0;
+                while (symbols.hasNext()) {
+                    Symbol symbol = symbols.next();
+                    if (!symbol.getName().contains(apiName)) continue;
+                    symbolMatches++;
+                    Function target = currentProgram.getFunctionManager().getFunctionAt(symbol.getAddress());
+                    if (target == null) target = currentProgram.getFunctionManager()
+                        .getFunctionContaining(symbol.getAddress());
+                    if (target == null) continue;
+                    ReferenceIterator references = currentProgram.getReferenceManager()
+                        .getReferencesTo(target.getEntryPoint());
+                    while (references.hasNext()) {
+                        monitor.checkCancelled();
+                        Reference reference = references.next();
+                        if (!reference.getReferenceType().isCall()) continue;
+                        Function caller = currentProgram.getFunctionManager()
+                            .getFunctionContaining(reference.getFromAddress());
+                        if (caller != null && callers.size() < maxCallers) {
+                            callers.put(caller.getEntryPoint(), caller);
+                        }
+                    }
+                }
+                out.println("- Matching import symbols: " + symbolMatches);
+                out.println("- Direct caller functions retained: " + callers.size());
+                out.println();
+                for (Function caller : callers.values()) {
+                    monitor.checkCancelled();
+                    out.println("#### " + caller.getName() + " at " + caller.getEntryPoint());
+                    out.println("- Prototype: " + prototype(caller));
+                    DecompileResults result = decompiler.decompileFunction(caller, 30, monitor);
+                    if (result != null && result.decompileCompleted() &&
+                        result.getDecompiledFunction() != null) {
+                        out.println("~~~c");
+                        out.println(result.getDecompiledFunction().getC());
+                        out.println("~~~");
+                    } else {
+                        out.println("- Decompilation unavailable: " +
+                            (result == null ? "no result" : result.getErrorMessage()));
+                    }
+                    out.println();
+                }
+            }
+        } finally {
+            decompiler.dispose();
         }
     }
 
