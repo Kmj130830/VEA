@@ -1170,12 +1170,12 @@ also inventories the exported MidiTrack property wrappers. It confirms:
 |---|---:|---|
 | `name` | `0x180024FF0` | Dispatches through the concrete Track vtable at `+0x38` |
 | `voiceName` | `0x180026BF0` | Dispatches through the supplied Track vtable at `+0x118` |
-| `secondaryVoiceName` | `0x180026C50` | Export symbol resolved; dispatch implementation still needs comparison |
+| `secondaryVoiceName` | `0x180026C50` | Calls Track vtable `+0x120`, target `FUN_18011DBC0` |
 | `voiceBankID` | `0x180026CB0` | Calls Track vtable `+0xC0`, which returns the string at `MidiTrack +0x228` |
-| `secondaryVoiceBankID` | `0x180026D10` | Export symbol resolved; dispatch implementation still needs comparison |
+| `secondaryVoiceBankID` | `0x180026D10` | Calls Track vtable `+0xC8`, target `FUN_18011D630`, member `+0x248` |
 | `setVoiceBank` | `0x180026EC0` | Calls `FUN_18011D680` after the Track RTTI check |
 | `setVoiceBankID` | `0x180026F70` | Calls Track vtable `+0x138`, mapped to `FUN_18011D930` |
-| `setSecondaryVoiceBankID` | `0x180026FD0` | Export symbol resolved; setter implementation still needs comparison |
+| `setSecondaryVoiceBankID` | `0x180026FD0` | Calls Track vtable `+0x140`; target is in the next expanded vtable dump |
 
 No `VIS_VSM_WIVSMMidiTrack_voiceBank` getter export was found in the
 run #12 inventory. The string `VIS_VSM_WIVSMMidiTrack_voiceBank` appears
@@ -1210,6 +1210,19 @@ track voice-bank ID. The mode byte still comes from the returned
 lookup object virtual method `+0x100`; this evidence does not yet
 establish its per-bank values or make native VSM calls portable to JNI.
 
-The separate secondary voice-bank ID and voice-name wrappers are now
-included in the next trace pass so their member offsets can be kept
-distinct from the primary `voiceBankID`.
+The run #15 wrapper trace confirms the independent secondary properties:
+
+- `secondaryVoiceBankID` at `0x180026D10` calls Track slot `+0xC8`.
+  The primary concrete vtable maps this to `FUN_18011D630`, which
+  returns the string member at `MidiTrack +0x248` (capacity at `+0x260`).
+- `secondaryVoiceName` at `0x180026C50` calls Track slot `+0x120`,
+  mapped to `FUN_18011DBC0`.
+- `voiceTypeID` at `0x180026D70` calls Track slot `+0xD0`,
+  mapped to `FUN_18011D650`.
+- `setSecondaryVoiceBankID` at `0x180026FD0` calls slot `+0x140`;
+  `setVoiceTypeID` at `0x180027030` calls slot `+0x148`.
+
+The expanded run #16 trace now includes these slots and the concrete
+method bodies for the primary ID setter, the voice-name accessors, and
+the VoiceBank update helpers. The `voiceBankID` lookup key used by
+`FUN_180120800` remains distinct from the secondary ID.
