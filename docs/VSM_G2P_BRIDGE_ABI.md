@@ -1170,12 +1170,12 @@ also inventories the exported MidiTrack property wrappers. It confirms:
 |---|---:|---|
 | `name` | `0x180024FF0` | Dispatches through the concrete Track vtable at `+0x38` |
 | `voiceName` | `0x180026BF0` | Dispatches through the supplied Track vtable at `+0x118` |
-| `secondaryVoiceName` | `0x180026C50` | Calls Track vtable `+0x120`, target `FUN_18011DBC0` |
+| `secondaryVoiceName` | `0x180026C50` | Calls Track vtable `+0x120` → `FUN_18011DBC0`, member `+0x2B0` |
 | `voiceBankID` | `0x180026CB0` | Calls Track vtable `+0xC0`, which returns the string at `MidiTrack +0x228` |
-| `secondaryVoiceBankID` | `0x180026D10` | Calls Track vtable `+0xC8`, target `FUN_18011D630`, member `+0x248` |
+| `secondaryVoiceBankID` | `0x180026D10` | Calls Track vtable `+0xC8` → `FUN_18011D630`, member `+0x248` |
 | `setVoiceBank` | `0x180026EC0` | Calls `FUN_18011D680` after the Track RTTI check |
-| `setVoiceBankID` | `0x180026F70` | Calls Track vtable `+0x138`, mapped to `FUN_18011D930` |
-| `setSecondaryVoiceBankID` | `0x180026FD0` | Calls Track vtable `+0x140`; target is in the next expanded vtable dump |
+| `setVoiceBankID` | `0x180026F70` | Calls Track vtable `+0x138` → `FUN_18011D930` → `FUN_18011DBE0` |
+| `setSecondaryVoiceBankID` | `0x180026FD0` | Calls Track vtable `+0x140` → `FUN_18011D960` |
 
 No `VIS_VSM_WIVSMMidiTrack_voiceBank` getter export was found in the
 run #12 inventory. The string `VIS_VSM_WIVSMMidiTrack_voiceBank` appears
@@ -1222,7 +1222,57 @@ The run #15 wrapper trace ([Ghidra artifact](https://github.com/Kmj130830/VEA/ac
 - `setSecondaryVoiceBankID` at `0x180026FD0` calls slot `+0x140`;
   `setVoiceTypeID` at `0x180027030` calls slot `+0x148`.
 
-The expanded run #16 trace now includes these slots and the concrete
-method bodies for the primary ID setter, the voice-name accessors, and
-the VoiceBank update helpers. The `voiceBankID` lookup key used by
-`FUN_180120800` remains distinct from the secondary ID.
+The expanded run #16 trace includes the primary ID setter, voice-name
+accessors, and the VoiceBank update helpers. The `voiceBankID` lookup
+key used by `FUN_180120800` remains distinct from the secondary ID.
+
+
+### Primary voice-bank ID setter and mode-cache refresh
+
+The #16 Ghidra report
+([workflow](https://github.com/Kmj130830/VEA/actions/runs/47526375451))
+decompiles the concrete write path:
+
+1. `VIS_VSM_WIVSMMidiTrack_setVoiceBankID` dispatches through slot
+   `+0x138` to `FUN_18011D930`.
+2. `FUN_18011D930` calls `FUN_18011DBE0(track, newId, 0xF)` and stores
+   the returned status in `track +0x18`.
+3. With the `0xF` flags, `FUN_18011DBE0` creates an
+   `UpdateVoiceBankIDCommand` containing the previous string at
+   `track +0x228`, writes the new ID to that same member, and refreshes
+   the G2PA context-dependent state by resolving the PhonemeService
+   entry using the new `voiceBankID`. The returned object `+0x100` mode
+   is encoded into the track cache fields at `+0x1BC` and `+0x1C0`.
+4. It then calls `FUN_18011D260` for the track update and queues the
+   corresponding command/notification when requested by the flags.
+
+`FUN_18011D680`, reached by the higher-level `setVoiceBank` API, obtains
+its ID from the VoiceBank interface slot `+0x10` and its voice-type ID
+from slot `+0x68`. When the primary bank ID differs, it invokes both
+the primary bank-ID update (`FUN_18011DBE0`) and voice-type update
+(`FUN_18011DF90`). It also checks whether the current secondary bank ID
+(`track +0x248`) is compatible with the new primary bank; if the lookup
+fails, it clears the secondary bank ID through `FUN_18011DE10`.
+
+The voice-type setter is separate: `VIS_VSM_WIVSMMidiTrack_setVoiceTypeID`
+dispatches through slot `+0x148` to `FUN_18011D990`, which calls
+`FUN_18011DF90(track, newTypeId, 0xF)`. That helper stores the type ID
+string at `track +0x268`, creates an `UpdateVoiceTypeIDCommand` with the
+previous value, and performs the track update. The primary bank ID,
+secondary bank ID, and voice-type ID are therefore three independent
+track properties.
+
+The secondary accessors use independent members:
+
+| Track property | Getter slot / target | Member |
+|---|---|---:|
+| `voiceBankID` | `+0xC0` / `FUN_18011D610` | `+0x228` (capacity `+0x240`) |
+| `secondaryVoiceBankID` | `+0xC8` / `FUN_18011D630` | `+0x248` (capacity `+0x260`) |
+| `voiceTypeID` | `+0xD0` / `FUN_18011D650` | `+0x268` (capacity `+0x280`) |
+| `voiceName` | `+0x118` / `FUN_18011DBA0` | `+0x290` (capacity `+0x2A8`) |
+| `secondaryVoiceName` | `+0x120` / `FUN_18011DBC0` | `+0x2B0` (capacity `+0x2C8`) |
+
+This remains static Windows AMD64 evidence. The `0xF` setter flags and
+the observed command/update sequence are useful for reproducing the
+behavior, but the native C++ object pointers and calling convention
+must not be passed directly through JNI without a dedicated safe bridge.
