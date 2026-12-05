@@ -31,6 +31,35 @@ class G2paSyllableSegmentTest {
         assertEquals("k a ", original[2].phonemes)
     }
 
+
+    @Test
+    fun preservesNestedArrayOrderAndEmptyInnerArrays() {
+        val result = G2paSyllableSegArrayArray(
+            arrays = listOf(
+                G2paSyllableSegArray(
+                    listOf(
+                        G2paSyllableSegment("きゃ", "ky a"),
+                        G2paSyllableSegment("ん", "N")
+                    )
+                ),
+                G2paSyllableSegArray(emptyList()),
+                G2paSyllableSegArray(
+                    listOf(
+                        G2paSyllableSegment("ガ", "g a")
+                    )
+                )
+            )
+        )
+
+        assertEquals(3, result.size)
+        assertEquals(2, result[0].size)
+        assertEquals("きゃ", result[0][0].syllable)
+        assertEquals("ky a", result[0][0].phonemes)
+        assertEquals(0, result[1].size)
+        assertEquals("ガ", result[2][0].syllable)
+        assertEquals("g a", result[2][0].phonemes)
+    }
+
     @Test
     fun allowsEmptyResultAndKeepsIndexingConsistent() {
         val empty = G2paSyllableSegArray(emptyList())
