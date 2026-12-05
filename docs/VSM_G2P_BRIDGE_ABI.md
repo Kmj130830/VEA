@@ -1415,7 +1415,6 @@ comparison operand used by the wrappers is `0x1803F93D0`
 
 This is a VSM.dll static-analysis result only; the object pointer remains
 process-local and must not be treated as an Android/JNI-stable handle.
-process-local and must not be treated as an Android/JNI-stable handle.
 
 
 ### Cross-DLL match: VSM DatabaseManager path and VDM voicebank classes
