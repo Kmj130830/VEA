@@ -63,9 +63,10 @@ internal fun validateV7ContainerPrefix(
 /**
  * Imports the exact AI Megpoid V7 model set referenced by the checked-in catalog.
  *
- * Source archives are read through Android's content resolver. Only five required
- * model files are written; unrelated archive members are streamed and discarded.
- * Every imported file must match its recorded SHA-256 and S5API container prefix.
+ * Source archives are read through Android's content resolver. Five required
+ * model files and the exact V7 voicebank manifest are written; unrelated
+ * archive members are streamed and discarded. Model hashes/container prefixes
+ * and the manifest hash/format are verified before the active install is replaced.
  *
  * This installs and validates model resources. It does not decode proprietary
  * model payloads, create an inference graph, or make the VOCALOID renderer available.
@@ -233,8 +234,9 @@ object MegpoidV7PackageInstaller {
     }
 
     /**
-     * Returns the existing installation only when all five files still match
-     * the catalog hashes and their container prefixes.
+     * Returns the existing installation only when all five model files still
+     * match their catalog hashes/container prefixes and the V7 manifest still
+     * matches its pinned hash, supported format, and AI Megpoid bank identity.
      */
     fun findInstalled(context: Context): InstalledPackage? {
         val directory = File(context.applicationContext.filesDir, "voicebanks/$BANK_ID")
