@@ -1645,8 +1645,14 @@ metadata recovered from the Japanese manager callsite:
 `FUN_1800062D0`, the Japanese G2PA manager passes a one-byte value of
 `1` and the manager's language ID to the Note adapter setter together
 with the phoneme string. This matches the VSM write helper's stores to
-Note `+0xC8` and `+0xCC`. The setter's remaining option word and
-16-bit mode are still not exposed by the pure tail planner.
+Note `+0xC8` and `+0xCC`. The planner mirrors the native skip condition:
+it omits a write only when the current phoneme text already matches, the
+validity byte is set, and the Note language ID equals the manager language
+ID. A mismatched current language ID is not a reason to skip; the native
+manager writes the target phoneme string and updates Note `+0xCC` to the
+active manager language. Tests cover this same-text/language-mismatch case.
+The Japanese adapter's option word `0x0F` and 16-bit mode `0x26` are
+also preserved in the update record.
 
 This connects the bundled AI Megpoid manifest to the app-side G2PA
 decision path. It does not yet prove that the host-side VSM
