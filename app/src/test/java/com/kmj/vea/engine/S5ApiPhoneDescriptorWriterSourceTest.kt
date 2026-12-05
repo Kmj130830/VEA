@@ -62,6 +62,13 @@ class S5ApiPhoneDescriptorWriterSourceTest {
     }
 
     @Test
+    fun categoryWidthIsMaximumCategoryIndexPlusOne() {
+        val descriptor = source(maximumPhoneCategoryIndex = 17).toDescriptor()
+
+        assertEquals(18, descriptor.categoryWidthAt10)
+    }
+
+    @Test
     fun narrowsIntegerNumeratorToFloatBeforeFramePeriodDivision() {
         val input = source(
             framePeriodNumeratorIntAt50 = 123_456_789,
