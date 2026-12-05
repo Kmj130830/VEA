@@ -1,8 +1,9 @@
 // Focused static trace for VSM accesses to S5API owner slots 6 and 10.
-// It records direct memory-indirect calls and register-indirect calls whose
-// function pointer was previously loaded from owner-relative +0x180/+0x1A0.
-// A displacement match is a candidate only: object provenance is reported
-// separately and is never inferred from the offset alone.
+// Recognizes both owner-relative slots (+0x180/+0x1a0) and the same
+// function pointers through an LEA-derived owner+0x150 table base
+// (+0x30/+0x50). Register loads and subsequent CALL reg forms are tracked
+// within a function. Candidate offsets are never treated as proof of owner
+// identity without the accompanying base-register provenance.
 import ghidra.app.decompiler.DecompInterface;
 import ghidra.app.decompiler.DecompileOptions;
 import ghidra.app.decompiler.DecompileResults;
@@ -11,7 +12,6 @@ import ghidra.program.model.address.Address;
 import ghidra.program.model.listing.Function;
 import ghidra.program.model.listing.Instruction;
 import ghidra.program.model.listing.InstructionIterator;
-import ghidra.program.model.symbol.Reference;
 import ghidra.program.model.symbol.ReferenceIterator;
 import java.io.File;
 import java.io.PrintWriter;
@@ -25,9 +25,10 @@ import java.util.List;
 import java.util.Map;
 
 public class ExportVsmS5ApiOwnerSlots extends GhidraScript {
-    private static final long[] SLOT_OFFSETS = {0x180L, 0x1a0L};
+    private static final long OWNER_TABLE_BASE_OFFSET = 0x150L;
+    private static final long[] OWNER_SLOT_OFFSETS = {0x180L, 0x1a0L};
+    private static final long[] TABLE_SLOT_OFFSETS = {0x30L, 0x50L};
     private static final int WINDOW_BEFORE = 36;
-    private static final int MAX_CANDIDATE_FUNCTIONS = 100;
 
     private static final class CallRecord {
         final Function caller;
@@ -40,6 +41,17 @@ public class ExportVsmS5ApiOwnerSlots extends GhidraScript {
             this.caller = caller;
             this.instruction = instruction;
             this.slot = slot;
+            this.baseRegister = baseRegister;
+            this.kind = kind;
+        }
+    }
+
+    private static final class MemorySlot {
+        final long ownerOffset;
+        final String baseRegister;
+        final String kind;
+        MemorySlot(long ownerOffset, String baseRegister, String kind) {
+            this.ownerOffset = ownerOffset;
             this.baseRegister = baseRegister;
             this.kind = kind;
         }
@@ -58,7 +70,6 @@ public class ExportVsmS5ApiOwnerSlots extends GhidraScript {
         List<CallRecord> calls = new ArrayList<>();
         LinkedHashMap<Address, Function> functions = new LinkedHashMap<>();
         LinkedHashMap<Address, String> contextFunctions = new LinkedHashMap<>();
-
         addContextFunction(contextFunctions, "180031800", "Sequence/resource factory");
         addContextFunction(contextFunctions, "180039a80", "SequenceManager owner constructor");
         addContextFunction(contextFunctions, "18003b380", "S5API module/table loader");
@@ -66,6 +77,7 @@ public class ExportVsmS5ApiOwnerSlots extends GhidraScript {
 
         Function currentFunction = null;
         Map<String, String> loadedPointers = new HashMap<>();
+        Map<String, String> tableBaseRegisters = new HashMap<>();
 
         InstructionIterator iterator = currentProgram.getListing().getInstructions(
             currentProgram.getMemory().getAllInitializedAddressSet(), true);
@@ -77,13 +89,15 @@ public class ExportVsmS5ApiOwnerSlots extends GhidraScript {
             if (containing != currentFunction) {
                 currentFunction = containing;
                 loadedPointers.clear();
+                tableBaseRegisters.clear();
             }
             if (containing == null) continue;
 
             String mnemonic = instruction.getMnemonicString().toUpperCase();
             String destination = destinationRegister(instruction);
+
             if (instruction.getFlowType().isCall()) {
-                CallRecord direct = directSlotCall(containing, instruction);
+                CallRecord direct = directSlotCall(containing, instruction, tableBaseRegisters);
                 if (direct != null) {
                     calls.add(direct);
                     functions.put(containing.getEntryPoint(), containing);
@@ -92,53 +106,68 @@ public class ExportVsmS5ApiOwnerSlots extends GhidraScript {
                     if (register != null && loadedPointers.containsKey(register)) {
                         long slot = Long.parseLong(loadedPointers.get(register), 16);
                         calls.add(new CallRecord(containing, instruction, slot,
-                            "loaded into " + register, "register-indirect after MOV load"));
+                            register + " loaded earlier from a tracked owner/table slot",
+                            "register-indirect after MOV load"));
                         functions.put(containing.getEntryPoint(), containing);
                     }
                 }
             }
 
-            if ("MOV".equals(mnemonic) && destination != null) {
-                String sourceRegister = null;
-                String memoryBase = null;
-                long memorySlot = -1L;
-                for (int operand = 1; operand < instruction.getNumOperands(); operand++) {
-                    Object[] objects = instruction.getOpObjects(operand);
-                    boolean hasMemoryRegister = false;
-                    long candidateSlot = -1L;
-                    String candidateBase = null;
-                    for (Object object : objects) {
-                        if (object instanceof ghidra.program.model.lang.Register) {
-                            candidateBase = ((ghidra.program.model.lang.Register)object).getName();
-                            hasMemoryRegister = true;
-                        } else if (object instanceof ghidra.program.model.scalar.Scalar) {
-                            long value = ((ghidra.program.model.scalar.Scalar)object).getUnsignedValue();
-                            if (isTrackedSlot(value)) candidateSlot = value;
+            if ("LEA".equals(mnemonic) && destination != null) {
+                tableBaseRegisters.remove(destination);
+                loadedPointers.remove(destination);
+                MemorySlot source = memorySlot(instruction, 1, tableBaseRegisters);
+                if (source == null) {
+                    // LEA reg,[base+0x150] creates the inline S5API table base.
+                    String base = null;
+                    long displacement = -1L;
+                    for (int operand = 1; operand < instruction.getNumOperands(); operand++) {
+                        Object[] objects = instruction.getOpObjects(operand);
+                        for (Object object : objects) {
+                            if (object instanceof ghidra.program.model.lang.Register) {
+                                base = ((ghidra.program.model.lang.Register)object).getName();
+                            } else if (object instanceof ghidra.program.model.scalar.Scalar) {
+                                displacement = ((ghidra.program.model.scalar.Scalar)object).getUnsignedValue();
+                            }
                         }
                     }
-                    if (hasMemoryRegister && candidateSlot >= 0L) {
-                        memoryBase = candidateBase;
-                        memorySlot = candidateSlot;
-                        break;
+                    if (base != null && displacement == OWNER_TABLE_BASE_OFFSET) {
+                        tableBaseRegisters.put(destination,
+                            base + " + 0x150 (owner identity unverified)");
+                    } else if (base != null && displacement == 0L &&
+                        tableBaseRegisters.containsKey(base)) {
+                        tableBaseRegisters.put(destination, tableBaseRegisters.get(base));
                     }
-                    for (Object object : objects) {
-                        if (object instanceof ghidra.program.model.lang.Register) {
-                            String source = ((ghidra.program.model.lang.Register)object).getName();
-                            if (loadedPointers.containsKey(source)) sourceRegister = source;
-                        }
+                } else {
+                    // LEA can propagate a previously recovered table base with
+                    // a zero displacement; other LEA arithmetic is not followed.
+                    if (source.ownerOffset == 0x150L) {
+                        tableBaseRegisters.put(destination, source.baseRegister);
                     }
                 }
+            } else if ("MOV".equals(mnemonic) && destination != null) {
                 loadedPointers.remove(destination);
-                if (memorySlot >= 0L) {
-                    loadedPointers.put(destination, Long.toHexString(memorySlot));
-                } else if (sourceRegister != null) {
-                    loadedPointers.put(destination, loadedPointers.get(sourceRegister));
+                tableBaseRegisters.remove(destination);
+                MemorySlot memory = memorySlot(instruction, 1, tableBaseRegisters);
+                if (memory != null) {
+                    loadedPointers.put(destination, Long.toHexString(memory.ownerOffset));
+                } else {
+                    String sourceRegister = sourceRegister(instruction);
+                    if (sourceRegister != null) {
+                        if (loadedPointers.containsKey(sourceRegister)) {
+                            loadedPointers.put(destination, loadedPointers.get(sourceRegister));
+                        }
+                        if (tableBaseRegisters.containsKey(sourceRegister)) {
+                            tableBaseRegisters.put(destination, tableBaseRegisters.get(sourceRegister));
+                        }
+                    }
                 }
             } else if (destination != null &&
                 !"CMP".equals(mnemonic) && !"TEST".equals(mnemonic) &&
                 !"PUSH".equals(mnemonic) && !"NOP".equals(mnemonic) &&
                 !"CALL".equals(mnemonic) && !"JMP".equals(mnemonic)) {
                 loadedPointers.remove(destination);
+                tableBaseRegisters.remove(destination);
             }
         }
 
@@ -156,14 +185,14 @@ public class ExportVsmS5ApiOwnerSlots extends GhidraScript {
             out.println("## Scope and interpretation");
             out.println();
             out.println("The S5API resolver stores slot 6 / Func_5fd62874 at owner +0x180 and");
-            out.println("slot 10 / Func_417eec3e at owner +0x1A0. Those offsets also occur in");
-            out.println("ordinary C++ objects and interface vtables. Every result below is a");
-            out.println("candidate until the base pointer is traced to the per-sequence owner");
-            out.println("created by FUN_180039a80 or to its +0x150 function table.");
+            out.println("slot 10 / Func_417eec3e at owner +0x1A0. The owner embeds the");
+            out.println("function table at +0x150, making the corresponding table-relative");
+            out.println("offsets +0x30 and +0x50. The scan reports either addressing form.");
             out.println();
-            out.println("The scan includes direct CALL [base + slot] instructions and");
-            out.println("CALL register instructions only when the register was previously");
-            out.println("loaded from [base + slot] by a MOV in the same function.");
+            out.println("Those numeric offsets also occur in ordinary C++ objects and");
+            out.println("interface vtables. A displacement match is a candidate only; the");
+            out.println("base pointer must still be traced to the per-sequence owner created");
+            out.println("by FUN_180039a80 or to its inline +0x150 table.");
             out.println();
             out.println("## Candidate indirect calls");
             out.println();
@@ -219,7 +248,7 @@ public class ExportVsmS5ApiOwnerSlots extends GhidraScript {
                         currentProgram.getReferenceManager().getReferencesTo(function.getEntryPoint());
                     int referenceCount = 0;
                     while (references.hasNext() && referenceCount < 40) {
-                        Reference reference = references.next();
+                        ghidra.program.model.symbol.Reference reference = references.next();
                         Function caller = currentProgram.getFunctionManager()
                             .getFunctionContaining(reference.getFromAddress());
                         out.println("- Xref: " +
@@ -227,7 +256,7 @@ public class ExportVsmS5ApiOwnerSlots extends GhidraScript {
                             " / " + reference.getFromAddress() + " [" + reference.getReferenceType() + "]");
                         referenceCount++;
                     }
-                    DecompileResults result = decompiler.decompileFunction(function, 35, monitor);
+                    DecompileResults result = decompiler.decompileFunction(function, 30, monitor);
                     if (result != null && result.decompileCompleted() &&
                         result.getDecompiledFunction() != null) {
                         out.println();
@@ -246,15 +275,15 @@ public class ExportVsmS5ApiOwnerSlots extends GhidraScript {
 
             out.println("## Owner lifecycle context");
             out.println();
-            for (Map.Entry<Address, String> entry : contextFunctions.entrySet()) {
-                Function function = currentProgram.getFunctionManager().getFunctionAt(entry.getKey());
-                if (function == null) continue;
-                out.println("### " + entry.getValue() + " at " + entry.getKey());
-                out.println("- Prototype: `" + prototype(function) + "`");
-                DecompInterface contextDecompiler = new DecompInterface();
-                contextDecompiler.setOptions(new DecompileOptions());
-                contextDecompiler.openProgram(currentProgram);
-                try {
+            DecompInterface contextDecompiler = new DecompInterface();
+            contextDecompiler.setOptions(new DecompileOptions());
+            contextDecompiler.openProgram(currentProgram);
+            try {
+                for (Map.Entry<Address, String> entry : contextFunctions.entrySet()) {
+                    Function function = currentProgram.getFunctionManager().getFunctionAt(entry.getKey());
+                    if (function == null) continue;
+                    out.println("### " + entry.getValue() + " at " + entry.getKey());
+                    out.println("- Prototype: `" + prototype(function) + "`");
                     DecompileResults result = contextDecompiler.decompileFunction(function, 30, monitor);
                     if (result != null && result.decompileCompleted() &&
                         result.getDecompiledFunction() != null) {
@@ -263,10 +292,10 @@ public class ExportVsmS5ApiOwnerSlots extends GhidraScript {
                         out.println(result.getDecompiledFunction().getC());
                         out.println("~~~");
                     }
-                } finally {
-                    contextDecompiler.dispose();
+                    out.println();
                 }
-                out.println();
+            } finally {
+                contextDecompiler.dispose();
             }
 
             out.println("## Summary");
@@ -274,36 +303,76 @@ public class ExportVsmS5ApiOwnerSlots extends GhidraScript {
             out.println("- Candidate callsites: " + calls.size());
             out.println("- Distinct candidate caller functions: " + functions.size());
             out.println("- Context functions: " + contextFunctions.size());
+            out.println("- The table-relative form is reported only after an LEA-derived +0x150 base.");
             out.println("- A matching displacement alone is not proof of S5API owner identity.");
         }
         println("VSM S5API owner-slot callsite report written: " + output.getAbsolutePath());
     }
 
     private void addContextFunction(Map<Address, String> target, String hex, String label) {
-        Address address = toAddr(hex);
-        target.put(address, label);
+        target.put(toAddr(hex), label);
     }
 
-    private CallRecord directSlotCall(Function caller, Instruction instruction) {
+    private CallRecord directSlotCall(
+            Function caller, Instruction instruction, Map<String, String> tableBases) {
         for (int operand = 0; operand < instruction.getNumOperands(); operand++) {
-            boolean hasBase = false;
+            Object[] objects = instruction.getOpObjects(operand);
             String base = null;
-            long slot = -1L;
-            for (Object object : instruction.getOpObjects(operand)) {
+            long displacement = -1L;
+            for (Object object : objects) {
                 if (object instanceof ghidra.program.model.lang.Register) {
                     base = ((ghidra.program.model.lang.Register)object).getName();
-                    hasBase = true;
                 } else if (object instanceof ghidra.program.model.scalar.Scalar) {
-                    long value = ((ghidra.program.model.scalar.Scalar)object).getUnsignedValue();
-                    if (isTrackedSlot(value)) slot = value;
+                    displacement = ((ghidra.program.model.scalar.Scalar)object).getUnsignedValue();
                 }
             }
-            if (hasBase && slot >= 0L) {
-                return new CallRecord(caller, instruction, slot, base,
-                    "direct memory-indirect CALL [base + offset]");
+            long ownerOffset = normalizeOffset(displacement, base, tableBases);
+            if (base != null && ownerOffset >= 0L) {
+                String provenance = tableBases.containsKey(base)
+                    ? tableBases.get(base) : "base register " + base + " (owner not proven)";
+                String kind = (displacement == 0x30L || displacement == 0x50L)
+                    ? "direct call via LEA-derived table-relative offset"
+                    : "direct owner-relative memory-indirect call";
+                return new CallRecord(caller, instruction, ownerOffset, provenance, kind);
             }
         }
         return null;
+    }
+
+    private MemorySlot memorySlot(
+            Instruction instruction, int firstOperand, Map<String, String> tableBases) {
+        if (instruction.getNumOperands() <= firstOperand) return null;
+        for (int operand = firstOperand; operand < instruction.getNumOperands(); operand++) {
+            Object[] objects = instruction.getOpObjects(operand);
+            String base = null;
+            long displacement = -1L;
+            for (Object object : objects) {
+                if (object instanceof ghidra.program.model.lang.Register) {
+                    base = ((ghidra.program.model.lang.Register)object).getName();
+                } else if (object instanceof ghidra.program.model.scalar.Scalar) {
+                    displacement = ((ghidra.program.model.scalar.Scalar)object).getUnsignedValue();
+                }
+            }
+            long ownerOffset = normalizeOffset(displacement, base, tableBases);
+            if (base != null && ownerOffset >= 0L) {
+                String kind = (displacement == 0x30L || displacement == 0x50L)
+                    ? "table-relative +0x150 base"
+                    : "owner-relative base";
+                return new MemorySlot(ownerOffset, base + " (" + kind + ")", kind);
+            }
+        }
+        return null;
+    }
+
+    private long normalizeOffset(long displacement, String base, Map<String, String> tableBases) {
+        for (long ownerOffset : OWNER_SLOT_OFFSETS) {
+            if (displacement == ownerOffset) return ownerOffset;
+        }
+        if (base != null && tableBases.containsKey(base)) {
+            if (displacement == TABLE_SLOT_OFFSETS[0]) return 0x180L;
+            if (displacement == TABLE_SLOT_OFFSETS[1]) return 0x1a0L;
+        }
+        return -1L;
     }
 
     private String destinationRegister(Instruction instruction) {
@@ -316,19 +385,20 @@ public class ExportVsmS5ApiOwnerSlots extends GhidraScript {
         return null;
     }
 
-    private String callRegister(Instruction instruction) {
-        if (instruction.getNumOperands() < 1) return null;
-        for (Object object : instruction.getOpObjects(0)) {
-            if (object instanceof ghidra.program.model.lang.Register) {
-                return ((ghidra.program.model.lang.Register)object).getName();
+    private String sourceRegister(Instruction instruction) {
+        if (instruction.getNumOperands() < 2) return null;
+        for (int operand = 1; operand < instruction.getNumOperands(); operand++) {
+            for (Object object : instruction.getOpObjects(operand)) {
+                if (object instanceof ghidra.program.model.lang.Register) {
+                    return ((ghidra.program.model.lang.Register)object).getName();
+                }
             }
         }
         return null;
     }
 
-    private boolean isTrackedSlot(long value) {
-        for (long slot : SLOT_OFFSETS) if (slot == value) return true;
-        return false;
+    private String callRegister(Instruction instruction) {
+        return destinationRegister(instruction);
     }
 
     private void printWindow(PrintWriter out, Function function, Instruction target) {
