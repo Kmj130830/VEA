@@ -328,6 +328,8 @@ public class ExportVsmG2PBridge extends GhidraScript {
             dumpVtable(out, "Yamaha::VOCALOID::VSM::IMidiTrack interface", 0x18035a280L, 26);
             List<Address> concreteMidiTrackSlotC0Targets =
                 dumpConcreteMidiTrackVtables(out);
+            List<Address> sequenceManagerSlotA0Targets =
+                dumpConcreteSequenceManagerVtables(out);
             out.println();
 
             out.println("## Note phoneme-position helper decompilation");
@@ -424,6 +426,27 @@ public class ExportVsmG2PBridge extends GhidraScript {
                     }
                     out.println();
                 }
+                for (Address target : sequenceManagerSlotA0Targets) {
+                    monitor.checkCancelled();
+                    Function helper = currentProgram.getFunctionManager().getFunctionAt(target);
+                    if (helper == null) helper = currentProgram.getFunctionManager().getFunctionContaining(target);
+                    if (helper == null) continue;
+                    out.println("### SequenceManager context-provider slot +0xA0 target " + target);
+                    out.println();
+                    out.println("- Function: `" + helper.getName() + "`");
+                    out.println("- Prototype: `" + prototype(helper) + "`");
+                    DecompileResults result = helperDecompiler.decompileFunction(helper, 45, monitor);
+                    if (result != null && result.decompileCompleted() && result.getDecompiledFunction() != null) {
+                        out.println();
+                        out.println("~~~c");
+                        out.println(result.getDecompiledFunction().getC());
+                        out.println("~~~");
+                    } else {
+                        out.println("- Decompilation unavailable: " +
+                            (result == null ? "no result" : result.getErrorMessage()));
+                    }
+                    out.println();
+                }
             } finally {
                 helperDecompiler.dispose();
             }
@@ -477,6 +500,88 @@ public class ExportVsmG2PBridge extends GhidraScript {
         println("VSM G2P bridge report written: " + output.getAbsolutePath());
     }
 
+    private List<Address> dumpConcreteSequenceManagerVtables(PrintWriter out) throws Exception {
+        List<Address> primarySlotTargets = new ArrayList<>();
+        String decoratedTypeName = ".?AVSequenceManager@VSM@VOCALOID@Yamaha@@";
+        byte[] nameBytes = decoratedTypeName.getBytes(StandardCharsets.US_ASCII);
+        Address nameAddress = currentProgram.getMemory().findBytes(
+            currentProgram.getMinAddress(), currentProgram.getMaxAddress(),
+            nameBytes, null, true, monitor);
+        out.println("## RTTI-resolved concrete SequenceManager vtables");
+        out.println();
+        if (nameAddress == null || nameAddress.getOffset() < 0x10L) {
+            out.println("- Concrete SequenceManager TypeDescriptor name string was not found.");
+            out.println();
+            return primarySlotTargets;
+        }
+
+        Address typeDescriptor = nameAddress.subtract(0x10L);
+        long imageBase = currentProgram.getImageBase().getOffset();
+        long typeDescriptorRva = typeDescriptor.getOffset() - imageBase;
+        out.println("- Decorated TypeDescriptor name: `" + decoratedTypeName + "`");
+        out.println("- TypeDescriptor: `" + typeDescriptor + "`");
+        out.println();
+
+        LinkedHashSet<Address> locators = new LinkedHashSet<>();
+        for (ghidra.program.model.mem.MemoryBlock block : currentProgram.getMemory().getBlocks()) {
+            if (!block.isInitialized() || block.isExecute()) continue;
+            Address cursor = block.getStart();
+            while (cursor.add(0x18L).compareTo(block.getEnd()) <= 0) {
+                monitor.checkCancelled();
+                if (currentProgram.getMemory().getInt(cursor) == 1 &&
+                    Integer.toUnsignedLong(currentProgram.getMemory().getInt(cursor.add(0x0cL))) == typeDescriptorRva &&
+                    Integer.toUnsignedLong(currentProgram.getMemory().getInt(cursor.add(0x14L))) == cursor.getOffset() - imageBase) {
+                    locators.add(cursor);
+                }
+                cursor = cursor.add(4L);
+            }
+        }
+        out.println("- Matching x64 Complete Object Locators: " + locators.size());
+
+        LinkedHashMap<Address, Address> vftableLocators = new LinkedHashMap<>();
+        for (Address locator : locators) {
+            int objectOffset = currentProgram.getMemory().getInt(locator.add(4L));
+            out.println("- COL: `" + locator + "` / object offset=0x" + Integer.toHexString(objectOffset));
+            for (ghidra.program.model.mem.MemoryBlock block : currentProgram.getMemory().getBlocks()) {
+                if (!block.isInitialized() || block.isExecute()) continue;
+                Address cursor = block.getStart();
+                while (cursor.add(8L).compareTo(block.getEnd()) <= 0) {
+                    monitor.checkCancelled();
+                    if (currentProgram.getMemory().getLong(cursor) == locator.getOffset()) {
+                        vftableLocators.put(cursor.add(8L), locator);
+                    }
+                    cursor = cursor.add(8L);
+                }
+            }
+        }
+
+        out.println("- Vftable references to those COLs: " + vftableLocators.size());
+        out.println();
+        int index = 0;
+        for (Map.Entry<Address, Address> entry : vftableLocators.entrySet()) {
+            monitor.checkCancelled();
+            Address vftable = entry.getKey();
+            Address locator = entry.getValue();
+            int objectOffset = currentProgram.getMemory().getInt(locator.add(4L));
+            Address slotAddress = vftable.add(0xa0L);
+            if (!currentProgram.getMemory().contains(slotAddress) ||
+                !currentProgram.getMemory().contains(slotAddress.add(7L))) continue;
+            Address target = toAddr(Long.toHexString(currentProgram.getMemory().getLong(slotAddress)));
+            out.println("### Concrete SequenceManager candidate " + index);
+            out.println("- Vftable: `" + vftable + "`");
+            out.println("- COL object offset: `0x" + Integer.toHexString(objectOffset) + "`");
+            out.println("- +0xA0 target: `" + target + "`");
+            dumpVtable(out, "Concrete SequenceManager candidate " + index, vftable.getOffset(),
+                objectOffset == 0 ? 24 : 21);
+            if (objectOffset == 0) primarySlotTargets.add(target);
+            index++;
+        }
+        if (vftableLocators.isEmpty()) {
+            out.println("- No concrete SequenceManager vftable reference was recovered.");
+        }
+        out.println();
+        return primarySlotTargets;
+    }
     private List<Address> dumpConcreteMidiTrackVtables(PrintWriter out) throws Exception {
         List<Address> slotTargets = new ArrayList<>();
         String decoratedTypeName = ".?AVMidiTrack@VSM@VOCALOID@Yamaha@@";
