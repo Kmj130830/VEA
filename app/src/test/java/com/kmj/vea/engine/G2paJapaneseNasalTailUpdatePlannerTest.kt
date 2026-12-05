@@ -1,0 +1,129 @@
+package com.kmj.vea.engine
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class G2paJapaneseNasalTailUpdatePlannerTest {
+    @Test
+    fun contextualModeUsesTheFollowingNoteLyric() {
+        val plan = planner(
+            notes = listOf(
+                note("ん", phonemes = "", valid = false),
+                note("き", languageId = 7)
+            ),
+            start = 0,
+            consumed = 1,
+            mode = G2paJapaneseNasalTailMode.CONTEXTUAL_NEXT_NOTE
+        )
+
+        assertEquals(
+            listOf(G2paJapaneseNasalTailUpdate(cursorIndex = 0, phonemes = "N'")),
+            plan.updates
+        )
+    }
+
+    @Test
+    fun fixedModeAlwaysPlansTheRecoveredNasalPhoneme() {
+        val plan = planner(
+            notes = listOf(
+                note("ン", phonemes = "old", valid = true),
+                note("み", languageId = 7)
+            ),
+            start = 0,
+            consumed = 1,
+            mode = G2paJapaneseNasalTailMode.FIXED_NASAL
+        )
+
+        assertEquals("N\\", plan.updates.single().phonemes)
+    }
+
+    @Test
+    fun skipsNotesThatAreNotJapaneseNasalAliasesOrAreInAnotherLanguage() {
+        val plan = planner(
+            notes = listOf(
+                note("んん", phonemes = "", valid = false),
+                note("ん", phonemes = "", valid = false, languageId = 2)
+            ),
+            start = 0,
+            consumed = 2,
+            mode = G2paJapaneseNasalTailMode.FIXED_NASAL
+        )
+
+        assertTrue(plan.updates.isEmpty())
+    }
+
+    @Test
+    fun skipsBlockedNotesAndValidNotesAlreadyHoldingTheTarget() {
+        val plan = planner(
+            notes = listOf(
+                note("ん", phonemes = "N\\", valid = true),
+                note("nn", phonemes = "", valid = false, blocked = true)
+            ),
+            start = 0,
+            consumed = 2,
+            mode = G2paJapaneseNasalTailMode.FIXED_NASAL
+        )
+
+        assertTrue(plan.updates.isEmpty())
+    }
+
+    @Test
+    fun rewritesMatchingTextWhenTheExistingPhonemesAreInvalid() {
+        val plan = planner(
+            notes = listOf(note("m", phonemes = "N\\", valid = false)),
+            start = 0,
+            consumed = 1,
+            mode = G2paJapaneseNasalTailMode.FIXED_NASAL
+        )
+
+        assertEquals("N\\", plan.updates.single().phonemes)
+    }
+
+    @Test
+    fun respectsTheExclusiveEndButCanReadTheEndNoteAsContext() {
+        val notes = listOf(
+            note("ん", phonemes = "", valid = false),
+            note("か", phonemes = "", valid = false)
+        )
+        val plan = planner(
+            notes = notes,
+            start = 0,
+            consumed = 1,
+            mode = G2paJapaneseNasalTailMode.CONTEXTUAL_NEXT_NOTE
+        )
+
+        assertEquals(listOf(0), plan.range.cursorIndices.toList())
+        assertEquals(listOf(G2paJapaneseNasalTailUpdate(0, "N")), plan.updates)
+    }
+
+    private fun planner(
+        notes: List<G2paNoteSnapshot>,
+        start: Int,
+        consumed: Int,
+        mode: G2paJapaneseNasalTailMode
+    ) = G2paJapaneseNasalTailUpdatePlanner.plan(
+        cursorNotes = notes,
+        range = G2paJapaneseNasalTailRangePlanner.plan(
+            cursorNoteCount = notes.size,
+            startCursorIndex = start,
+            consumedNoteCount = consumed
+        ),
+        managerLanguageId = 7,
+        mode = mode
+    )
+
+    private fun note(
+        lyric: String,
+        phonemes: String = "",
+        valid: Boolean = true,
+        languageId: Int = 7,
+        blocked: Boolean = false
+    ) = G2paNoteSnapshot(
+        lyric = lyric,
+        phonemes = phonemes,
+        phonemeWriteBlocked = blocked,
+        phonemesValid = valid,
+        languageId = languageId
+    )
+}
