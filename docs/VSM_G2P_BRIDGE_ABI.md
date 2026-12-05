@@ -1360,22 +1360,28 @@ Therefore the mode lookup chain is now:
 
 The SequenceManager owner-flow report from workflow run
 [47525929213](https://github.com/Kmj130830/VEA/actions/runs/47525929213)
-and the focused Ghidra run [47527817983](https://github.com/Kmj130830/VEA/actions/runs/47527817983)
-resolve the concrete vftable at `0x18035B358`. Its slot `+0xA0`
-(slot 20) maps to `FUN_18003B350` at `0x18003B350`. This is the exact
-virtual target invoked by `FUN_180120800` through the object stored at
-`PhonemeService +0x10`. Its decompilation is only:
+and the focused Ghidra runs [47527817983](https://github.com/Kmj130830/VEA/actions/runs/47527817983)
+and [47528102586](https://github.com/Kmj130830/VEA/actions/runs/47528102586)
+resolve the concrete vftable at `0x18035B358`. The relevant entries are:
 
-`return *(SequenceManager +0x140);`
+| SequenceManager vtable slot | Target | Behavior |
+|---|---|---|
+| `+0xA0` (20) | `FUN_18003B350` | Returns `*(this +0x140)`; provider getter |
+| `+0xA8` (21) | `FUN_18003B580` | Returns `*(this +0x4C0)`; PhonemeService getter |
+| `+0xB0` (22) | `FUN_18003B360` | Writes `param_2` to `this +0x140`; provider setter |
+| `+0xB8` (23) | `FUN_18003B370` | Returns `*(this +0x148)` |
 
-The SequenceManager constructor `FUN_180039A80` initializes its member
-at `+0x140` to null, so a later setup/update path must populate this
-provider pointer before a bank-specific mode can be returned. The next
-Ghidra pass dumps the concrete SequenceManager vtable method bodies to
-locate the write to this member and identify the provider class.
+The `+0xA0` getter is the exact virtual target invoked by
+`FUN_180120800` through the SequenceManager pointer stored at
+`PhonemeService +0x10`. The SequenceManager constructor
+`FUN_180039A80` initializes member `+0x140` to null; the matching
+`+0xB0` setter later injects the provider object into that field.
 
-The provider/context RTTI types and the implementation of the returned
-object methods `+0x50` and `+0x100` remain unresolved.
+The provider class and the code that supplies its pointer to
+`FUN_18003B360` remain unresolved. Ghidra workflow #23 adds direct
+caller decompilation for that setter. The provider/context RTTI types
+and the implementation of its lookup methods `+0x50` and `+0x100`
+remain the following trace targets.
 
 This is a VSM.dll static-analysis result only; the object pointer remains
 process-local and must not be treated as an Android/JNI-stable handle.
