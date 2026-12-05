@@ -3,36 +3,38 @@ package com.kmj.vea.engine
 /**
  * App-side representation of the Note cursor returned by a G2PA operation.
  *
- * Native VSM passes an IG2PANote cursor and advances it by the consumed-Note
- * count reported by the language manager. Android does not retain native
- * pointers, so this value represents that cursor against a caller-supplied,
- * stable ordered Note list.
+ * The recovered IG2PANote +0x10 implementation does not blindly advance
+ * through every Note in the MidiPart. It searches for the next Note whose
+ * internal grouping key at Note +0x2C matches the current Note. Therefore
+ * [cursorNoteCount] is the length of the caller-supplied cursor-reachable
+ * chain, not the total number of Notes in the MidiPart.
  *
- * This does not map SyllableSegArrayArray indices to Note indices and does
- * not assign timing to any syllable or phoneme.
+ * Android does not retain native pointers, so this value represents that
+ * bounded cursor against a stable ordered list built from the recovered
+ * traversal relation. It does not map outer G2PA candidate indices to Notes.
  */
 data class G2paNoteCursorAdvance(
-    val startNoteIndex: Int,
+    val startCursorIndex: Int,
     val consumedNoteCount: Int,
-    val noteCount: Int
+    val cursorNoteCount: Int
 ) {
     init {
-        require(noteCount >= 0) {
-            "Note count cannot be negative."
+        require(cursorNoteCount >= 0) {
+            "Cursor Note count cannot be negative."
         }
-        require(startNoteIndex in 0..noteCount) {
-            "Start Note index must identify a Note or the end cursor."
+        require(startCursorIndex in 0..cursorNoteCount) {
+            "Start cursor index must identify a Note or the end cursor."
         }
-        require(consumedNoteCount in 0..(noteCount - startNoteIndex)) {
-            "Consumed Note count cannot advance beyond the ordered Note list."
+        require(consumedNoteCount in 0..(cursorNoteCount - startCursorIndex)) {
+            "Consumed Note count cannot advance beyond the cursor-reachable chain."
         }
     }
 
-    /** Index of the first Note not consumed by this G2PA operation. */
-    val nextNoteIndex: Int
-        get() = startNoteIndex + consumedNoteCount
+    /** Index of the first cursor-reachable Note not consumed by this operation. */
+    val nextCursorIndex: Int
+        get() = startCursorIndex + consumedNoteCount
 
-    /** Half-open Note-index range consumed by this operation. */
-    val consumedNoteIndices: IntRange
-        get() = startNoteIndex until nextNoteIndex
+    /** Half-open cursor-index range consumed by this operation. */
+    val consumedCursorIndices: IntRange
+        get() = startCursorIndex until nextCursorIndex
 }
