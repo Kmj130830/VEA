@@ -229,6 +229,28 @@ class VocaloidAiEngineAdapter(
     }
 
     /**
+     * Runs the installed Megpoid runtime's explicit-phone sequence stage.
+     *
+     * Each non-empty scheduled track receives its own sequence session, and
+     * the loaded Dense/Temporal/Alternate/Residual graph produces model
+     * sequence feature tensors. Input phoneme labels must already be present
+     * on the project notes; this method does not run Yamaha G2PA or infer
+     * phones from lyrics. The result is not a spectrum or PCM audio.
+     */
+    fun processExplicitPhoneSequences(
+        project: VeaProject,
+        voicebank: VoicebankDescriptor,
+        descriptor: S5ApiDefaultPhoneFeatureDescriptor,
+        epsilon: Float = S5MegpoidResidualBlockShape.DEFAULT_EPSILON
+    ): List<PreparedMegpoidTrackSequenceOutput> {
+        val runtime = prepareMegpoidRuntime(project, voicebank)
+        return runtime.processExplicitPhoneSequenceSchedules(
+            descriptor = descriptor,
+            epsilon = epsilon
+        )
+    }
+
+    /**
      * Scans the installed Megpoid VTB2 model without materializing a giant
      * JSONObject tree or decoding unrelated tensors. The scanner reports the
      * opaque JSON key namespace and typed tensor-string count; parameter-to-
