@@ -69,8 +69,10 @@ data class G2paJapaneseNasalTailUpdate(
 
 /**
  * Read-only list of phoneme writes requested by the Japanese G2PA tail pass.
- * Notes that are not nasal aliases, are in another language, are blocked,
- * or already have valid matching phonemes are intentionally omitted.
+ * Notes that are not nasal aliases, are blocked, or already have matching
+ * valid phonemes and the manager language ID are intentionally omitted.
+ * A current Note with a different language ID is rewritten to the manager ID,
+ * matching the native Japanese G2PA setter path.
  */
 data class G2paJapaneseNasalTailUpdatePlan(
     val range: G2paJapaneseNasalTailRange,
@@ -131,7 +133,6 @@ object G2paJapaneseNasalTailUpdatePlanner {
 
         val updates = range.cursorIndices.mapNotNull { cursorIndex ->
             val current = cursorNotes[cursorIndex]
-            if (current.languageId != managerLanguageId) return@mapNotNull null
             if (!G2paJapaneseNasalContextResolver.isNasalCarrierLyric(current.lyric)) {
                 return@mapNotNull null
             }
