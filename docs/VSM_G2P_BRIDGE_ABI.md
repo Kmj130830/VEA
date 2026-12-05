@@ -197,7 +197,7 @@ interface-facing slots line up with calls made by the Japanese manager's
 
 | `IG2PANote` operation | Interface slot | VSM adapter implementation | Confirmed behavior |
 |---|---:|---:|---|
-| owner MidiPart getter | `+0x00` | `FUN_1801333C0` | resolves the owner Note's MidiPart object |
+| owner G2PAMidiPart adapter | `+0x00` | `FUN_1801333C0` | returns the embedded G2PAMidiPart adapter at the owning MidiPart's `+0x828` field |
 | next Note cursor | `+0x10` | `FUN_180133430` | resolves the following Note and returns its G2PANote adapter |
 | previous/alternate Note cursor | `+0x18` | `FUN_180133480` | resolves another Note through a separate helper; exact traversal role remains unconfirmed |
 | lyric getter | `+0x20` | `FUN_1801334D0` | returns the Note's string object at `+0x88` |
@@ -259,29 +259,42 @@ requested language ID.
 | `+0x48` | `FUN_1800341A0` | `+0x20` | lyrics and phonemes |
 | `+0x68` | `FUN_1800344B0` | `+0x38` | syllable-segment array |
 
-In both functions, the incoming object is an `IG2PANote` cursor. The
-handler asks cursor slot `+0x00` for its first/current Note, reads that
-Note's lyric through `+0x20`, and passes the cursor, opaque operation
-payload, current lyric and an output count to the selected language
-manager. On success, the manager returns the number of Notes consumed.
-VSM initializes the output cursor to the input cursor and advances it
-that many times through `IG2PANote +0x10`. The returned cursor therefore
-identifies the first unconsumed Note; a zero count leaves it at the
-starting Note.
+In both functions, the incoming `param_2` is an `IG2PANote` cursor.
+The handler calls cursor slot `+0x00), which returns the associated
+`G2PAMidiPart` adapter embedded at the owning VSM MidiPart's
+`+0x828). It then calls that adapter's slot `+0x20`
+(`FUN_180120800`) and passes the returned context/status value to the
+language-specific manager. This is not a lyric getter: the current Note
+lyric is read later by the language manager through the cursor's
+`IG2PANote +0x20) method.
+
+The handler passes the original Note cursor, opaque operation payload,
+the adapter-derived context/status value, and an output count to the
+selected language manager. On success, the manager returns the number
+of Notes consumed. VSM initializes the output cursor to the input
+cursor and advances it that many times through `IG2PANote +0x10).
+The returned cursor therefore identifies the first unconsumed Note;
+a zero count leaves it at the starting Note.
 
 The Japanese manager's `FUN_1800062D0`, which implements the G2PA
-manager `+0x38` operation, corroborates the cursor contract: it reads
-and updates each Note through `IG2PANote` slots `+0x20` through
-`+0x48`, advances with `+0x10`, and increments the consumed-Note
-count as it processes Notes.
+manager `+0x38` operation, corroborates this contract. It obtains the
+associated G2PAMidiPart adapter through cursor slot `+0x00), then
+iterates the Note cursor separately. For each Note it reads the lyric
+through `IG2PANote +0x20), reads phoneme text through `+0x28),
+checks validity through `+0x30), updates lyric through `+0x38),
+updates phonemes through `+0x40), checks language through `+0x48),
+and advances to the next Note through `+0x10). It also uses the
+G2PAMidiPart adapter's `+0x10` method to set its current target Note.
+The manager increments the consumed-Note count as it processes Notes.
 
 This proves that VSM advances through Notes using the manager-reported
 consumption count. It does **not** prove that an outer
-`SyllableSegArrayArray` index equals a Note index: the input cursor
-and the language manager's payload are separate inputs, and the manager
-controls how many Notes it consumes. The payload argument's full binary
-layout and the precise inner/outer segment grouping remain opaque.
-No timing semantics are exposed by this cursor contract.
+`SyllableSegArrayArray` index equals a Note index: the Note cursor,
+the G2PAMidiPart adapter, and the language manager's payload are
+separate inputs, and the manager controls how many Notes it consumes.
+The payload argument's full binary layout and the precise inner/outer
+segment grouping remain opaque. No timing semantics are exposed by
+this cursor contract.
 
 ## Distinguishing the two G2PA adapters
 
@@ -312,6 +325,14 @@ remain under investigation. This adapter confirms that G2PA sees an
 ordered Note collection, can resolve a Note by index, and can mark a
 target Note, but it does not imply that the Japanese manager's outer
 `SyllableSegArrayArray` index is identical to the MidiPart Note index.
+
+## Android cursor model
+
+`G2paNoteCursorAdvance` is an app-side snapshot of the native
+consumed-count contract. Given a stable ordered Note list, it records
+the starting Note index, the count reported by the manager, and the
+first unconsumed index. It is not a native pointer wrapper, does not
+consume G2PA result arrays, and does not infer segment-to-Note identity.
 
 ## Android consequences
 
