@@ -118,6 +118,9 @@ object G2paJapaneseNasalTailUpdatePlanner {
         managerLanguageId: Int,
         mode: G2paJapaneseNasalTailMode
     ): G2paJapaneseNasalTailUpdatePlan {
+        require(managerLanguageId in 0..0x7F) {
+            "VSM language ID must be an unsigned 7-bit value."
+        }
         require(range.endExclusive <= cursorNotes.size) {
             "Tail range must fit inside the supplied same-key cursor chain."
         }
