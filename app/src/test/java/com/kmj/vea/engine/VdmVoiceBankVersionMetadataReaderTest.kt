@@ -57,6 +57,32 @@ class VdmVoiceBankVersionMetadataReaderTest {
     }
 
     @Test
+    fun jsonVersionProviderLooksUpByExactVoiceBankIdAndReadsNestedMajor() {
+        var receivedId: String? = null
+        val provider = JsonVdmVoiceBankVersionProvider { voiceBankId ->
+            receivedId = voiceBankId
+            """{"Version":{"Major":7,"Minor":0,"Revision":0}}"""
+        }
+
+        assertEquals(7, provider.findVersionMajor("ai_megpoid_v7"))
+        assertEquals("ai_megpoid_v7", receivedId)
+    }
+
+    @Test
+    fun jsonVersionProviderReturnsNullWhenMetadataIsUnavailableOrUnrecognized() {
+        val provider = JsonVdmVoiceBankVersionProvider { voiceBankId ->
+            when (voiceBankId) {
+                "missing" -> null
+                "catalog-only" -> """{"version":"7.0.0"}"""
+                else -> """{"Version":{"Major":7,"Minor":0,"Revision":0}}"""
+            }
+        }
+
+        assertNull(provider.findVersionMajor("missing"))
+        assertNull(provider.findVersionMajor("catalog-only"))
+    }
+
+    @Test
     fun malformedJsonReturnsNullWithoutThrowing() {
         assertNull(VdmVoiceBankVersionMetadataReader.parse("{"))
     }
