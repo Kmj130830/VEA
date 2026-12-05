@@ -1315,3 +1315,33 @@ The run #16/#17 target list did not resolve a
 `voiceName` getter is present. This is recorded as “no matching setter
 export resolved in the supplied VSM.dll”, not as proof that no internal
 voice-name mutation path exists.
+
+
+### PhonemeService context-provider member and constructor boundary
+
+Ghidra workflow run [47526946621](https://github.com/Kmj130830/VEA/actions/runs/47526946621)
+resolves the ownership path used before the voice-bank-ID context lookup:
+
+- `FUN_180120AD0` starts from the G2P adapter owner, RTTI-casts the
+  owning VSM object to `MidiTrack`, follows its parent/owner virtual
+  call to a concrete `Sequence`, then calls `Sequence` vtable slot
+  `+0xA8` and RTTI-casts the result from `IPhonemeService` to the
+  concrete `PhonemeService`.
+- The primary `PhonemeService` vftable is at `0x18035A6C0`. Its slot
+  `+0xA0` maps to `FUN_180034910`.
+- The concrete PhonemeService constructor is `FUN_180032600`. It
+  initializes the first object pointer at `+0x00` to that vftable and
+  copies its second constructor argument into member `+0x10`.
+- `FUN_180120800`, `FUN_1801208B0`, `FUN_180120960`, and
+  `FUN_180120A20` all read that member at `PhonemeService +0x10` and
+  invoke its vtable slot `+0xA0` before performing the bank-ID lookup.
+
+Thus the object used to resolve the track `voiceBankID` is supplied to
+PhonemeService through its constructor argument and exposed through
+PhonemeService virtual slot `+0xA0`. The exact static C++ interface/type
+of that member is not yet named. Ghidra workflow #19 adds direct caller
+decompilation for `FUN_180032600` and the body of `FUN_180034910` to
+identify both the constructor argument and the returned provider object.
+
+This is a VSM.dll static-analysis result only; the object pointer remains
+process-local and must not be treated as an Android/JNI-stable handle.
