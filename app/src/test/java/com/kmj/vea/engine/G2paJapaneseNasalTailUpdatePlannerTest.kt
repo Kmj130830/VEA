@@ -48,7 +48,12 @@ class G2paJapaneseNasalTailUpdatePlannerTest {
         )
 
         assertEquals(
-            listOf(G2paJapaneseNasalTailUpdate(cursorIndex = 0, phonemes = "N'")),
+            listOf(G2paJapaneseNasalTailUpdate(
+                cursorIndex = 0,
+                phonemes = "N'",
+                phonemesValid = true,
+                languageId = 7
+            )),
             plan.updates
         )
     }
@@ -124,7 +129,10 @@ class G2paJapaneseNasalTailUpdatePlannerTest {
         )
 
         assertEquals(listOf(0), plan.range.cursorIndices.toList())
-        assertEquals(listOf(G2paJapaneseNasalTailUpdate(0, "N")), plan.updates)
+        assertEquals(
+            listOf(G2paJapaneseNasalTailUpdate(0, "N", phonemesValid = true, languageId = 7)),
+            plan.updates
+        )
     }
 
     private fun planner(
