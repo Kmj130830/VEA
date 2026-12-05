@@ -1117,16 +1117,28 @@ concrete `Yamaha::VOCALOID::VSM::MidiTrack` type. Its `+0xC0` call is
 made through the vptr of that successful concrete cast result, not
 through the `IMidiTrack` interface table above.
 
-Consequently, the earlier interface-slot dump does not identify the
-implementation address or semantic return type of the Track `+0xC0`
-method. The Ghidra exporter now searches the concrete MidiTrack RTTI
-TypeDescriptor and x64 Complete Object Locator records, then locates
-candidate concrete vftables and decompiles their `+0xC0` entries.
-Until that scan identifies a non-interface implementation, the method
-address and the meaning of its returned value remain unresolved.
+Consequently, the interface-slot dump does not identify the live method.
+The RTTI scan in Ghidra workflow run
+[47522657289](https://github.com/Kmj130830/VEA/actions/runs/47522657289)
+found three vftables associated with the concrete MidiTrack TypeDescriptor.
+The main MidiTrack candidate is the table at `0x1803631E0`; its slot
+`+0xC0` points to `FUN_18011D610` at `0x18011D610`. The other two
+candidate tables route that slot to a Panpot cleanup thunk and the
+Panpot `maxValue` wrapper, respectively, so they are secondary
+base/subobject tables rather than the main MidiTrack method table.
+
+`FUN_18011D610` returns a pointer to the string data stored in the
+MidiTrack object at `+0x228`. When the string capacity at `+0x240` is
+greater than 7, it dereferences the first field at `+0x228` to return
+the heap-backed character buffer; otherwise it returns the inline
+small-string buffer. The function therefore returns a string key, not
+the one-byte tail mode itself. Its semantic property name is not yet
+established: the `name`, `voiceBank`, and `voiceName` public Track
+accessors are being compared against this field before naming the key.
 
 The caller-side mode contract is unchanged: the Japanese manager
 branches on the byte passed by VSM, using zero for contextual lookup
 and nonzero for the fixed nasal path. `FUN_180120800` returns `1` when
-its lookup chain is unavailable. What remains unproven is the normal
-non-fallback value produced by the concrete Track `+0xC0` implementation.
+its lookup chain is unavailable. The normal mode byte is obtained only
+after the PhonemeService string-key lookup, through the returned object's
+`+0x100` virtual method.
