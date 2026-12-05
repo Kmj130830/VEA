@@ -17,6 +17,8 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.ArrayDeque;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.Map;
 import java.util.regex.Pattern;
 
 public class ExportVdmAnalysis extends GhidraScript {
@@ -422,6 +424,15 @@ public class ExportVdmAnalysis extends GhidraScript {
         } finally {
             decompiler.dispose();
         }
+    }
+
+    private String prototype(Function f) {
+        return f.getReturnType().getDisplayName() + " " + f.getName() +
+            "(" + parameters(f) + ")";
+    }
+
+    private String escape(String value) {
+        return value.replace("|", "\\|").replace("\n", " ");
     }
 
     private String parameters(Function f) {
