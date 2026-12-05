@@ -1,6 +1,6 @@
-// Focused static trace for VSM accesses to S5API owner slots 6, 10 and 21.
-// Recognizes owner-relative slots (+0x180/+0x1a0/+0x1f8) and their
-// LEA-derived owner+0x150 table-base offsets (+0x30/+0x50/+0xa8).
+// Focused static trace for VSM accesses to S5API owner slots 6, 10, 21, 22 and 25.
+// Recognizes owner-relative slots (+0x180/+0x1a0/+0x1f8/+0x200/+0x218)
+// and LEA-derived owner+0x150 table-base offsets (+0x30/+0x50/+0xa8/+0xb0/+0xc8).
 // Register loads and subsequent CALL reg forms are tracked
 // within a function. Candidate offsets are never treated as proof of owner
 // identity without the accompanying base-register provenance.
@@ -26,8 +26,12 @@ import java.util.Map;
 
 public class ExportVsmS5ApiOwnerSlots extends GhidraScript {
     private static final long OWNER_TABLE_BASE_OFFSET = 0x150L;
-    private static final long[] OWNER_SLOT_OFFSETS = {0x180L, 0x1a0L, 0x1f8L};
-    private static final long[] TABLE_SLOT_OFFSETS = {0x30L, 0x50L, 0xa8L};
+    private static final long[] OWNER_SLOT_OFFSETS = {
+        0x180L, 0x1a0L, 0x1f8L, 0x200L, 0x218L
+    };
+    private static final long[] TABLE_SLOT_OFFSETS = {
+        0x30L, 0x50L, 0xa8L, 0xb0L, 0xc8L
+    };
     private static final int WINDOW_BEFORE = 36;
 
     private static final class CallRecord {
@@ -194,7 +198,7 @@ public class ExportVsmS5ApiOwnerSlots extends GhidraScript {
 
         try (PrintWriter out = new PrintWriter(Files.newBufferedWriter(
                 output.toPath(), StandardCharsets.UTF_8))) {
-            out.println("# VSM S5API slot 6/10/21 offset-candidate trace");
+            out.println("# VSM S5API slot 6/10/21/22/25 offset-candidate trace");
             out.println();
             out.println("> Static Ghidra analysis only. VSM.dll and S5API.dll are not executed.");
             out.println();
@@ -206,9 +210,10 @@ public class ExportVsmS5ApiOwnerSlots extends GhidraScript {
             out.println("## Scope and interpretation");
             out.println();
             out.println("The S5API resolver stores slot 6 / Func_5fd62874 at owner +0x180,");
-            out.println("slot 10 / Func_417eec3e at owner +0x1A0, and slot 21 /");
-            out.println("Func_133d38ab at owner +0x1F8. The owner embeds the function");
-            out.println("table at +0x150, giving table-relative offsets +0x30/+0x50/+0xA8.");
+            out.println("slot 10 / Func_417eec3e at owner +0x1A0, slot 21 / Func_133d38ab");
+            out.println("at owner +0x1F8, slot 22 / Func_6b47c126 at owner +0x200, and");
+            out.println("slot 25 / Func_92864e29 at owner +0x218. With the table at +0x150,");
+            out.println("the respective table-relative offsets are +0x30/+0x50/+0xA8/+0xB0/+0xC8.");
             out.println("The scan reports either addressing form.");
             out.println();
             out.println("Those numeric offsets also occur in ordinary C++ objects and");
@@ -402,6 +407,8 @@ public class ExportVsmS5ApiOwnerSlots extends GhidraScript {
         if (offset == 0x180L) return "Func_5fd62874";
         if (offset == 0x1a0L) return "Func_417eec3e";
         if (offset == 0x1f8L) return "Func_133d38ab";
+        if (offset == 0x200L) return "Func_6b47c126";
+        if (offset == 0x218L) return "Func_92864e29";
         return "unknown";
     }
 
@@ -409,6 +416,8 @@ public class ExportVsmS5ApiOwnerSlots extends GhidraScript {
         if (offset == 0x180L) return "6";
         if (offset == 0x1a0L) return "10";
         if (offset == 0x1f8L) return "21";
+        if (offset == 0x200L) return "22";
+        if (offset == 0x218L) return "25";
         return "?";
     }
 
@@ -420,6 +429,8 @@ public class ExportVsmS5ApiOwnerSlots extends GhidraScript {
             if (displacement == TABLE_SLOT_OFFSETS[0]) return 0x180L;
             if (displacement == TABLE_SLOT_OFFSETS[1]) return 0x1a0L;
             if (displacement == TABLE_SLOT_OFFSETS[2]) return 0x1f8L;
+            if (displacement == TABLE_SLOT_OFFSETS[3]) return 0x200L;
+            if (displacement == TABLE_SLOT_OFFSETS[4]) return 0x218L;
         }
         return -1L;
     }
