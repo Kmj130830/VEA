@@ -1,38 +1,43 @@
 package com.kmj.vea.engine
 
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class G2paJapaneseNasalTailModeResolverTest {
     @Test
-    fun decodesVdmVoiceBankContextFlagUsingTheNativeSignedThreshold() {
+    fun decodesVdmVoiceBankMajorVersionUsingTheNativeSignedThreshold() {
         assertEquals(
             0,
-            G2paJapaneseNasalTailModeResolver.rawModeByteFromVdmVoiceBankField30(-1)
+            G2paJapaneseNasalTailModeResolver.rawModeByteFromVdmVoiceBankMajorVersion(-1)
         )
         assertEquals(
             0,
-            G2paJapaneseNasalTailModeResolver.rawModeByteFromVdmVoiceBankField30(5)
+            G2paJapaneseNasalTailModeResolver.rawModeByteFromVdmVoiceBankMajorVersion(5)
         )
         assertEquals(
             1,
-            G2paJapaneseNasalTailModeResolver.rawModeByteFromVdmVoiceBankField30(6)
+            G2paJapaneseNasalTailModeResolver.rawModeByteFromVdmVoiceBankMajorVersion(6)
         )
         assertEquals(
             1,
-            G2paJapaneseNasalTailModeResolver.rawModeByteFromVdmVoiceBankField30(Int.MAX_VALUE)
+            G2paJapaneseNasalTailModeResolver.rawModeByteFromVdmVoiceBankMajorVersion(Int.MAX_VALUE)
+        )
+        assertEquals(
+            0,
+            G2paJapaneseNasalTailModeResolver.rawModeByteFromVdmVoiceBankMajorVersion(Int.MIN_VALUE)
         )
     }
 
     @Test
     fun resolvesTheModeUsingTheExactActiveVoiceBankId() {
         var receivedId: String? = null
-        val mode = G2paJapaneseNasalTailModeResolver.resolve("megpoid-native",
-            G2paJapaneseVoiceBankModeProvider { voiceBankId ->
+        val mode = G2paJapaneseNasalTailModeResolver.resolve(
+            "megpoid-native",
+            G2paJapaneseVoiceBankVersionProvider { voiceBankId ->
                 receivedId = voiceBankId
-                0
-            })
+                5
+            }
+        )
 
         assertEquals("megpoid-native", receivedId)
         assertEquals(G2paJapaneseNasalTailMode.CONTEXTUAL_NEXT_NOTE, mode)
@@ -41,11 +46,13 @@ class G2paJapaneseNasalTailModeResolverTest {
     @Test
     fun preservesAnEmptyButPresentVoiceBankIdAsTheLookupKey() {
         var receivedId: String? = null
-        val mode = G2paJapaneseNasalTailModeResolver.resolve("",
-            G2paJapaneseVoiceBankModeProvider { voiceBankId ->
+        val mode = G2paJapaneseNasalTailModeResolver.resolve(
+            "",
+            G2paJapaneseVoiceBankVersionProvider { voiceBankId ->
                 receivedId = voiceBankId
-                2
-            })
+                6
+            }
+        )
 
         assertEquals("", receivedId)
         assertEquals(G2paJapaneseNasalTailMode.FIXED_NASAL, mode)
@@ -55,8 +62,10 @@ class G2paJapaneseNasalTailModeResolverTest {
     fun missingTrackProviderOrBankEntryUsesNativeFixedFallback() {
         assertEquals(
             G2paJapaneseNasalTailMode.FIXED_NASAL,
-            G2paJapaneseNasalTailModeResolver.resolve(null,
-                G2paJapaneseVoiceBankModeProvider { 0 })
+            G2paJapaneseNasalTailModeResolver.resolve(
+                null,
+                G2paJapaneseVoiceBankVersionProvider { 5 }
+            )
         )
         assertEquals(
             G2paJapaneseNasalTailMode.FIXED_NASAL,
@@ -64,21 +73,26 @@ class G2paJapaneseNasalTailModeResolverTest {
         )
         assertEquals(
             G2paJapaneseNasalTailMode.FIXED_NASAL,
-            G2paJapaneseNasalTailModeResolver.resolve("missing-bank",
-                G2paJapaneseVoiceBankModeProvider { null })
+            G2paJapaneseNasalTailModeResolver.resolve(
+                "missing-bank",
+                G2paJapaneseVoiceBankVersionProvider { null }
+            )
         )
     }
 
     @Test
-    fun rejectsProviderValuesThatAreNotUnsignedBytes() {
-        assertTrue(runCatching {
-            G2paJapaneseNasalTailModeResolver.resolve("bank-A",
-                G2paJapaneseVoiceBankModeProvider { 0x100 })
-        }.isFailure)
+    fun uninitializedButPresentVoiceBankVersionUsesItsNativeMajorMinusOneValue() {
+        assertEquals(
+            G2paJapaneseNasalTailMode.CONTEXTUAL_NEXT_NOTE,
+            G2paJapaneseNasalTailModeResolver.resolve(
+                "bank-uninitialized",
+                G2paJapaneseVoiceBankVersionProvider { -1 }
+            )
+        )
     }
 
     @Test
-    fun plannerOverloadUsesBankContextWithoutGuessingPerBankValues() {
+    fun plannerOverloadUsesBankMajorVersionWithoutGuessingPerBankValues() {
         val notes = listOf(
             G2paNoteSnapshot(
                 lyric = "ん",
@@ -102,17 +116,17 @@ class G2paJapaneseNasalTailModeResolverTest {
             range = range,
             managerLanguageId = 7,
             voiceBankId = "test-bank",
-            modeProvider = G2paJapaneseVoiceBankModeProvider { 0 }
+            versionProvider = G2paJapaneseVoiceBankVersionProvider { 5 }
         )
-        assertEquals("N\u0027", contextual.updates.single().phonemes)
+        assertEquals("N\\u0027", contextual.updates.single().phonemes)
 
         val fixed = G2paJapaneseNasalTailUpdatePlanner.plan(
             cursorNotes = notes,
             range = range,
             managerLanguageId = 7,
             voiceBankId = "test-bank",
-            modeProvider = G2paJapaneseVoiceBankModeProvider { null }
+            versionProvider = G2paJapaneseVoiceBankVersionProvider { 6 }
         )
-        assertEquals("N\\", fixed.updates.single().phonemes)
+        assertEquals("N\\\\", fixed.updates.single().phonemes)
     }
 }
