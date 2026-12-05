@@ -1418,6 +1418,61 @@ process-local and must not be treated as an Android/JNI-stable handle.
 process-local and must not be treated as an Android/JNI-stable handle.
 
 
+### Cross-DLL match: VSM DatabaseManager path and VDM voicebank classes
+
+The full Editor-package analysis from workflow
+[47529140234](https://github.com/Kmj130830/VEA/actions/runs/47529140234)
+includes both `VSM.dll` and `VDM.dll`. Their virtual-call contracts
+line up across the boundary:
+
+| VSM call site | Required operation | VDM concrete target |
+|---|---|---|
+| `FUN_180120800`: returned DB object `+0x50(voiceBankID)` | Find a bank from the track's ID | `VDM5::DatabaseManager` vtable `+0x50`, target `0x180006EC0` |
+| `FUN_180120800`: returned bank object `+0x100()` | Return the one-byte tail-mode value | `VDM5::VoiceBank` vtable `+0x100`, target `0x1800EB6F0` |
+| `FUN_1801208B0`: returned bank object `+0x50()` | Return a count | `VDM5::VoiceBank` vtable `+0x50`, target `0x1800EB410` |
+| `FUN_180120960`: returned bank object `+0x58(index)` | Read an indexed value | `VDM5::VoiceBank` vtable `+0x58`, target `0x1800EB430` |
+| `FUN_180120A20`: returned bank object `+0x48()` | Return a 32-bit property | `VDM5::VoiceBank` vtable `+0x48`, target `0x1800EB400` |
+
+The VDM RTTI scan of the supplied `VDM.dll` recovered:
+
+- `VDM5::DatabaseManager` TypeDescriptor at `0x180187368`, COL at
+  `0x18015EBE0`, and concrete vtable at `0x18015C3F0`.
+- Its slot `+0x50` points to `0x180006EC0`. The function receives
+  `this` in `RCX` and the lookup key in `RDX`, iterates the manager's
+  two bank collections, compares each candidate's stored string with
+  that key, and returns the matching candidate pointer or null.
+- `VDM5::VoiceBank` TypeDescriptor at `0x180187AF0`, COL at
+  `0x18015FCE8`, and concrete vtable at `0x18015E070`.
+- Its slot `+0x100` points to `0x1800EB6F0`; the function returns
+  `(uint32_t)(this + 0x30 >= 6)` as a boolean in `AL`. Its other
+  methods used by the VSM helpers read the scalar at `+0x164` and the
+  integer array spanning `+0x168` to `+0x170`.
+
+The VDM factory path is also present in this package:
+`VDM_createDatabaseManager` (`0x180005D60`) and
+`CreateDatabaseManager` (`0x18000BCF0`) both route through
+`FUN_18000BE40`. The factory constructs concrete
+`VDM5::DatabaseManager` instances through `FUN_18000C2F0`, whose
+constructor assigns the `VDM5::DatabaseManager` vftable.
+
+This is a strong ABI-level match: VSM calls DatabaseManager slot
+`+0x50` with a voiceBankID and then calls the returned object's
+VoiceBank-compatible slots `+0x48`, `+0x50`, `+0x58`, and
+`+0x100`; the bundled VDM implementation supplies exactly those
+signatures and data-access patterns. It makes
+`VDM5::DatabaseManager → VDM5::VoiceBank` the leading concrete
+implementation for the VSM `+0x140` dependency.
+
+The remaining proof boundary is the host-side wiring: the supplied
+binary package does not yet provide a recovered call site that takes
+the object returned by `VDM_createDatabaseManager` and passes it to
+`VIS_VSM_WIVSMMSequenceManager_setDatabaseManager`. Until that link is
+traced, describe the VDM implementation as the ABI-matched concrete
+candidate rather than a runtime-confirmed assignment. The boolean at
+VoiceBank `+0x100` is the raw flag consumed by VSM; the meaning of
+VoiceBank field `+0x30` beyond the observed comparison against six
+remains unknown.
+
 ### Android-side voiceBankID mode-resolution seam
 
 The app-side pure planner now has an overload that accepts the owning
@@ -1474,10 +1529,10 @@ constructed or assigned to `+0x140` in this constructor path. A non-null
 value must therefore be supplied later, through the exposed setter or
 another owner-side assignment path.
 
-The object held at `+0x140` is therefore the API's DatabaseManager
-member, but its concrete class name, vtable, and slot `+0x50`
-implementation have not yet been recovered. The corrected Ghidra
-script now treats `0x1803F93D0` as a SequenceManager RTTI comparison
-operand rather than a decorated-name pointer. The next trace should
-identify the object assigned to `+0x140` and follow that object's
-vtable to the bank-ID lookup.
+The object held at `+0x140` is the API's DatabaseManager
+member. Its most likely concrete implementation in the supplied Editor
+package is now identified by a cross-DLL vtable match described below.
+The exact host-side call that passes a VDM-created instance to the VSM
+setter has not yet been recovered. The corrected Ghidra script treats
+`0x1803F93D0` as a SequenceManager RTTI comparison operand rather than
+a decorated-name pointer.
