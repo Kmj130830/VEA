@@ -103,12 +103,17 @@ public class ExportVsmS5ApiOwnerSlots extends GhidraScript {
                     functions.put(containing.getEntryPoint(), containing);
                 } else {
                     String register = callRegister(instruction);
-                    if (register != null && loadedPointers.containsKey(register)) {
-                        long slot = Long.parseLong(loadedPointers.get(register), 16);
-                        calls.add(new CallRecord(containing, instruction, slot,
-                            register + " loaded earlier from a tracked owner/table slot",
-                            "register-indirect after MOV load"));
-                        functions.put(containing.getEntryPoint(), containing);
+                    if (register != null) {
+                        String loadedSlot = loadedPointers.get(register);
+                        if (loadedSlot != null) {
+                            long slot = Long.parseLong(loadedSlot, 16);
+                            if (slot == 0x180L || slot == 0x1a0L) {
+                                calls.add(new CallRecord(containing, instruction, slot,
+                                    register + " loaded earlier from a tracked owner/table slot",
+                                    "register-indirect after MOV load"));
+                                functions.put(containing.getEntryPoint(), containing);
+                            }
+                        }
                     }
                 }
             }
@@ -154,11 +159,13 @@ public class ExportVsmS5ApiOwnerSlots extends GhidraScript {
                 } else {
                     String sourceRegister = sourceRegister(instruction);
                     if (sourceRegister != null) {
-                        if (loadedPointers.containsKey(sourceRegister)) {
-                            loadedPointers.put(destination, loadedPointers.get(sourceRegister));
+                        String sourcePointer = loadedPointers.get(sourceRegister);
+                        if (sourcePointer != null) {
+                            loadedPointers.put(destination, sourcePointer);
                         }
-                        if (tableBaseRegisters.containsKey(sourceRegister)) {
-                            tableBaseRegisters.put(destination, tableBaseRegisters.get(sourceRegister));
+                        String sourceTable = tableBaseRegisters.get(sourceRegister);
+                        if (sourceTable != null) {
+                            tableBaseRegisters.put(destination, sourceTable);
                         }
                     }
                 }
