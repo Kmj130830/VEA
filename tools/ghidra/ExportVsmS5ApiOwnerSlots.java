@@ -112,12 +112,12 @@ public class ExportVsmS5ApiOwnerSlots extends GhidraScript {
                             if (slot == 0x180L || slot == 0x1a0L) {
                                 String pointerSource = loadedPointerSources.get(register);
                                 boolean tableProvenance = pointerSource != null &&
-                                    pointerSource.contains("table-relative +0x150 base");
+                                    pointerSource.contains("LEA-derived +0x150-relative candidate base");
                                 calls.add(new CallRecord(containing, instruction, slot,
                                     register + " loaded from " +
                                         (pointerSource == null ? "unknown memory source" : pointerSource),
                                     tableProvenance
-                                        ? "register-indirect via LEA-derived S5API table base"
+                                        ? "register-indirect via +0x150-relative candidate base (object identity unverified)"
                                         : "register-indirect from unproven object-base offset"));
                                 functions.put(containing.getEntryPoint(), containing);
                             }
@@ -146,7 +146,7 @@ public class ExportVsmS5ApiOwnerSlots extends GhidraScript {
                     }
                     if (base != null && displacement == OWNER_TABLE_BASE_OFFSET) {
                         tableBaseRegisters.put(destination,
-                            base + " + 0x150 (base object identity unverified)");
+                            base + " + 0x150 (object identity unverified)");
                     } else if (base != null && displacement == 0L &&
                         tableBaseRegisters.containsKey(base)) {
                         tableBaseRegisters.put(destination, tableBaseRegisters.get(base));
@@ -194,7 +194,7 @@ public class ExportVsmS5ApiOwnerSlots extends GhidraScript {
 
         try (PrintWriter out = new PrintWriter(Files.newBufferedWriter(
                 output.toPath(), StandardCharsets.UTF_8))) {
-            out.println("# VSM S5API owner-slot 6/10 callsite trace");
+            out.println("# VSM S5API slot 6/10 offset-candidate trace");
             out.println();
             out.println("> Static Ghidra analysis only. VSM.dll and S5API.dll are not executed.");
             out.println();
@@ -330,9 +330,9 @@ public class ExportVsmS5ApiOwnerSlots extends GhidraScript {
                     tableDerivedCalls++;
                 }
             }
-            out.println("- LEA-derived +0x150 table-base calls: " + tableDerivedCalls);
-            out.println("- Every other row is an offset-only candidate with unverified base-object identity.");
-            out.println("- A matching displacement alone is not proof of an S5API export call.");
+            out.println("- LEA-derived +0x150-relative slot candidates: " + tableDerivedCalls);
+            out.println("- All rows remain candidates until their base object is traced to the SequenceManager owner.");
+            out.println("- Even an LEA-derived +0x150 offset is not proof until the base object is identified.");
         }
         println("VSM S5API owner-slot callsite report written: " + output.getAbsolutePath());
     }
@@ -359,7 +359,7 @@ public class ExportVsmS5ApiOwnerSlots extends GhidraScript {
                 String provenance = tableBases.containsKey(base)
                     ? tableBases.get(base) : "base register " + base + " (object identity unverified)";
                 String kind = (displacement == 0x30L || displacement == 0x50L)
-                    ? "direct call via LEA-derived table-relative offset"
+                    ? "direct call via LEA-derived +0x150-relative offset (object identity unverified)"
                     : "direct call via unproven object-base offset";
                 return new CallRecord(caller, instruction, ownerOffset, provenance, kind);
             }
@@ -384,7 +384,7 @@ public class ExportVsmS5ApiOwnerSlots extends GhidraScript {
             long ownerOffset = normalizeOffset(displacement, base, tableBases);
             if (base != null && ownerOffset >= 0L) {
                 String kind = (displacement == 0x30L || displacement == 0x50L)
-                    ? "table-relative +0x150 base"
+                    ? "LEA-derived +0x150-relative candidate base"
                     : "unproven object-base offset";
                 return new MemorySlot(ownerOffset, base, kind);
             }
