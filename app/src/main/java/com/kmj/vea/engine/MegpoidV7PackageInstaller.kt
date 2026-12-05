@@ -275,7 +275,8 @@ object MegpoidV7PackageInstaller {
         manifest: VdmVoiceBankManifest?
     ): Int? {
         if (!isMegpoidVoiceBankId(voiceBankId)) return null
-        return manifest?.version?.major
+        if (manifest?.bankName != MANIFEST_BANK_NAME) return null
+        return manifest.version.major
     }
 
     fun voiceBankVersionProvider(context: Context): G2paJapaneseVoiceBankVersionProvider {
