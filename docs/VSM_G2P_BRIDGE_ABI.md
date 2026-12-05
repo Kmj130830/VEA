@@ -235,11 +235,12 @@ conversion to seconds, sample positions, ticks, or note-normalized fractions.
 Regression tests cover the unsigned boundary values, different original and
 edited counts, and independent array preservation.
 
-**Still unknown:** the actual units, origin and conversion of these raw
-position integers; how G2PA syllable results populate the Note's edited
-position view; and how the resulting positions become the S5API 0x28-byte
-source event records. The new snapshot is a lossless ABI-side value model,
-not a completed timing bridge.
+**Still unresolved:** how G2PA syllable results populate the Note's edited
+position view, and how the resulting positions become the S5API 0x28-byte
+source event records. The raw position coordinate itself is resolved by the
+follow-up below: it is a tick offset relative to the owning Note's
+`posTick`. The snapshot remains a lossless ABI-side value model, not a
+completed G2PA-to-renderer timing bridge.
 
 Evidence: `VEA-VSM-S5API-owner-slots` artifact from Ghidra run #10,
 `VSM_G2P_PHONE_ABI.md`, Note wrappers at RVAs corresponding to
@@ -303,13 +304,12 @@ preserves the stored data and deliberately does not apply overrides itself,
 because doing so would require the same Note/MidiPart edit-state check and
 possibly additional G2PA/DSE state.
 
-The units are still unresolved. In particular, the constants `0x78` (120)
-and `0x0A` used by `FUN_1801361f0` participate in acceptable-range
-calculation, but their presence alone does not identify the underlying time
-unit or the note-relative origin. That helper obtains previous/next MIDI
-context and clamps candidate positions using Note fields such as `+0x2C`;
-these values must not be relabeled as ticks or samples without tracing the
-remaining context helpers.
+The later vtable/data-flow trace identifies Note `+0x2C` as the
+`posTick` coordinate origin and shows that the phoneme-position values are
+relative tick offsets. Consequently, `0x78` (120) and `0x0A` (10) in
+`FUN_1801361f0` are applied in that same tick coordinate system. The exact
+meaning of every edit flag and the G2PA-to-Note population path remain
+separate unresolved questions.
 
 
 ### Follow-up: position-range and mutation helper details — Ghidra run #2
@@ -349,11 +349,12 @@ MidiPart virtual methods to calculate a tighter lower or upper endpoint.
 It then normalizes the result against the owning Note's field at `+0x2C`
 and another MidiPart-derived conversion value.
 
-The two output endpoints are signed 32-bit integers. The constants
-`0x78` (120) and `0x0A` (10) are observed arithmetic constants, **not proof
-of ticks, milliseconds, samples, or any other unit**. The conversion
-virtual methods and the exact interpretation of Note `+0x2C` must be
-traced before assigning a unit.
+The two output endpoints are signed 32-bit integers. The follow-up
+`posTick` trace below identifies the conversion methods used here: the
+neighbor Note's phoneme offset is converted to an absolute tick coordinate,
+then the current Note's `posTick` is subtracted. Thus the endpoints and
+the constants `0x78` (120) and `0x0A` (10) are in the Note-relative tick
+coordinate system.
 
 **Mutation and neighboring-Note propagation**
 
@@ -383,3 +384,94 @@ snapshot is a lossless storage model, not an editable clone of the VSM Note.
 
 Evidence: `VEA-VSM-Note-Position-Core` artifact from focused Ghidra run #2,
 workflow run [47500093084](https://github.com/Kmj130830/VEA/actions/runs/47500093084).
+
+
+### Follow-up: Note position origin and phoneme-position unit — Ghidra runs #3 and #4
+
+The focused offset inventory initially found many unrelated `+0x2C`
+accesses, including stack locals and other object types. The Note method
+cluster was isolated and five small accessors were decompiled separately.
+
+**Note position and duration fields**
+
+The decompilation of the Note helper functions gives:
+
+```c
+FUN_1801351a0(note) = *(int *)(note + 0x2C) + *(int *)(note + 0x30);
+FUN_1801351b0(note) = *(int *)(note + 0x2C) - 0x3C0;
+FUN_1801351c0(note) = *(int *)(note + 0x2C) + *(int *)(note + 0x30) + 0x3C0;
+```
+
+The VSM Note API also exposes `posTick`, `duration`,
+`minPosTickResizable`, and `maxPosTickResizable`. The arithmetic
+identifies Note `+0x2C` as the Note's start-position tick coordinate and
+`+0x30` as its duration in the same coordinate system: the first helper
+forms the Note end tick, and the adjacent helpers form resize bounds around
+that start/end interval. The `0x3C0` margin is observed as 960 in this
+coordinate system; no musical-bar interpretation is assigned to it here.
+
+**Neighbor conversion vtable path**
+
+In `FUN_1801361f0`, the acceptable phoneme-position range helper:
+
+1. obtains the previous or next linked Note;
+2. reads that neighbor's effective phoneme-position view through its
+   virtual method at byte offset `+0xB8`;
+3. converts a selected neighbor phoneme position through its virtual method
+   at byte offset `+0x190`;
+4. subtracts the current Note's field at `+0x2C` to express the boundary
+   in the current Note's coordinate frame.
+
+The corresponding Note method table in the supplied VSM image has
+`FUN_180135590` at slot `+0xB8` and `FUN_180137900` at slot
+`+0x190`. This matches the calls in the range helper. The decompiled
+conversion method is:
+
+```c
+int FUN_180137900(Note *note, int position)
+{
+    return *(int *)((char *)note + 0x2C) + position;
+}
+```
+
+Therefore, for a neighboring Note, the method computes:
+
+`neighbor.posTick + neighbor.phonemePosition[index]`
+
+The range helper then subtracts the current Note's `posTick`. This is
+direct evidence that the phoneme-position array stores offsets relative to
+the owning Note's `posTick`, not absolute sequence ticks and not sample
+indices. Because the conversion adds those offsets to a field used as
+`posTick`, the offset unit is ticks.
+
+**Android data-model consequence**
+
+The existing snapshot remains a lossless uint32 representation; no field
+layout or serialized value was changed in this step. Its semantics can now
+be documented as:
+
+- original array: Note-relative phoneme offsets in ticks, stored as uint32;
+- sparse edited tree: per-index replacements in that same Note-relative
+  tick coordinate system;
+- conversion to absolute sequence position: `notePosTick + offsetTicks`.
+
+The app should retain the Note's own `posTick` separately from each
+phoneme offset. It must not treat an offset as an absolute project tick,
+milliseconds, or audio-sample index. Conversion from ticks to seconds or
+samples still requires the sequence/tempo timebase and sample-rate mapping.
+
+**Evidence and limits**
+
+- Ghidra run #3, workflow run
+  [47502790884](https://github.com/Kmj130830/VEA/actions/runs/47502790884):
+  `+0x2C` memory-displacement inventory.
+- Ghidra run #4, workflow run
+  [47503022684](https://github.com/Kmj130830/VEA/actions/runs/47503022684):
+  decompilation of `FUN_1801351a0`, `FUN_1801351b0`,
+  `FUN_1801351c0`, `FUN_180137900`, and `FUN_180137910`.
+- The table-slot match for `+0xB8` and `+0x190` and the Note-field
+  arithmetic are static image/decompilation evidence. No native VSM code was
+  executed.
+- Still unresolved: the exact G2PA operation that populates original Note
+  positions, edit-state and propagation behavior in an Android-side Note
+  model, tempo-map conversion, and the subsequent S5API phone-event mapping.
