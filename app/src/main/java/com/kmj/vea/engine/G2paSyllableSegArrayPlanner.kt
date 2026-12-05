@@ -4,8 +4,10 @@ package com.kmj.vea.engine
  * One Note-targeted update derived from a selected G2PA SyllableSegArray.
  *
  * The Japanese G2PA manager consumes the inner array in order: segment i is
- * applied to the current IG2PANote cursor, then the cursor advances. The
- * booleans mirror the manager's observed conditional setters; this value does
+ * applied to the current IG2PANote cursor, then the cursor advances to the
+ * next Note with the same internal grouping key at Note +0x2C. The supplied
+ * cursorNotes list must contain only that cursor-reachable chain. The booleans
+ * mirror the manager's observed conditional setters; this value does
  * not execute a native VSM setter.
  */
 data class G2paNoteUpdate(
@@ -26,7 +28,8 @@ data class G2paNoteUpdate(
  * A deterministic app-side plan for applying one inner G2PA syllable array.
  *
  * This planner models the per-item sequential Note mapping recovered in the
- * language manager. It deliberately accepts one SyllableSegArray, not the
+ * language manager. It deliberately accepts one SyllableSegArray and one
+ * bounded cursor chain, not a full MidiPart Note list or the
  * outer SyllableSegArrayArray candidate collection.
  */
 data class G2paSyllableSegArrayApplicationPlan(
@@ -38,7 +41,7 @@ data class G2paSyllableSegArrayApplicationPlan(
             "One update entry must be retained for each consumed Note."
         }
         require(updates.map { it.cursorIndex } == cursorAdvance.consumedCursorIndices.toList()) {
-            "Update Note indices must match the consumed cursor range in order."
+            "Update cursor indices must match the consumed cursor range in order."
         }
     }
 }
@@ -66,10 +69,10 @@ object G2paSyllableSegArrayPlanner {
         managerLanguageId: Int
     ): G2paSyllableSegArrayApplicationPlan {
         require(startCursorIndex in 0..cursorNotes.size) {
-            "Start cursor index must identify a Note or the end cursor."
+            "Start cursor index must identify a Note or the end of the cursor chain."
         }
         require(selectedSegments.size <= cursorNotes.size - startCursorIndex) {
-            "The selected G2PA segment array extends beyond the available Note list."
+            "The selected G2PA segment array extends beyond the available cursor chain."
         }
 
         val updates = selectedSegments.segments.mapIndexed { segmentIndex, segment ->
