@@ -265,22 +265,37 @@ object MegpoidV7PackageInstaller {
      * identifiers for this single bundled bank. Unknown IDs return null so the
      * VSM adapter preserves its native missing-context fallback.
      */
+    internal fun versionMajorForVoiceBankId(
+        voiceBankId: String,
+        manifest: VdmVoiceBankManifest?
+    ): Int? {
+        if (voiceBankId != BANK_ID &&
+            voiceBankId != COMPONENT_ID &&
+            voiceBankId != MANIFEST_BANK_NAME
+        ) {
+            return null
+        }
+        return manifest?.version?.major
+    }
+
     fun voiceBankVersionProvider(context: Context): G2paJapaneseVoiceBankVersionProvider {
         val appContext = context.applicationContext
         return G2paJapaneseVoiceBankVersionProvider { voiceBankId ->
-            if (voiceBankId != BANK_ID &&
+            if (versionMajorForVoiceBankId(voiceBankId, null) == null &&
+                voiceBankId != BANK_ID &&
                 voiceBankId != COMPONENT_ID &&
                 voiceBankId != MANIFEST_BANK_NAME
             ) {
                 null
             } else {
                 runCatching {
-                    readVerifiedManifest(
+                    val manifest = readVerifiedManifest(
                         File(
                             appContext.filesDir,
                             "voicebanks/$BANK_ID/$MEGPOID_MANIFEST_FILE_NAME"
                         )
-                    ).version.major
+                    )
+                    versionMajorForVoiceBankId(voiceBankId, manifest)
                 }.getOrNull()
             }
         }
