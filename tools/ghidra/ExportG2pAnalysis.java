@@ -70,6 +70,7 @@ public class ExportG2pAnalysis extends GhidraScript {
         }
 
         dumpReadOnlyData(output.getParentFile());
+        dumpWritableData(output.getParentFile());
         println("G2P analysis report written: " + output.getAbsolutePath());
     }
 
@@ -479,6 +480,46 @@ public class ExportG2pAnalysis extends GhidraScript {
             File destination = new File(outputDir, programName + safeBlockName + ".bin");
             Files.write(destination.toPath(), bytes);
             println("Read-only block exported: " + destination.getAbsolutePath()
+                    + " (" + bytes.length + " bytes, base " + block.getStart() + ")");
+        }
+    }
+
+    /**
+     * Export initialized writable data blocks alongside the read-only tables.
+     * Some language-manager lookup tables are reached through pointer arrays in
+     * .rdata but their pointed-to key lists are stored in .data.
+     */
+    private void dumpWritableData(File outputDir) throws Exception {
+        if (outputDir == null) {
+            return;
+        }
+        outputDir.mkdirs();
+        for (MemoryBlock block : currentProgram.getMemory().getBlocks()) {
+            monitor.checkCancelled();
+            String blockName = block.getName().toLowerCase();
+            if (!blockName.contains("data") || !block.isRead()
+                    || !block.isWrite() || block.isExecute()) {
+                continue;
+            }
+
+            long blockSize = block.getSize();
+            if (blockSize <= 0 || blockSize > 32L * 1024L * 1024L) {
+                throw new IllegalStateException("Unexpected writable data block size: "
+                        + block.getName() + " = " + blockSize);
+            }
+
+            byte[] bytes = new byte[(int) blockSize];
+            int read = currentProgram.getMemory().getBytes(block.getStart(), bytes);
+            if (read != bytes.length) {
+                throw new IllegalStateException("Short read from " + block.getName()
+                        + ": expected " + bytes.length + ", got " + read);
+            }
+
+            String programName = currentProgram.getName().replaceAll("[^A-Za-z0-9._-]", "_");
+            String safeBlockName = block.getName().replaceAll("[^A-Za-z0-9._-]", "_");
+            File destination = new File(outputDir, programName + safeBlockName + ".bin");
+            Files.write(destination.toPath(), bytes);
+            println("Writable data block exported: " + destination.getAbsolutePath()
                     + " (" + bytes.length + " bytes, base " + block.getStart() + ")");
         }
     }
