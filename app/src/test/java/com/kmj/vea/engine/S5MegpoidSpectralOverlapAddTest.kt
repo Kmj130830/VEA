@@ -150,6 +150,7 @@ class S5MegpoidSpectralOverlapAddTest {
         assertThrows(IllegalArgumentException::class.java) {
             overlap.processFrame(FloatArray(8))
         }
+        assertEquals(0, overlap.writeIndexForTesting)
     }
 
     @Test
@@ -168,6 +169,31 @@ class S5MegpoidSpectralOverlapAddTest {
         assertThrows(IllegalArgumentException::class.java) {
             overlap.processFrame(FloatArray(8) { 1f })
         }
+    }
+
+    @Test
+    fun failedWindowedFrameDoesNotOverwriteHistoryOrAdvanceRingCursor() {
+        val params = parameters(frameWindow = FloatArray(8) { Float.MAX_VALUE })
+        val overlap = S5MegpoidSpectralOverlapAdd(params)
+        val reference = S5MegpoidSpectralOverlapAdd(params)
+        val firstFrame = FloatArray(8) { 0.125f }
+        val nextFrame = FloatArray(8) { 0.0625f }
+
+        overlap.processFrame(firstFrame)
+        reference.processFrame(firstFrame)
+        assertEquals(1, overlap.writeIndexForTesting)
+
+        // Finite input can still overflow during frame-window multiplication.
+        assertThrows(IllegalArgumentException::class.java) {
+            overlap.processFrame(FloatArray(8) { 2f })
+        }
+        assertEquals(1, overlap.writeIndexForTesting)
+
+        val expected = reference.processFrame(nextFrame)
+        val actual = overlap.processFrame(nextFrame)
+
+        assertEquals(expected.toList(), actual.toList())
+        assertEquals(2, overlap.writeIndexForTesting)
     }
 
     @Test
