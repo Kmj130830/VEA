@@ -471,6 +471,7 @@ public class ExportVsmG2PBridge extends GhidraScript {
 
             dumpDirectCallers(out, 0x180032600L, "PhonemeService constructor", 48);
             dumpDirectCallers(out, 0x18003b360L, "SequenceManager context-provider setter", 48);
+            dumpIndirectCallsForVtableSlot(out, 0xb0L, "SequenceManager provider setter +0xB0", 160, 80);
 
             out.println("## Concrete MidiTrack +0xC0 implementation decompilation");
             out.println();
@@ -810,6 +811,77 @@ public class ExportVsmG2PBridge extends GhidraScript {
         } finally {
             decompiler.dispose();
         }
+    }
+    private void dumpIndirectCallsForVtableSlot(PrintWriter out, long slotOffset, String label,
+            int maxCallsites, int maxCallerFunctions) throws Exception {
+        out.println("## Indirect callsites matching vtable slot " + label);
+        out.println();
+        LinkedHashMap<Address, Function> callers = new LinkedHashMap<>();
+        int matchCount = 0;
+        InstructionIterator instructions = currentProgram.getListing().getInstructions(true);
+        while (instructions.hasNext() && matchCount < maxCallsites) {
+            monitor.checkCancelled();
+            Instruction instruction = instructions.next();
+            String mnemonic = instruction.getMnemonicString().toUpperCase();
+            if (!mnemonic.startsWith("CALL")) continue;
+            String rendered = instruction.toString().toLowerCase();
+            String hexOffset = "0x" + Long.toHexString(slotOffset);
+            if (!rendered.contains(hexOffset)) continue;
+            Function caller = currentProgram.getFunctionManager()
+                .getFunctionContaining(instruction.getAddress());
+            out.println("- Callsite `" + instruction.getAddress() + "`: `" +
+                escape(instruction.toString()) + "`" +
+                (caller == null ? "" : " in `" + caller.getName() + "` at `" +
+                    caller.getEntryPoint() + "`"));
+            if (caller != null && callers.size() < maxCallerFunctions) {
+                callers.put(caller.getEntryPoint(), caller);
+            }
+            matchCount++;
+        }
+        out.println("- Matching indirect CALL instructions: " + matchCount);
+        out.println("- Distinct caller functions retained: " + callers.size());
+        out.println();
+        DecompInterface decompiler = new DecompInterface();
+        decompiler.setOptions(new DecompileOptions());
+        decompiler.openProgram(currentProgram);
+        try {
+            for (Function caller : callers.values()) {
+                monitor.checkCancelled();
+                out.println("### Candidate caller " + caller.getEntryPoint() + " / " + caller.getName());
+                out.println();
+                out.println("- Prototype: `" + prototype(caller) + "`");
+                out.println("~~~asm");
+                printWindow(out, caller, findCallsiteForOffset(caller, slotOffset));
+                out.println("~~~");
+                DecompileResults result = decompiler.decompileFunction(caller, 45, monitor);
+                if (result != null && result.decompileCompleted() &&
+                    result.getDecompiledFunction() != null) {
+                    out.println();
+                    out.println("~~~c");
+                    out.println(result.getDecompiledFunction().getC());
+                    out.println("~~~");
+                } else {
+                    out.println("- Decompilation unavailable: " +
+                        (result == null ? "no result" : result.getErrorMessage()));
+                }
+                out.println();
+            }
+        } finally {
+            decompiler.dispose();
+        }
+    }
+
+    private Address findCallsiteForOffset(Function function, long slotOffset) {
+        InstructionIterator instructions = currentProgram.getListing().getInstructions(function.getBody(), true);
+        String hexOffset = "0x" + Long.toHexString(slotOffset);
+        while (instructions.hasNext()) {
+            Instruction instruction = instructions.next();
+            if (instruction.getMnemonicString().toUpperCase().startsWith("CALL") &&
+                instruction.toString().toLowerCase().contains(hexOffset)) {
+                return instruction.getAddress();
+            }
+        }
+        return function.getEntryPoint();
     }
     private void dumpVtableFunctionBodies(PrintWriter out, String name, long rawAddress, int slots)
             throws Exception {
