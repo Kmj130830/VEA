@@ -33,13 +33,30 @@ enum class G2paJapaneseNasalTailMode {
     }
 }
 
+object G2paJapaneseNasalTailWriteContract {
+    /** G2PAManager_JPN passes a byte value of 1 to the VSM Note setter. */
+    const val PHONEMES_VALID: Boolean = true
+
+    /** FUN_180133550 appends this option word before calling FUN_180139420. */
+    const val NATIVE_OPTION_FLAGS: Int = 0x0F
+
+    /** FUN_180133550 appends this 16-bit mode before calling FUN_180139420. */
+    const val NATIVE_MODE: Int = 0x26
+}
+
+/**
+ * One exact VSM Note write requested by the Japanese G2PA tail pass.
+ *
+ * The metadata fields mirror the arguments passed by the native Japanese
+ * manager and its G2PANote adapter, not just the displayed phoneme string.
+ */
 data class G2paJapaneseNasalTailUpdate(
     val cursorIndex: Int,
     val phonemes: String,
-    /** The native Japanese G2PA writer supplies byte value 1 for valid phonemes. */
-    val phonemesValid: Boolean = true,
-    /** Native Note +0xCC value written with the phoneme text; null means unspecified. */
-    val languageId: Int? = null
+    val phonemesValid: Boolean,
+    val languageId: Int,
+    val nativeOptionFlags: Int,
+    val nativeMode: Int
 ) {
     init {
         require(cursorIndex >= 0)
@@ -131,8 +148,10 @@ object G2paJapaneseNasalTailUpdatePlanner {
                 G2paJapaneseNasalTailUpdate(
                     cursorIndex = cursorIndex,
                     phonemes = targetPhonemes,
-                    phonemesValid = true,
-                    languageId = managerLanguageId
+                    phonemesValid = G2paJapaneseNasalTailWriteContract.PHONEMES_VALID,
+                    languageId = managerLanguageId,
+                    nativeOptionFlags = G2paJapaneseNasalTailWriteContract.NATIVE_OPTION_FLAGS,
+                    nativeMode = G2paJapaneseNasalTailWriteContract.NATIVE_MODE
                 )
             }
         }
