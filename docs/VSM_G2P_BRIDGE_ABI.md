@@ -235,23 +235,33 @@ field effects:
   (the same byte exposed by `isValidPhonemes`), and the 32-bit value
   is copied to Note `+0xCC` (the value exposed by the G2PANote
   language-ID getter).
+- On the Japanese G2PA path, `FUN_1800062D0` calls
+  `IG2PANote +0x40` with the phoneme text, a pointer to validity byte
+  `1`, and a pointer to the active manager language ID.
+- Adapter `FUN_180133550` forwards those three register arguments and
+  appends option word `0x0F` plus 16-bit mode `0x26` on the stack.
+  The separate public `VIS_VSM_WIVSMNote_setPhonemes` wrapper's
+  `+0x1F0` target `FUN_1801393C0` uses the same option/mode constants
+  while forwarding its incoming string/validity/language arguments.
 - Option-word bit 0 creates an `UpdatePhonemesCommand` containing the
   previous Note string, validity byte, and language ID when the owning
-  MidiPart is not in the observed restricted state. Other tested bits
-  enqueue an update event or set an owning MidiPart flag; their public
-  API names remain unresolved.
-- The 16-bit mode argument is forwarded to `FUN_18013C0F0`. Its
-  semantic name and the exact values supplied by every caller remain
-  unresolved.
+  MidiPart is not in the observed restricted state. Bit 1 queues an
+  update event (observed event fields `0x16` and `0x0B`); bit 3 sets
+  the owning MidiPart byte at `+0x62`. The purpose of bit 2 and the
+  public names for these events/flags are not established.
+- Mode `0x26` is forwarded to `FUN_18013C0F0`; its semantic name is
+  not yet known. A distinct alternate Note update path
+  `FUN_180133BD0` calls the same writer with option word `0x0E` and
+  mode `0`, so these defaults are specific to the Japanese G2PA
+  adapter path rather than universal Note-write constants.
 
 This is the actual storage path used by G2PA's
 `IG2PANote +0x40` implementation `FUN_180133550`, which delegates to
-`FUN_180139420`. The separate public
-`VIS_VSM_WIVSMNote_setPhonemes` export has its own Note RTTI wrapper
-and virtual slot `+0x1F0`; do not treat that public wrapper's signature
-as a complete description of the G2PA adapter call. A follow-up
-instruction trace is checking the register and stack arguments at both
-call sites before an Android write-applier is introduced.
+`FUN_180139420`. The Android tail update record now preserves the
+Japanese path's known write arguments: phoneme text, validity `true`,
+manager language ID, option word `0x0F`, and mode `0x26`. The native
+helper call itself is not yet wired into JNI; the plan remains a
+reproducible write request rather than a completed VSM invocation.
 
 ## VSM G2P operation returns a concrete Note adapter
 
