@@ -33,7 +33,12 @@ public class ExportVsmNotePositionCore extends GhidraScript {
         {"180136620", "next/trailing neighboring-note context"},
         {"180036930", "append value to effective position vector"},
         {"18013c530", "phoneme-position editability check"},
-        {"180022180", "temporary vector-view cleanup"}
+        {"180022180", "temporary vector-view cleanup"},
+        {"1801351a0", "candidate Note +0x2c derived accessor"},
+        {"1801351b0", "candidate Note +0x2c getter"},
+        {"1801351c0", "candidate Note +0x2c getter variant"},
+        {"180137900", "candidate +0x2c value accessor"},
+        {"180137910", "candidate +0x2c value transform"}
     };
 
     @Override
