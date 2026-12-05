@@ -6,6 +6,26 @@ import org.junit.Test
 
 class G2paJapaneseNasalTailModeResolverTest {
     @Test
+    fun decodesVdmVoiceBankContextFlagUsingTheNativeSignedThreshold() {
+        assertEquals(
+            0,
+            G2paJapaneseNasalTailModeResolver.rawModeByteFromVdmVoiceBankField30(-1)
+        )
+        assertEquals(
+            0,
+            G2paJapaneseNasalTailModeResolver.rawModeByteFromVdmVoiceBankField30(5)
+        )
+        assertEquals(
+            1,
+            G2paJapaneseNasalTailModeResolver.rawModeByteFromVdmVoiceBankField30(6)
+        )
+        assertEquals(
+            1,
+            G2paJapaneseNasalTailModeResolver.rawModeByteFromVdmVoiceBankField30(Int.MAX_VALUE)
+        )
+    }
+
+    @Test
     fun resolvesTheModeUsingTheExactActiveVoiceBankId() {
         var receivedId: String? = null
         val mode = G2paJapaneseNasalTailModeResolver.resolve("megpoid-native",
