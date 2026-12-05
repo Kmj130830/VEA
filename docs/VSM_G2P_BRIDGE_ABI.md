@@ -374,17 +374,19 @@ from `PTR_DAT_180019670`. Decoding those pointers against the same
 
 | Pointer target | Accepted lyric |
 |---:|---|
-| `0x180015e50` | `んンnn` |
-| `0x180015e54` | `ンnn` |
+| `0x180015e50` | `ん` |
+| `0x180015e54` | `ン` |
 | `0x180015e58` | `nn` |
 | `0x180015e4c` | `n` |
 | `0x180015e44` | `m` |
 | `0x180015a00` | empty-string terminator |
 
-The strings intentionally overlap in the backing wide-character bytes:
-the first three pointers refer to successive suffixes of one stored string.
-Thus the trigger is not restricted to the single character `ん`; the
-table above records the exact comparisons observed in the helper.
+Each pointer targets an independently null-terminated UTF-16 string;
+the backing memory bytes are adjacent, but these are not suffix views of
+one combined lyric. Matching is exact after the helper's `towlower`
+pass. Android now exposes this predicate as
+`G2paJapaneseNasalContextResolver.isNasalCarrierLyric(lyric)`, with
+tests for all five aliases and negative cases.
 
 
 ### Decoded next-lyric context key groups
