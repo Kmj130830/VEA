@@ -151,3 +151,45 @@ the lower-level object initialization performed through
 
 The Android byte decoder remains only a validated parser for an already
 captured descriptor; it does not itself read a live Windows context.
+
+
+## Android typed source snapshot for the Func_5fd62874 writer — 2026-12-05
+
+The latest renderer-core Ghidra artifact includes both the complete
+`Func_5fd62874` caller window and the body of `FUN_180056d60`. The caller
+builds its own `0xD00`-byte context, calls `FUN_180056d60` with
+`RBX + 0xD0`, then initializes nested objects at context offsets
+`+0x6E0` and `+0xAB8`. The writer's assignments confirm the destination
+fields listed above. The source-side mapping is now represented by
+`S5ApiPhoneDescriptorWriterSource`; its `toDescriptor()` method performs
+only the confirmed field transfer and the native float32 frame-period
+calculation.
+
+| Writer source | Descriptor destination | Transfer |
+|---:|---:|---|
+| `FUN_180047cb0(categoryMap) + 1` | `+0x10` | category width |
+| `+0x48` float32 | `+0x14` | minimum phone duration |
+| `+0x4C` float32 | `+0x18` | maximum phone duration |
+| `+0xA0` dword | `+0x1C` | following-context count |
+| `+0x9C` dword | `+0x20` | preceding-context count |
+| `+0xA8` byte | `+0x24` | nonzero enables flag pair |
+| `+0xA9` byte | `+0x25` | layout mode |
+| `+0xAA` byte | `+0x26` | preserved auxiliary byte |
+| `+0xAC` dword | `+0x28` | preserved opaque dword |
+| `+0xA4` dword | `+0x2C` | preserved opaque dword |
+| `+0x50` signed integer, converted to float32; divided by `+0x54` float32 | `+0x30` | frame-period value |
+| `+0xCE0` byte | `+0x34` | raw context flag |
+| `+0xCE1` byte | `+0x35` | raw context flag |
+
+The +0x50 conversion matches the native instruction order
+`CVTDQ2PS` then `DIVSS`; Android deliberately does not perform the
+ratio in double precision. Unit tests cover field mapping, byte preservation,
+float32 narrowing and invalid source operands.
+
+**Important boundary:** this is the source map for the descriptor written by
+`Func_5fd62874`. It does not establish that the returned context pointer is
+the same object passed to `Func_417eec3e`, whose event-builder call uses its
+own first-argument expression plus `0xD0`. It also does not resolve the
+active phone-category IDs for that separate event-builder context. The new
+value object is therefore a tested porting primitive, not a live render
+context provider and not a reason to enable Megpoid synthesis.
