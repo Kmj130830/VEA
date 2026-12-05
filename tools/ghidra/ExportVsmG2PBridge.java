@@ -349,6 +349,7 @@ public class ExportVsmG2PBridge extends GhidraScript {
             List<Address> sequenceManagerSlotA0Targets =
                 dumpConcreteSequenceManagerVtables(out);
             dumpRttiTypeVtables(out, 0x1803f93d0L, "SequenceManager RTTI comparison target", 0xb0L);
+            dumpRttiTypeVtables(out, 0x1803f90c8L, "VSM Note setter RTTI comparison target", 0x1f0L);
             out.println();
 
             out.println("## Note phoneme-position helper decompilation");
