@@ -307,7 +307,7 @@ public class ExportVsmG2PBridge extends GhidraScript {
             out.println("The class/type-descriptor scan of the supplied VSM.dll resolves the concrete Yamaha::VOCALOID::VSM::PhonemeService vftable at 0x18035a6c0. The VSM CandidateSyllableArray class vftable is at 0x18035a620. These tables are distinct from the exported wrapper entry points.");
             out.println();
             dumpVtable(out, "Yamaha::VOCALOID::VSM::PhonemeService", 0x18035a6c0L, 34);
-            dumpVtable(out, "Yamaha::VOCALOID::VSM::CandidateSyllableArray", 0x18035a620L, 12);
+            dumpVtable(out, "Yamaha::VOCALOID::VSM::CandidateSyllableArray", 0x18035a620L, 5);
             dumpVtable(out, "Yamaha::VOCALOID::VSM::G2PANote adapter", 0x180363b68L, 13);
             dumpVtable(out, "Yamaha::VOCALOID::VSM::G2PAMidiPart adapter", 0x180363378L, 9);
             out.println();
@@ -320,7 +320,8 @@ public class ExportVsmG2PBridge extends GhidraScript {
                 // +0x40 auto-priority G2P, +0x50 language G2P,
                 // +0x60 set phonemes, +0x70 set syllable segments.
                 0x180032980L, 0x180032ab0L, 0x180032c00L,
-                0x1800340e0L, 0x1800342d0L, 0x1800343f0L,
+                0x1800340e0L, 0x1800341a0L, 0x1800342d0L,
+                0x1800343f0L, 0x1800344b0L,
                 // G2PANote adapter vtable: getters/setters consumed by G2PA.
                 0x1801333c0L, 0x180133420L, 0x180133430L, 0x180133480L,
                 0x1801334d0L, 0x1801334f0L, 0x180133510L, 0x180133520L,
