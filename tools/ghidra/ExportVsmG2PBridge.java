@@ -322,6 +322,10 @@ public class ExportVsmG2PBridge extends GhidraScript {
                 0x180032980L, 0x180032ab0L, 0x180032c00L,
                 0x1800340e0L, 0x1800341a0L, 0x1800342d0L,
                 0x1800343f0L, 0x1800344b0L,
+                // CandidateSyllableArray vtable and indexed inner-array projection.
+                0x180032150L, 0x180032170L, 0x180032180L, 0x1800321a0L,
+                // G2PANote cursor next / alternate traversal helpers.
+                0x180134ff0L, 0x1801350b0L,
                 // G2PANote adapter vtable: getters/setters consumed by G2PA.
                 0x1801333c0L, 0x180133420L, 0x180133430L, 0x180133480L,
                 0x1801334d0L, 0x1801334f0L, 0x180133510L, 0x180133520L,
