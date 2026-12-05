@@ -320,6 +320,8 @@ public class ExportVsmG2PBridge extends GhidraScript {
             out.println("The class/type-descriptor scan of the supplied VSM.dll resolves the concrete Yamaha::VOCALOID::VSM::PhonemeService vftable at 0x18035a6c0. The VSM CandidateSyllableArray class vftable is at 0x18035a620. These tables are distinct from the exported wrapper entry points.");
             out.println();
             dumpVtable(out, "Yamaha::VOCALOID::VSM::PhonemeService", 0x18035a6c0L, 34);
+            dumpVtableConstructionReferences(out,
+                "Yamaha::VOCALOID::VSM::PhonemeService", 0x18035a6c0L);
             dumpVtable(out, "Yamaha::VOCALOID::VSM::CandidateSyllableArray", 0x18035a620L, 5);
             dumpVtable(out, "Yamaha::VOCALOID::VSM::G2PANote adapter", 0x180363b68L, 13);
             dumpVtable(out, "Yamaha::VOCALOID::VSM::G2PAMidiPart adapter", 0x180363378L, 9);
@@ -572,6 +574,55 @@ public class ExportVsmG2PBridge extends GhidraScript {
         }
         out.println();
         return slotTargets;
+    }
+    private void dumpVtableConstructionReferences(PrintWriter out, String className, long rawVtable)
+            throws Exception {
+        Address vtable = toAddr(Long.toHexString(rawVtable));
+        LinkedHashMap<Address, Function> functions = new LinkedHashMap<>();
+        ReferenceIterator references =
+            currentProgram.getReferenceManager().getReferencesTo(vtable);
+        out.println("## References to " + className + " vftable");
+        out.println();
+        int referenceCount = 0;
+        while (references.hasNext() && referenceCount < 120) {
+            monitor.checkCancelled();
+            Reference reference = references.next();
+            Address source = reference.getFromAddress();
+            Function function = currentProgram.getFunctionManager().getFunctionContaining(source);
+            out.println("- Reference: `" + source + "` [" + reference.getReferenceType() + "]" +
+                (function == null ? "" : " in `" + function.getName() + "` at `" +
+                    function.getEntryPoint() + "`"));
+            if (function != null) functions.put(function.getEntryPoint(), function);
+            referenceCount++;
+        }
+        if (referenceCount == 0) out.println("- No references to this vftable address were recovered.");
+        out.println();
+        DecompInterface decompiler = new DecompInterface();
+        decompiler.setOptions(new DecompileOptions());
+        decompiler.openProgram(currentProgram);
+        try {
+            for (Function function : functions.values()) {
+                monitor.checkCancelled();
+                out.println("### Vftable reference function " + function.getEntryPoint());
+                out.println();
+                out.println("- Function: `" + function.getName() + "`");
+                out.println("- Prototype: `" + prototype(function) + "`");
+                DecompileResults result = decompiler.decompileFunction(function, 45, monitor);
+                if (result != null && result.decompileCompleted() &&
+                    result.getDecompiledFunction() != null) {
+                    out.println();
+                    out.println("~~~c");
+                    out.println(result.getDecompiledFunction().getC());
+                    out.println("~~~");
+                } else {
+                    out.println("- Decompilation unavailable: " +
+                        (result == null ? "no result" : result.getErrorMessage()));
+                }
+                out.println();
+            }
+        } finally {
+            decompiler.dispose();
+        }
     }
     private void dumpVtable(PrintWriter out, String name, long rawAddress, int slots)
             throws Exception {
