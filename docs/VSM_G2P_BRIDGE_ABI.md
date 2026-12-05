@@ -1180,9 +1180,8 @@ also inventories the exported MidiTrack property wrappers. It confirms:
 No `VIS_VSM_WIVSMMidiTrack_voiceBank` getter export was found in the
 run #12 inventory. The string `VIS_VSM_WIVSMMidiTrack_voiceBank` appears
 as a data label in the module, which is not equivalent to an exported
-getter function. The `+0xC0` field remains semantically unnamed until
-the getter/setter implementations and the concrete MidiTrack member
-offsets are compared.
+getter function. The separate `voiceBankID` export is the getter matched
+to `+0xC0` and `MidiTrack +0x228`, as established by run #14 below.
 
 
 ### Confirmed G2PA context lookup key: MidiTrack voiceBankID
