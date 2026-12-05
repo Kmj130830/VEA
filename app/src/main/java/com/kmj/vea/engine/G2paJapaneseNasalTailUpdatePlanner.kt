@@ -89,6 +89,7 @@ object G2paJapaneseNasalTailUpdatePlanner {
         managerLanguageId = managerLanguageId,
         mode = G2paJapaneseNasalTailModeResolver.resolve(voiceBankId, modeProvider)
     )
+
     fun plan(
         cursorNotes: List<G2paNoteSnapshot>,
         range: G2paJapaneseNasalTailRange,
