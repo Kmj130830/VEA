@@ -1,23 +1,22 @@
 package com.kmj.vea.engine
 
 /**
- * Supplies the VSM context-mode byte associated with a track voiceBankID.
+ * Supplies the VDM VoiceBank version major associated with a track voiceBankID.
  *
- * The lookup remains injectable until the native voice-bank settings table
- * and its portable source are identified. Return null when the ID has no
- * matching context entry.
+ * Return null when the bank ID cannot be resolved. A present VoiceBank may
+ * legitimately report -1 while its version metadata is uninitialized.
  */
-fun interface G2paJapaneseVoiceBankModeProvider {
-    fun findContextModeByte(voiceBankId: String): Int?
+fun interface G2paJapaneseVoiceBankVersionProvider {
+    fun findVersionMajor(voiceBankId: String): Int?
 }
 
 /**
  * Resolves the Japanese G2PA tail mode using the active track voiceBankID.
  *
- * Native FUN_180120800 uses the current MidiTrack voiceBankID as the lookup
- * key and returns byte 1 if the service, provider or bank entry is missing.
- * Byte 0 selects contextual next-Note lookup; any nonzero byte selects the
- * fixed N\\ path. An empty but non-null ID is passed to the provider as-is.
+ * VSM looks up the VoiceBank by ID, then calls VDM VoiceBank slot +0x100.
+ * That slot returns 1 when the signed major-version component is >= 6,
+ * otherwise 0. A failed manager or bank lookup uses VSM's fallback byte 1.
+ * An empty but non-null ID is passed to the provider as-is.
  */
 object G2paJapaneseNasalTailModeResolver {
     const val VSM_MISSING_CONTEXT_FALLBACK: Int = 1
@@ -25,21 +24,23 @@ object G2paJapaneseNasalTailModeResolver {
     /**
      * Recreates VDM5::VoiceBank vtable slot +0x100.
      *
-     * The recovered implementation performs a signed comparison of the
-     * 32-bit field at VoiceBank +0x30 against 6 and returns that predicate
-     * as a one-byte boolean. The field's semantic name is not yet known.
+     * VoiceBank slot +0x20 exposes the version tuple at +0x30/+0x34/+0x38.
+     * Slot +0x100 compares the signed 32-bit major component at +0x30
+     * against six and returns the result as a one-byte boolean.
      */
-    fun rawModeByteFromVdmVoiceBankField30(field30: Int): Int =
-        if (field30 >= 6) 1 else 0
+    fun rawModeByteFromVdmVoiceBankMajorVersion(majorVersion: Int): Int =
+        if (majorVersion >= 6) 1 else 0
 
     fun resolve(
         voiceBankId: String?,
-        provider: G2paJapaneseVoiceBankModeProvider?
+        provider: G2paJapaneseVoiceBankVersionProvider?
     ): G2paJapaneseNasalTailMode {
         val rawMode = if (voiceBankId == null || provider == null) {
             VSM_MISSING_CONTEXT_FALLBACK
         } else {
-            provider.findContextModeByte(voiceBankId) ?: VSM_MISSING_CONTEXT_FALLBACK
+            provider.findVersionMajor(voiceBankId)?.let(
+                ::rawModeByteFromVdmVoiceBankMajorVersion
+            ) ?: VSM_MISSING_CONTEXT_FALLBACK
         }
         return G2paJapaneseNasalTailMode.fromVsmContextMode(rawMode)
     }
