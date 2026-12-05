@@ -366,26 +366,32 @@ positions are the Note phoneme-position vector.
 
 ## Android consequences
 
-Do not replace `VsmNotePhoneAligner`'s equal-duration subdivision with a
-new guessed formula. Its output remains a temporary explicit-phone testing
-path, not Yamaha timing.
+The app now has lossless values for the G2PA candidate choices, selected
+syllable/phoneme pairs, per-Note G2PA fields, and a read-only application
+plan for the Japanese manager's same-key Note cursor chain. The planner does
+not create renderer timing and is not assumed to be the policy for every
+language-specific G2PA module.
 
 The next bridge should recover, in order:
 
-1. the exact argument contract of VSM
-   `setLyricsAndPhonemesByLangID` and
-   `setSyllableSegArrayByLangID`;
-2. the identity and lifetime of the G2PA manager attached to the
-   SequenceManager phoneme service;
-3. how G2PA syllable segments are applied to VSM Note objects;
-4. the units and reference origin of Note phoneme positions;
-5. how those note-level phone positions become the S5API 0x28 source
-   records and the later 0x38 event rows.
+1. the exact input/output argument and ownership contracts of
+   `setLyricsAndPhonemesByLangID` and `setSyllableSegArrayByLangID`;
+2. the conversion and lifetime path from the language manager's
+   `SyllableSegArrayArray` to VSM's indexed
+   `CandidateSyllableArray` choices;
+3. how each generated phoneme label is associated with the Note's
+   original/edited phoneme-position vector, including the vector's
+   interval-boundary semantics;
+4. how those Note-level positions and labels become the S5API 0x28
+   source records and later 0x38 renderer event rows;
+5. how the recovered source records feed the existing Megpoid Dense
+   input builder without using the temporary equal-duration aligner.
 
 Until those steps are confirmed, Android should keep lyrics, explicit
-phoneme text, G2PA output, and timed renderer phone events as separate
-models. The current Megpoid Dense input builder must not consume an
-equal-subdivision approximation as though it were a native render input.
+phoneme text, G2PA output, phoneme-position values, and timed renderer
+phone events as separate models. The current Megpoid Dense input builder
+must not consume an equal-subdivision approximation as though it were a
+native render input.
 
 ## Evidence sources
 
