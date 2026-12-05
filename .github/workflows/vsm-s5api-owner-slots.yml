@@ -6,6 +6,7 @@ on:
     paths:
       - "Editor.zip"
       - "tools/ghidra/ExportVsmS5ApiOwnerSlots.java"
+      - "tools/ghidra/ExportVsmSequenceManagerOwnerFlow.java"
       - ".github/workflows/vsm-s5api-owner-slots.yml"
 
 permissions:
@@ -49,6 +50,18 @@ jobs:
           mkdir -p build/vsm-owner-slots/ghidra build/vsm-owner-slots/project
           "$GHIDRA_HEADLESS" "$PWD/build/vsm-owner-slots/project" VEA_VSM_OWNER_SLOTS             -import "$PWD/build/editor-package/modules/VSM.dll"             -scriptPath "$PWD/tools/ghidra"             -postScript ExportVsmS5ApiOwnerSlots.java "$PWD/build/vsm-owner-slots/ghidra/VSM_S5API_OWNER_SLOTS.md"             -analysisTimeoutPerFile 600 -deleteProject
           test -s build/vsm-owner-slots/ghidra/VSM_S5API_OWNER_SLOTS.md
+
+      - name: Trace SequenceManager this pointer into S5API slots
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p build/vsm-owner-slots/ghidra build/vsm-owner-slots/project
+          "$GHIDRA_HEADLESS" "$PWD/build/vsm-owner-slots/project" VEA_VSM_SEQUENCE_OWNER_FLOW \
+            -import "$PWD/build/editor-package/modules/VSM.dll" \
+            -scriptPath "$PWD/tools/ghidra" \
+            -postScript ExportVsmSequenceManagerOwnerFlow.java "$PWD/build/vsm-owner-slots/ghidra/VSM_SEQUENCE_MANAGER_OWNER_FLOW.md" \
+            -analysisTimeoutPerFile 600 -deleteProject
+          test -s build/vsm-owner-slots/ghidra/VSM_SEQUENCE_MANAGER_OWNER_FLOW.md
 
       - name: Record static-only scope
         run: |
