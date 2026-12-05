@@ -167,7 +167,7 @@ def inspect_zip(zf: zipfile.ZipFile, label: str, depth: int = 0) -> None:
         )
 
         suffix = Path(item.filename).suffix.lower()
-        if suffix == ".json":
+        if suffix in {".json", ".vmanifest"}:
             try:
                 parsed_json = json.loads(data.decode("utf-8-sig"))
                 if isinstance(parsed_json, dict):
