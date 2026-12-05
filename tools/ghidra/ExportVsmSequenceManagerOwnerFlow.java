@@ -1,5 +1,5 @@
 // Trace the concrete SequenceManager "this" pointer into direct helper
-// calls and check whether any reachable method reads/calls S5API slot 6 or 10.
+// calls and check whether any reachable method reads/calls S5API slots 6, 10 or 21.
 // Static Ghidra analysis only; no vendor code is executed.
 import ghidra.app.decompiler.DecompInterface;
 import ghidra.app.decompiler.DecompileOptions;
@@ -300,19 +300,19 @@ public class ExportVsmSequenceManagerOwnerFlow extends GhidraScript {
             if (edges.isEmpty()) out.println("| - | - | no direct helper handoff retained owner provenance | - | - |");
             out.println();
 
-            out.println("## Positively owner-derived calls to S5API slot 6 / slot 10");
+            out.println("## Positively owner-derived calls to S5API slots 6 / 10 / 21");
             out.println();
             out.println("| Export | Owner-relative slot | Caller | Entry | Call site | Form | Owner base |");
             out.println("|---|---:|---|---:|---:|---|---|");
             for (Candidate candidate : candidates) {
                 out.printf("| `%s` | +0x%x | `%s` | `%s` | `%s` | %s | %s |%n",
-                    candidate.ownerOffset == 0x180L ? "Func_5fd62874" : "Func_417eec3e",
+                    exportNameForOwnerOffset(candidate.ownerOffset),
                     candidate.ownerOffset, candidate.caller.getName(),
                     candidate.caller.getEntryPoint(), candidate.instruction.getAddress(),
                     escape(candidate.form), escape(candidate.ownerBase));
             }
             if (candidates.isEmpty()) {
-                out.println("| - | - | no owner-derived slot-6/slot-10 call recovered | - | - | - | - |");
+                out.println("| - | - | no owner-derived slot-6/10/21 call recovered | - | - | - | - |");
             }
             out.println();
 
@@ -323,7 +323,7 @@ public class ExportVsmSequenceManagerOwnerFlow extends GhidraScript {
                 out.println("### " + (index + 1) + ". " + candidate.caller.getName() +
                     " at " + candidate.instruction.getAddress());
                 out.println("- Candidate: " +
-                    (candidate.ownerOffset == 0x180L ? "Func_5fd62874" : "Func_417eec3e"));
+                    exportNameForOwnerOffset(candidate.ownerOffset));
                 out.println("- Form: " + candidate.form);
                 out.println("- Provenance: " + candidate.ownerBase);
                 out.println("~~~asm");
@@ -350,7 +350,7 @@ public class ExportVsmSequenceManagerOwnerFlow extends GhidraScript {
             out.println("- LEA, MOV, ADD and SUB register provenance is followed within each function.");
             out.println("- Windows x64 volatile registers are cleared after calls.");
             out.println("- Stack spills/reloads, indirect helper targets, arbitrary arithmetic, and hidden object-field pointer chains are not yet followed.");
-            out.println("- A zero candidate count means no slot-6/slot-10 call was found in this bounded owner-provenance slice; it is not proof that no alternate dispatch path exists.");
+            out.println("- A zero candidate count means no slot-6/10/21 call was found in this bounded owner-provenance slice; it is not proof that no alternate dispatch path exists.");
         }
         println("SequenceManager owner-flow report written: " + output.getAbsolutePath());
     }
@@ -395,8 +395,15 @@ public class ExportVsmSequenceManagerOwnerFlow extends GhidraScript {
         return null;
     }
 
+    private String exportNameForOwnerOffset(long offset) {
+        if (offset == 0x180L) return "Func_5fd62874 (slot 6)";
+        if (offset == 0x1a0L) return "Func_417eec3e (slot 10)";
+        if (offset == 0x1f8L) return "Func_133d38ab (slot 21)";
+        return "unknown S5API export";
+    }
+
     private boolean isTargetSlot(long value) {
-        return value == 0x180L || value == 0x1a0L;
+        return value == 0x180L || value == 0x1a0L || value == 0x1f8L;
     }
 
     private void clearVolatile(Map<String, Long> registers) {
