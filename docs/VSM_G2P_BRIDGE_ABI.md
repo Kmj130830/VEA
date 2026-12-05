@@ -188,6 +188,80 @@ zip outer arrays to the VSM Note list without the concrete
 The two strings in each inner item remain syllable and phoneme text, not
 timed intervals.
 
+## Concrete VSM G2PA Note adapter and per-Note accessors
+
+RTTI resolves the concrete VSM adapter vftable at
+`0x180363B68` for `Yamaha::VOCALOID::VSM::G2PANote`. Its G2PA
+interface-facing slots line up with calls made by the Japanese manager's
+`FUN_1800062D0`:
+
+| `IG2PANote` operation | Interface slot | VSM adapter implementation | Confirmed behavior |
+|---|---:|---:|---|
+| lyric getter | `+0x20` | `FUN_1801334D0` | returns the Note's string object at `+0x88` |
+| phoneme getter | `+0x28` | `FUN_1801334F0` | returns the Note's string object at `+0xA8` |
+| phoneme-validity getter | `+0x30` | `FUN_180133510` | returns the byte at Note `+0xC8` |
+| lyric setter | `+0x38` | `FUN_180133520` | updates the `+0x88` string through `FUN_1801391C0` |
+| phoneme setter | `+0x40` | `FUN_180133550` | calls `FUN_180139420`; rejects when Note `+0x110` is set |
+| language-ID getter | `+0x48` | `FUN_1801335B0` | returns the 32-bit value at Note `+0xCC` |
+
+This mapping is not based on method names alone. In Japanese
+`FUN_1800062D0`, the manager reads the current syllable through Note
+slot `+0x20` and phoneme text through `+0x28`, writes changed syllables
+through `+0x38`, checks validity through `+0x30`, writes generated
+phoneme text through `+0x40`, and checks language through `+0x48`.
+The concrete VSM adapter implementations access the corresponding
+Note fields listed above.
+
+The adapter's other slots include manager/update helpers at `+0x50`
+and `+0x58`; those are distinct from the six basic
+`IG2PANote` getter/setter calls above. The byte at Note `+0x110`
+acts as a rejection condition in the VSM phoneme setter; its broader
+meaning is not established here.
+
+## VSM G2P operation returns a concrete Note adapter
+
+Two concrete PhonemeService implementations clarify the previously
+opaque output path:
+
+- `FUN_1800340E0`, the implementation behind
+  `setLyricsAndPhonemesByLangID` at service slot `+0x50`, obtains
+  an object through the caller-provided interface's `+0x3A0) accessor,
+  calls the service's internal slot `+0x48`, and receives an output
+  interface pointer. On success it RTTI-casts that pointer from
+  `G2PA5::IG2PANote` to `Yamaha::VOCALOID::VSM::G2PANote` and
+  returns the VSM Note pointer stored in the adapter's `+0x08) field
+  through the output argument.
+- `FUN_1800343F0`, the implementation behind
+  `setSyllableSegArrayByLangID` at service slot `+0x70), follows
+  the same output-cast path but delegates through internal service
+  slot `+0x68).
+
+This establishes that both operations are Note-aware and that their
+successful output is mapped back to a concrete VSM Note through the
+G2PANote adapter. The opaque arguments passed to the internal
+`+0x48)/`+0x68) handlers are not fully named yet, so this does not
+yet prove how the inner/outer syllable arrays are indexed or how a
+position vector is associated with each generated phone label.
+
+## G2PAMidiPart adapter
+
+RTTI resolves `Yamaha::VOCALOID::VSM::G2PAMidiPart` at vftable
+`0x180363378`. The first four adapter operations are:
+
+| Adapter slot | Implementation | Confirmed behavior |
+|---|---|---|
+| `+0x00` | `FUN_180120690` | indexes the MidiPart Note vector and returns that Note's G2PANote adapter at Note `+0x338` |
+| `+0x08` | `FUN_180120700` | returns the Note vector count |
+| `+0x10` | `FUN_180120720` | stores the owner Note pointer as the MidiPart's G2PA target Note |
+| `+0x18` | `FUN_180120770` | invokes the Note update helper `FUN_180125650`; its remaining mode semantics are opaque |
+
+The following slots bridge through a MidiTrack and a manager-like
+object using further virtual calls. Their operation-specific contracts
+remain under investigation. This adapter confirms that G2PA sees an
+ordered Note collection, can resolve a Note by index, and can mark a
+target Note, but it does not imply that the Japanese manager's outer
+`SyllableSegArrayArray` index is identical to the MidiPart Note index.
+
 ## Android consequences
 
 Do not replace `VsmNotePhoneAligner`'s equal-duration subdivision with a
