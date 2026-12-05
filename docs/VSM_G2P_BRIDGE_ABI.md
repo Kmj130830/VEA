@@ -1512,11 +1512,14 @@ fails.
 
 The app-side pure planner now has an overload that accepts the owning
 track `voiceBankId` and an injected
-`G2paJapaneseVoiceBankVersionProvider`. It supplies the VoiceBank's
-signed major-version component; the resolver exposes the native
+`G2paJapaneseVoiceBankVersionProvider`. The
+`JsonVdmVoiceBankVersionProvider` adapter accepts an injected
+voiceBankID-to-metadata-JSON lookup, then extracts only the numeric
+nested `Version.Major` through `VdmVoiceBankVersionMetadataReader`.
+The resolver exposes the native
 `isAiVoiceBankFromVdmMajorVersion` predicate and converts that result to
-the one-byte mode consumed by VSM. The native Android-side bank metadata
-reader is not yet connected.
+the one-byte mode consumed by VSM. The actual Android-side ID-to-file or
+ID-to-database lookup is not yet connected.
 
 The resolver preserves an empty but non-null ID as a lookup key and
 matches the observed `FUN_180120800` fallback: missing track/provider/
