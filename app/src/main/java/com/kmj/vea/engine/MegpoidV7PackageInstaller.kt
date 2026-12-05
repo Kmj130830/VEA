@@ -301,7 +301,7 @@ object MegpoidV7PackageInstaller {
         ZipInputStream(BufferedInputStream(input)).use { zip ->
             while (true) {
                 val entry = zip.nextEntry ?: break
-                val baseName = entry.name.replace('\\\\', '/').substringAfterLast('/')
+                val baseName = entry.name.replace('\\', '/').substringAfterLast('/')
                 if (!entry.isDirectory && baseName == MEGPOID_MANIFEST_FILE_NAME) {
                     if (found) throw IOException("The archive contains duplicate Megpoid manifests.")
                     found = true
