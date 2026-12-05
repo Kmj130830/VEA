@@ -168,10 +168,9 @@ public class ExportVsmTimebaseTrace extends GhidraScript {
         Map<Address, Function> callees = new LinkedHashMap<>();
         while (instructions.hasNext()) {
             Instruction instruction = instructions.next();
-            ReferenceIterator refs = currentProgram.getReferenceManager()
+            Reference[] refs = currentProgram.getReferenceManager()
                 .getReferencesFrom(instruction.getAddress());
-            while (refs.hasNext()) {
-                Reference ref = refs.next();
+            for (Reference ref : refs) {
                 if (!ref.getReferenceType().isCall()) continue;
                 Function callee = currentProgram.getFunctionManager()
                     .getFunctionContaining(ref.getToAddress());
