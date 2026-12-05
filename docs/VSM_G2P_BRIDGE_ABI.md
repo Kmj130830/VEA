@@ -1605,6 +1605,15 @@ produces contextual `N'`, and an unknown bank ID follows VSM fallback
 byte 1. Cursor ranges and manager language remain explicit inputs from
 the segmentation owner; the helper does not fabricate native cursor state.
 
+The tail update record now also carries the concrete Note write
+metadata recovered from the Japanese manager callsite:
+`phonemesValid = true` and `languageId = managerLanguageId`. In
+`FUN_1800062D0`, the Japanese G2PA manager passes a one-byte value of
+`1` and the manager's language ID to the Note adapter setter together
+with the phoneme string. This matches the VSM write helper's stores to
+Note `+0xC8` and `+0xCC`. The setter's remaining option word and
+16-bit mode are still not exposed by the pure tail planner.
+
 This connects the bundled AI Megpoid manifest to the app-side G2PA
 decision path. It does not yet prove that the host-side VSM
 `SequenceManager.setDatabaseManager` call is wired to the VDM manager,
