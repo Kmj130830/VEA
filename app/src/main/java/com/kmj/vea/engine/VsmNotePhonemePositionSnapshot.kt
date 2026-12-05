@@ -78,6 +78,35 @@ data class VsmNotePhonemePositionSnapshot(
     fun editedOverrideAbsoluteTick(notePositionTick: Long, index: Int): Long? =
         editedOverrideAt(index)?.let { absoluteSequenceTick(notePositionTick, it.rawValueU32) }
 
+    /**
+     * Converts an original Note-relative phoneme position directly to the
+     * rounded render sample index. The VSM tempo map is authoritative for
+     * tick-to-time conversion; this method does not apply edited overrides.
+     */
+    fun originalPositionSample(
+        notePositionTick: Long,
+        index: Int,
+        tempoMap: VsmTempoMap,
+        sampleRate: Int = VsmTempoMap.DEFAULT_SAMPLE_RATE
+    ): Long = tempoMap.sampleAt(
+        originalPositionAbsoluteTick(notePositionTick, index),
+        sampleRate
+    )
+
+    /**
+     * Converts a stored sparse override to a rounded sample index. This
+     * exposes the stored value only; MIDI Part / DSE eligibility remains
+     * the caller's responsibility.
+     */
+    fun editedOverrideSample(
+        notePositionTick: Long,
+        index: Int,
+        tempoMap: VsmTempoMap,
+        sampleRate: Int = VsmTempoMap.DEFAULT_SAMPLE_RATE
+    ): Long? = editedOverrideAbsoluteTick(notePositionTick, index)?.let { absoluteTick ->
+        tempoMap.sampleAt(absoluteTick, sampleRate)
+    }
+
     fun editedOverrideAt(index: Int): VsmEditedPhonemePositionOverride? =
         editedOverrides.firstOrNull { it.index == index }
 
