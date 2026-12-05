@@ -21,7 +21,9 @@ class VocaloidAiEngineAdapterG2paTest {
                 0,
                 "N" + '\\',
                 phonemesValid = true,
-                languageId = 7
+                languageId = 7,
+                nativeOptionFlags = 0x0F,
+                nativeMode = 0x26
             )),
             plan.updates
         )
@@ -42,7 +44,9 @@ class VocaloidAiEngineAdapterG2paTest {
                 0,
                 "N'",
                 phonemesValid = true,
-                languageId = 7
+                languageId = 7,
+                nativeOptionFlags = 0x0F,
+                nativeMode = 0x26
             )),
             plan.updates
         )
@@ -65,7 +69,9 @@ class VocaloidAiEngineAdapterG2paTest {
                 0,
                 "N" + '\\',
                 phonemesValid = true,
-                languageId = 7
+                languageId = 7,
+                nativeOptionFlags = 0x0F,
+                nativeMode = 0x26
             )),
             plan.updates
         )
