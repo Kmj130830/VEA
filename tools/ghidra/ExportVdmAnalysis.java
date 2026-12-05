@@ -101,10 +101,11 @@ public class ExportVdmAnalysis extends GhidraScript {
                 "Minor",
                 "Revision"
             });
+            // VoiceBank slot +0x100 is index 32, so include at least 33 entries.
             dumpRttiClassVtables(out, new String[] {
                 ".?AVDatabaseManager",
                 ".?AVVoiceBank"
-            }, 32);
+            }, 40);
             dumpImportedApiCallers(out, new String[] {
                 "RegSetValueExW",
                 "RegCreateKeyExW",
