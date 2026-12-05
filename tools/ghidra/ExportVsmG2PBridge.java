@@ -402,11 +402,11 @@ public class ExportVsmG2PBridge extends GhidraScript {
                                 0x18011dba0L, 0x18011dbc0L,
                                 0x18011d260L, 0x18011dbe0L, 0x18011de10L,
                                 0x18011df90L,
-                // Note phoneme setter, its status helper and phoneme/validity fields.
-                0x1801393c0L, 0x180139420L,
+                // Note phoneme setter, its status helper, mode handler and phoneme/validity fields.
+                0x1801393c0L, 0x180139420L, 0x18013c0f0L,
                 // Existing Note position and conversion helpers.
                 0x180135590L, 0x1801356b0L, 0x1801357c0L,
-                0x180135b60L, 0x1801361f0L, 0x18013c530L,
+                0x180135b60L, 0x1801361f0L, 0x18013c350L, 0x18013c530L,
                 0x180022180L
             };
             DecompileOptions helperOptions = new DecompileOptions();
@@ -482,6 +482,7 @@ public class ExportVsmG2PBridge extends GhidraScript {
             dumpFunctionInstructionListing(out, 0x180133bd0L, "G2PANote alternate phoneme update method", 100);
             dumpFunctionInstructionListing(out, 0x1801393c0L, "WIVSMNote setPhonemes vtable target", 80);
             dumpFunctionInstructionListing(out, 0x180139420L, "Note phoneme write implementation", 260);
+            dumpFunctionInstructionListing(out, 0x18013c0f0L, "Note phoneme-position mode handler", 180);
 
             dumpDirectCallers(out, 0x180032600L, "PhonemeService constructor", 48);
             dumpDirectCallers(out, 0x18003b360L, "SequenceManager context-provider setter", 48);
