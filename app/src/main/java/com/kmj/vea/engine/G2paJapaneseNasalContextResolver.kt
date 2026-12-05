@@ -101,6 +101,22 @@ object G2paJapaneseNasalContextResolver {
     )
 
     /**
+     * Mirrors FUN_180003770's next-cursor language filter before context lookup.
+     * A same-language Note contributes its lyric. A foreign-language Note
+     * contributes only the exact rest marker "-"; every other foreign lyric
+     * and a missing next Note produce the empty-context fallback "n".
+     */
+    fun resolveNextNote(
+        nextNote: G2paNoteSnapshot?,
+        managerLanguageId: Int
+    ): String {
+        val nextLyric = nextNote?.takeIf {
+            it.languageId == managerLanguageId || it.lyric == "-"
+        }?.lyric
+        return resolve(nextLyric)
+    }
+
+    /**
      * Returns the first matching group's phoneme string, or "n" when no
      * following lyric is available or appears in any recovered key group.
      */
