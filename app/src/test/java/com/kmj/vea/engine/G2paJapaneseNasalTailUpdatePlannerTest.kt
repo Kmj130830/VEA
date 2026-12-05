@@ -52,7 +52,9 @@ class G2paJapaneseNasalTailUpdatePlannerTest {
                 cursorIndex = 0,
                 phonemes = "N'",
                 phonemesValid = true,
-                languageId = 7
+                languageId = 7,
+                nativeOptionFlags = 0x0F,
+                nativeMode = 0x26
             )),
             plan.updates
         )
@@ -130,7 +132,14 @@ class G2paJapaneseNasalTailUpdatePlannerTest {
 
         assertEquals(listOf(0), plan.range.cursorIndices.toList())
         assertEquals(
-            listOf(G2paJapaneseNasalTailUpdate(0, "N", phonemesValid = true, languageId = 7)),
+            listOf(G2paJapaneseNasalTailUpdate(
+                0,
+                "N",
+                phonemesValid = true,
+                languageId = 7,
+                nativeOptionFlags = 0x0F,
+                nativeMode = 0x26
+            )),
             plan.updates
         )
     }
