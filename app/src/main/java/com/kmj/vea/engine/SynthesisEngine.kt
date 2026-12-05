@@ -135,7 +135,13 @@ class VocaloidAiEngineAdapter(
                 "but full Yamaha G2PA conversion and the VOCALOID7 singing renderer are not implemented."
         }
 
-        val message = vsmMessage + tensorMessage + if (NativeG2pBridge.isLoaded) {
+        val g2paModeMessage = if (g2paVersionProvider != null) {
+            "Megpoid V7 manifest-backed Japanese G2PA VoiceBank mode provider is bound. "
+        } else {
+            "Japanese G2PA VoiceBank mode provider is not bound. "
+        }
+
+        val message = g2paModeMessage + vsmMessage + tensorMessage + if (NativeG2pBridge.isLoaded) {
             bridgeMessage.format(NativeG2pBridge.abiVersion)
         } else {
             bridgeMessage
