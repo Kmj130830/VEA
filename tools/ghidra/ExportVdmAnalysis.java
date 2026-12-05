@@ -88,6 +88,17 @@ public class ExportVdmAnalysis extends GhidraScript {
             }
             out.println();
 
+            dumpMetadataStringXrefs(out, new String[] {
+                ".vmanifest",
+                "vocaloid/7/voice-bank-manifest.v1",
+                "BankName",
+                "Version",
+                "Languages",
+                "DefaultStyleID",
+                "Major",
+                "Minor",
+                "Revision"
+            });
             out.println("## Database / voicebank exports");
             out.println();
             out.println("| Export | Address | Recovered prototype |");
@@ -170,6 +181,75 @@ public class ExportVdmAnalysis extends GhidraScript {
             }
         }
         println("VDM report written: " + output.getAbsolutePath());
+    }
+
+    private void dumpMetadataStringXrefs(PrintWriter out, String[] values)
+            throws Exception {
+        out.println("## UTF-16 metadata string references");
+        out.println();
+        DecompInterface decompiler = new DecompInterface();
+        decompiler.setOptions(new DecompileOptions());
+        decompiler.openProgram(currentProgram);
+        try {
+            for (String value : values) {
+                monitor.checkCancelled();
+                byte[] encoded = value.getBytes(StandardCharsets.UTF_16LE);
+                Address stringAddress = currentProgram.getMemory().findBytes(
+                    currentProgram.getMinAddress(), currentProgram.getMaxAddress(),
+                    encoded, null, true, monitor);
+                out.println("### " + value);
+                out.println();
+                if (stringAddress == null) {
+                    out.println("- UTF-16 string not found.");
+                    out.println();
+                    continue;
+                }
+                out.println("- Address: " + stringAddress);
+                ReferenceIterator references =
+                    currentProgram.getReferenceManager().getReferencesTo(stringAddress);
+                LinkedHashMap<Address, Function> callers = new LinkedHashMap<>();
+                int count = 0;
+                while (references.hasNext() && count < 120) {
+                    monitor.checkCancelled();
+                    Reference reference = references.next();
+                    Address source = reference.getFromAddress();
+                    Function caller = currentProgram.getFunctionManager()
+                        .getFunctionContaining(source);
+                    Instruction instruction = currentProgram.getListing().getInstructionAt(source);
+                    out.println("- Xref " + source + " [" + reference.getReferenceType() + "]" +
+                        (caller == null ? "" : " in " + caller.getName() + " at " +
+                            caller.getEntryPoint()) +
+                        (instruction == null ? "" : " / " + instruction.toString()));
+                    if (caller != null) callers.put(caller.getEntryPoint(), caller);
+                    count++;
+                }
+                if (count == 0) out.println("- No direct data references recovered.");
+                out.println("- Direct references recorded: " + count);
+                out.println();
+                int decompiled = 0;
+                for (Function caller : callers.values()) {
+                    if (decompiled >= 8) break;
+                    monitor.checkCancelled();
+                    out.println("#### Caller " + caller.getName() + " at " +
+                        caller.getEntryPoint());
+                    out.println();
+                    DecompileResults result = decompiler.decompileFunction(caller, 30, monitor);
+                    if (result != null && result.decompileCompleted() &&
+                        result.getDecompiledFunction() != null) {
+                        out.println("~~~c");
+                        out.println(result.getDecompiledFunction().getC());
+                        out.println("~~~");
+                    } else {
+                        out.println("- Decompilation unavailable: " +
+                            (result == null ? "no result" : result.getErrorMessage()));
+                    }
+                    out.println();
+                    decompiled++;
+                }
+            }
+        } finally {
+            decompiler.dispose();
+        }
     }
 
     private String parameters(Function f) {
