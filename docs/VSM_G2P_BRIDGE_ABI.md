@@ -1457,13 +1457,18 @@ The VDM RTTI scan of the supplied `VDM.dll` recovered:
   slot `+0x20`; the concrete target `0x1800EB370` copies the 8 bytes
   at `+0x30` and the 4 bytes at `+0x38` into three consecutive
   32-bit output components. The tuple is therefore
-  `(major, minor, patch)` at offsets `+0x30`, `+0x34`, and
+  `(major, minor, revision)` at offsets `+0x30`, `+0x34`, and
   `+0x38`.
 - Constructor `0x1800EB0E0` initializes all three version components
-  to `-1`. The VDM loaders populate them: `0x1800DD570` assigns the
-  first component as `3` or `4` for its parsed legacy path, while
-  `0x1800DFA70` reads three nonnegative components and writes the
-  first two packed at `+0x30` and the third at `+0x38`. The
+  to `-1`. A recovered VDM JSON parsing path at callsite
+  `0x1800E13A8` reads the nested `Version` object, then requests
+  `Major`, `Minor`, and `Revision`. It rejects negative components
+  and stores the 12-byte tuple at VoiceBank `+0x30) through `+0x38`
+  (the first two packed as a qword).
+- The app's current catalog string `version: "7.0.0"` is not itself
+  proven to be the same VDM `Version.Major/Minor/Revision` object.
+  The Android provider must use the actual bank metadata's numeric
+  `Version.Major`; do not infer it solely from the app catalog label. The
   `+0x100` predicate therefore means `majorVersion >= 6`.
 - Its other methods used by the VSM helpers read the scalar at
   `+0x164` and the integer array spanning `+0x168` to `+0x170`.
