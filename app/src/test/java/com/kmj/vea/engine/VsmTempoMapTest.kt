@@ -71,6 +71,38 @@ class VsmTempoMapTest {
         assertEquals(1.5, map.secondsAt(960L), 1e-12)
     }
 
+    @Test
+    fun sampleAtUsesNearestSampleRoundingAtDefaultTempo() {
+        val map = VsmTempoMap()
+
+        assertEquals(22_050L, map.sampleAt(480L, 44_100))
+        assertEquals(44_100L, map.sampleAt(960L, 44_100))
+    }
+
+    @Test
+    fun sampleAtIntegratesTempoChangesBeforeRounding() {
+        val map = VsmTempoMap(
+            changes = listOf(
+                VsmTempoChange(tick = 480, tempoHundredthsBpm = 6_000)
+            )
+        )
+
+        // 480 ticks at 120 BPM = 0.5 s; 96 more ticks at 60 BPM = 0.2 s.
+        assertEquals(30_870L, map.sampleAt(576L, 44_100))
+    }
+
+    @Test
+    fun sampleAtPreservesSignedTickConversion() {
+        val map = VsmTempoMap()
+
+        assertEquals(-22_050L, map.sampleAt(-480L, 44_100))
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun sampleAtRejectsUnsupportedSampleRate() {
+        VsmTempoMap().sampleAt(480L, 7_999)
+    }
+
     @Test(expected = IllegalArgumentException::class)
     fun rejectsUnorderedTempoChanges() {
         VsmTempoMap(
