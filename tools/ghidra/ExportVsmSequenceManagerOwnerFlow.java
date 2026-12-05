@@ -193,6 +193,14 @@ public class ExportVsmSequenceManagerOwnerFlow extends GhidraScript {
                     continue;
                 }
 
+                // These instructions do not overwrite operand 0. Keep
+                // its tracked owner-pointer value intact.
+                if ("CMP".equals(mnemonic) || "TEST".equals(mnemonic) ||
+                    "PUSH".equals(mnemonic) || "NOP".equals(mnemonic) ||
+                    "RET".equals(mnemonic) || mnemonic.startsWith("J")) {
+                    continue;
+                }
+
                 String destination = destinationRegister(instruction);
                 if (destination == null) continue;
 
