@@ -166,3 +166,34 @@ equal-subdivision approximation as though it were a native render input.
   record layout.
 
 All findings are static observations. No Windows native DLL was executed.
+
+
+## SyllableSegArray result-container layout and Android value model
+
+The common wrapper's constructor allocates a 0x20-byte
+`G2PA5::SyllableSegArray` object and zeroes its three data qwords after
+its vftable pointer. Its methods dispatch as follows:
+
+| Wrapper | Virtual offset | Arguments passed |
+|---|---:|---|
+| `SyllableSegArray_size(array)` | `+0x08` | array |
+| `SyllableSegArray_syllable(array, index)` | `+0x10` | array, index |
+| `SyllableSegArray_phonemes(array, index)` | `+0x18` | array, index |
+| `SyllableSegArray_append(array, syllable, phonemes)` | `+0x20` | array, two non-null string pointers |
+
+The containing `SyllableSegArrayArray` accepts only an object that passes
+RTTI checks for `ISyllableSegArrayArray` and `ISyllableSegArray`, then
+calls its append method at virtual offset `+0x18`. Its size and indexed
+accessors use `+0x08` and `+0x10`, respectively. This is a nested,
+indexed syllable-result container, not a flat list of timed phones.
+
+Android now has an app-owned snapshot model:
+
+- `G2paSyllableSegment(syllable, phonemes)`;
+- `G2paSyllableSegArray(segments)`.
+
+The value model preserves both strings exactly and deliberately does not
+split `phonemes`, normalize aliases, assign phone durations, or convert
+syllable segments into `VsmPhoneEvent`. Tests cover whitespace preservation,
+empty strings and an empty result array. This is a portable result container
+only; it is not yet connected to a live language-specific G2PA backend.
