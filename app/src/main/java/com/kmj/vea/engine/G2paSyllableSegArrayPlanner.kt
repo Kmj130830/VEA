@@ -9,15 +9,15 @@ package com.kmj.vea.engine
  * not execute a native VSM setter.
  */
 data class G2paNoteUpdate(
-    val noteIndex: Int,
+    val cursorIndex: Int,
     val syllable: String,
     val phonemes: String,
     val setLyric: Boolean,
     val setPhonemes: Boolean
 ) {
     init {
-        require(noteIndex >= 0) {
-            "Note index cannot be negative."
+        require(cursorIndex >= 0) {
+            "cursor index cannot be negative."
         }
     }
 }
@@ -37,7 +37,7 @@ data class G2paSyllableSegArrayApplicationPlan(
         require(updates.size == cursorAdvance.consumedNoteCount) {
             "One update entry must be retained for each consumed Note."
         }
-        require(updates.map { it.noteIndex } == cursorAdvance.consumedNoteIndices.toList()) {
+        require(updates.map { it.cursorIndex } == cursorAdvance.consumedCursorIndices.toList()) {
             "Update Note indices must match the consumed cursor range in order."
         }
     }
@@ -61,20 +61,20 @@ data class G2paSyllableSegArrayApplicationPlan(
 object G2paSyllableSegArrayPlanner {
     fun plan(
         selectedSegments: G2paSyllableSegArray,
-        notes: List<G2paNoteSnapshot>,
-        startNoteIndex: Int,
+        cursorNotes: List<G2paNoteSnapshot>,
+        startCursorIndex: Int,
         managerLanguageId: Int
     ): G2paSyllableSegArrayApplicationPlan {
-        require(startNoteIndex in 0..notes.size) {
-            "Start Note index must identify a Note or the end cursor."
+        require(startCursorIndex in 0..cursorNotes.size) {
+            "Start cursor index must identify a Note or the end cursor."
         }
-        require(selectedSegments.size <= notes.size - startNoteIndex) {
+        require(selectedSegments.size <= cursorNotes.size - startCursorIndex) {
             "The selected G2PA segment array extends beyond the available Note list."
         }
 
         val updates = selectedSegments.segments.mapIndexed { segmentIndex, segment ->
-            val noteIndex = startNoteIndex + segmentIndex
-            val current = notes[noteIndex]
+            val cursorIndex = startCursorIndex + segmentIndex
+            val current = cursorNotes[cursorIndex]
             val shouldSetPhonemes = !current.phonemeWriteBlocked &&
                 (
                     current.phonemes != segment.phonemes ||
@@ -83,7 +83,7 @@ object G2paSyllableSegArrayPlanner {
                     )
 
             G2paNoteUpdate(
-                noteIndex = noteIndex,
+                cursorIndex = cursorIndex,
                 syllable = segment.syllable,
                 phonemes = segment.phonemes,
                 setLyric = current.lyric != segment.syllable,
@@ -94,9 +94,9 @@ object G2paSyllableSegArrayPlanner {
         return G2paSyllableSegArrayApplicationPlan(
             updates = updates,
             cursorAdvance = G2paNoteCursorAdvance(
-                startNoteIndex = startNoteIndex,
+                startCursorIndex = startCursorIndex,
                 consumedNoteCount = selectedSegments.size,
-                noteCount = notes.size
+                cursorNoteCount = cursorNotes.size
             )
         )
     }
