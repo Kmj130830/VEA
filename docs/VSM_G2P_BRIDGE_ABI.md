@@ -1552,17 +1552,28 @@ section boundaries and invalid inputs.
 `MegpoidV7PackageInstaller` now extracts or copies the exact
 `BEAF64G3DYXLRECA.vmanifest` alongside the five model files, checks its
 SHA-256 before parsing, and includes the parsed manifest in
-`InstalledPackage`. Its `voiceBankVersionProvider(context)` maps the
-known VEA bank ID, manifest ComponentID, and manifest BankName to the
-verified `Version.Major`; unknown IDs return null. The existing planner
-and resolver remain pure and do not access Android storage themselves.
+`InstalledPackage`. Its `g2paVoiceBankVersionProvider()` binds the
+already verified manifest to the G2PA provider interface; only the known
+VEA bank ID, manifest ComponentID, and manifest BankName resolve to
+`Version.Major`. Unknown IDs return null. The provider does not re-read
+Android storage and the planner/resolver remain pure.
 
-This connects the bundled AI Megpoid manifest to the app-side version
-provider. It does not yet prove that the host-side VSM
+`VocaloidAiEngineAdapter.withInstalledMegpoid(installedPackage)` now
+constructs the synthesis adapter with that verified provider.
+`planJapaneseNasalTailUpdates(track, cursorNotes, range, managerLanguageId)`
+forwards the actual track `singerId` into the planner. Unit tests exercise
+the complete installed-package → provider → engine-adapter → G2PA-plan
+path: Megpoid V7 major 7 produces fixed `N\\`, a major-5 test fixture
+produces contextual `N'`, and an unknown bank ID follows VSM fallback
+byte 1. Cursor ranges and manager language remain explicit inputs from
+the segmentation owner; the helper does not fabricate native cursor state.
+
+This connects the bundled AI Megpoid manifest to the app-side G2PA
+decision path. It does not yet prove that the host-side VSM
 `SequenceManager.setDatabaseManager` call is wired to the VDM manager,
-nor does it make VSM's native helper callable from Android. The provider
-is ready for the eventual synthesis bridge; the JNI/VSM runtime connection
-is still separate work.
+nor does it make VSM's native helper callable from Android. The adapter
+method is an executable planning seam, not a completed native G2P or
+audio-render path.
 
 ### Megpoid package version metadata and Android install path
 
