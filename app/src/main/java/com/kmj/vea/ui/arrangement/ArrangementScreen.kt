@@ -30,6 +30,7 @@ import com.kmj.vea.data.VeaProject
 import com.kmj.vea.data.VeaTrack
 import com.kmj.vea.data.VoicebankCatalog
 import com.kmj.vea.data.MegpoidPortrait
+import com.kmj.vea.engine.EngineStatus
 import com.kmj.vea.ui.components.ToolbarIcon
 import com.kmj.vea.ui.components.VeaIcon
 
@@ -58,6 +59,7 @@ fun ArrangementScreen(
     isMegpoidModelInstalled: Boolean,
     isMegpoidInstallCheckComplete: Boolean,
     megpoidModelLoadError: String,
+    megpoidEngineStatus: EngineStatus?,
     canUndo: Boolean,
     canRedo: Boolean
 ) {
@@ -293,6 +295,24 @@ fun ArrangementScreen(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         fontSize = 10.sp
                     )
+                    megpoidEngineStatus?.let { engineStatus ->
+                        Divider()
+                        Text(
+                            if (engineStatus.isAvailable) "SYNTHESIS ENGINE: AVAILABLE"
+                            else "SYNTHESIS ENGINE: PREPARATION ONLY",
+                            color = if (engineStatus.isAvailable) Color(0xFF6A9A42)
+                                else MaterialTheme.colorScheme.onSurfaceVariant,
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                        Text(
+                            engineStatus.message,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            fontSize = 10.sp,
+                            maxLines = 5,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
                 }
             },
             confirmButton = {
