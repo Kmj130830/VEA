@@ -22,6 +22,16 @@ fun interface G2paJapaneseVoiceBankModeProvider {
 object G2paJapaneseNasalTailModeResolver {
     const val VSM_MISSING_CONTEXT_FALLBACK: Int = 1
 
+    /**
+     * Recreates VDM5::VoiceBank vtable slot +0x100.
+     *
+     * The recovered implementation performs a signed comparison of the
+     * 32-bit field at VoiceBank +0x30 against 6 and returns that predicate
+     * as a one-byte boolean. The field's semantic name is not yet known.
+     */
+    fun rawModeByteFromVdmVoiceBankField30(field30: Int): Int =
+        if (field30 >= 6) 1 else 0
+
     fun resolve(
         voiceBankId: String?,
         provider: G2paJapaneseVoiceBankModeProvider?
