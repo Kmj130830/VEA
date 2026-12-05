@@ -327,3 +327,49 @@ Combined with the focused slot-6/slot-10 scan, the current VSM evidence has
 not rule out call patterns outside the scanners' bounded register-flow
 coverage; it means the current candidates do not establish the required
 cross-export handoff.
+
+
+### Owner identity from the SequenceManager factory and loader
+
+The VSM factory trace now pins down the containing object for the S5API
+resolver. `FUN_180031800` allocates a 0x590-byte object, passes it to
+`FUN_180039a80`, and stores the returned pointer in the SequenceManager's
+per-sequence collection. The recovered SequenceManager vftable is at
+`0x18035b358` and has 54 entries; its slot 24 (`+0xC0`) is
+`FUN_18003b380`, the S5API loader.
+
+Inside `FUN_18003b380`, the register `RSI` is the SequenceManager object.
+The function checks its module-handle field at `RSI + 0x238`, and on the
+uninitialized path executes:
+
+```asm
+LEA RCX,[RSI + 0x150]
+LEA RDX,[RSI + 0x238]
+CALL FUN_180086750
+```
+
+This is the concrete initialization of the inline S5API export table and
+module-handle field on the SequenceManager object. The table base used by
+subsequent calls must therefore be derived from that same SequenceManager
+instance, not from an arbitrary object whose address happens to be followed
+by `+0x150` or `+0x180`.
+
+The SequenceManager vtable scan produced 18 instructions whose numeric
+offsets overlap resolved owner slots, but their local data flow does not
+make them S5API calls:
+
+- `FUN_18003a1b0` uses the `+0x1A0/+0x1A8` pair as the begin/end storage
+  of a 0x10-byte-stride pointer collection while preparing Sequence data.
+- `FUN_18003b100` creates and later destroys a Clipboard object whose
+  repeated 0x18-byte member locations include `+0x1A0`; its cleanup calls
+  member destructors and releases the Clipboard object.
+- `FUN_180039f30` calls `+0x1A8` on each object in a separate shared-object
+  collection while updating that collection; the receiver is the element's
+  own vtable, not the SequenceManager's inline S5API table.
+
+Thus the SequenceManager owner is known and the loader's table setup is
+proven, but the two rendering-export callsites are still missing. The next
+static search must start from this concrete `RSI` object provenance and
+follow only values derived from `RSI + 0x150`, including supported pointer
+copies and table-slot loads, rather than treating an arbitrary matching
+register displacement as the owner.
