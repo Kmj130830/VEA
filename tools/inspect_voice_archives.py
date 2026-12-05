@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import io
+import json
 import re
 import struct
 import zipfile
@@ -166,6 +167,26 @@ def inspect_zip(zf: zipfile.ZipFile, label: str, depth: int = 0) -> None:
         )
 
         suffix = Path(item.filename).suffix.lower()
+        if suffix == ".json":
+            try:
+                parsed_json = json.loads(data.decode("utf-8-sig"))
+                if isinstance(parsed_json, dict):
+                    version = parsed_json.get("Version")
+                    if isinstance(version, dict):
+                        components = {
+                            key: version.get(key)
+                            for key in ("Major", "Minor", "Revision")
+                        }
+                        numeric = all(
+                            isinstance(value, int) and not isinstance(value, bool) and value >= 0
+                            for value in components.values()
+                        )
+                        print(
+                            f"VDM_VERSION_OBJECT_CANDIDATE {label}!/{item.filename} "
+                            f"components={components} all_non_negative_integers={numeric}"
+                        )
+            except (UnicodeDecodeError, json.JSONDecodeError):
+                pass
         if suffix == ".dll":
             exports, imports = pe_static_symbols(data)
             if imports:
