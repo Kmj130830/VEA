@@ -1336,12 +1336,30 @@ resolves the ownership path used before the voice-bank-ID context lookup:
   `FUN_180120A20` all read that member at `PhonemeService +0x10` and
   invoke its vtable slot `+0xA0` before performing the bank-ID lookup.
 
-Thus the object used to resolve the track `voiceBankID` is supplied to
-PhonemeService through its constructor argument and exposed through
-PhonemeService virtual slot `+0xA0`. The exact static C++ interface/type
-of that member is not yet named. Ghidra workflow #19 adds direct caller
-decompilation for `FUN_180032600` and the body of `FUN_180034910` to
-identify both the constructor argument and the returned provider object.
+Ghidra workflow run [47527514625](https://github.com/Kmj130830/VEA/actions/runs/47527514625)
+adds the direct caller of `FUN_180032600` and identifies this constructor
+argument precisely: the caller is the concrete `SequenceManager`
+constructor `FUN_180039A80`, and it calls
+`FUN_180032600(newPhonemeService, param_1)`. Thus the member at
+`PhonemeService +0x10` is a pointer back to the owning `SequenceManager`.
+
+Important vtable distinction: the `+0xA0` call in `FUN_180120800` is
+dispatched through this `SequenceManager` object stored at
+`PhonemeService +0x10`; it is not a call through the PhonemeService
+vftable at `0x18035A6C0`. The latter also has its own independent `+0xA0`
+entry, `FUN_180034910`. That method calls an argument object virtual
+`+0x2A0` then PhonemeService virtual `+0x98`, so it must not be confused
+with the context-provider acquisition in `FUN_180120800`.
+
+Therefore the mode lookup chain is now:
+
+`MidiTrack.voiceBankID` → `PhonemeService +0x10` (owning `SequenceManager`)
+→ `SequenceManager` vtable `+0xA0` → returned provider object
+→ provider vtable `+0x50(voiceBankID)` → returned bank context object
+→ context vtable `+0x100()` → one-byte Japanese tail mode.
+
+The exact concrete `SequenceManager +0xA0` target and the provider/context
+RTTI types remain the next trace target.
 
 This is a VSM.dll static-analysis result only; the object pointer remains
 process-local and must not be treated as an Android/JNI-stable handle.
