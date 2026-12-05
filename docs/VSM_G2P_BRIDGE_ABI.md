@@ -1443,13 +1443,25 @@ The VDM RTTI scan of the supplied `VDM.dll` recovered:
   that key, and returns the matching candidate pointer or null.
 - `VDM5::VoiceBank` TypeDescriptor at `0x180187AF0`, COL at
   `0x18015FCE8`, and concrete vtable at `0x18015E070`.
-- Its slot `+0x100` points to `0x1800EB6F0`; the function returns
-  `(int32_t)*(this + 0x30) >= 6` as a boolean in `AL`. The VoiceBank
-  constructor `0x1800EB0E0` initializes the 64-bit field at `+0x30`
-  to all ones (signed `-1`), so the predicate is initially false until
-  later metadata population changes that field. Its other methods used
-  by the VSM helpers read the scalar at `+0x164` and the integer array
-  spanning `+0x168` to `+0x170`.
+- Its slot `+0x100` points to `0x1800EB6F0`; the function
+  compares the signed 32-bit value at `+0x30` against `6` and returns
+  the predicate in `AL`.
+- The field at `+0x30` is the first component (major) of the VoiceBank
+  version tuple, not an unnamed mode flag. Public export
+  `VDM_VoiceBank_version` at `0x180006630` calls VoiceBank vtable
+  slot `+0x20`; the concrete target `0x1800EB370` copies the 8 bytes
+  at `+0x30` and the 4 bytes at `+0x38` into three consecutive
+  32-bit output components. The tuple is therefore
+  `(major, minor, patch)` at offsets `+0x30`, `+0x34`, and
+  `+0x38`.
+- Constructor `0x1800EB0E0` initializes all three version components
+  to `-1`. The VDM loaders populate them: `0x1800DD570` assigns the
+  first component as `3` or `4` for its parsed legacy path, while
+  `0x1800DFA70` reads three nonnegative components and writes the
+  first two packed at `+0x30` and the third at `+0x38`. The
+  `+0x100` predicate therefore means `majorVersion >= 6`.
+- Its other methods used by the VSM helpers read the scalar at
+  `+0x164` and the integer array spanning `+0x168` to `+0x170`.
 
 The VDM factory path is also present in this package:
 `VDM_createDatabaseManager` (`0x180005D60`) and
