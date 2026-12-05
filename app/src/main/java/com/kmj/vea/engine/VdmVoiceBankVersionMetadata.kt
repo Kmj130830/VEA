@@ -27,6 +27,22 @@ data class VdmVoiceBankVersion(
  * Missing, negative, fractional, string-valued or out-of-range components
  * return null so callers can preserve VSM's missing-context fallback.
  */
+/**
+ * Adapts a bank-ID-to-metadata lookup to the G2PA version-provider interface.
+ *
+ * The caller owns the bank ID to metadata-file mapping. This class only
+ * extracts VDM's nested numeric Version.Major; it does not guess from the
+ * display name or from the editor catalog's version label.
+ */
+class JsonVdmVoiceBankVersionProvider(
+    private val metadataJsonForVoiceBankId: (String) -> String?
+) : G2paJapaneseVoiceBankVersionProvider {
+    override fun findVersionMajor(voiceBankId: String): Int? =
+        metadataJsonForVoiceBankId(voiceBankId)
+            ?.let(VdmVoiceBankVersionMetadataReader::parse)
+            ?.major
+}
+
 object VdmVoiceBankVersionMetadataReader {
     fun parse(json: String): VdmVoiceBankVersion? =
         runCatching { read(JSONObject(json)) }.getOrNull()
