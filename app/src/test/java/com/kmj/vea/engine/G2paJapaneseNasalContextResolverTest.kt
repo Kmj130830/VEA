@@ -33,6 +33,38 @@ class G2paJapaneseNasalContextResolverTest {
     }
 
     @Test
+    fun filtersNextNoteLyricsByManagerLanguageLikeTheNativeTailHelper() {
+        assertEquals(
+            "N'",
+            G2paJapaneseNasalContextResolver.resolveNextNote(
+                note(lyric = "ぎ", languageId = 7),
+                managerLanguageId = 7
+            )
+        )
+        assertEquals(
+            "n",
+            G2paJapaneseNasalContextResolver.resolveNextNote(
+                note(lyric = "あ", languageId = 2),
+                managerLanguageId = 7
+            )
+        )
+        assertEquals(
+            "N\\",
+            G2paJapaneseNasalContextResolver.resolveNextNote(
+                note(lyric = "-", languageId = 2),
+                managerLanguageId = 7
+            )
+        )
+        assertEquals(
+            "n",
+            G2paJapaneseNasalContextResolver.resolveNextNote(
+                nextNote = null,
+                managerLanguageId = 7
+            )
+        )
+    }
+
+    @Test
     fun lowercasesRomanizedContextBeforeLookup() {
         assertEquals("N'", G2paJapaneseNasalContextResolver.resolve("KYA"))
         assertEquals("m", G2paJapaneseNasalContextResolver.resolve("PO"))
@@ -51,4 +83,11 @@ class G2paJapaneseNasalContextResolverTest {
         assertEquals("N\\", G2paJapaneseNasalContextResolver.resolve("−"))
         assertEquals("N\\", G2paJapaneseNasalContextResolver.resolve("-"))
     }
+    private fun note(lyric: String, languageId: Int) = G2paNoteSnapshot(
+        lyric = lyric,
+        phonemes = "",
+        phonemeWriteBlocked = false,
+        phonemesValid = false,
+        languageId = languageId
+    )
 }
