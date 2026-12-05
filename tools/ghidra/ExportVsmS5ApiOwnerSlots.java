@@ -77,6 +77,7 @@ public class ExportVsmS5ApiOwnerSlots extends GhidraScript {
 
         Function currentFunction = null;
         Map<String, String> loadedPointers = new HashMap<>();
+        Map<String, String> loadedPointerSources = new HashMap<>();
         Map<String, String> tableBaseRegisters = new HashMap<>();
 
         InstructionIterator iterator = currentProgram.getListing().getInstructions(
@@ -89,6 +90,7 @@ public class ExportVsmS5ApiOwnerSlots extends GhidraScript {
             if (containing != currentFunction) {
                 currentFunction = containing;
                 loadedPointers.clear();
+                loadedPointerSources.clear();
                 tableBaseRegisters.clear();
             }
             if (containing == null) continue;
@@ -108,9 +110,15 @@ public class ExportVsmS5ApiOwnerSlots extends GhidraScript {
                         if (loadedSlot != null) {
                             long slot = Long.parseLong(loadedSlot, 16);
                             if (slot == 0x180L || slot == 0x1a0L) {
+                                String pointerSource = loadedPointerSources.get(register);
+                                boolean tableProvenance = pointerSource != null &&
+                                    pointerSource.contains("table-relative +0x150 base");
                                 calls.add(new CallRecord(containing, instruction, slot,
-                                    register + " loaded earlier from a tracked owner/table slot",
-                                    "register-indirect after MOV load"));
+                                    register + " loaded from " +
+                                        (pointerSource == null ? "unknown memory source" : pointerSource),
+                                    tableProvenance
+                                        ? "register-indirect via LEA-derived S5API table base"
+                                        : "register-indirect from unproven object-base offset"));
                                 functions.put(containing.getEntryPoint(), containing);
                             }
                         }
@@ -152,16 +160,21 @@ public class ExportVsmS5ApiOwnerSlots extends GhidraScript {
                 }
             } else if ("MOV".equals(mnemonic) && destination != null) {
                 loadedPointers.remove(destination);
+                loadedPointerSources.remove(destination);
                 tableBaseRegisters.remove(destination);
                 MemorySlot memory = memorySlot(instruction, 1, tableBaseRegisters);
                 if (memory != null) {
                     loadedPointers.put(destination, Long.toHexString(memory.ownerOffset));
+                    loadedPointerSources.put(destination, memory.baseRegister +
+                        " (" + memory.kind + ")");
                 } else {
                     String sourceRegister = sourceRegister(instruction);
                     if (sourceRegister != null) {
                         String sourcePointer = loadedPointers.get(sourceRegister);
                         if (sourcePointer != null) {
                             loadedPointers.put(destination, sourcePointer);
+                            loadedPointerSources.put(destination,
+                                loadedPointerSources.get(sourceRegister));
                         }
                         String sourceTable = tableBaseRegisters.get(sourceRegister);
                         if (sourceTable != null) {
@@ -174,6 +187,7 @@ public class ExportVsmS5ApiOwnerSlots extends GhidraScript {
                 !"PUSH".equals(mnemonic) && !"NOP".equals(mnemonic) &&
                 !"CALL".equals(mnemonic) && !"JMP".equals(mnemonic)) {
                 loadedPointers.remove(destination);
+                loadedPointerSources.remove(destination);
                 tableBaseRegisters.remove(destination);
             }
         }
@@ -339,7 +353,7 @@ public class ExportVsmS5ApiOwnerSlots extends GhidraScript {
                     ? tableBases.get(base) : "base register " + base + " (owner not proven)";
                 String kind = (displacement == 0x30L || displacement == 0x50L)
                     ? "direct call via LEA-derived table-relative offset"
-                    : "direct owner-relative memory-indirect call";
+                    : "direct call via unproven object-base offset";
                 return new CallRecord(caller, instruction, ownerOffset, provenance, kind);
             }
         }
@@ -364,7 +378,7 @@ public class ExportVsmS5ApiOwnerSlots extends GhidraScript {
             if (base != null && ownerOffset >= 0L) {
                 String kind = (displacement == 0x30L || displacement == 0x50L)
                     ? "table-relative +0x150 base"
-                    : "owner-relative base";
+                    : "unproven object-base offset";
                 return new MemorySlot(ownerOffset, base + " (" + kind + ")", kind);
             }
         }
