@@ -222,6 +222,37 @@ and `+0x58`; those are distinct from the six basic
 acts as a rejection condition in the VSM phoneme setter; its broader
 meaning is not established here.
 
+The shared write implementation `FUN_180139420` takes a Note pointer,
+a wide-character phoneme string, pointers to a byte and a 32-bit value,
+a 32-bit option word, and a 16-bit mode value. Its body establishes these
+field effects:
+
+- Null phoneme text returns error `2`; the 32-bit value must be below
+  `0x80`; the input is copied and normalized through
+  `FUN_1801341A0`; an empty normalized result returns error `0x36`.
+- On success, the normalized phoneme string replaces Note `+0xA8`,
+  the byte pointed to by the third argument is copied to Note `+0xC8`
+  (the same byte exposed by `isValidPhonemes`), and the 32-bit value
+  is copied to Note `+0xCC` (the value exposed by the G2PANote
+  language-ID getter).
+- Option-word bit 0 creates an `UpdatePhonemesCommand` containing the
+  previous Note string, validity byte, and language ID when the owning
+  MidiPart is not in the observed restricted state. Other tested bits
+  enqueue an update event or set an owning MidiPart flag; their public
+  API names remain unresolved.
+- The 16-bit mode argument is forwarded to `FUN_18013C0F0`. Its
+  semantic name and the exact values supplied by every caller remain
+  unresolved.
+
+This is the actual storage path used by G2PA's
+`IG2PANote +0x40` implementation `FUN_180133550`, which delegates to
+`FUN_180139420`. The separate public
+`VIS_VSM_WIVSMNote_setPhonemes` export has its own Note RTTI wrapper
+and virtual slot `+0x1F0`; do not treat that public wrapper's signature
+as a complete description of the G2PA adapter call. A follow-up
+instruction trace is checking the register and stack arguments at both
+call sites before an Android write-applier is introduced.
+
 ## VSM G2P operation returns a concrete Note adapter
 
 Two concrete PhonemeService implementations connect the exported service
