@@ -20,11 +20,15 @@ import java.util.Map;
 
 public class ExportVsmNotePositionCore extends GhidraScript {
     private static final String[][] TARGETS = {
-        {"180135590", "edited phoneme-position vector view"},
-        {"1801356b0", "edited phoneme-position indexed read"},
-        {"1801357c0", "phoneme-position support helper"},
+        {"180135590", "effective position view with indexed overrides"},
+        {"1801356b0", "effective position indexed read"},
+        {"1801357c0", "maximum override index plus one"},
         {"180135b60", "edited phoneme-position mutation"},
+        {"180135e60", "position override validation and tree mutation"},
         {"1801361f0", "acceptable phoneme-position range helper"},
+        {"180136490", "previous/leading neighboring-note context"},
+        {"180136620", "next/trailing neighboring-note context"},
+        {"180036930", "append value to effective position vector"},
         {"18013c530", "phoneme-position editability check"},
         {"180022180", "temporary vector-view cleanup"}
     };
