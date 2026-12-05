@@ -314,6 +314,36 @@ The byte's wider application semantics remain unknown; Android names
 the snapshot field `phonemeWriteBlocked` only to capture this observed
 G2P write gate.
 
+### Japanese G2PA manager tail processing after segment application
+
+The loop in `FUN_1800062D0` does not end the language-manager operation.
+It chooses one of two additional helpers according to its mode argument:
+
+| Helper | Dispatch condition | Recovered behavior |
+|---|---|---|
+| `FUN_180003770` | `param_4 == 0` | scans the supplied same-key Note cursor range; for Notes in the manager language whose lyric is `ん`, looks ahead to the next cursor Note's lyric, lowercases it, and selects a phoneme string from a static mapping table |
+| `FUN_180003660` | `param_4 != 0` | scans the supplied cursor range and handles same-language Notes whose lyric is `ん` using a constant phoneme string at `DAT_180015e28` |
+
+Both helpers respect the G2PANote phoneme-write gate at slot `+0x08`,
+write through slot `+0x40`, and stop when the cursor reaches the supplied
+end cursor or becomes null. The simple helper recognizes an already-valid
+`N\\` phoneme string with a matching language ID as a no-op. The value
+stored at `DAT_180015e28` and the string pairs in the context lookup table
+have not yet been decoded, so they are not assumed to be identical to
+`N\\` or reproduced in Android.
+
+The look-ahead table strongly indicates context-dependent Japanese
+`ん` phoneme selection, but its exact mapping remains opaque until the
+referenced table data is decoded. This is manager-level post-processing,
+not another item from the selected `SyllableSegArray`; the Android
+`G2paSyllableSegArrayPlanner` therefore continues to report that native
+language-manager tail processing is required rather than fabricating its
+output.
+
+Evidence: static decompilation of `G2PAManager_JPN.dll` functions
+`FUN_1800062D0`, `FUN_180003770`, `FUN_180003660`, and
+`FUN_1800034f0` in Ghidra run #301. No vendor code was executed.
+
 ## VSM CandidateSyllableArray view
 
 The VSM `CandidateSyllableArray` vftable at `0x18035A620` exposes
