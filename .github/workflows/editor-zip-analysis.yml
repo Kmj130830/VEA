@@ -69,15 +69,6 @@ jobs:
           test -n "$tool"
           echo "GHIDRA_HEADLESS=$tool" >> "$GITHUB_ENV"
 
-      - name: Decompile VSM render and audio-buffer entry points
-        shell: bash
-        run: |
-          set -euo pipefail
-          mkdir -p build/editor-analysis/ghidra build/editor-ghidra-projects
-          test -s build/editor-package/modules/VSM.dll
-          "$GHIDRA_HEADLESS" "$PWD/build/editor-ghidra-projects" VEA_VSM             -import "$PWD/build/editor-package/modules/VSM.dll"             -scriptPath "$PWD/tools/ghidra"             -postScript ExportVsmAnalysis.java "$PWD/build/editor-analysis/ghidra/VSM_RENDER_BOUNDARY.md"             -analysisTimeoutPerFile 600 -deleteProject
-          test -s build/editor-analysis/ghidra/VSM_RENDER_BOUNDARY.md
-
       - name: Decompile VSM S5API owner slot 6 and 10 callsites
         shell: bash
         run: |
@@ -88,6 +79,15 @@ jobs:
             -postScript ExportVsmS5ApiOwnerSlots.java "$PWD/build/editor-analysis/ghidra/VSM_S5API_OWNER_SLOTS.md" \
             -analysisTimeoutPerFile 600 -deleteProject
           test -s build/editor-analysis/ghidra/VSM_S5API_OWNER_SLOTS.md
+
+      - name: Decompile VSM render and audio-buffer entry points
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p build/editor-analysis/ghidra build/editor-ghidra-projects
+          test -s build/editor-package/modules/VSM.dll
+          "$GHIDRA_HEADLESS" "$PWD/build/editor-ghidra-projects" VEA_VSM             -import "$PWD/build/editor-package/modules/VSM.dll"             -scriptPath "$PWD/tools/ghidra"             -postScript ExportVsmAnalysis.java "$PWD/build/editor-analysis/ghidra/VSM_RENDER_BOUNDARY.md"             -analysisTimeoutPerFile 600 -deleteProject
+          test -s build/editor-analysis/ghidra/VSM_RENDER_BOUNDARY.md
 
       - name: Decompile S5API opaque exports and bounded callers
         shell: bash
