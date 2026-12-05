@@ -367,7 +367,9 @@ public class ExportVsmG2PBridge extends GhidraScript {
                                 // MidiTrack primary-vtable string/property methods near the +0xC0 accessor.
                                 0x18011a1d0L, 0x18011a1f0L, 0x18011a200L, 0x18011d530L,
                                 0x18011a230L, 0x18011a450L, 0x18011d320L,
-                                0x18011d610L, 0x18011d630L, 0x18011d680L,
+                                0x18011d610L, 0x18011d630L, 0x18011d650L, 0x18011d680L,
+                                0x18011d930L, 0x18011dba0L, 0x18011dbc0L,
+                                0x18011dbe0L, 0x18011df90L,
                 // Existing Note position and conversion helpers.
                 0x180135590L, 0x1801356b0L, 0x1801357c0L,
                 0x180135b60L, 0x1801361f0L, 0x18013c530L,
@@ -559,7 +561,7 @@ public class ExportVsmG2PBridge extends GhidraScript {
                 toAddr(Long.toHexString(currentProgram.getMemory().getLong(vftable.add(0x118L)))) + "`");
             out.println("- +0xC0 target: `" + target + "`");
             dumpVtable(out, "Concrete MidiTrack candidate " + index, vftable.getOffset(),
-                colOffset == 0 ? 40 : 26);
+                colOffset == 0 ? 42 : 26);
             slotTargets.add(target);
             index++;
         }
