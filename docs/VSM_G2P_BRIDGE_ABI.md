@@ -601,3 +601,34 @@ aligner explicitly marked as a temporary test path.
 
 Regression tests cover active/inactive override handling, stable original
 index count/order, piecewise tempo integration, and conversion to samples.
+
+### Language-manager nested G2PA result construction
+
+A follow-up read of the language-specific Japanese manager report
+(`G2PAManager_JPN.dll`, Ghidra run #296) confirms that the language engine
+constructs the G2PA result as a nested container before returning it:
+
+- `FUN_180003b90` returns a `G2PA5::SyllableSegArrayArray`.
+- Its result-building loop allocates one `G2PA5::SyllableSegArray` for each
+  outer result entry.
+- For each inner entry, the code reads two string objects from a 0x40-byte
+  record and appends the two strings through the inner array's `+0x20`
+  method.
+- Each completed inner array is appended to the outer array through its
+  `+0x18` method.
+- The common wrapper exposes the outer array's size and indexed
+  `syllableSegArray()` accessor, and separately exposes each inner array's
+  size, `syllable()` and `phonemes()` accessors.
+
+Android now mirrors that ownership shape with
+`G2paSyllableSegArrayArray(arrays: List<G2paSyllableSegArray>)`.
+The existing `G2paSyllableSegArray` remains the inner ordered list of
+`G2paSyllableSegment(syllable, phonemes)` pairs. Regression tests preserve
+outer order, inner order, exact string content and empty inner arrays.
+
+**Interpretation boundary:** the static result builder proves the nested
+container shape, but the indices are not yet proven to identify VSM Notes,
+lyric tokens, timing groups, or renderer events. This change preserves the
+language-manager output without assigning those semantics. The remaining
+trace target is the VSM PhonemeService caller that consumes the returned
+outer array and applies it to Note phoneme strings / position state.
