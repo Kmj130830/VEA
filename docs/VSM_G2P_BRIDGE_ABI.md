@@ -1100,3 +1100,33 @@ native object layout or a safe JNI signature. The current Android
 G2paSyllableSegArrayPlanner and
 G2paJapaneseNasalTailUpdatePlanner remain read-only plans. They do not
 invoke the VSM setters, create adapter objects, or mutate Note state.
+
+### Correction: IMidiTrack interface vtable is not the concrete MidiTrack dispatch table
+
+The VSM G2P ABI report from workflow run
+[47522306681](https://github.com/Kmj130830/VEA/actions/runs/47522306681)
+dumped the RTTI-labelled IMidiTrack interface vftable at
+`0x18035A280`. All 26 inspected entries, including `+0xC0`, point to
+`_purecall` at `0x1802C021C`. This table is an abstract interface
+dispatch declaration and must not be treated as the live method table
+for the concrete track object.
+
+`FUN_180120800` first obtains the owner at the G2PAMidiPart adapter's
+`+0x28` field and applies `__RTDynamicCast` from VSMObject to the
+concrete `Yamaha::VOCALOID::VSM::MidiTrack` type. Its `+0xC0` call is
+made through the vptr of that successful concrete cast result, not
+through the `IMidiTrack` interface table above.
+
+Consequently, the earlier interface-slot dump does not identify the
+implementation address or semantic return type of the Track `+0xC0`
+method. The Ghidra exporter now searches the concrete MidiTrack RTTI
+TypeDescriptor and x64 Complete Object Locator records, then locates
+candidate concrete vftables and decompiles their `+0xC0` entries.
+Until that scan identifies a non-interface implementation, the method
+address and the meaning of its returned value remain unresolved.
+
+The caller-side mode contract is unchanged: the Japanese manager
+branches on the byte passed by VSM, using zero for contextual lookup
+and nonzero for the fixed nasal path. `FUN_180120800` returns `1` when
+its lookup chain is unavailable. What remains unproven is the normal
+non-fallback value produced by the concrete Track `+0xC0` implementation.
