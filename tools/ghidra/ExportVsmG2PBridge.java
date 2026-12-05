@@ -158,6 +158,21 @@ public class ExportVsmG2PBridge extends GhidraScript {
             }
         }
 
+        // Resolve all exported SequenceManager wrappers so virtual setter/getter
+        // dispatches can be compared with the concrete SequenceManager vtable.
+        SymbolIterator sequenceManagerSymbols = currentProgram.getSymbolTable().getAllSymbols(true);
+        while (sequenceManagerSymbols.hasNext()) {
+            monitor.checkCancelled();
+            Symbol symbol = sequenceManagerSymbols.next();
+            String symbolName = symbol.getName();
+            if (!symbolName.startsWith("VIS_VSM_WIVSMSequenceManager_")) continue;
+            Function function = currentProgram.getFunctionManager().getFunctionAt(symbol.getAddress());
+            if (function == null) function = currentProgram.getFunctionManager().getFunctionContaining(symbol.getAddress());
+            if (function == null) continue;
+            targets.put(symbolName, function);
+            symbols.put(symbolName, symbol);
+        }
+
         try (PrintWriter out = new PrintWriter(Files.newBufferedWriter(
                 output.toPath(), StandardCharsets.UTF_8))) {
             out.println("# VSM G2P and phone-editing ABI trace");
@@ -281,7 +296,8 @@ public class ExportVsmG2PBridge extends GhidraScript {
                       symbolName.contains("IG2PAMidiPart") ||
                       symbolName.contains("G2PAMidiPart") ||
                       symbolName.contains("SyllableSegArray") ||
-                      symbolName.contains("MidiTrack"))) {
+                      symbolName.contains("MidiTrack") ||
+                      symbolName.contains("SequenceManager"))) {
                     continue;
                 }
                 metadataSymbolCount++;
