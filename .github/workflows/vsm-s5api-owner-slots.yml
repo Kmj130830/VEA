@@ -7,6 +7,7 @@ on:
       - "Editor.zip"
       - "tools/ghidra/ExportVsmS5ApiOwnerSlots.java"
       - "tools/ghidra/ExportVsmSequenceManagerOwnerFlow.java"
+      - "tools/ghidra/ExportVsmG2PBridge.java"
       - ".github/workflows/vsm-s5api-owner-slots.yml"
 
 permissions:
@@ -54,6 +55,18 @@ jobs:
             -postScript ExportVsmSequenceManagerOwnerFlow.java "$PWD/build/vsm-owner-slots/ghidra/VSM_SEQUENCE_MANAGER_OWNER_FLOW.md" \
             -analysisTimeoutPerFile 600 -deleteProject
           test -s build/vsm-owner-slots/ghidra/VSM_SEQUENCE_MANAGER_OWNER_FLOW.md
+
+      - name: Trace VSM G2P service and Note phoneme APIs
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p build/vsm-owner-slots/ghidra build/vsm-owner-slots/project
+          "$GHIDRA_HEADLESS" "$PWD/build/vsm-owner-slots/project" VEA_VSM_G2P_BRIDGE \
+            -import "$PWD/build/editor-package/modules/VSM.dll" \
+            -scriptPath "$PWD/tools/ghidra" \
+            -postScript ExportVsmG2PBridge.java "$PWD/build/vsm-owner-slots/ghidra/VSM_G2P_PHONE_ABI.md" \
+            -analysisTimeoutPerFile 600 -deleteProject
+          test -s build/vsm-owner-slots/ghidra/VSM_G2P_PHONE_ABI.md
 
       - name: Trace S5API slot 6 and slot 10 candidate callsites
         shell: bash
