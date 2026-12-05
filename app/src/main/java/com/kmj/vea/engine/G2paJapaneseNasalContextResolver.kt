@@ -16,6 +16,15 @@ import java.util.Locale
  * manager's context mode is enabled.
  */
 object G2paJapaneseNasalContextResolver {
+    private val nasalCarrierAliases = setOf("ん", "ン", "nn", "n", "m")
+
+    /**
+     * Matches the exact current-lyric aliases accepted by Japanese
+     * G2PAManager_JPN.dll's FUN_1800034f0 after its towlower pass.
+     */
+    fun isNasalCarrierLyric(lyric: String): Boolean =
+        lyric.lowercase(Locale.ROOT) in nasalCarrierAliases
+
     private data class ContextGroup(
         val lyrics: Set<String>,
         val phonemes: String
