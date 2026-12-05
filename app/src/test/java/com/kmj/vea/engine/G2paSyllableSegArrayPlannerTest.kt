@@ -150,17 +150,42 @@ class G2paSyllableSegArrayPlannerTest {
         assertEquals(0, plan.cursorAdvance.consumedNoteCount)
     }
 
-    @Test(expected = IllegalArgumentException::class)
-    fun rejectsArrayThatWouldAdvancePastAvailableNotes() {
-        G2paSyllableSegArrayPlanner.plan(
+    @Test
+    fun stopsAtTheEndOfTheSameKeyCursorAndReportsUnprocessedSegments() {
+        val plan = G2paSyllableSegArrayPlanner.plan(
             selectedSegments = segments(
                 G2paSyllableSegment("か", "k a"),
-                G2paSyllableSegment("き", "k i")
+                G2paSyllableSegment("き", "k i"),
+                G2paSyllableSegment("く", "k u")
             ),
-            cursorNotes = listOf(note("か", "k a", valid = true, language = 2)),
-            startCursorIndex = 0,
+            cursorNotes = listOf(
+                note("か", "k a", valid = true, language = 2),
+                note("き", "k i", valid = true, language = 2)
+            ),
+            startCursorIndex = 1,
             managerLanguageId = 2
         )
+
+        assertEquals(3, plan.requestedSegmentCount)
+        assertEquals(listOf(1), plan.updates.map { it.cursorIndex })
+        assertEquals(1, plan.cursorAdvance.consumedNoteCount)
+        assertEquals(2, plan.unprocessedSegmentCount)
+        assertTrue(plan.requiresLanguageManagerTailProcessing)
+    }
+
+    @Test
+    fun selectedSegmentsRemainUnprocessedWhenCursorStartsAtEnd() {
+        val plan = G2paSyllableSegArrayPlanner.plan(
+            selectedSegments = segments(G2paSyllableSegment("か", "k a")),
+            cursorNotes = listOf(note("か", "k a", valid = true, language = 2)),
+            startCursorIndex = 1,
+            managerLanguageId = 2
+        )
+
+        assertTrue(plan.updates.isEmpty())
+        assertEquals(1, plan.requestedSegmentCount)
+        assertEquals(1, plan.unprocessedSegmentCount)
+        assertEquals(0, plan.cursorAdvance.consumedNoteCount)
     }
 
     @Test(expected = IllegalArgumentException::class)
