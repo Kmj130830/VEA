@@ -34,6 +34,7 @@ class G2paJapaneseNasalTailUpdatePlannerTest {
             G2paJapaneseNasalTailMode.fromVsmContextMode(0x100)
         }.isFailure)
     }
+
     @Test
     fun contextualModeUsesTheFollowingNoteLyric() {
         val plan = planner(
