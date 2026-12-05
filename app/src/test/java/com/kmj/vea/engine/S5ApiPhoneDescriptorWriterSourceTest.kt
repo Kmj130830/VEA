@@ -8,7 +8,7 @@ import org.junit.Test
 
 class S5ApiPhoneDescriptorWriterSourceTest {
     private fun source(
-        categoryMapWidthMinusOne: Int = 13,
+        maximumPhoneCategoryIndex: Int = 13,
         minimumPhoneSecondsAt48: Float = 0.01f,
         maximumPhoneSecondsAt4C: Float = 1.5f,
         followingContextCountAtA0: Int = 3,
@@ -23,7 +23,7 @@ class S5ApiPhoneDescriptorWriterSourceTest {
         contextFlagRawAtCE0: Int = 0x7f,
         contextFlagRawAtCE1: Int = 0x02
     ) = S5ApiPhoneDescriptorWriterSource(
-        categoryMapWidthMinusOne = categoryMapWidthMinusOne,
+        maximumPhoneCategoryIndex = maximumPhoneCategoryIndex,
         minimumPhoneSecondsAt48 = minimumPhoneSecondsAt48,
         maximumPhoneSecondsAt4C = maximumPhoneSecondsAt4C,
         followingContextCountAtA0 = followingContextCountAtA0,
@@ -88,7 +88,7 @@ class S5ApiPhoneDescriptorWriterSourceTest {
     @Test
     fun rejectsInvalidCategoryWidthAndContextCounts() {
         assertThrows(IllegalArgumentException::class.java) {
-            source(categoryMapWidthMinusOne = 12)
+            source(maximumPhoneCategoryIndex = 12)
         }
         assertThrows(IllegalArgumentException::class.java) {
             source(followingContextCountAtA0 = -1)
