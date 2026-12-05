@@ -250,9 +250,9 @@ public class ExportVsmG2PBridge extends GhidraScript {
             }
             out.println();
 
-            out.println("## PhonemeService RTTI / vtable symbol and xref inventory");
+            out.println("## Export-name reference inventory");
             out.println();
-            out.println("This inventory follows class metadata for the concrete PhonemeService implementation. RTTI/type-descriptor references are reported separately from exported interface wrappers; an interface vtable slot is not treated as an implementation body until a concrete target is found.");
+            out.println("This is an export-symbol and string-reference inventory only. It is not a concrete RTTI or vtable recovery; the separately recovered vtable table below is the authoritative class dispatch map.");
             out.println();
             out.println("| Symbol | Address | Type | Reference source | Source function | Source instruction |");
             out.println("|---|---:|---|---:|---|---|");
@@ -298,13 +298,28 @@ public class ExportVsmG2PBridge extends GhidraScript {
                 }
             }
             out.println();
-            out.println("- Matching RTTI / vtable / interface symbols: " + metadataSymbolCount);
+            out.println("- Matching exported/interface symbols: " + metadataSymbolCount);
             out.println("- References to matching symbols: " + metadataReferenceCount);
+            out.println();
+
+            out.println("## RTTI-resolved VSM service vtables");
+            out.println();
+            out.println("The class/type-descriptor scan of the supplied VSM.dll resolves the concrete Yamaha::VOCALOID::VSM::PhonemeService vftable at 0x18035a6c0. The VSM CandidateSyllableArray class vftable is at 0x18035a620. These tables are distinct from the exported wrapper entry points.");
+            out.println();
+            dumpVtable(out, "Yamaha::VOCALOID::VSM::PhonemeService", 0x18035a6c0L, 34);
+            dumpVtable(out, "Yamaha::VOCALOID::VSM::CandidateSyllableArray", 0x18035a620L, 12);
             out.println();
 
             out.println("## Note phoneme-position helper decompilation");
             out.println();
             long[] helperAddresses = {
+                // Concrete PhonemeService vtable targets:
+                // +0x08 setG2PAManager, +0x18 setLangPriority,
+                // +0x40 auto-priority G2P, +0x50 language G2P,
+                // +0x60 set phonemes, +0x70 set syllable segments.
+                0x180032980L, 0x180032ab0L, 0x180032c00L,
+                0x1800340e0L, 0x1800342d0L, 0x1800343f0L,
+                // Existing Note position and conversion helpers.
                 0x180135590L, 0x1801356b0L, 0x1801357c0L,
                 0x180135b60L, 0x1801361f0L, 0x18013c530L,
                 0x180022180L
@@ -365,6 +380,29 @@ public class ExportVsmG2PBridge extends GhidraScript {
             out.println("- The VSM-to-S5API phone-event record producer remains a separate question; this report must not be used to invent the 0x28-byte S5API record.");
         }
         println("VSM G2P bridge report written: " + output.getAbsolutePath());
+    }
+
+    private void dumpVtable(PrintWriter out, String name, long rawAddress, int slots)
+            throws Exception {
+        Address table = toAddr(Long.toHexString(rawAddress));
+        out.println("### " + name);
+        out.println();
+        out.println("- Vftable: `" + table + "`");
+        out.println();
+        out.println("| Slot | This offset | Target | Function | Bytes |");
+        out.println("|---:|---:|---:|---|---:|");
+        for (int slot = 0; slot < slots; slot++) {
+            monitor.checkCancelled();
+            Address entry = table.add((long) slot * 8L);
+            long rawTarget = currentProgram.getMemory().getLong(entry);
+            Address target = toAddr(Long.toHexString(rawTarget));
+            Function function = currentProgram.getFunctionManager().getFunctionAt(target);
+            out.printf("| %d | +0x%x | `%s` | %s | %s |%n",
+                slot, slot * 8, target,
+                function == null ? "<not resolved>" : escape(function.getName()),
+                function == null ? "-" : Long.toString(function.getBody().getNumAddresses()));
+        }
+        out.println();
     }
 
     private Symbol findPrimarySymbol(String name) {
