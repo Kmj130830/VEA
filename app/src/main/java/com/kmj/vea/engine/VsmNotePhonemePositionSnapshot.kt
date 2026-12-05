@@ -36,9 +36,11 @@ data class VsmEditedPhonemePositionOverride(
  * sparse stored overrides and does not pretend to calculate the effective
  * view without that runtime state.
  *
- * The unit and reference origin are not established. Raw values must not be
- * converted to seconds, samples, ticks, or normalized note fractions until
- * the producer and consumer paths prove that mapping.
+ * Raw values are unsigned tick offsets relative to the owning Note's
+ * `posTick`. Absolute sequence position is `notePosTick + offsetTicks`.
+ * Conversion to seconds and samples must go through the sequence Tempo Map
+ * and the active render sample rate; a raw offset is not an absolute tick or
+ * a sample index.
  *
  * Long is used as an unsigned-preserving carrier for Kotlin/Java callers:
  * every raw value must be in 0..0xFFFF_FFFF.
