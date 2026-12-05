@@ -235,3 +235,63 @@ sequence, the remaining static/dynamic evidence must identify:
 The independent `Pcm16WavEncoder` is only a PCM container writer. It does not
 supply any of these missing synthesis-stage calls and does not make the
 VOCALOID adapter render-ready.
+
+
+## Focused owner-slot scan results — 2026-12-05
+
+A focused Ghidra scan of the supplied VSM image examined instructions that
+use the offsets associated with S5API resolver slot 6 and slot 10:
+
+- slot 6 / `Func_5fd62874`: owner-relative `+0x180`, table-relative `+0x30`;
+- slot 10 / `Func_417eec3e`: owner-relative `+0x1A0`, table-relative `+0x50`.
+
+The first focused report recorded 140 offset-based indirect-call candidates
+across 58 functions. It found **no call proven through an LEA-derived
+`owner + 0x150` table base** at the corresponding `+0x30` or `+0x50`
+slot displacement. This is a bounded static result, not proof that no such
+call exists: the scanner does not follow arbitrary pointer arithmetic,
+complex register transformations, or every memory-indirect call pattern.
+
+Several candidate clusters were resolved as unrelated C++ objects:
+
+- `FUN_1800fb170` reads the begin/end pointers at `param_1 + 0x1A0` and
+  `param_1 + 0x1A8` for a 0x10-byte-stride object array. It loads each
+  element's vtable and calls element methods at `+0x28`, `+0x30` and
+  `+0x38`. The candidate call sites are methods on array elements, not
+  S5API slot 10.
+- `FUN_18012d380` reads an object vector from `param_1 + 0x438` through
+  `+0x440`, then calls `+0x180` on each individual object vtable. The
+  receiver is the vector element, not the per-sequence S5API owner.
+- `FUN_1801bcf10` retrieves a memory allocator object from
+  `param_1 + 0x180` and invokes that allocator's vtable at `+0x18` to
+  release allocations.
+- `FUN_1801bd0a0` retrieves a Xerces memory manager from
+  `param_1 + 0x180`; the decompiled body constructs a
+  `BaseRefVectorOf<XMLAttr>` and uses the manager's allocation vtable.
+- `FUN_180202e60` likewise uses `param_1 + 0x180` as the Xerces memory
+  manager while constructing `BaseRefVectorOf<XMLElementDecl>` and
+  related parser tables.
+- Other matching offsets appear in exported VSM interface wrappers and
+  Xerces DOM/parser helpers. They are virtual dispatch or allocator fields,
+  not S5API table calls.
+
+The first report's register-indirect labels were intentionally treated as
+candidates because it did not retain the loaded memory operand's base-object
+provenance. The follow-up scanner now records that source register and only
+labels a call as table-derived when the table base itself was formed from an
+`LEA [owner + 0x150]` in the same function. An object-relative offset match
+without that provenance remains explicitly unproven.
+
+### Current conclusion
+
+The VSM-to-S5API handoff connecting the return value of
+`Func_5fd62874` to the first argument of `Func_417eec3e` is **not yet
+established**. The new scan has not produced a positively traced slot-6 or
+slot-10 call through the resolved export table. Keep the two descriptor
+owners separate in Android and do not activate a shared phone-feature
+context based only on matching `+0xD0` subobject offsets.
+
+Evidence: GitHub Actions artifact `VEA-VSM-S5API-owner-slots`, run #3
+(`47496952790`), and the follow-up owner-base-aware scan in run #4
+(`47497343895`). The original native binaries were analyzed statically;
+no VSM or S5API code was executed.
