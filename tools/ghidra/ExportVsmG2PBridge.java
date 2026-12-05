@@ -327,6 +327,7 @@ public class ExportVsmG2PBridge extends GhidraScript {
             dumpVtable(out, "Yamaha::VOCALOID::VSM::G2PAMidiPart adapter", 0x180363378L, 9);
             dumpVtable(out, "Yamaha::VOCALOID::VSM::IMidiTrack interface", 0x18035a280L, 26);
             dumpVtable(out, "Yamaha::VOCALOID::VSM::SequenceManager", 0x18035b358L, 54);
+            dumpVtableFunctionBodies(out, "Yamaha::VOCALOID::VSM::SequenceManager", 0x18035b358L, 54);
             List<Address> concreteMidiTrackSlotC0Targets =
                 dumpConcreteMidiTrackVtables(out);
             List<Address> sequenceManagerSlotA0Targets =
@@ -777,6 +778,46 @@ public class ExportVsmG2PBridge extends GhidraScript {
                 out.println();
                 out.println("- Prototype: `" + prototype(caller) + "`");
                 DecompileResults result = decompiler.decompileFunction(caller, 45, monitor);
+                if (result != null && result.decompileCompleted() &&
+                    result.getDecompiledFunction() != null) {
+                    out.println();
+                    out.println("~~~c");
+                    out.println(result.getDecompiledFunction().getC());
+                    out.println("~~~");
+                } else {
+                    out.println("- Decompilation unavailable: " +
+                        (result == null ? "no result" : result.getErrorMessage()));
+                }
+                out.println();
+            }
+        } finally {
+            decompiler.dispose();
+        }
+    }
+    private void dumpVtableFunctionBodies(PrintWriter out, String name, long rawAddress, int slots)
+            throws Exception {
+        Address table = toAddr(Long.toHexString(rawAddress));
+        LinkedHashMap<Address, Function> functions = new LinkedHashMap<>();
+        for (int slot = 0; slot < slots; slot++) {
+            monitor.checkCancelled();
+            Address target = toAddr(Long.toHexString(currentProgram.getMemory().getLong(table.add((long) slot * 8L))));
+            Function function = currentProgram.getFunctionManager().getFunctionAt(target);
+            if (function == null) function = currentProgram.getFunctionManager().getFunctionContaining(target);
+            if (function != null) functions.put(function.getEntryPoint(), function);
+        }
+        out.println("## Decompilation of " + name + " vtable methods");
+        out.println();
+        DecompInterface decompiler = new DecompInterface();
+        decompiler.setOptions(new DecompileOptions());
+        decompiler.openProgram(currentProgram);
+        try {
+            for (Function function : functions.values()) {
+                monitor.checkCancelled();
+                out.println("### " + function.getName() + " at " + function.getEntryPoint());
+                out.println();
+                out.println("- Prototype: `" + prototype(function) + "`");
+                out.println("- Body bytes: " + function.getBody().getNumAddresses());
+                DecompileResults result = decompiler.decompileFunction(function, 30, monitor);
                 if (result != null && result.decompileCompleted() &&
                     result.getDecompiledFunction() != null) {
                     out.println();
