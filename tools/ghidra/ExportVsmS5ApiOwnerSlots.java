@@ -364,7 +364,8 @@ public class ExportVsmS5ApiOwnerSlots extends GhidraScript {
             if (base != null && ownerOffset >= 0L) {
                 String provenance = tableBases.containsKey(base)
                     ? tableBases.get(base) : "base register " + base + " (object identity unverified)";
-                String kind = (displacement == 0x30L || displacement == 0x50L || displacement == 0xa8L)
+                String kind = (displacement == 0x30L || displacement == 0x50L ||
+                    displacement == 0xa8L || displacement == 0xb0L || displacement == 0xc8L)
                     ? "direct call via LEA-derived +0x150-relative offset (object identity unverified)"
                     : "direct call via unproven object-base offset";
                 return new CallRecord(caller, instruction, ownerOffset, provenance, kind);
@@ -389,7 +390,8 @@ public class ExportVsmS5ApiOwnerSlots extends GhidraScript {
             }
             long ownerOffset = normalizeOffset(displacement, base, tableBases);
             if (base != null && ownerOffset >= 0L) {
-                String kind = (displacement == 0x30L || displacement == 0x50L || displacement == 0xa8L)
+                String kind = (displacement == 0x30L || displacement == 0x50L ||
+                    displacement == 0xa8L || displacement == 0xb0L || displacement == 0xc8L)
                     ? "LEA-derived +0x150-relative candidate base"
                     : "unproven object-base offset";
                 return new MemorySlot(ownerOffset, base, kind);
