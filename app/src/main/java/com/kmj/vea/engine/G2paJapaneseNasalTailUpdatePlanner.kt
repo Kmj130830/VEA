@@ -72,9 +72,9 @@ object G2paJapaneseNasalTailUpdatePlanner {
     /**
      * Plans the same tail pass from the owning track voice-bank context.
      *
-     * VSM resolves this mode through the active MidiTrack voiceBankID. The
-     * provider is intentionally injected: no per-bank mode table is assumed
-     * until it has been recovered from the native configuration source.
+     * VSM resolves the VoiceBank by active MidiTrack voiceBankID and derives
+     * the mode from its signed major-version component. The provider is
+     * injected until the Android-side bank metadata source is connected.
      * Missing track/provider/entry follows VSM adapter fallback byte 1.
      */
     fun plan(
@@ -82,12 +82,12 @@ object G2paJapaneseNasalTailUpdatePlanner {
         range: G2paJapaneseNasalTailRange,
         managerLanguageId: Int,
         voiceBankId: String?,
-        modeProvider: G2paJapaneseVoiceBankModeProvider?
+        versionProvider: G2paJapaneseVoiceBankVersionProvider?
     ): G2paJapaneseNasalTailUpdatePlan = plan(
         cursorNotes = cursorNotes,
         range = range,
         managerLanguageId = managerLanguageId,
-        mode = G2paJapaneseNasalTailModeResolver.resolve(voiceBankId, modeProvider)
+        mode = G2paJapaneseNasalTailModeResolver.resolve(voiceBankId, versionProvider)
     )
 
     fun plan(
