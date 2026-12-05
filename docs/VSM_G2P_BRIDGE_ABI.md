@@ -249,11 +249,26 @@ field effects:
   update event (observed event fields `0x16` and `0x0B`); bit 3 sets
   the owning MidiPart byte at `+0x62`. The purpose of bit 2 and the
   public names for these events/flags are not established.
-- Mode `0x26` is forwarded to `FUN_18013C0F0`; its semantic name is
-  not yet known. A distinct alternate Note update path
-  `FUN_180133BD0` calls the same writer with option word `0x0E` and
-  mode `0`, so these defaults are specific to the Japanese G2PA
-  adapter path rather than universal Note-write constants.
+- Mode `0x26` is forwarded to `FUN_18013C0F0`. The handler
+  branches on bits `0x02`, `0x04`, and `0x20`:
+  - `0x02` queries the first stored phoneme-position entry through
+    `FUN_180136490(note, ..., 0)` and routes the returned entry to
+    `FUN_180135E60`.
+  - `0x04` queries the last entry through
+    `FUN_180136620(note, ..., count - 1)` and routes it to the same
+    mutation helper.
+  - `0x20` walks the entire position tree rooted at Note `+0xE8`
+    and calls `FUN_180135E60` for each stored entry.
+  The count is obtained by walking that tree through
+  `FUN_1801357C0`. Thus `0x26 = 0x02 | 0x04 | 0x20` requests
+  processing of both boundary entries and every stored position entry.
+  The exact per-entry field mutation performed by `FUN_180135E60`
+  is being traced separately; do not rename mode `0x26` beyond this
+  observed dispatch behavior yet.
+- A distinct alternate Note update path `FUN_180133BD0` calls the
+  same writer with option word `0x0E` and mode `0`, so these
+  defaults are specific to the Japanese G2PA adapter path rather than
+  universal Note-write constants.
 
 This is the actual storage path used by G2PA's
 `IG2PANote +0x40` implementation `FUN_180133550`, which delegates to
