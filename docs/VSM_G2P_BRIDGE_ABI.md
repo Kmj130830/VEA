@@ -1132,9 +1132,14 @@ MidiTrack object at `+0x228`. When the string capacity at `+0x240` is
 greater than 7, it dereferences the first field at `+0x228` to return
 the heap-backed character buffer; otherwise it returns the inline
 small-string buffer. The function therefore returns a string key, not
-the one-byte tail mode itself. Its semantic property name is not yet
-established: the `name`, `voiceBank`, and `voiceName` public Track
-accessors are being compared against this field before naming the key.
+the one-byte tail mode itself. Its semantic property name is not yet established. The run #12 export inventory contains
+public wrappers for `name` and `voiceName`, plus `secondaryVoiceName`,
+`voiceBankID`, `secondaryVoiceBankID`, and `voiceTypeID`. It does not
+contain a `VIS_VSM_WIVSMMidiTrack_voiceBank` getter export. A
+`voiceBank` string label and the `setVoiceBank` setter are present, but
+neither establishes a getter for this field. The +0xC0 string must only be
+named after the concrete getter/setter implementations are matched to the
+same object offset.
 
 The caller-side mode contract is unchanged: the Japanese manager
 branches on the byte passed by VSM, using zero for contextual lookup
@@ -1142,3 +1147,27 @@ and nonzero for the fixed nasal path. `FUN_180120800` returns `1` when
 its lookup chain is unavailable. The normal mode byte is obtained only
 after the PhonemeService string-key lookup, through the returned object's
 `+0x100` virtual method.
+
+### MidiTrack voice-property export inventory correction
+
+The VSM G2P ABI report from Ghidra workflow run
+[47522978742](https://github.com/Kmj130830/VEA/actions/runs/47522978742)
+also inventories the exported MidiTrack property wrappers. It confirms:
+
+| Exported wrapper | Address | Current evidence |
+|---|---:|---|
+| `name` | `0x180024FF0` | Dispatches through the concrete Track vtable at `+0x38` |
+| `voiceName` | `0x180026BF0` | Dispatches through the supplied Track vtable at `+0x118` |
+| `secondaryVoiceName` | `0x180026C50` | Export symbol resolved; dispatch implementation still needs comparison |
+| `voiceBankID` | `0x180026CB0` | Export symbol resolved; dispatch implementation still needs comparison |
+| `secondaryVoiceBankID` | `0x180026D10` | Export symbol resolved; dispatch implementation still needs comparison |
+| `setVoiceBank` | `0x180026EC0` | Calls `FUN_18011D680` after the Track RTTI check |
+| `setVoiceBankID` | `0x180026F70` | Export symbol resolved; setter implementation still needs comparison |
+| `setSecondaryVoiceBankID` | `0x180026FD0` | Export symbol resolved; setter implementation still needs comparison |
+
+No `VIS_VSM_WIVSMMidiTrack_voiceBank` getter export was found in the
+run #12 inventory. The string `VIS_VSM_WIVSMMidiTrack_voiceBank` appears
+as a data label in the module, which is not equivalent to an exported
+getter function. The `+0xC0` field remains semantically unnamed until
+the getter/setter implementations and the concrete MidiTrack member
+offsets are compared.
