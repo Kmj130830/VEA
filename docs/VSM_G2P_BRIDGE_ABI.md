@@ -1037,9 +1037,17 @@ the language manager was executed.
    (FUN_1801333C0) resolves the owning VSM MidiPart and returns its
    G2PAMidiPart adapter stored at MidiPart +0x828.
 4. The G2PAMidiPart adapter's +0x20 method
-   (FUN_180120800) computes a one-byte context-mode value from the
-   current VSM track/voice context. This value is not the Note language
-   ID and is not the Note phoneme-write gate at Note +0x110.
+   (FUN_180120800) obtains the PhonemeService through
+   FUN_180120AD0, verifies that its owner is a VSM MidiTrack, and
+   follows a second lookup chain: it calls the object held by the service
+   at +0x10 through vtable slot +0xA0, obtains an opaque value from
+   MidiTrack vtable slot +0xC0, passes that value to the returned
+   lookup object's +0x50 method, then calls the resulting object's
+   +0x100 method to obtain the one-byte mode. If any required object or
+   lookup is missing, it returns 1. The semantics of the +0xC0 value
+   and the final +0x100 result are not yet independently named. This
+   mode is not the Note language ID and is not the Note phoneme-write
+   gate at Note +0x110.
 5. FUN_1800344B0 looks up the language manager in the PhonemeService
    manager tree using its language-ID argument. If found, it calls that
    language manager's vtable slot +0x38 with the starting Note cursor,
