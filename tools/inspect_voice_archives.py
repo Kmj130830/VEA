@@ -169,7 +169,15 @@ def inspect_zip(zf: zipfile.ZipFile, label: str, depth: int = 0) -> None:
         suffix = Path(item.filename).suffix.lower()
         if suffix == ".vmanifest":
             manifest_text = data.decode("utf-8-sig", errors="replace")
-            match = re.search(r'(?m)^Version\\s*=\\s*"([^"]+)"\\s*
+            match = re.search(r'(?m)^Version\s*=\s*"([^"]+)"\s*$', manifest_text)
+            if match:
+                print(
+                    f"VDM_MANIFEST_DISPLAY_VERSION {label}!/{item.filename} "
+                    f"version_string={match.group(1)!r} "
+                    "note=manifest string; not nested numeric JSON Version.Major"
+                )
+        if suffix == ".json":
+            try:
                 parsed_json = json.loads(data.decode("utf-8-sig"))
                 if isinstance(parsed_json, dict):
                     version = parsed_json.get("Version")
