@@ -570,3 +570,34 @@ claim a native render.
 - Still unresolved in this stage: the producer/update ABI for tempo-map
   entries, the full inverse mapping behavior in `FUN_18005ebc0`, and any
   tick-to-phoneme alignment logic between G2PA and the Note position array.
+
+### Android effective-position/sample timeline bridge — VEA implementation
+
+The Android VsmNotePhonemePositionSnapshot now exposes the same separation
+as the recovered VSM helpers:
+
+- effectivePositionRawU32(index, overridesEligible) returns the original
+  vector value unless the caller confirms the owning Note's MIDI Part /
+  manager edit-state predicate is active.
+- effectivePositionsRawU32(overridesEligible) walks the original vector in
+  index order and applies eligible sparse overrides. It does not append
+  override-tree keys that are outside the original vector.
+- resolveEffectivePositions(...) converts each effective Note-relative tick
+  offset to an absolute sequence tick and then to a rounded sample index via
+  VsmTempoMap, retaining the original position index and raw offset.
+
+The overridesEligible argument is intentionally explicit. Static analysis
+shows that VSM applies stored overrides only when its runtime manager state
+equals 2; the Android snapshot does not infer that state from the presence of
+an override.
+
+**Boundary retained:** this produces an indexed effective position timeline,
+not timed phone events. The available evidence establishes that each value is
+a Note-relative tick offset, but does not yet prove how position indices map
+to G2PA phone labels or whether each value is a phone onset, boundary, or
+another renderer alignment marker. The app therefore does not feed these
+positions into VsmPhoneEvent intervals yet and keeps the equal-subdivision
+aligner explicitly marked as a temporary test path.
+
+Regression tests cover active/inactive override handling, stable original
+index count/order, piecewise tempo integration, and conversion to samples.
