@@ -36,6 +36,29 @@ class G2paJapaneseNasalTailUpdatePlannerTest {
     }
 
     @Test
+    fun rejectsLanguageIdsOutsideTheNativeSevenBitRange() {
+        val notes = listOf(note("ん", phonemes = "", valid = false))
+        val range = G2paJapaneseNasalTailRange(0, 1)
+
+        assertTrue(runCatching {
+            G2paJapaneseNasalTailUpdatePlanner.plan(
+                cursorNotes = notes,
+                range = range,
+                managerLanguageId = -1,
+                mode = G2paJapaneseNasalTailMode.FIXED_NASAL
+            )
+        }.isFailure)
+        assertTrue(runCatching {
+            G2paJapaneseNasalTailUpdatePlanner.plan(
+                cursorNotes = notes,
+                range = range,
+                managerLanguageId = 0x80,
+                mode = G2paJapaneseNasalTailMode.FIXED_NASAL
+            )
+        }.isFailure)
+    }
+
+    @Test
     fun contextualModeUsesTheFollowingNoteLyric() {
         val plan = planner(
             notes = listOf(
