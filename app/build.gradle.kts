@@ -22,7 +22,7 @@ val prepareMegpoidModelAssets by tasks.registering {
 
         copy {
             from(zipTree(bankArchive))
-            include("**/AI_Megpoid.vtb2", "**/AI_Megpoid.vpit")
+            include("**/AI_Megpoid.vtb2", "**/AI_Megpoid.vpit", "**/BEAF64G3DYXLRECA.vmanifest")
             eachFile { path = name }
             includeEmptyDirs = false
             into(outputDir)
@@ -36,7 +36,7 @@ val prepareMegpoidModelAssets by tasks.registering {
         }
 
         val required = listOf(
-            "AI_Megpoid.vtb2", "AI_Megpoid.vpit", "COMMON7.vpit",
+            "AI_Megpoid.vtb2", "AI_Megpoid.vpit", "BEAF64G3DYXLRECA.vmanifest", "COMMON7.vpit",
             "VOCALOID7.vhnv", "VOCALOID7.vtmg"
         )
         val missing = required.filterNot { File(outputDir, it).isFile }
