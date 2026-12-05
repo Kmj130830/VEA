@@ -6,6 +6,35 @@ import org.junit.Test
 
 class G2paJapaneseNasalTailUpdatePlannerTest {
     @Test
+    fun mapsZeroVsmContextByteToContextualMode() {
+        assertEquals(
+            G2paJapaneseNasalTailMode.CONTEXTUAL_NEXT_NOTE,
+            G2paJapaneseNasalTailMode.fromVsmContextMode(0)
+        )
+    }
+
+    @Test
+    fun mapsAnyNonzeroVsmContextByteToFixedMode() {
+        assertEquals(
+            G2paJapaneseNasalTailMode.FIXED_NASAL,
+            G2paJapaneseNasalTailMode.fromVsmContextMode(1)
+        )
+        assertEquals(
+            G2paJapaneseNasalTailMode.FIXED_NASAL,
+            G2paJapaneseNasalTailMode.fromVsmContextMode(0xFF)
+        )
+    }
+
+    @Test
+    fun rejectsValuesOutsideAnUnsignedByte() {
+        assertTrue(runCatching {
+            G2paJapaneseNasalTailMode.fromVsmContextMode(-1)
+        }.isFailure)
+        assertTrue(runCatching {
+            G2paJapaneseNasalTailMode.fromVsmContextMode(0x100)
+        }.isFailure)
+    }
+    @Test
     fun contextualModeUsesTheFollowingNoteLyric() {
         val plan = planner(
             notes = listOf(
