@@ -1460,21 +1460,29 @@ The VDM RTTI scan of the supplied `VDM.dll` recovered:
   `(major, minor, revision)` at offsets `+0x30`, `+0x34`, and
   `+0x38`.
 - Constructor `0x1800EB0E0` initializes all three version components
-  to `-1`. VDM loader `FUN_1800DFA70` opens a Windows Registry
-  subkey named `Version` beneath its incoming registry key handle
-  (`param_5`) using `RegOpenKeyExW`. It then reads the `Major`,
-  `Minor`, and `Revision` values with `RegQueryValueExW` as
-  four-byte values. Negative/missing components take the loader's error
-  path; on success, it stores Major/Minor at VoiceBank `+0x30` and
-  Revision at `+0x38`. Its direct caller is `FUN_1800E5370`
-  (call sites `0x1800E56E4` and `0x1800E5773` lead to the newer
-  and legacy loaders).
-- The VDM version fields therefore come from installed registry
-  metadata, not a JSON object parsed by `FUN_1800DFA70`. The app's
-  catalog `version: "7.0.0"` and its `.vmanifest` string remain
-  candidate package metadata only until the registry-population path
-  that relates them is traced. The `+0x100` predicate still means
-  `majorVersion >= 6`.
+  to `-1`. VDM has two ways to populate the same tuple:
+  - The V7 manifest path parses the nested `Version` value as three
+    dot-separated decimal components. `FUN_1800D78D0` parses the
+    version text; `FUN_1800D9640` validates the
+    `vocaloid/7/voice-bank-manifest.v1` document; and
+    `FUN_1800D9340` reads and parses the manifest file.
+  - `FUN_1800E4140` resolves the `.vmanifest` file beside the
+    V7 bank's model files. On successful parse it calls
+    `FUN_1800DAC00(parsedManifest, voiceBank)`. This copier validates
+    the three parsed components as nonnegative, writes the packed
+    Major/Minor pair to VoiceBank `+0x30`, and writes Revision to
+    VoiceBank `+0x38`. The offsets match the public
+    `VDM_VoiceBank_version` tuple.
+  - The separate legacy/registry path, `FUN_1800DFA70`, opens a
+    Registry subkey named `Version` and reads `Major`,
+    `Minor`, and `Revision` using
+    `RegQueryValueExW`; it stores those values at the same VoiceBank
+    offsets. Its callers include `FUN_1800E5370`.
+- Therefore the Megpoid V7 manifest version is not merely a display label:
+  the VDM V7 manifest path parses `Version="7.0.0"` and copies
+  `(7, 0, 0){bt} into the VoiceBank version tuple. The VoiceBank
+  `+0x100`/`VDM_VoiceBank_isAi` predicate then returns true
+  when the signed Major component at `+0x30` is at least six.
 - Its other methods used by the VSM helpers read the scalar at
   `+0x164` and the integer array spanning `+0x168` to `+0x170`.
 
@@ -1528,60 +1536,59 @@ fails.
 
 ### Android-side voiceBankID version-resolution seam
 
-The app-side pure planner now has an overload that accepts the owning
-track `voiceBankId` and an injected
-`G2paJapaneseVoiceBankVersionProvider`. This is deliberately only an
-injection seam: the Windows runtime source is a registry-backed
-VoiceBank version tuple, and Android has no equivalent Windows Registry.
-No JSON reader is wired into the planner. A portable Android metadata
-source or an explicit package-manifest-to-registry mapping still needs
-to be established before a concrete provider is added.
-The resolver exposes the native
-`isAiVoiceBankFromVdmMajorVersion` predicate and converts that result to
-the one-byte mode consumed by VSM.
+The pure G2PA planner accepts the active track `voiceBankId` and an
+injected `G2paJapaneseVoiceBankVersionProvider`. The native rule is
+`majorVersion >= 6 ? 1 : 0`; raw byte `1` selects the fixed nasal tail,
+and raw byte `0` selects contextual next-Note lookup. A missing track,
+provider, or bank entry retains VSM fallback byte `1`.
 
-The resolver preserves an empty but non-null ID as a lookup key and
-matches the observed `FUN_180120800` fallback: missing track/provider/
-entry resolves as raw byte `1`, hence `FIXED_NASAL`. A present VoiceBank
-whose version major is `-1` remains a valid lookup result and maps to
-raw byte `0`, exactly like the native signed comparison.
+The app-side implementation now includes `VdmVoiceBankManifestReader`,
+which reads only the V7 `Format` and `[[VoiceBank]]` section, extracts
+`BankName` and the three numeric components in `Version`, and rejects
+malformed, negative, fractional, or out-of-range values. The parser is
+tested against the supplied Megpoid manifest's `7.0.0` form, including
+section boundaries and invalid inputs.
 
-The resolver exposes
-`rawModeByteFromVdmVoiceBankMajorVersion(majorVersion)`, reproducing
-the native signed 32-bit threshold. Unit tests cover `-1`, `5`,
-`6`, `Int.MIN_VALUE`, and `Int.MAX_VALUE`, along with bank-key
-forwarding, empty IDs, missing-bank fallback, the initialized-to-minus-one
-version state, and planner behavior. It still does not read a native VDM
-object or load per-bank metadata on Android; the injected provider must
-supply the actual major version from a verified portable source.
+`MegpoidV7PackageInstaller` now extracts or copies the exact
+`BEAF64G3DYXLRECA.vmanifest` alongside the five model files, checks its
+SHA-256 before parsing, and includes the parsed manifest in
+`InstalledPackage`. Its `voiceBankVersionProvider(context)` maps the
+known VEA bank ID, manifest ComponentID, and manifest BankName to the
+verified `Version.Major`; unknown IDs return null. The existing planner
+and resolver remain pure and do not access Android storage themselves.
 
-### Megpoid package version metadata boundary
+This connects the bundled AI Megpoid manifest to the app-side version
+provider. It does not yet prove that the host-side VSM
+`SequenceManager.setDatabaseManager` call is wired to the VDM manager,
+nor does it make VSM's native helper callable from Android. The provider
+is ready for the eventual synthesis bridge; the JNI/VSM runtime connection
+is still separate work.
 
-The supplied-package inspection workflow
-[47533041233](https://github.com/Kmj130830/VEA/actions/runs/47533041233)
-found the Megpoid archive manifest
-`BEAF64G3DYXLRECA.vmanifest`. It identifies itself with
-`Format="vocaloid/7/voice-bank-manifest.v1"` and contains
-`[VoiceBank] BankName="AI_Megpoid"` and
-`Version="7.0.0"`. Its accompanying
-`StylePreset/BEAF64G3DYXLRECA.json` contains singer name, ComponentID,
-DefaultStyle, and style IDs, but no VDM version tuple.
+### Megpoid package version metadata and Android install path
 
-VDM.dll also contains UTF-16 strings for `.vmanifest`,
-`vocaloid/7/voice-bank-manifest.v1`, `BankName`, `Version`,
-`Languages`, and `DefaultStyleID`, as well as `Major`, `Minor`,
-and `Revision`. This establishes that manifest-related code and
-version-related code exist in VDM; it does not yet prove how the
-manifest's text version becomes the registry values consumed by
-`FUN_1800DFA70`.
+The supplied archive contains
+`BEAF64G3DYXLRECA.vmanifest` with:
+`Format="vocaloid/7/voice-bank-manifest.v1"`,
+`[VoiceBank] BankName="AI_Megpoid"`, and
+`Version="7.0.0"`. The VDM call path is now traced end to end:
+`FUN_1800E4140` finds the manifest, `FUN_1800D9340` reads it,
+`FUN_1800D9640` validates/parses the V7 format,
+`FUN_1800D78D0` converts the version string to three integers, and
+`FUN_1800DAC00` copies those integers to the destination VoiceBank
+version fields. The manifest's `7.0.0` therefore becomes the exact
+numeric tuple `(7, 0, 0)` used by `VDM_VoiceBank_isAi`.
 
-The current `MegpoidV7PackageInstaller` installs only the five
-verified model members (`AI_Megpoid.vtb2`, `AI_Megpoid.vpit`,
-`COMMON7.vpit`, `VOCALOID7.vhnv`, and `VOCALOID7.vtmg`) and does
-not copy the `.vmanifest` into private storage. The app catalog's
-`"7.0.0"` and the manifest's `Version="7.0.0"` must not yet be
-treated as the registry tuple without tracing the manifest/registry
-bridge. The Android provider therefore remains unconnected.
+The Android installer now includes the manifest in both install paths:
+the user-selected archive path extracts and hash-verifies it, while
+`installBundled` copies it from the generated APK asset directory.
+The Gradle `prepareMegpoidModelAssets` task now bundles the manifest
+beside the five model assets. The manifest is SHA-256 pinned to
+`133ae9efc140ecbadbf708c6a9a439d5fd4d34aa5032e74836b2f1099f23257a`
+and is limited to 1 MiB before parsing.
+
+This closes the metadata gap for the bundled Megpoid bank. The host-side
+assignment of a VDM DatabaseManager instance into VSM SequenceManager
+member `+0x140` remains a separate unresolved ABI/runtime handoff.
 
 
 ### SequenceManager wrapper RTTI check clarified
