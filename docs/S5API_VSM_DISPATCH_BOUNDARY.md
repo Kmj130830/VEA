@@ -295,3 +295,35 @@ Evidence: GitHub Actions artifact `VEA-VSM-S5API-owner-slots`, run #3
 (`47496952790`), and the follow-up owner-base-aware scan in run #4
 (`47497343895`). The original native binaries were analyzed statically;
 no VSM or S5API code was executed.
+
+
+## Correction: previous slot-2 table-call candidate is a Xerces allocator vtable
+
+The earlier broad VSM report listed one apparently positive call through
+`owner + 0x150` at `FUN_1801fc0b0 + 0x32A` (image address
+`0x1801fc3DA`), where the call instruction is `CALL [RAX + 0x10]`.
+Rechecking the exact instructions and the containing function's data flow
+shows that this is **not** a call through the resolved S5API export table:
+
+1. `FUN_1801fc0b0` is the Xerces `ReaderMgr` parsing path. Its native
+   source file string identifies
+   `xercesc/internal/ReaderMgr.cpp`.
+2. The function reads `local_a0 = *(param_1 + 0x48)`, which is a memory
+   manager object, and calls its vtable to allocate a 0x800-byte buffer.
+3. At `0x1801fc3D2` it executes `MOV RAX,[RCX]`, where RCX is that
+   memory-manager pointer. At `0x1801fc3DA` it executes
+   `CALL [RAX+0x10]` with `EDX=0x800`.
+4. The receiver is therefore the allocator's vtable, and the operation is
+   the allocator's allocation method. The instruction is unrelated to the
+   S5API function pointer at owner +0x160 / table +0x10.
+
+The previous broad report's single row under “Calls through the resolved
+S5API function-table base” is withdrawn. This correction is based on the
+instruction-level register provenance and the containing function's
+allocation data flow, not merely on the function's Xerces-associated name.
+
+Combined with the focused slot-6/slot-10 scan, the current VSM evidence has
+**zero positively established calls** to those two S5API exports. This does
+not rule out call patterns outside the scanners' bounded register-flow
+coverage; it means the current candidates do not establish the required
+cross-export handoff.
