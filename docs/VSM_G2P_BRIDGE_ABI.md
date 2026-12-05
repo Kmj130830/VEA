@@ -332,10 +332,35 @@ stored at `DAT_180015e28` and the string pairs in the context lookup table
 have not yet been decoded, so they are not assumed to be identical to
 `N\\` or reproduced in Android.
 
-The look-ahead table strongly indicates context-dependent Japanese
-`ん` phoneme selection, but its exact mapping remains opaque until the
-referenced table data is decoded. This is manager-level post-processing,
-not another item from the selected `SyllableSegArray`; the Android
+The output side of the look-ahead table is now decoded from the
+language DLL's `.rdata` pointer table. The six ordered context groups
+select these output strings:
+
+| Group index | Phoneme string |
+|---:|---|
+| 0 | `N\\` |
+| 1 | `N'` |
+| 2 | `N` |
+| 3 | `m'` |
+| 4 | `m` |
+| 5 | `J` |
+| fallback (no group matched) | `n` |
+
+The simple `FUN_180003660` path separately uses the literal `N\\`
+from `DAT_180015e28`. These are exact wide strings recovered from
+the `.rdata` bytes, not inferred phonetic categories.
+
+**Input-side limitation:** each context group's key-list pointer resolves
+to a `.data` address (starting at `0x18001e340`, `0x18001e280`,
+`0x18001e5d0`, `0x18001e1d0`, `0x18001e0a0`, and the null
+terminator) rather than to a string in the exported `.rdata` image.
+The run #301 artifact contains the Japanese DLL's `.rdata` dump but
+not its `.data` section or the original DLL. The key strings that
+trigger each of the six outputs therefore remain unresolved; no
+consonant/vowel class is assigned to a group.
+
+This is manager-level post-processing, not another item from the
+selected `SyllableSegArray`; the Android
 `G2paSyllableSegArrayPlanner` therefore continues to report that native
 language-manager tail processing is required rather than fabricating its
 output.
