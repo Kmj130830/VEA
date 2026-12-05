@@ -260,11 +260,20 @@ field effects:
   - `0x20` walks the entire position tree rooted at Note `+0xE8`
     and calls `FUN_180135E60` for each stored entry.
   The count is obtained by walking that tree through
-  `FUN_1801357C0`. Thus `0x26 = 0x02 | 0x04 | 0x20` requests
-  processing of both boundary entries and every stored position entry.
-  The exact per-entry field mutation performed by `FUN_180135E60`
-  is being traced separately; do not rename mode `0x26` beyond this
-  observed dispatch behavior yet.
+  `FUN_1801357C0`. Thus `0x26 = 0x02 | 0x04 | 0x20` visits the
+  first and last entries and every stored position entry.
+- The mode handler clears rather than recreates those edits. For each
+  selected key it calls `FUN_180135E60` with the packed position
+  record's high-byte flag set to zero. In this branch
+  `FUN_180135E60` removes the existing node from the Note `+0xE8`
+  position tree. With the Japanese caller's two trailing boolean
+  arguments set to `1`, it first queues an
+  `UpdateEditedPhonemePositionCommand` for undo, then updates the
+  owning MidiPart's edited-position min/max range and calls
+  `FUN_180135920` to refresh dependent state. Therefore the
+  Japanese writer's mode `0x26` resets all edited phoneme-position
+  entries when new phoneme text is committed; it is not merely a
+  boundary read or a display-only flag.
 - A distinct alternate Note update path `FUN_180133BD0` calls the
   same writer with option word `0x0E` and mode `0`, so these
   defaults are specific to the Japanese G2PA adapter path rather than
