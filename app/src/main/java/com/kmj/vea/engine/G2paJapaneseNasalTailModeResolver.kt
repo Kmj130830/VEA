@@ -28,8 +28,13 @@ object G2paJapaneseNasalTailModeResolver {
      * Slot +0x100 compares the signed 32-bit major component at +0x30
      * against six and returns the result as a one-byte boolean.
      */
+    /** VDM's public VDM_VoiceBank_isAi export calls VoiceBank slot +0x100. */
+    fun isAiVoiceBankFromVdmMajorVersion(majorVersion: Int): Boolean =
+        majorVersion >= 6
+
+    /** Converts the public isAi result to the byte VSM consumes. */
     fun rawModeByteFromVdmVoiceBankMajorVersion(majorVersion: Int): Int =
-        if (majorVersion >= 6) 1 else 0
+        if (isAiVoiceBankFromVdmMajorVersion(majorVersion)) 1 else 0
 
     fun resolve(
         voiceBankId: String?,
