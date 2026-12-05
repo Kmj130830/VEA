@@ -8,7 +8,29 @@ package com.kmj.vea.engine
  */
 enum class G2paJapaneseNasalTailMode {
     CONTEXTUAL_NEXT_NOTE,
-    FIXED_NASAL
+    FIXED_NASAL;
+
+    companion object {
+        /**
+         * Maps the unsigned one-byte value returned by VSM's
+         * G2PAMidiPart adapter (+0x20) to the Japanese manager tail mode.
+         *
+         * The Japanese manager branches on mode == 0 for contextual
+         * next-Note lookup and on any nonzero value for the fixed N\\ path.
+         * The VSM adapter returns 1 when it cannot resolve the track context,
+         * so that fallback must remain on the nonzero/fixed path.
+         */
+        fun fromVsmContextMode(rawMode: Int): G2paJapaneseNasalTailMode {
+            require(rawMode in 0..0xFF) {
+                "VSM context mode must be an unsigned byte."
+            }
+            return if (rawMode == 0) {
+                CONTEXTUAL_NEXT_NOTE
+            } else {
+                FIXED_NASAL
+            }
+        }
+    }
 }
 
 data class G2paJapaneseNasalTailUpdate(
