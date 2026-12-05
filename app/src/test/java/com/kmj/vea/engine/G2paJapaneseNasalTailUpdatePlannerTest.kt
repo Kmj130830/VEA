@@ -99,18 +99,39 @@ class G2paJapaneseNasalTailUpdatePlannerTest {
     }
 
     @Test
-    fun skipsNotesThatAreNotJapaneseNasalAliasesOrAreInAnotherLanguage() {
+    fun skipsNotesThatAreNotJapaneseNasalAliases() {
         val plan = planner(
-            notes = listOf(
-                note("んん", phonemes = "", valid = false),
-                note("ん", phonemes = "", valid = false, languageId = 2)
-            ),
+            notes = listOf(note("んん", phonemes = "", valid = false)),
             start = 0,
-            consumed = 2,
+            consumed = 1,
             mode = G2paJapaneseNasalTailMode.FIXED_NASAL
         )
 
         assertTrue(plan.updates.isEmpty())
+    }
+
+    @Test
+    fun rewritesMatchingPhonemesWhenTheCurrentLanguageIdDiffers() {
+        val plan = planner(
+            notes = listOf(
+                note("ん", phonemes = "N\\", valid = true, languageId = 2)
+            ),
+            start = 0,
+            consumed = 1,
+            mode = G2paJapaneseNasalTailMode.FIXED_NASAL
+        )
+
+        assertEquals(
+            G2paJapaneseNasalTailUpdate(
+                cursorIndex = 0,
+                phonemes = "N\\",
+                phonemesValid = true,
+                languageId = 7,
+                nativeOptionFlags = 0x0F,
+                nativeMode = 0x26
+            ),
+            plan.updates.single()
+        )
     }
 
     @Test
