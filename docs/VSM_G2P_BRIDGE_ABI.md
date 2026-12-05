@@ -1392,7 +1392,7 @@ The G2PA context path is consequently:
 Ghidra run #25 also scanned indirect callsites for slot `+0xB0`. Most
 offset-only matches belong to unrelated vtables and must not be treated
 as SequenceManager callers. The definitive SequenceManager match is
-`VIS_VSM_WIVSMMidiSequenceManager_setDatabaseManager` /
+`VIS_VSM_WIVSMMSequenceManager_setDatabaseManager` /
 `VIS_VSM_WIVSMMSequenceManager_setDatabaseManager` at `0x180030C60`: its
 RTTI check and public API identity prove that its second argument is
 the DatabaseManager object. The concrete decorated RTTI class name and
@@ -1427,10 +1427,10 @@ call a VSM object or read native per-bank configuration.
 In Ghidra workflow [47528758893](https://github.com/Kmj130830/VEA/actions/runs/47528758893),
 the SequenceManager API wrappers establish the type of member `+0x140`:
 
-- `VIS_VSM_WIVSMMidiSequenceManager_databaseManager` at `0x180030C10`
+- `VIS_VSM_WIVSMMSequenceManager_databaseManager` at `0x180030C10`
   verifies the supplied object with the RTTI name pointer `0x1803F93D0`,
   then invokes SequenceManager slot `+0xA0`.
-- `VIS_VSM_WIVSMMidiSequenceManager_setDatabaseManager` at `0x180030C60`
+- `VIS_VSM_WIVSMMSequenceManager_setDatabaseManager` at `0x180030C60`
   performs the same type comparison on its second argument and, when
   valid and non-null, invokes SequenceManager slot `+0xB0` with it.
 - Slot `+0xA0` is `FUN_18003B350` (`return *(this +0x140)`). Slot `+0xB0`
