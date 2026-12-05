@@ -310,3 +310,76 @@ unit or the note-relative origin. That helper obtains previous/next MIDI
 context and clamps candidate positions using Note fields such as `+0x2C`;
 these values must not be relabeled as ticks or samples without tracing the
 remaining context helpers.
+
+
+### Follow-up: position-range and mutation helper details — Ghidra run #2
+
+The focused helper report confirms the following additional behavior.
+
+**Effective-position lookup**
+
+- `FUN_180135590(note, view)` iterates the original uint32 vector and
+  appends one effective value for each original index.
+- For each index it searches the balanced tree at Note `+0xE8`. If a
+  matching key exists and `FUN_18013c530(note)` returns true, the tree's
+  uint32 value is used. Otherwise the original value at Note `+0xD0` is
+  used.
+- `FUN_1801356b0(note, result, index)` performs the same decision for one
+  index and also returns a separate validity byte. An absent/out-of-range
+  original index is not silently treated as a valid position.
+- `FUN_1801357c0(note)` walks the tree and returns its largest stored key
+  plus one. It does not return the number of tree nodes.
+
+**Edit eligibility**
+
+`FUN_18013c530(note)` obtains the owning object at Note `+0x20`, verifies
+that it is a MidiPart, obtains its associated manager/state object, and
+returns true only when the manager's queried state equals `2`. The wrapper's
+name “editability” is therefore shorthand for this recovered runtime-state
+predicate; it is not simply a test for the existence of a stored override.
+
+**Acceptable range**
+
+`FUN_1801361f0(note, rangeOut, index)` uses the original position value
+at `Note +0xD0 + index*4` as its baseline. When no previous or next linked
+phoneme-position Note is found, the initial range endpoints are baseline
+`-0x78` and baseline `+0x78`. When a linked neighboring Note exists, the
+helper consults that Note's effective position view and additional Note /
+MidiPart virtual methods to calculate a tighter lower or upper endpoint.
+It then normalizes the result against the owning Note's field at `+0x2C`
+and another MidiPart-derived conversion value.
+
+The two output endpoints are signed 32-bit integers. The constants
+`0x78` (120) and `0x0A` (10) are observed arithmetic constants, **not proof
+of ticks, milliseconds, samples, or any other unit**. The conversion
+virtual methods and the exact interpretation of Note `+0x2C` must be
+traced before assigning a unit.
+
+**Mutation and neighboring-Note propagation**
+
+- `FUN_180135b60(note, index, packedValue, flags)` compares the requested
+  value with the currently effective value, checks the previous and next
+  linked phoneme-position Notes, then delegates to `FUN_180135e60`.
+- Depending on the neighbor-helper results, it can also update the matching
+  phoneme-position index on the previous and/or next linked Note. The
+  adjustment uses the current Note's `+0x2C` field and a neighboring Note
+  virtual-method result. This is why an edit cannot be modeled as a
+  completely isolated single-Note value change.
+- `FUN_180135e60` applies the requested lower/upper range checks when the
+  corresponding flags are enabled, writes or removes the indexed balanced-tree
+  entry, and maintains MidiPart-side position bounds/state. When a manager
+  command context is present, it also constructs an
+  `UpdateEditedPhonemePositionCommand` record for the edit history path.
+- The public reset methods use the same mutation path with reset-mode flags.
+  The complete meanings of all packed flag bits and all native status codes
+  are not assigned by this report.
+
+The Android snapshot remains intentionally limited to the original vector
+and unique sparse override entries. It does not yet apply the eligibility
+predicate, calculate the neighboring-Note range, propagate an edit to linked
+Notes, or convert raw values to time. Those behaviors require the VEA-side
+Note/MidiPart relationship model and a confirmed unit conversion. The current
+snapshot is a lossless storage model, not an editable clone of the VSM Note.
+
+Evidence: `VEA-VSM-Note-Position-Core` artifact from focused Ghidra run #2,
+workflow run [47500093084](https://github.com/Kmj130830/VEA/actions/runs/47500093084).
