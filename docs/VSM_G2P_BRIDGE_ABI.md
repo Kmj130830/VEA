@@ -1374,31 +1374,47 @@ resolve the concrete vftable at `0x18035B358`. The relevant entries are:
 
 The `+0xA0` getter is the exact virtual target invoked by
 `FUN_180120800` through the SequenceManager pointer stored at
-`PhonemeService +0x10`. Its semantic identity is confirmed by the
-public wrappers: `VIS_VSM_WIVSMSequenceManager_databaseManager`
-(`0x180030C10`) calls slot `+0xA0`, and
-`VIS_VSM_WIVSMSequenceManager_setDatabaseManager` (`0x180030C60`)
-validates the argument against the RTTI name at `0x1803F93D0` before
-calling slot `+0xB0`. Therefore `SequenceManager +0x140` stores the
-`DatabaseManager` interface object, not an unnamed generic configuration
-provider.
+`PhonemeService +0x10`. Its semantic identity is established by the
+public wrapper names and dispatch targets:
+`VIS_VSM_WIVSMMSequenceManager_databaseManager` (`0x180030C10`)
+calls slot `+0xA0`, while
+`VIS_VSM_WIVSMMSequenceManager_setDatabaseManager` (`0x180030C60`)
+calls slot `+0xB0`. The concrete slot bodies respectively return
+`this +0x140` and store `param_2` at `this +0x140`. This proves that
+the member is exposed as the SequenceManager `databaseManager` property;
+it does not, by itself, establish the concrete RTTI type of the pointed-to
+object.
 
 The G2PA context path is consequently:
 
-`PhonemeService +0x10` → `SequenceManager.databaseManager()`
-→ `DatabaseManager` vtable `+0x50(voiceBankID)`
-→ bank context object vtable `+0x100()` → one-byte Japanese tail mode.
+`PhonemeService +0x10` → SequenceManager slot `+0xA0`
+(`databaseManager()`) → returned object's slot `+0x50(voiceBankID)`
+→ bank context object's slot `+0x100()` → one-byte Japanese tail mode.
+
+The exact call chain is recovered in `FUN_180120800`. The returned
+bank-context object is queried by additional sibling helpers as well:
+`FUN_1801208B0` calls its slot `+0x50()`,
+`FUN_180120960` calls slot `+0x58(value)`, and
+`FUN_180120A20` calls slot `+0x48()`. These return opaque 64-bit values
+in the recovered wrappers; their semantics are not assigned here.
 
 Ghidra run #25 also scanned indirect callsites for slot `+0xB0`. Most
 offset-only matches belong to unrelated vtables and must not be treated
-as SequenceManager callers. The definitive SequenceManager match is
-`VIS_VSM_WIVSMMSequenceManager_setDatabaseManager` at `0x180030C60`: its
-RTTI check and public API identity prove that its second argument is
-the DatabaseManager object. The concrete decorated RTTI class name and
-the implementation of `DatabaseManager +0x50` remain the next trace
-targets; the RTTI name pointer is recorded as `0x1803F93D0`.
+as SequenceManager callers. The definitive match is the public
+`setDatabaseManager` wrapper at `0x180030C60`. Its RTTI check validates
+the wrapper's `this` object as a SequenceManager, then passes the
+non-null second argument to SequenceManager slot `+0xB0`. It does not
+RTTI-check that second argument. The concrete type and vtable of the
+object stored at `SequenceManager +0x140`, including the implementation
+of its slot `+0x50`, remain unresolved.
+
+The SequenceManager TypeDescriptor begins at `0x1803F93C8`; the
+comparison operand used by the wrappers is `0x1803F93D0`
+(TypeDescriptor `+0x8`), and its decorated class name begins at
+`0x1803F93D8`. It is not a DatabaseManager RTTI name pointer.
 
 This is a VSM.dll static-analysis result only; the object pointer remains
+process-local and must not be treated as an Android/JNI-stable handle.
 process-local and must not be treated as an Android/JNI-stable handle.
 
 
@@ -1421,21 +1437,39 @@ and the planner overload. This remains a pure test seam; it does not yet
 call a VSM object or read native per-bank configuration.
 
 
-### DatabaseManager identity confirmed by public API wrapper
+### SequenceManager wrapper RTTI check clarified
 
-In Ghidra workflow [47528758893](https://github.com/Kmj130830/VEA/actions/runs/47528758893),
-the SequenceManager API wrappers establish the type of member `+0x140`:
+Ghidra workflow [47529140248](https://github.com/Kmj130830/VEA/actions/runs/47529140248)
+shows the x64 call sequence in
+`VIS_VSM_WIVSMMSequenceManager_setDatabaseManager`:
 
-- `VIS_VSM_WIVSMMSequenceManager_databaseManager` at `0x180030C10`
-  verifies the supplied object with the RTTI name pointer `0x1803F93D0`,
-  then invokes SequenceManager slot `+0xA0`.
-- `VIS_VSM_WIVSMMSequenceManager_setDatabaseManager` at `0x180030C60`
-  performs the same type comparison on its second argument and, when
-  valid and non-null, invokes SequenceManager slot `+0xB0` with it.
-- Slot `+0xA0` is `FUN_18003B350` (`return *(this +0x140)`). Slot `+0xB0`
-  is `FUN_18003B360` (`*(this +0x140) = param_2`).
+- The wrapper saves incoming `RCX` (`this`) in `RBX`.
+- It calls `__RTtypeid` while `RCX` still holds that saved object pointer.
+- It compares the returned type-info name field against
+  `0x1803F93D0`.
+- Only after this comparison does it test the second argument in `RDI`
+  and pass it to SequenceManager slot `+0xB0`.
 
-This confirms that the object queried by `FUN_180120800` is the
-SequenceManager DatabaseManager instance. The bank-key lookup method
-called at `DatabaseManager +0x50` is the next target; its actual type
-name will be read from the RTTI data rather than inferred from labels.
+Therefore the RTTI comparison validates the wrapper's `this` object,
+not the `param_2` object. The comparison target corresponds to the
+SequenceManager TypeDescriptor at `0x1803F93C8` plus `0x8`; the
+decorated name is stored at `0x1803F93D8` and is
+`.?AVSequenceManager@VSM@VOCALOID@Yamaha@@`. It does not identify the
+concrete class stored in `SequenceManager +0x140`.
+
+The confirmed facts are limited to the member accessors:
+
+- SequenceManager slot `+0xA0`, `FUN_18003B350`, returns
+  `*(this +0x140)`.
+- SequenceManager slot `+0xB0`, `FUN_18003B360`, stores
+  `param_2` at `this +0x140`.
+- The exported wrapper names expose these as
+  `databaseManager()` and `setDatabaseManager()`.
+
+The object held at `+0x140` is therefore the API's DatabaseManager
+member, but its concrete class name, vtable, and slot `+0x50`
+implementation have not yet been recovered. The corrected Ghidra
+script now treats `0x1803F93D0` as a SequenceManager RTTI comparison
+operand rather than a decorated-name pointer. The next trace should
+identify the object assigned to `+0x140` and follow that object's
+vtable to the bank-ID lookup.
