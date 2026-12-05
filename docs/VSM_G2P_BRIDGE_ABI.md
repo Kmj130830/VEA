@@ -225,21 +225,21 @@ opaque output path:
 
 - `FUN_1800340E0`, the implementation behind
   `setLyricsAndPhonemesByLangID` at service slot `+0x50`, obtains
-  an object through the caller-provided interface's `+0x3A0) accessor,
+  an object through the caller-provided interface's `+0x3A0` accessor,
   calls the service's internal slot `+0x48`, and receives an output
   interface pointer. On success it RTTI-casts that pointer from
   `G2PA5::IG2PANote` to `Yamaha::VOCALOID::VSM::G2PANote` and
-  returns the VSM Note pointer stored in the adapter's `+0x08) field
+  returns the VSM Note pointer stored in the adapter's `+0x08` field
   through the output argument.
 - `FUN_1800343F0`, the implementation behind
-  `setSyllableSegArrayByLangID` at service slot `+0x70), follows
+  `setSyllableSegArrayByLangID` at service slot `+0x70`,  follows
   the same output-cast path but delegates through internal service
   slot `+0x68).
 
 This establishes that both operations are Note-aware and that their
 successful output is mapped back to a concrete VSM Note through the
 G2PANote adapter. The opaque arguments passed to the internal
-`+0x48)/`+0x68) handlers are not fully named yet, so this does not
+`+0x48` / `+0x68` handlers are not fully named yet, so this does not
 yet prove how the inner/outer syllable arrays are indexed or how a
 position vector is associated with each generated phone label.
 
