@@ -198,8 +198,8 @@ interface-facing slots line up with calls made by the Japanese manager's
 | `IG2PANote` operation | Interface slot | VSM adapter implementation | Confirmed behavior |
 |---|---:|---:|---|
 | owner G2PAMidiPart adapter | `+0x00` | `FUN_1801333C0` | returns the embedded G2PAMidiPart adapter at the owning MidiPart's `+0x828` field |
-| next Note cursor | `+0x10` | `FUN_180133430` | resolves the following Note and returns its G2PANote adapter |
-| previous/alternate Note cursor | `+0x18` | `FUN_180133480` | resolves another Note through a separate helper; exact traversal role remains unconfirmed |
+| next same-key Note cursor | `+0x10` | `FUN_180133430` | returns the next Note adapter in the same Note `+0x2C` grouping |
+| previous same-key Note cursor | `+0x18` | `FUN_180133480` | returns the previous Note adapter in the same Note `+0x2C` grouping |
 | lyric getter | `+0x20` | `FUN_1801334D0` | returns the Note's string object at `+0x88` |
 | phoneme getter | `+0x28` | `FUN_1801334F0` | returns the Note's string object at `+0xA8` |
 | phoneme-validity getter | `+0x30` | `FUN_180133510` | returns the byte at Note `+0xC8` |
@@ -223,89 +223,116 @@ meaning is not established here.
 
 ## VSM G2P operation returns a concrete Note adapter
 
-Two concrete PhonemeService implementations clarify the previously
-opaque output path:
+Two concrete PhonemeService implementations connect the exported service
+methods to their internal language-manager handlers:
 
-- `FUN_1800340E0`, the implementation behind
-  `setLyricsAndPhonemesByLangID` at service slot `+0x50`, obtains
-  an object through the caller-provided interface's `+0x3A0` accessor,
-  calls the service's internal slot `+0x48`, and receives an output
-  interface pointer. On success it RTTI-casts that pointer from
-  `G2PA5::IG2PANote` to `Yamaha::VOCALOID::VSM::G2PANote` and
-  returns the VSM Note pointer stored in the adapter's `+0x08` field
-  through the output argument.
-- `FUN_1800343F0`, the implementation behind
-  `setSyllableSegArrayByLangID` at service slot `+0x70`,  follows
-  the same output-cast path but delegates through internal service
-  slot `+0x68).
+- `FUN_1800340E0`, behind `setLyricsAndPhonemesByLangID` at service
+  slot `+0x50), obtains the caller's G2PA Note cursor through the input
+  object's `+0x3A0` accessor and delegates to the service's internal
+  `+0x48) handler.
+- `FUN_1800343F0`, behind `setSyllableSegArrayByLangID` at service
+  slot `+0x70), follows the same output-cast path but delegates through
+  internal service slot `+0x68).
 
-This establishes that both operations are Note-aware and that their
-successful output is mapped back to a concrete VSM Note through the
-G2PANote adapter. The opaque arguments passed to the internal
-`+0x48` / `+0x68` handlers are not fully named yet, so this does not
-yet prove how the inner/outer syllable arrays are indexed or how a
-position vector is associated with each generated phone label.
+Both handlers return a G2PA Note cursor. On success, the export wrapper
+RTTI-casts the returned `G2PA5::IG2PANote` cursor to the VSM
+`Yamaha::VOCALOID::VSM::G2PANote` adapter and returns the underlying
+VSM Note pointer stored at adapter `+0x08).
 
 ## Language-specific G2P dispatch and consumed-Note cursor
 
-The internal PhonemeService handler at vtable slot `+0x48` is
-`FUN_1800341A0`; the handler at slot `+0x68` is
-`FUN_1800344B0`. Both select a language-specific manager from the
-balanced lookup tree rooted at PhonemeService `+0x18`, keyed by the
-requested language ID.
+The internal PhonemeService handlers are:
 
-| PhonemeService internal slot | Handler | G2PA manager slot | Operation |
+| Internal slot | Handler | G2PA manager slot | Operation |
 |---:|---|---:|---|
 | `+0x48` | `FUN_1800341A0` | `+0x20` | lyrics and phonemes |
-| `+0x68` | `FUN_1800344B0` | `+0x38` | syllable-segment array |
+| `+0x68` | `FUN_1800344B0` | `+0x38` | apply a syllable-segment array |
 
-In both functions, the incoming `param_2` is an `IG2PANote` cursor.
-The handler calls cursor slot `+0x00), which returns the associated
-`G2PAMidiPart` adapter embedded at the owning VSM MidiPart's
-`+0x828). It then calls that adapter's slot `+0x20`
-(`FUN_180120800`) and passes the returned context/status value to the
-language-specific manager. This is not a lyric getter: the current Note
-lyric is read later by the language manager through the cursor's
-`IG2PANote +0x20) method.
+Both handlers select a language-specific manager from the balanced lookup
+tree rooted at PhonemeService `+0x18), keyed by the requested language ID.
+They obtain the G2PAMidiPart adapter through the incoming G2PANote cursor's
+`+0x00` method, then call adapter slot `+0x20`
+(`FUN_180120800`) to obtain a context/status value that is passed to the
+language manager. This is not the current Note lyric; the language manager
+reads that through G2PANote slot `+0x20`.
 
-The handler passes the original Note cursor, opaque operation payload,
-the adapter-derived context/status value, and an output count to the
-selected language manager. On success, the manager returns the number
-of Notes consumed. VSM initializes the output cursor to the input
-cursor and advances it that many times through `IG2PANote +0x10).
-The returned cursor therefore identifies the first unconsumed Note;
-a zero count leaves it at the starting Note.
+On success, the language manager reports how many Notes it consumed.
+VSM initializes the returned cursor to the input cursor and advances it
+that many times through G2PANote slot `+0x10`. The returned pointer is
+therefore the first unconsumed cursor position, not simply an integer
+offset into the whole MidiPart Note vector.
 
-The Japanese manager's `FUN_1800062D0`, which implements the G2PA
-manager `+0x38` operation, corroborates this contract. It obtains the
-associated G2PAMidiPart adapter through cursor slot `+0x00), then
-iterates the Note cursor separately. For each Note it reads the lyric
-through `IG2PANote +0x20), reads phoneme text through `+0x28),
-checks validity through `+0x30), updates lyric through `+0x38),
-updates phonemes through `+0x40), checks language through `+0x48),
-and advances to the next Note through `+0x10). It also uses the
-G2PAMidiPart adapter's `+0x10` method to set its current target Note.
-The manager increments the consumed-Note count as it processes Notes.
+### Cursor traversal is restricted to a same-key Note group
 
-This proves that VSM advances through Notes using the manager-reported
-consumption count. It does **not** prove that an outer
-`SyllableSegArrayArray` index equals a Note index: the Note cursor,
-the G2PAMidiPart adapter, and the language manager's payload are
-separate inputs, and the manager controls how many Notes it consumes.
-The payload argument's full binary layout and the precise inner/outer
-segment grouping remain opaque. No timing semantics are exposed by
-this cursor contract.
+The concrete implementation behind G2PANote slot `+0x10`,
+`FUN_180134FF0`, resolves the owning MidiPart, searches its Note vector
+using the 32-bit field at Note `+0x2C), and returns the next Note whose
+`+0x2C` value matches the current Note. Slot `+0x18`,
+`FUN_1801350B0`, performs the corresponding reverse traversal. The
+semantic name of Note `+0x2C` is not established, so it is referred to
+only as the cursor grouping key.
 
-## Distinguishing the two G2PA adapters
+Consequently, the cursor does not traverse every Note in the MidiPart.
+A caller-side ordered cursor chain must contain only the Notes reachable
+through repeated `IG2PANote +0x10` calls from the chosen starting Note.
+The number consumed by G2PA is bounded to that chain.
 
-The `IG2PANote` cursor used by the two PhonemeService handlers is not
-the same abstraction as the VSM `G2PAMidiPart` adapter described below.
-The cursor's `+0x10` method advances to the next Note, while the
-G2PAMidiPart adapter exposes explicit Note-vector indexing and a target-
-Note setter. Keep those contracts separate in Android code: an app-side
-integer cursor may model a manager-reported consumed count over a known
-ordered Note list, but it must not infer that the G2PA nested result's
-outer index is a Note index.
+### Inner SyllableSegArray items map sequentially to cursor Notes
+
+The Japanese manager implementation `FUN_1800062D0`, reached through
+G2PA manager slot `+0x38`, receives one `SyllableSegArray`. It reads
+its size through array slot `+0x08`, then for each array index reads
+the syllable through `+0x10` and phoneme string through `+0x18`.
+It compares that pair with the current G2PANote and advances the Note
+cursor through `+0x10` after each processed item. The consumed count
+increments once per processed inner-array item.
+
+Thus, for this operation, inner segment 0 applies to the starting cursor
+Note, inner segment 1 applies to the next Note in the same-key chain,
+and so on. The manager-reported count records how many of those cursor
+Notes were processed. This does not mean that the outer
+`SyllableSegArrayArray` index is a Note index; an outer candidate must
+first be selected, and its inner `SyllableSegArray` is then applied to
+the Note cursor chain.
+
+### Note update conditions recovered from the Japanese manager
+
+For each inner segment, `FUN_1800062D0` performs these checks:
+
+1. It compares the segment syllable with the Note lyric and calls the
+   lyric setter only when they differ.
+2. It checks G2PANote slot `+0x08`. This returns the byte at Note
+   `+0x110`; when set, phoneme writes are skipped.
+3. When phoneme writes are allowed, it skips the phoneme setter only
+   when the existing phoneme string matches, the validity flag from
+   slot `+0x30` is true, and the Note language ID from slot `+0x48`
+   equals the manager language ID.
+4. Otherwise it invokes the phoneme setter through slot `+0x40`.
+
+The phoneme setter also rejects a Note when its `+0x110` byte is set.
+The byte's wider application semantics remain unknown; Android names
+the snapshot field `phonemeWriteBlocked` only to capture this observed
+G2P write gate.
+
+## VSM CandidateSyllableArray view
+
+The VSM `CandidateSyllableArray` vftable at `0x18035A620` exposes
+three indexed operations:
+
+| Operation | Interface slot | Implementation | Observed behavior |
+|---|---:|---|---|
+| size | `+0x08` | `FUN_180032170` | returns the candidate-record count |
+| `langID(index)` | `+0x10` | `FUN_180032180` | returns the 32-bit language ID stored in that candidate record |
+| `syllableSegArray(index)` | `+0x18` | `FUN_1800321A0` | creates an inner G2PA SyllableSegArray and copies that candidate's ordered syllable/phoneme pairs into it |
+
+The candidate records have a 0x20-byte stride. The indexed segment-array
+method iterates the selected record's string-pair collection and appends
+each pair through the new SyllableSegArray's `+0x20` method. Therefore
+language ID belongs to each candidate entry, not to the collection as
+a whole. Android represents this as
+`G2paCandidateSyllableArray(List<G2paSyllableSegCandidate>)`; a caller
+selects one candidate, then passes its inner array to the Note-cursor
+planner.
 
 ## G2PAMidiPart adapter
 
@@ -326,13 +353,16 @@ ordered Note collection, can resolve a Note by index, and can mark a
 target Note, but it does not imply that the Japanese manager's outer
 `SyllableSegArrayArray` index is identical to the MidiPart Note index.
 
-## Android cursor model
+## Android cursor and application models
 
-`G2paNoteCursorAdvance` is an app-side snapshot of the native
-consumed-count contract. Given a stable ordered Note list, it records
-the starting Note index, the count reported by the manager, and the
-first unconsumed index. It is not a native pointer wrapper, does not
-consume G2PA result arrays, and does not infer segment-to-Note identity.
+- `G2paCandidateSyllableArray` preserves the indexed language-tagged candidate choices.
+- `G2paSyllableSegArray` preserves the selected candidate's ordered syllable/phoneme pairs.
+- `G2paNoteCursorAdvance` records the consumed count within a caller-supplied same-key cursor chain, not the whole MidiPart Note list.
+- `G2paSyllableSegArrayPlanner` produces a read-only per-cursor-Note update plan using the recovered Japanese manager's lyric and phoneme setter conditions.
+
+These app-owned models do not retain native pointers, execute vendor
+setters, split phoneme strings, assign timing, or claim that segment
+positions are the Note phoneme-position vector.
 
 ## Android consequences
 
