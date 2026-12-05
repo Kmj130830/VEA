@@ -1363,3 +1363,22 @@ RTTI types remain the next trace target.
 
 This is a VSM.dll static-analysis result only; the object pointer remains
 process-local and must not be treated as an Android/JNI-stable handle.
+
+
+### Android-side voiceBankID mode-resolution seam
+
+The app-side pure planner now has an overload that accepts the owning
+track `voiceBankId` and an injected
+`G2paJapaneseVoiceBankModeProvider`. The provider is expected to query
+the same bank-keyed context source eventually exposed by the native
+`SequenceManager +0xA0` object. No per-bank bytes are hard-coded because
+the mapping table has not yet been recovered.
+
+The resolver preserves an empty but non-null ID as a lookup key and
+matches the observed `FUN_180120800` fallback: missing track/provider/
+entry resolves as raw byte `1`, hence `FIXED_NASAL`. Returned values are
+validated as unsigned bytes; zero selects contextual next-Note lookup,
+and nonzero selects the fixed `N\\` phoneme. Unit tests cover the exact
+bank-key forwarding, empty IDs, fallback behavior, byte-range validation,
+and the planner overload. This remains a pure test seam; it does not yet
+call a VSM object or read native per-bank configuration.
