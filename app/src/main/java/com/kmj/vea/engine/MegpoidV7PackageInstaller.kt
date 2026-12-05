@@ -128,6 +128,16 @@ object MegpoidV7PackageInstaller {
             sourceUri = directory.toURI().toString(),
             languages = listOf("Japanese", "English", "Chinese")
         )
+
+        /**
+         * Supplies the version from this already hash-verified installation.
+         * The provider is bound to the exact manifest object recovered by
+         * packageAt(); it does not re-read files or accept another bank's ID.
+         */
+        fun g2paVoiceBankVersionProvider(): G2paJapaneseVoiceBankVersionProvider =
+            G2paJapaneseVoiceBankVersionProvider { voiceBankId ->
+                versionMajorForVoiceBankId(voiceBankId, manifest)
+            }
     }
 
     /**
