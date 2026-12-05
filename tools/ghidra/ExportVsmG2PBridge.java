@@ -402,6 +402,8 @@ public class ExportVsmG2PBridge extends GhidraScript {
                                 0x18011dba0L, 0x18011dbc0L,
                                 0x18011d260L, 0x18011dbe0L, 0x18011de10L,
                                 0x18011df90L,
+                // Note phoneme setter, its status helper and phoneme/validity fields.
+                0x1801393c0L, 0x180139420L,
                 // Existing Note position and conversion helpers.
                 0x180135590L, 0x1801356b0L, 0x1801357c0L,
                 0x180135b60L, 0x1801361f0L, 0x18013c530L,
