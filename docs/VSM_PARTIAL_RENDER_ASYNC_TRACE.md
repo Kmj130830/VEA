@@ -447,14 +447,14 @@ disassembly targets are recorded in
 
 The callback body at `FUN_180074A30` first checks the shared session state
 and a positive frame-count argument. It writes a supplied byte control into
-the session object at `+0x7D`, sets a flag at the underlying render root
+the render-context object at `+0x7D`, sets a flag at the underlying render root
 `+0x618`, and walks a 16-byte-stride collection at root-relative
 `+0x438/+0x440`. The collection entries are invoked through their own
 virtual methods at `+0x48`; a second `+0x58` call is used in the
 range-adjustment branch.
 
 The callback then selects between two request-preparation paths:
-- when the session control byte at `+0x7D` is zero and the referenced
+- when the render-context control byte at `+0x7D` is zero and the referenced
   descriptor pointer at `+0x48` is present, it calls
   `FUN_18006A0D0`;
 - when that control byte is nonzero, it calls
