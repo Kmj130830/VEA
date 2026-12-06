@@ -3,6 +3,7 @@
 #include <jni.h>
 
 #include <cstdint>
+#include <cstring>
 #include <new>
 #include <vector>
 
@@ -114,6 +115,37 @@ Java_com_kmj_vea_engine_NativeVsmCallbackBridge_nativeCaptureWriteWavF32(
     const VeaVsmStatus status = vea_vsm_capture_write_wav_f32(capture, utf8_path);
     env->ReleaseStringUTFChars(java_path, utf8_path);
     return Status(status);
+}
+
+extern "C" JNIEXPORT jlongArray JNICALL
+Java_com_kmj_vea_engine_NativeVsmCallbackBridge_nativeCaptureBlockInfo(
+    JNIEnv* env,
+    jobject,
+    jlong handle,
+    jlong block_index) {
+    VeaVsmCapture* capture = CaptureFromHandle(handle);
+    if (capture == nullptr || block_index < 0) return nullptr;
+
+    VeaVsmCapturedBlockInfo info{};
+    const VeaVsmStatus status = vea_vsm_capture_get_block_info(
+        capture, static_cast<uint64_t>(block_index), &info);
+    if (status != VEA_VSM_STATUS_OK) return nullptr;
+
+    uint64_t metadata_f64_bits = 0;
+    static_assert(sizeof(metadata_f64_bits) == sizeof(info.metadata_f64));
+    std::memcpy(&metadata_f64_bits, &info.metadata_f64, sizeof(metadata_f64_bits));
+
+    const jlong values[4] = {
+        static_cast<jlong>(info.metadata_u32),
+        static_cast<jlong>(metadata_f64_bits),
+        static_cast<jlong>(info.first_sample_index),
+        static_cast<jlong>(info.sample_count)
+    };
+    jlongArray result = env->NewLongArray(4);
+    if (result == nullptr) return nullptr;
+    env->SetLongArrayRegion(result, 0, 4, values);
+    if (env->ExceptionCheck()) return nullptr;
+    return result;
 }
 
 extern "C" JNIEXPORT void JNICALL
