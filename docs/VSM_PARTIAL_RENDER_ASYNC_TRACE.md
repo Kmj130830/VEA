@@ -46,6 +46,33 @@ The values are copied to stack locals before the call. The object at
 `relatedObject + 0x3A0` is the first argument to the async setup function;
 the decompilation does not identify it as the S5API per-sequence owner.
 
+## Sequence partial-render session lifetime
+
+The exported sequence methods provide a separate lifecycle around the partial
+renderer context:
+
+- `VIS_VSM_WIVSMSequence_createPartialRenderer` at `0x18002F800`
+  checks the concrete sequence RTTI and allocates a 0x60-byte object only
+  when sequence +0x3A0 is null. Its first qword points to sequence +0x1E8;
+  the constructor clears the following state/shared-pointer fields, stores
+  the new object at sequence +0x3A0, and calls `FUN_180077C40`. The result
+  is stored as a status at sequence +0x10; a zero result is reported as
+  successful creation.
+- `VIS_VSM_WIVSMSequence_destroyPartialRenderer` at `0x18002F900`
+  sets a close/cancel flag at partial-render object +0x40, calls
+  `FUN_180150EB0(object + 0x30, 1)`, clears object +0x20, releases the
+  shared-pointer fields at +0x28 and +0x18, clears +0x10/+0x18, removes
+  sequence +0x3A0, and releases/frees the 0x60-byte object through
+  `FUN_180074580`.
+
+This confirms that the sequence API owns a distinct partial-render session
+object with explicit create/stop/destroy behavior. The exported MIDI-part
+wrapper also follows a related-object pointer and reads +0x3A0 before calling
+`FUN_180074880`; this matching field use makes the session lifecycle a
+relevant trace target, but the current static evidence does not yet prove
+that the wrapper's related object is the exact sequence object passed to
+the create/destroy exports. That pointer identity remains open.
+
 ## Async setup: `FUN_180074880`
 
 Function range from disassembly: `0x180074880..0x180074A26`.
