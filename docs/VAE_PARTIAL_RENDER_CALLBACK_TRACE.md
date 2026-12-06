@@ -38,7 +38,7 @@ This identifies a MSVC
 `std::_Func_impl_no_alloc` for the callback signature:
 
 ```cpp
-void(const unsigned int&, const bool&, const unsigned __int64&, float*, float*)
+void(const unsigned int&, const double&, const unsigned __int64&, float*, float*)
 ```
 
 The callable is the `setupGuideSound` lambda stored in
@@ -131,7 +131,7 @@ layout is:
 | Record offset | Observed data |
 |---:|---|
 | `+0x00` | 32-bit value copied from the first metadata argument |
-| `+0x08` | 64-bit value read from the second metadata pointer; semantic type remains opaque |
+| `+0x08` | 64-bit double copied from the second metadata pointer |
 | `+0x10` | initialized null |
 | `+0x18` | 64-bit value copied from the third metadata pointer; also used as the buffer element count |
 | `+0x20` | first owned float-buffer allocation |
