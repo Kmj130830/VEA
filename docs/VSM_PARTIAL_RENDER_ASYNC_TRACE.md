@@ -593,63 +593,51 @@ are documented in `S5API_VSM_DISPATCH_BOUNDARY.md`.
 
 ## Updated next evidence targets
 
-The partial-render callable construction and its invocation body are
-identified, and the higher-level Concurrency task registration path is now
-partly mapped:
+The exact task-state identity now reaches the PPL task-procedure callable:
 
-- `FUN_180079670` constructs the partial-render callable adapter and stores
-  it at task-relative `+0x108`.
-- `FUN_18007A0E0` is that adapter's invoke body and directly calls
-  `FUN_180074A30`.
-- `FUN_180079810` loads task `+0x108` and invokes its callable vtable
-  `+0x10`.
-- `FUN_180079730` calls `FUN_180079D70`, which constructs a
-  `Concurrency::task<unsigned char>` PPL task-handle wrapper and passes
-  it to `FUN_180073C20`.
-- `FUN_180078620` constructs a `Concurrency::details::_Task_impl<unsigned char>`,
-  binds its task implementation with `FUN_180079F90), and registers a
-  cancellation-token callback through `FUN_180073100`.
-- `FUN_180073C90` is a related task/continuation bridge. It calls
-  `FUN_180072FF0`, which is an `InitOnce` / TLS initialization accessor
-  for a Concurrency runtime singleton, not itself the callback invocation.
-- `FUN_18007AAE0` loads a task pointer from wrapper `+0x08) and tail-calls
-  `FUN_180079810). It appears at slot `+0x10` in five candidate
-  continuation/invoker vftables.
+- `FUN_1800780D0` creates the async task-state and stores its partial-render
+  callable at task-relative `+0x108).
+- The same task-state pointer is forwarded through `FUN_180079730) and
+  `FUN_180079D70), then stored at PPL handle `+0x18).
+- `FUN_180073C20` dispatches callback `FUN_180073420) through the
+  non-null scheduler object held at task-implementation `+0x130).
+- `FUN_180073420` dispatches PPL handle slot `+0x08) to
+  `FUN_18007A320).
+- `FUN_18007A320` captures the same task-state pointer in the
+  `TaskProcHandle` closure, wraps it through `FUN_1800741C0), and
+  invokes `FUN_18007AAE0) -> `FUN_180079810) ->
+  `FUN_18007A0E0) -> `FUN_180074A30).
 
-This establishes a concrete PPL/Concurrency task registration and task-handle
-construction path. The remaining scheduler question is narrower: prove that
-the task handle built by this exact `FUN_180079D70` call is routed through
-one of the invoker vtables whose slot `+0x10` is `FUN_18007AAE0), and
-therefore reaches `FUN_180079810` for this exact task instance. The
-`FUN_180079060` method remains a wait/completion method, not the callable
-invoker.
+The only scheduler-level uncertainty left in this section is the concrete
+implementation behind the scheduler object's vtable slot `+0x00) and its
+queuing/thread dispatch policy. The `FUN_180072F30) /
+`Concurrency::details::_Schedule_chore` path is the null-scheduler fallback,
+not the path taken after this task instance receives its non-null scheduler
+pointer from the Concurrency runtime accessor.
 
-1. Inspect the task-handle and task-implementation vftables installed by
-   `FUN_180079D70) and `FUN_180078620), including direct references to
-   their invoke/schedule slots.
-2. Trace `FUN_180073C20), `FUN_180073C90), and their continuation
-   constructors to determine whether they instantiate one of the five
-   invoker vftable types and call `FUN_18007AAE0`.
-3. Recover the full request-record contract created by `FUN_1801294D0)
-   and map the result triples returned by `FUN_18006A0D0` and
-   `FUN_18008CC10). The callback passes data derived from these local
-   buffers to its `std::function` argument; the element meaning, units,
-   and reason for the two float-pointer arguments still need proof.
-4. Trace the VAE guide-sound record vector consumers and establish whether
+1. Recover the runtime object/type returned by `FUN_180072FF0), which is
+   installed as task-implementation `+0x130), and identify the scheduler
+   vtable slot `+0x00) implementation used by `FUN_180073C20).
+2. Decompile and map both callback request builders
+   `FUN_18006A0D0` and `FUN_18008CC10`, including the three-pointer
+   result they return, the frame-range metadata they set, and the two float
+   buffers passed to the VAE callback. The buffer element meaning, units
+   and relationship to model output remain unproven.
+3. Trace the VAE guide-sound record vector consumers and establish whether
    their two float arrays are consumed by `VAERenderWaveDataParams`,
-   `VAEMixdownToFile), or a separate render path. Do not assume the
-   arrays are final PCM or left/right stereo.
-5. Find the application-host callsite that passes the pointer returned by
-   `VAEPartialRendererCallback) to the VSM export's seventh argument.
+   `VAEMixdownToFile`, or a separate render path. Do not assume the arrays
+   are final PCM or left/right stereo.
+4. Find the application-host callsite that passes the pointer returned by
+   `VAEPartialRendererCallback` to the VSM export's seventh argument.
    The VSM and VAE callback ABI match is established at module level; the
    host pointer assignment itself remains unproven.
-6. Follow the callback request buffers into the S5API per-sequence owner
+5. Follow the callback request buffers into the S5API per-sequence owner
    and active AI Megpoid frame/model inputs. Do not merge owners or offsets
    until pointer identity and call dataflow prove it.
-7. Only after the model-frame handoff is recovered, establish the final
-   audio buffer format, sample-rate conversion, and WAV/PCM export semantics.
+6. Only after the model-frame handoff is recovered, establish the final
+   audio buffer format, sample-rate conversion and WAV/PCM export semantics.
 
 The Android adapter must continue to reject incomplete renderer inputs and
 must not label the independently implemented PCM16 WAV writer as a working
-voice-render backend until the scheduler-to-callback, callback-to-model,
-and audio-output boundaries are validated.
+voice-render backend until the callback-to-model and audio-output boundaries
+are validated.
