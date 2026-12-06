@@ -10,6 +10,7 @@ on:
       - "tools/ghidra/ExportVsmG2PBridge.java"
       - "tools/ghidra/ExportVsmS5ApiOwnerSlots.java"
       - "tools/ghidra/ExportVsmAsyncRequestVtable.java"
+      - "tools/ghidra/ExportVaePartialRendererTrace.java"
       - "tools/ghidra/ExportS5ApiAnalysis.java"
       - "tools/ghidra/ExportVdmAnalysis.java"
       - ".github/workflows/editor-zip-analysis.yml"
@@ -112,6 +113,13 @@ jobs:
             -postScript ExportVsmAsyncRequestVtable.java "$PWD/build/editor-analysis/ghidra/VSM_ASYNC_REQUEST_VTABLE.md" \
             -analysisTimeoutPerFile 600 -deleteProject
           test -s build/editor-analysis/ghidra/VSM_ASYNC_REQUEST_VTABLE.md
+
+      - name: Trace VAE partial-render and audio-engine API boundary
+        shell: bash
+        run: |
+          set -euo pipefail
+          "$GHIDRA_HEADLESS" "$PWD/build/editor-ghidra-projects" VEA_VAE_PARTIAL_RENDER             -import "$PWD/build/editor-package/modules/VAE.dll"             -scriptPath "$PWD/tools/ghidra"             -postScript ExportVaePartialRendererTrace.java "$PWD/build/editor-analysis/ghidra/VAE_PARTIAL_RENDER_API.md"             -analysisTimeoutPerFile 600 -deleteProject
+          test -s build/editor-analysis/ghidra/VAE_PARTIAL_RENDER_API.md
 
       - name: Decompile S5API opaque exports and bounded callers
         shell: bash
