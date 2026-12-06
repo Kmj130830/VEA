@@ -27,9 +27,18 @@ public class ExportVaePartialRendererTrace extends GhidraScript {
         0x180067650L, // VAEPartialRendererCallback target
         0x180067660L, // adjacent internal render/audio callback helper
         0x180068A40L, // VAESetAudioEngineContext target
-        0x1800692A0L, // AudioEngine callback/function-object context update path
-        0x180064FE0L, // internal std::function implementation construction/copy helper
-        0x180064A4AL  // AudioEngine callback/function-object destruction path
+        0x1800692A0L, // AudioEngine setupGuideSound callback assignment / engine initialization
+        0x180064FE0L, // std::function implementation construction/copy helper
+        0x180064A4AL, // AudioEngine callback/function-object destruction path
+        0x1800650C0L, // std::_Func_impl_no_alloc invoke adapter
+        0x1800630B0L, // callback result-record builder and AudioEngine queue insertion
+        0x180077600L, // 0x48-byte callback result record population
+        0x1800776E0L, // callback result record cleanup
+        0x180077AC0L, // callback result time/range metadata helper
+        0x1800632F0L, // AudioEngine result pointer vector growth
+        0x180066CD0L, // AudioEngine mixdown / file output helper
+        0x180080BA7L, // AudioEngine callback result collection lock
+        0x180080BADL  // AudioEngine callback result collection unlock
     };
     private static final String[] NAMES = {
         "VAEInitialize",
@@ -43,9 +52,18 @@ public class ExportVaePartialRendererTrace extends GhidraScript {
         "VAEPartialRendererCallback internal getter target",
         "adjacent VAE internal helper",
         "VAESetAudioEngineContext internal target",
-        "AudioEngine callback/function-object context update path",
+        "AudioEngine setupGuideSound callback assignment / engine initialization",
         "std::function implementation object construction/copy helper",
-        "AudioEngine callback/function-object destruction path"
+        "AudioEngine callback/function-object destruction path",
+        "std::_Func_impl_no_alloc invoke adapter (FUN_1800650C0)",
+        "callback result-record builder and AudioEngine queue insertion (FUN_1800630B0)",
+        "0x48-byte callback result record population (FUN_180077600)",
+        "callback result record cleanup (FUN_1800776E0)",
+        "callback result timing/range metadata helper (FUN_180077AC0)",
+        "AudioEngine callback result pointer vector growth (FUN_1800632F0)",
+        "AudioEngine mixdown / file output helper (FUN_180066CD0)",
+        "AudioEngine callback result collection lock",
+        "AudioEngine callback result collection unlock"
     };
 
     @Override
