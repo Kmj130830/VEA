@@ -246,6 +246,85 @@ public class ExportVsmAsyncRequestVtable extends GhidraScript {
                     }
                     out.println();
                 }
+                out.println("## Async task factories, stored callables, and callback callers");
+                out.println();
+                out.println("The RTTI result identifies the request object as MSVC std::_Task_async_state<void>. This pass decompiles the functions that create/copy that task state and the known setup/worker callers. A worker edge is accepted only when the decompiled dataflow shows the callable target or a concrete indirect-dispatch target.");
+                out.println();
+
+                long[] contextAddresses = {
+                    0x180077db0L, 0x180077f40L, 0x1800780d0L,
+                    0x180074880L, 0x18007e930L, 0x18007eac0L,
+                    0x18011ed50L, 0x180129130L,
+                    0x180081310L, 0x18007a170L, 0x1800647f0L
+                };
+                String[] contextLabels = {
+                    "task-state/callable construction helper FUN_180077db0",
+                    "task-state/callable construction helper FUN_180077f40",
+                    "async task-state factory FUN_1800780d0",
+                    "partial-render async setup FUN_180074880",
+                    "task-state helper FUN_18007e930",
+                    "task-state helper FUN_18007eac0",
+                    "additional async setup caller FUN_18011ed50",
+                    "additional async setup caller FUN_180129130",
+                    "session callback caller FUN_180081310",
+                    "related worker caller FUN_18007a170",
+                    "related worker candidate FUN_1800647f0"
+                };
+                for (int i = 0; i < contextAddresses.length; i++) {
+                    monitor.checkCancelled();
+                    Address address = toAddr(Long.toHexString(contextAddresses[i]));
+                    Function function = functionAt(address);
+                    out.println("### " + contextLabels[i]);
+                    out.println();
+                    if (function == null) {
+                        out.println("- Function was not recovered at " + address + ".");
+                        out.println();
+                        continue;
+                    }
+                    out.println("- Entry: " + function.getEntryPoint());
+                    out.println("- Prototype: " + prototype(function));
+
+                    ReferenceIterator refs = currentProgram.getReferenceManager()
+                        .getReferencesTo(function.getEntryPoint());
+                    int callerCount = 0;
+                    while (refs.hasNext() && callerCount < 32) {
+                        Reference ref = refs.next();
+                        if (!ref.getReferenceType().isCall()) continue;
+                        Function caller = currentProgram.getFunctionManager()
+                            .getFunctionContaining(ref.getFromAddress());
+                        out.println("- Direct caller: " +
+                            (caller == null ? "<unknown>" : caller.getName() + " at " +
+                                caller.getEntryPoint()) + " / " + ref.getFromAddress());
+                        callerCount++;
+                    }
+                    if (callerCount == 0) out.println("- No direct call xref recovered.");
+
+                    InstructionIterator instructions =
+                        currentProgram.getListing().getInstructions(function.getBody(), true);
+                    int instructionCount = 0;
+                    while (instructions.hasNext() && instructionCount < 160) {
+                        monitor.checkCancelled();
+                        Instruction instruction = instructions.next();
+                        out.println("- " + instruction.getAddress() + ": " +
+                            instruction.toString());
+                        instructionCount++;
+                    }
+                    if (instructions.hasNext()) out.println("- Instruction listing truncated at 160 instructions.");
+
+                    DecompileResults contextResult =
+                        decompiler.decompileFunction(function, 45, monitor);
+                    if (contextResult != null && contextResult.decompileCompleted() &&
+                        contextResult.getDecompiledFunction() != null) {
+                        out.println();
+                        out.println("\u0060\u0060\u0060c");
+                        out.println(contextResult.getDecompiledFunction().getC());
+                        out.println("\u0060\u0060\u0060");
+                    } else {
+                        out.println("- Decompilation unavailable: " +
+                            (contextResult == null ? "no result" : contextResult.getErrorMessage()));
+                    }
+                    out.println();
+                }
             } finally {
                 decompiler.dispose();
             }
