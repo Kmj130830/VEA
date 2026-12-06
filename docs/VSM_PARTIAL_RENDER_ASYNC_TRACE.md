@@ -386,23 +386,39 @@ are documented in `S5API_VSM_DISPATCH_BOUNDARY.md`.
 
 ## Updated next evidence targets
 
-The RTTI/vftable identity at `0x18035E638` is now recovered as
-`std::_Task_async_state<void>`. Its six executable vftable entries and
-task-state synchronization methods are documented above. The remaining
-callback edge is not yet proven.
+The concrete partial-render callback edge is now recovered:
 
-1. Trace the callable/function object passed through the task-state
-   construction helpers and determine which target is invoked through the
-   guarded indirect-call slot at vtable displacement `+0x20`.
-2. Establish whether that callable reaches `FUN_180074D20`,
-   `FUN_1800647F0`, another worker, or an independent scheduler.
-3. Recover the class/interface returned by the `+0xB8` call in
-   `FUN_180065460`, including the contracts for
-   `+0x20/+0x30/+0x10/+0x38/+0x40/+0x58`.
-4. Trace the handoff from VSM phone/event records and per-frame control
-   buffers into the S5API frame/model entry points; only after that identify
-   the final VSM audio-buffer format and export boundary.
+`VIS_VSM_WIVSMMidiPart_renderPartiallyAsync`
+-> `FUN_180074880`
+-> `FUN_1800780D0`
+-> `FUN_180079670`
+-> task-state invoke `FUN_180079060`
+-> callable adapter `FUN_18007A0E0`
+-> `FUN_180074A30`.
 
-Until those edges and input-buffer contracts are recovered, the Android
-adapter must not fabricate the missing callback or label the independently
-implemented PCM16 WAV writer as a working voice-render backend.
+The callback identity is therefore no longer an open question. The next
+unresolved boundary is what this callback's request/service interfaces do
+with the prepared range and descriptor data, and whether that handoff reaches
+the S5API frame/model interfaces.
+
+1. Decompile and map both callback request builders
+   `FUN_18006A0D0` and `FUN_18008CC10`, including the three-pointer
+   result they return and the fields passed to the downstream service call.
+2. Recover the object reached from the callback request/session state at
+   `+0x38`, including its vtable entries `+0x10`, and trace its concrete
+   implementation/callers. Separately resolve the collection-entry
+   `+0x48/+0x58` methods used for range selection.
+3. Trace downstream helpers `FUN_180076DB0` and `FUN_180128FE0`,
+   then follow their data and owner pointers to establish whether they
+   dispatch into the S5API per-sequence owner table or another rendering
+   service.
+4. Compare the callback's request buffers and frame controls with the
+   known S5API timed-phone/frame inputs and AI Megpoid spectral path. Do not
+   merge owners or offsets until pointer identity and dataflow prove it.
+5. Only after the model-frame handoff is recovered, establish final audio
+   buffer format, sample-rate conversion, and WAV/PCM export semantics.
+
+The Android adapter must continue to reject incomplete renderer inputs and
+must not label the independently implemented PCM16 WAV writer as a working
+voice-render backend until the callback-to-model and audio-output boundaries
+are validated.
