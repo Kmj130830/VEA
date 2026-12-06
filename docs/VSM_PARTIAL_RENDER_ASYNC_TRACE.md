@@ -570,48 +570,61 @@ are documented in `S5API_VSM_DISPATCH_BOUNDARY.md`.
 
 ## Updated next evidence targets
 
-The task's callable construction and its invocation body are now separately
-identified:
+The partial-render callable construction and its invocation body are
+identified, and the higher-level Concurrency task registration path is now
+partly mapped:
 
 - `FUN_180079670` constructs the partial-render callable adapter and stores
   it at task-relative `+0x108`.
-- `FUN_18007A0E0` is the adapter's invoke body and directly calls
+- `FUN_18007A0E0` is that adapter's invoke body and directly calls
   `FUN_180074A30`.
 - `FUN_180079810` loads task `+0x108` and invokes its callable vtable
-  `+0x10`, providing the concrete stored-callable invocation body.
-- `FUN_18007AAE0` loads a task pointer from wrapper `+0x08` and tail-calls
-  `FUN_180079810`. It appears at slot `+0x10` in five additional
-  candidate invoker/continuation vftables.
+  `+0x10`.
+- `FUN_180079730` calls `FUN_180079D70`, which constructs a
+  `Concurrency::task<unsigned char>` PPL task-handle wrapper and passes
+  it to `FUN_180073C20`.
+- `FUN_180078620` constructs a `Concurrency::details::_Task_impl<unsigned char>`,
+  binds its task implementation with `FUN_180079F90), and registers a
+  cancellation-token callback through `FUN_180073100`.
+- `FUN_180073C90` is a related task/continuation bridge. It calls
+  `FUN_180072FF0`, which is an `InitOnce` / TLS initialization accessor
+  for a Concurrency runtime singleton, not itself the callback invocation.
+- `FUN_18007AAE0` loads a task pointer from wrapper `+0x08) and tail-calls
+  `FUN_180079810). It appears at slot `+0x10` in five candidate
+  continuation/invoker vftables.
 
-The remaining gap is not the adapter's body; it is proving which scheduler
-or continuation object actually drives this exact task instance through
-`FUN_180079810`. `FUN_180079060` remains the task wait/completion path
-and is not described as the callable invoker.
+This establishes a concrete PPL/Concurrency task registration and task-handle
+construction path. The remaining scheduler question is narrower: prove that
+the task handle built by this exact `FUN_180079D70` call is routed through
+one of the invoker vtables whose slot `+0x10` is `FUN_18007AAE0), and
+therefore reaches `FUN_180079810` for this exact task instance. The
+`FUN_180079060` method remains a wait/completion method, not the callable
+invoker.
 
-1. Recover the full request-record contract created by `FUN_1801294D0`
-   and the task registration/callable transfer in `FUN_180079730`,
-   `FUN_180079D70` and `FUN_180072FF0`. Establish which wrapper class
-   is constructed, and whether one of the five candidate vftables is
-   actually attached to the task/continuation created by this path.
-2. Trace callers and construction sites for `FUN_180079810` and
-   `FUN_18007AAE0`, and prove whether the scheduler invokes this thunk
-   for the task returned by `FUN_1800780D0`.
-3. Decompile and map both callback request builders
-   `FUN_18006A0D0` and `FUN_18008CC10`, including the three-pointer
-   result they return and the fields passed to the downstream service call.
-4. Recover the object reached from the callback request/session state at
-   `+0x38`, including its vtable entry `+0x10`, and trace its concrete
-   implementation and callers. Separately resolve the collection-entry
-   `+0x48/+0x58` methods used for range selection.
-5. Trace downstream helpers `FUN_180076DB0` and `FUN_180128FE0`,
-   then follow their data and owner pointers to establish whether they
-   dispatch into the S5API per-sequence owner table or another rendering
-   service.
-6. Compare the callback's request buffers and frame controls with the
-   known S5API timed-phone/frame inputs and AI Megpoid spectral path. Do not
-   merge owners or offsets until pointer identity and dataflow prove it.
-7. Only after the model-frame handoff is recovered, establish final audio
-   buffer format, sample-rate conversion, and WAV/PCM export semantics.
+1. Inspect the task-handle and task-implementation vftables installed by
+   `FUN_180079D70) and `FUN_180078620), including direct references to
+   their invoke/schedule slots.
+2. Trace `FUN_180073C20), `FUN_180073C90), and their continuation
+   constructors to determine whether they instantiate one of the five
+   invoker vftable types and call `FUN_18007AAE0`.
+3. Recover the full request-record contract created by `FUN_1801294D0)
+   and map the result triples returned by `FUN_18006A0D0` and
+   `FUN_18008CC10). The callback passes data derived from these local
+   buffers to its `std::function` argument; the element meaning, units,
+   and reason for the two float-pointer arguments still need proof.
+4. Trace the VAE guide-sound record vector consumers and establish whether
+   their two float arrays are consumed by `VAERenderWaveDataParams`,
+   `VAEMixdownToFile), or a separate render path. Do not assume the
+   arrays are final PCM or left/right stereo.
+5. Find the application-host callsite that passes the pointer returned by
+   `VAEPartialRendererCallback) to the VSM export's seventh argument.
+   The VSM and VAE callback ABI match is established at module level; the
+   host pointer assignment itself remains unproven.
+6. Follow the callback request buffers into the S5API per-sequence owner
+   and active AI Megpoid frame/model inputs. Do not merge owners or offsets
+   until pointer identity and call dataflow prove it.
+7. Only after the model-frame handoff is recovered, establish the final
+   audio buffer format, sample-rate conversion, and WAV/PCM export semantics.
 
 The Android adapter must continue to reject incomplete renderer inputs and
 must not label the independently implemented PCM16 WAV writer as a working
