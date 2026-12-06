@@ -191,6 +191,114 @@ results are in the workflow artifact `VSM_ASYNC_REQUEST_VTABLE.md`.
 No callable is assigned to the partial-render worker path until its
 invocation body and capture dataflow are recovered.
 
+## Concrete partial-render callable and callback edge
+
+The partial-render async factory path is now resolved one level beyond the
+generic task-state type. The important distinction is that the task-state
+created by `FUN_1800780D0` does **not** use the four unrelated
+`Renderer::start` / `RendererManager` lambda adapters listed above.
+It constructs its own callable adapter through `FUN_180079670`.
+
+### Callable construction: `FUN_180079670`
+
+The callsite in `FUN_1800780D0` passes its local 0x50-byte request record
+to `FUN_180079670`. The constructor:
+
+1. Calls the task base initializer `FUN_180078570`.
+2. Installs the task base vftable at the task object.
+3. Allocates a 0x58-byte callable adapter and installs vftable
+   `0x18035E600`.
+4. Copies fields from the request record into the adapter:
+   source `+0x00 -> adapter +0x08` (byte),
+   `+0x08 -> +0x10` (float64),
+   `+0x10 -> +0x18` (uint32),
+   `+0x18 -> +0x20` and `+0x20 -> +0x28` (pointers),
+   `+0x28 -> +0x30` (byte),
+   `+0x30 -> +0x38` and `+0x38 -> +0x40` (uint32),
+   and the 16-byte block at source `+0x40` to adapter `+0x48`.
+5. Clears the two transferred source pointer fields and stores the allocated
+   adapter pointer in the callable-subobject field of the task state.
+
+The adapter vftable is at `0x18035E600`; its complete-object locator is
+at `0x180380890`. The executable entries are:
+
+| Slot | Offset | Target |
+|---:|---:|---|
+| 0 | +0x00 | `FUN_18007A150` |
+| 1 | +0x08 | `FUN_18000DFD0` |
+| 2 | +0x10 | `FUN_18007A0E0` |
+| 3 | +0x18 | `FUN_18007A0D0` |
+| 4 | +0x20 | `FUN_18007A050` |
+| 5 | +0x28 | `FUN_180079220` |
+
+The task-state wait/invoke method `FUN_180079060` waits for task completion
+under its synchronization state and invokes the stored callable through its
+virtual `+0x10` method. With the adapter vftable installed by
+`FUN_180079670`, that slot resolves to `FUN_18007A0E0`.
+
+### Callable invocation and concrete callback
+
+`FUN_18007A0E0` is the adapter's invoke method. It loads the saved byte,
+float64, integer and pointer fields from the callable object, moves the two
+owned pointer fields out of the adapter and clears their source slots, forms
+the Win64 call arguments, and directly calls `FUN_180074A30`.
+
+This establishes the following direct static call chain for the exported
+partial-render path:
+
+```text
+VIS_VSM_WIVSMMidiPart_renderPartiallyAsync
+  -> FUN_180074880
+  -> FUN_1800780D0
+  -> FUN_180079670       (construct task + callable adapter)
+  -> task-state invoke   (FUN_180079060)
+  -> callable vftable +0x10
+  -> FUN_18007A0E0       (unpack captured request fields)
+  -> FUN_180074A30       (partial-render callback)
+```
+
+This closes the earlier gap between the exported MIDI-part wrapper and the
+worker candidate. `FUN_1800647F0` and `FUN_180074D20` remain distinct
+functions in related VSM processing paths; neither is the direct callback
+target of the callable constructed by `FUN_180079670`.
+
+### What the callback itself does
+
+The callback body at `FUN_180074A30` first checks the shared session state
+and a positive frame-count argument. It writes a supplied byte control into
+the session object at `+0x7D`, sets a flag at the underlying render root
+`+0x618`, and walks a 16-byte-stride collection at root-relative
+`+0x438/+0x440`. The collection entries are invoked through their own
+virtual methods at `+0x48`; a second `+0x58` call is used in the
+range-adjustment branch.
+
+The callback then selects between two request-preparation paths:
+- when the session control byte at `+0x7D` is zero and the referenced
+  descriptor pointer at `+0x48` is present, it calls
+  `FUN_18006A0D0`;
+- when that control byte is nonzero, it calls
+  `FUN_18008CC10`.
+
+After preparing the local descriptor/owned pointer triple, it obtains an
+interface pointer through a field at `+0x38` and dispatches that
+interface's virtual method at `+0x10`. The callback then atomically sets
+the session completion/active byte at `+0x41` and releases its retained
+shared state.
+
+These are observed control-flow and pointer operations. The semantic names
+of the two request builders, the collection interface, the `+0x38`
+service interface and its `+0x10` operation are not yet established.
+Although this is now the confirmed callback for VSM partial rendering, this
+trace still does **not** prove a call through the S5API per-sequence 28-slot
+function table or prove that the callback directly enters the AI Megpoid
+`FUN_1800C7AD0` spectral renderer.
+
+The expanded Ghidra pass now reports the adapter vftable and decompiles
+`FUN_180079670`, `FUN_180079060`, `FUN_18007A0E0`,
+`FUN_180074A30`, both request-preparation branches and the downstream
+helper candidates. Its report is retained as `VSM_ASYNC_REQUEST_VTABLE.md`
+in the Editor analysis artifact.
+
 ## Related callback: `FUN_1800647F0`
 
 This is a distinct large worker function. Its entry sequence is:
