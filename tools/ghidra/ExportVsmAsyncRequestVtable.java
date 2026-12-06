@@ -172,13 +172,25 @@ public class ExportVsmAsyncRequestVtable extends GhidraScript {
             out.println("## Constructor, setup and worker function references");
             out.println();
             long[] targetAddresses = {
-                REQUEST_CONSTRUCTOR, ASYNC_SETUP, SESSION_WORKER, RELATED_WORKER
+                REQUEST_CONSTRUCTOR, ASYNC_SETUP,
+                0x180079670L, 0x180079730L, 0x180079D70L, 0x180072FF0L,
+                0x180079060L, 0x180079810L, 0x18007AAE0L, 0x18007A0E0L,
+                0x180074A30L, SESSION_WORKER, RELATED_WORKER
             };
             String[] targetNames = {
                 "FUN_1800780D0 request-object constructor/factory",
                 "FUN_180074880 async request setup",
-                "FUN_180074D20 session worker callback candidate",
-                "FUN_1800647F0 related worker candidate"
+                "FUN_180079670 partial-render callable constructor",
+                "FUN_180079730 task registration helper",
+                "FUN_180079D70 scheduler/request wrapper construction",
+                "FUN_180072FF0 scheduler singleton/runtime helper",
+                "FUN_180079060 task wait/completion method (not callable invoke)",
+                "FUN_180079810 stored-callable invocation wrapper",
+                "FUN_18007AAE0 candidate continuation/invoker thunk",
+                "FUN_18007A0E0 partial-render callable operator()",
+                "FUN_180074A30 partial-render callback body",
+                "FUN_180074D20 related VSM worker callback candidate",
+                "FUN_1800647F0 related VSM worker candidate"
             };
             out.println("| Target | Caller | Reference site | Reference type |");
             out.println("|---|---|---:|---|");
@@ -432,6 +444,22 @@ public class ExportVsmAsyncRequestVtable extends GhidraScript {
                             method == null ? "function not recovered" : method.getName());
                         if (method != null) callableMethods.put(method.getEntryPoint(), method);
                     }
+                    out.println();
+
+                    out.println("#### Vftable and invoker-slot references");
+                    out.println();
+                    out.println("| Target | Reference site | Type | Containing function |");
+                    out.println("|---|---:|---|---|");
+                    int tableXrefs = dumpReferences(out, table, 80);
+                    if (memory.contains(table.add(16)) && memory.contains(table.add(23))) {
+                        long invokePointer = memory.getLong(table.add(16));
+                        if (invokePointer != 0L) {
+                            Address invokeSlotTarget = toAddr(Long.toHexString(invokePointer));
+                            out.println("- Slot +0x10 target: " + invokeSlotTarget);
+                            tableXrefs += dumpReferences(out, invokeSlotTarget, 80);
+                        }
+                    }
+                    if (tableXrefs == 0) out.println("| - | - | no references recovered | - |");
                     out.println();
 
                     int methodIndex = 0;
