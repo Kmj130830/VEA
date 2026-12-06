@@ -46,6 +46,44 @@ The values are copied to stack locals before the call. The object at
 `relatedObject + 0x3A0` is the first argument to the async setup function;
 the decompilation does not identify it as the S5API per-sequence owner.
 
+## Public RendererObserver API (separate callback surface)
+
+The exported observer API is a distinct VSM object lifecycle. Static
+disassembly of the exported wrappers shows:
+
+- `VIS_VSM_RendererObserver_create` at `0x180030330` allocates
+  `0x38` bytes, installs the vftable pointer `0x18035A5C0`, and zeros
+  the following 0x30-byte context area.
+- `VIS_VSM_RendererObserver_setContext` at `0x1800303B0` copies exactly
+  0x30 bytes from its second argument to observer-relative `+0x08`.
+  The six qwords/three 16-byte chunks are opaque callback context; their
+  individual meanings have not been recovered.
+- `VIS_VSM_RendererObserver_destroy` checks the supplied object against
+  the `IRendererObserver` runtime type and then calls its deleting
+  destructor through vtable offset `+0x28`.
+- `VIS_VSM_WIVSMSequence_addRendererObserver` checks both the sequence
+  interface and `IRendererObserver`, then dispatches the sequence vtable
+  slot `+0x1C8` with the observer pointer.
+- `removeRendererObserver` dispatches sequence slot `+0x1D0`;
+  `canInvokeRendererObservers` dispatches `+0x1D8`;
+  `invokeRendererObservers` dispatches `+0x1E0`.
+
+This establishes a public VSM observer registration/context/invocation
+surface. It does **not** establish that this is the same object as the
+seventh argument supplied to `VIS_VSM_WIVSMMidiPart_renderPartiallyAsync`.
+The latter is forwarded into the partial-render callback as the second
+qword of callback arg 1 and accessed via an object field at `+0x38`.
+Until a caller passes a known `IRendererObserver` instance there, or the
+RTTI/class layout and dataflow prove the equivalence, keep these interfaces
+separate.
+
+The VSM module also contains RTTI names `IRendererObserver` and
+`ConcreteRendererObserver`, plus a decorated
+`Renderer::renderPartiallyAsync` callable signature containing a
+`std::function` callback type. These names show that several callback
+abstractions coexist in the module; they must not be collapsed into one
+interface based only on the word "callback."
+
 ## Sequence partial-render session lifetime
 
 The exported sequence methods provide a separate lifecycle around the partial
