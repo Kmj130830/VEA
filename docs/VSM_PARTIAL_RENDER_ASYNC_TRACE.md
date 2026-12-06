@@ -404,7 +404,7 @@ The VAE RTTI names the active implementation as
 `std::_Func_impl_no_alloc` for:
 
 ```cpp
-void(const unsigned int&, const bool&, const unsigned __int64&, float*, float*)
+void(const unsigned int&, const double&, const unsigned __int64&, float*, float*)
 ```
 
 The VSM decorated callback type has the same five-parameter signature.
