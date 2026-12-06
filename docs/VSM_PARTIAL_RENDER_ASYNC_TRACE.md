@@ -231,36 +231,74 @@ at `0x180380890`. The executable entries are:
 | 4 | +0x20 | `FUN_18007A050` |
 | 5 | +0x28 | `FUN_180079220` |
 
-The task-state wait/invoke method `FUN_180079060` waits for task completion
-under its synchronization state and invokes the stored callable through its
-virtual `+0x10` method. With the adapter vftable installed by
-`FUN_180079670`, that slot resolves to `FUN_18007A0E0`.
+The task-state method `FUN_180079060` is a wait/completion path, not
+the callable invocation body. It checks the task state through
+`FUN_180073A80`, waits while the completion field remains unset, performs
+the task-state synchronization/notification path and returns its result
+subobject. Its disassembly does not directly call `FUN_18007A0E0`.
 
-### Callable invocation and concrete callback
+### Stored-callable invocation body: `FUN_180079810`
 
-`FUN_18007A0E0` is the adapter's invoke method. It loads the saved byte,
-float64, integer and pointer fields from the callable object, moves the two
-owned pointer fields out of the adapter and clears their source slots, forms
-the Win64 call arguments, and directly calls `FUN_180074A30`.
+A separate function at `0x180079810` is the concrete callable invocation
+wrapper. Its instructions load the stored callable pointer from task-relative
+`+0x108`, dereference the callable object's vftable and call slot
+`+0x10`. For the adapter installed by `FUN_180079670`, that slot is
+`FUN_18007A0E0`, which unpacks the captured request fields and directly
+calls `FUN_180074A30`.
 
-This establishes the following direct static call chain for the exported
-partial-render path:
+A thunk at `FUN_18007AAE0` loads a task pointer from its wrapper object's
+`+0x08` field and tail-jumps to `FUN_180079810`. Static pointer-table
+inspection also found `FUN_18007AAE0` at slot `+0x10` in five additional
+candidate invoker/continuation vftables:
+
+| Candidate vftable | +0x10 entry | Current interpretation |
+|---:|---|---|
+| `0x18035E698` | `FUN_18007AAE0` | candidate wrapper/invoker host |
+| `0x18035E750` | `FUN_18007AAE0` | candidate wrapper/invoker host |
+| `0x18035E818` | `FUN_18007AAE0` | candidate wrapper/invoker host |
+| `0x18035E9C8` | `FUN_18007AAE0` | candidate wrapper/invoker host |
+| `0x18035EAB0` | `FUN_18007AAE0` | candidate wrapper/invoker host |
+
+This proves the invocation body's internal path:
 
 ```text
-VIS_VSM_WIVSMMidiPart_renderPartiallyAsync
-  -> FUN_180074880
-  -> FUN_1800780D0
-  -> FUN_180079670       (construct task + callable adapter)
-  -> task-state invoke   (FUN_180079060)
-  -> callable vftable +0x10
-  -> FUN_18007A0E0       (unpack captured request fields)
-  -> FUN_180074A30       (partial-render callback)
+FUN_180079810
+  -> load task +0x108
+  -> callable vtable +0x10
+  -> FUN_18007A0E0
+  -> FUN_180074A30
 ```
 
-This closes the earlier gap between the exported MIDI-part wrapper and the
-worker candidate. `FUN_1800647F0` and `FUN_180074D20` remain distinct
-functions in related VSM processing paths; neither is the direct callback
-target of the callable constructed by `FUN_180079670`.
+It also proves the thunk's behavior:
+
+```text
+FUN_18007AAE0
+  -> load wrapper +0x08
+  -> tail-call FUN_180079810
+```
+
+It does **not yet prove** which one of the five vftable types, if any, is
+allocated/installed by the registration path for the task created by this
+specific `FUN_1800780D0` call. Nor does the task-state wait method
+`FUN_180079060` itself establish that scheduling edge. The remaining
+bridge is in `FUN_180079730`, `FUN_180079D70`, `FUN_180072FF0` and the
+associated wrapper constructors/callers.
+
+### Callable invocation and callback boundary
+
+The direct callback body is established once the callable invoke method
+runs: `FUN_18007A0E0` moves its two owned pointer fields out of the adapter,
+clears their source slots, forms the Win64 call arguments and directly
+calls `FUN_180074A30`. The construction side is also established:
+`FUN_180079670` creates the exact adapter type with vftable
+`0x18035E600` and stores its pointer in task-relative `+0x108`.
+
+The combined evidence therefore establishes both the partial-render task's
+stored callable construction and the callable's concrete invocation body,
+but the scheduler/continuation edge that causes this task instance to enter
+`FUN_180079810` is still being traced. The confirmed callback should not
+be described as an already-proven end-to-end scheduled call until that edge
+is tied to the exact task instance.
 
 ### What the callback itself does
 
