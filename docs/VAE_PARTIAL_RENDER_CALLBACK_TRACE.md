@@ -86,6 +86,33 @@ established, but the precise host callsite that passes the accessor's
 returned pointer as the seventh argument to
 `VIS_VSM_WIVSMMidiPart_renderPartiallyAsync` remains an open proof target.
 
+## Public VAESetGuideSound uses the same callback object
+
+Export `VAESetGuideSound` at `0x18007A990` is a second concrete caller
+of the AudioEngine callback object. Its machine code:
+
+1. Reads the initialized AudioEngine pointer from the global slot
+   `0x1800F2288` and checks the required pointer arguments.
+2. Calls the same internal getter target `0x180067650`, which returns
+   `AudioEngine + 0x2918`.
+3. Loads the implementation pointer from callback-wrapper `+0x38).
+4. Calls the implementation vtable slot `+0x10`, passing addresses of
+   local metadata values and the two supplied buffer-pointer temporaries.
+
+This is a direct callsite proving that VAE's public guide-sound setter uses
+the same `std::function` object, implementation pointer field and invoke
+slot identified by the VSM callback. It also corroborates that the callback
+is intended to populate the guide-sound record collection managed by
+`AudioEngine`.
+
+The VSM call sequence uses the same wrapper-relative `+0x38) lookup and
+implementation vtable `+0x10) dispatch. The signature and RTTI match
+described above therefore have an in-module VAE callsite as well as the
+cross-module VSM match. This still does not prove that the application host
+passes the pointer returned by the exported
+`VAEPartialRendererCallback` into VSM's seventh argument; the host bridge
+is not present in the inspected VAE/VSM caller graph.
+
 ## VAE invoke adapter and captured callback implementation
 
 The vftable's invoke entry `FUN_1800650C0` uses the lambda's captured
