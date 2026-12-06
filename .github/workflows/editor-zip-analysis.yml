@@ -9,6 +9,7 @@ on:
       - "tools/ghidra/ExportVsmAnalysis.java"
       - "tools/ghidra/ExportVsmG2PBridge.java"
       - "tools/ghidra/ExportVsmS5ApiOwnerSlots.java"
+      - "tools/ghidra/ExportVsmAsyncRequestVtable.java"
       - "tools/ghidra/ExportS5ApiAnalysis.java"
       - "tools/ghidra/ExportVdmAnalysis.java"
       - ".github/workflows/editor-zip-analysis.yml"
@@ -101,6 +102,16 @@ jobs:
             -postScript ExportVsmG2PBridge.java "$PWD/build/editor-analysis/ghidra/VSM_G2P_PHONE_ABI.md" \
             -analysisTimeoutPerFile 600 -deleteProject
           test -s build/editor-analysis/ghidra/VSM_G2P_PHONE_ABI.md
+      - name: Trace async partial-render request object vftable and worker references
+        shell: bash
+        run: |
+          set -euo pipefail
+          "$GHIDRA_HEADLESS" "$PWD/build/editor-ghidra-projects" VEA_VSM_ASYNC_REQUEST \
+            -import "$PWD/build/editor-package/modules/VSM.dll" \
+            -scriptPath "$PWD/tools/ghidra" \
+            -postScript ExportVsmAsyncRequestVtable.java "$PWD/build/editor-analysis/ghidra/VSM_ASYNC_REQUEST_VTABLE.md" \
+            -analysisTimeoutPerFile 600 -deleteProject
+          test -s build/editor-analysis/ghidra/VSM_ASYNC_REQUEST_VTABLE.md
 
       - name: Decompile S5API opaque exports and bounded callers
         shell: bash
