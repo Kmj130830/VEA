@@ -275,66 +275,89 @@ subobject. Its disassembly does not directly call `FUN_18007A0E0`.
 
 ### Stored-callable invocation body: `FUN_180079810`
 
-A separate function at `0x180079810` is the concrete callable invocation
-wrapper. Its instructions load the stored callable pointer from task-relative
-`+0x108`, dereference the callable object's vftable and call slot
-`+0x10`. For the adapter installed by `FUN_180079670`, that slot is
-`FUN_18007A0E0`, which unpacks the captured request fields and directly
+`FUN_180079810` loads the stored callable pointer from task-relative
+`+0x108), dereferences the callable object's vftable and calls slot
+`+0x10). For the adapter installed by `FUN_180079670`, that slot resolves
+to `FUN_18007A0E0), which unpacks the captured request fields and directly
 calls `FUN_180074A30`.
 
-A thunk at `FUN_18007AAE0` loads a task pointer from its wrapper object's
-`+0x08` field and tail-jumps to `FUN_180079810`. Static pointer-table
-inspection also found `FUN_18007AAE0` at slot `+0x10` in five additional
-candidate invoker/continuation vftables:
+The thunk `FUN_18007AAE0` loads a task pointer from its closure-relative
+`+0x08` and tail-calls `FUN_180079810`. Its vftable at
+`0x18035E698) is directly installed by `FUN_18007A320) while preparing
+the PPL task procedure; the table's `+0x10) slot is
+`FUN_18007AAE0`. This is no longer just a nearby candidate vftable.
 
-| Candidate vftable | +0x10 entry | Current interpretation |
-|---:|---|---|
-| `0x18035E698` | `FUN_18007AAE0` | candidate wrapper/invoker host |
-| `0x18035E750` | `FUN_18007AAE0` | candidate wrapper/invoker host |
-| `0x18035E818` | `FUN_18007AAE0` | candidate wrapper/invoker host |
-| `0x18035E9C8` | `FUN_18007AAE0` | candidate wrapper/invoker host |
-| `0x18035EAB0` | `FUN_18007AAE0` | candidate wrapper/invoker host |
+### PPL task-handle dispatch back to the exact partial-render task
 
-This proves the invocation body's internal path:
+The task-instance pointer identity is now visible across the construction
+and dispatch sequence:
+
+1. `FUN_1800780D0` allocates the 0x120-byte MSVC
+   `std::_Task_async_state<void>` object. The task pointer is retained in
+   `RBX`, its task-state vftable is installed, and
+   `FUN_180079670` constructs the partial-render callable adapter and
+   stores its pointer in task-relative `+0x108).
+2. At the call to `FUN_180079730`, `FUN_1800780D0` passes that same
+   task pointer in `RDX). `FUN_180079730` copies `RDX` to `RBX` and
+   forwards it as `RDX` to `FUN_180079D70).
+3. `FUN_180079D70` saves that exact `RDX) task-state pointer in `RBX),
+   creates a PPL task-handle wrapper, installs its vftable
+   `0x18035E4F8), and writes the original task pointer to wrapper
+   `+0x18). Its `+0x08/+0x10) fields retain the separate
+   `Concurrency::_Task_impl<unsigned char>` shared object.
+4. The task implementation constructor `FUN_180078620` calls
+   `FUN_1800737E0` to initialize the task-implementation base subobject.
+   That constructor stores the scheduler/context pointer supplied in the
+   registration state at task-implementation-relative `+0x130).
+5. `FUN_180079D70` calls `FUN_180073C20(taskImpl, handle, 0)).
+   `FUN_180073C20` passes the PPL handle and callback
+   `FUN_180073420) to the scheduler object at taskImpl `+0x130)
+   through its virtual slot `+0x00). The alternate
+   `FUN_180072F30` / `Concurrency::details::_Schedule_chore` path is
+   only the fallback when that scheduler pointer is null; it must not be
+   presented as the path taken by this registered task instance. The
+   concrete implementation behind the scheduler object's slot `+0x00)
+   is still unresolved.
+6. The scheduled callback `FUN_180073420` invokes PPL handle vtable slot
+   `+0x08), which resolves to `FUN_18007A320), and then calls handle
+   slot `+0x00) (`FUN_18007A8D0)) for its completion/cleanup path.
+7. In `FUN_18007A320`, the task status is checked through
+   `FUN_18007AA40`. When the task procedure is ready, it constructs a
+   closure using vftable `0x18035E698) and captures PPL handle
+   `+0x18) — the original 0x120-byte async task-state pointer from step 3.
+   `FUN_1800741C0` wraps that closure in a `std::function` object.
+   The function object's implementation vtable slot `+0x10) invokes
+   `FUN_18007AAE0), which extracts the captured original task pointer
+   and enters `FUN_180079810`.
+
+The exact per-instance path is therefore:
 
 ```text
-FUN_180079810
-  -> load task +0x108
-  -> callable vtable +0x10
+VIS_VSM_WIVSMMidiPart_renderPartiallyAsync
+  -> FUN_180074880
+  -> FUN_1800780D0
+       task state = RBX (0x120 bytes)
+       task state +0x108 = partial-render callable adapter
+  -> FUN_180079730(RDX = same task-state pointer)
+  -> FUN_180079D70(RDX = same task-state pointer)
+       PPL handle +0x18 = same task-state pointer
+  -> FUN_180073C20(taskImpl, PPL handle, 0)
+       scheduler vtable +0x00 receives FUN_180073420 + handle
+  -> FUN_180073420
+  -> PPL handle vtable +0x08 = FUN_18007A320
+  -> FUN_1800741C0 (wrap TaskProcHandle closure)
+  -> std::function vtable +0x10 = FUN_18007AAE0
+  -> FUN_180079810 (loads original task +0x108)
   -> FUN_18007A0E0
   -> FUN_180074A30
 ```
 
-It also proves the thunk's behavior:
-
-```text
-FUN_18007AAE0
-  -> load wrapper +0x08
-  -> tail-call FUN_180079810
-```
-
-It does **not yet prove** which one of the five vftable types, if any, is
-allocated/installed by the registration path for the task created by this
-specific `FUN_1800780D0` call. Nor does the task-state wait method
-`FUN_180079060` itself establish that scheduling edge. The remaining
-bridge is in `FUN_180079730`, `FUN_180079D70`, `FUN_180072FF0` and the
-associated wrapper constructors/callers.
-
-### Callable invocation and callback boundary
-
-The direct callback body is established once the callable invoke method
-runs: `FUN_18007A0E0` moves its two owned pointer fields out of the adapter,
-clears their source slots, forms the Win64 call arguments and directly
-calls `FUN_180074A30`. The construction side is also established:
-`FUN_180079670` creates the exact adapter type with vftable
-`0x18035E600` and stores its pointer in task-relative `+0x108`.
-
-The combined evidence therefore establishes both the partial-render task's
-stored callable construction and the callable's concrete invocation body,
-but the scheduler/continuation edge that causes this task instance to enter
-`FUN_180079810` is still being traced. The confirmed callback should not
-be described as an already-proven end-to-end scheduled call until that edge
-is tied to the exact task instance.
+This closes the identity gap between the task created by the exported
+partial-render setup and the task pointer eventually captured by the PPL
+callable wrapper. The scheduler object's virtual `+0x00) implementation
+is not yet named, so its internal queuing/thread-selection policy remains
+unresolved. The fallback `_Schedule_chore` path is separately documented
+and must not be confused with this task's non-null scheduler-object branch.
 
 ### Captured callback arguments and owned render context
 
