@@ -52,6 +52,24 @@ int main() {
     assert(vea_vsm_capture_sample_count(capture) == 3u);
     assert(vea_vsm_capture_block_count(capture) == 2u);
 
+    VeaVsmCapturedBlockInfo first_info{};
+    assert(vea_vsm_capture_get_block_info(capture, 0u, &first_info) == VEA_VSM_STATUS_OK);
+    assert(first_info.metadata_u32 == 4u);
+    assert(first_info.metadata_f64 == 0.0);
+    assert(first_info.first_sample_index == 0u);
+    assert(first_info.sample_count == 2u);
+
+    VeaVsmCapturedBlockInfo second_info{};
+    assert(vea_vsm_capture_get_block_info(capture, 1u, &second_info) == VEA_VSM_STATUS_OK);
+    assert(second_info.metadata_u32 == 5u);
+    assert(second_info.metadata_f64 == 0.01);
+    assert(second_info.first_sample_index == 2u);
+    assert(second_info.sample_count == 1u);
+
+    VeaVsmCapturedBlockInfo missing_info{};
+    assert(vea_vsm_capture_get_block_info(capture, 2u, &missing_info) ==
+        VEA_VSM_STATUS_INVALID_ARGUMENT);
+
     VeaVsmRenderBlockView invalid{6u, 0.02, 1u, nullptr, b2};
     assert(vea_vsm_capture_append(capture, &invalid) == VEA_VSM_STATUS_INVALID_ARGUMENT);
 
