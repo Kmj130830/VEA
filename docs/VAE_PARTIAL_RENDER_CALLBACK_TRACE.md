@@ -129,29 +129,39 @@ callback invocation -> 0x48 record preparation -> two owned
 
 ## Callback-record vector lifecycle
 
-The AudioEngine-owned vector also has explicit maintenance functions:
+The vector has two keyed/bulk maintenance helpers, but their behavior must
+be distinguished from the public guide-sound "clear" exports:
 
-- `FUN_180065920` acquires the lock at `AudioEngine + 0x2958), scans
-  records between vector begin `+0x29A8` and end `+0x29B0`, and compares
-  the record's leading 32-bit field with a caller-supplied key. In its
-  removal mode it shifts later pointers left, destroys the matching 0x48
-  record through `FUN_1800776E0`, frees that record, and decreases the
-  vector end pointer. In its non-removal mode it invokes
-  `FUN_180077A40` for matching records.
-- `FUN_180065A80` is the bulk variant. In its removal mode it walks all
-  records, destroys/frees each one, then resets vector end to begin. In its
-  non-removal mode it iterates the records and invokes
-  `FUN_180077A40`.
-- The state-transition path around `FUN_180068F0F` also locks the same
-  collection, destroys all remaining records, resets the vector end, and
-  then updates AudioEngine render-mode state through `FUN_180069670).
+- `FUN_180065920` acquires the lock at `AudioEngine + 0x2958` and scans
+  records between vector begin `+0x29A8` and end `+0x29B0`. It compares
+  the record's leading 32-bit field with a caller-supplied key. When its
+  mode byte (`R8B`) is nonzero, it removes matching entries, shifts later
+  pointers left, destroys the matching 0x48-byte record through
+  `FUN_1800776E0`, frees it, and reduces the vector end. When the mode
+  byte is zero, it calls `FUN_180077A40` for each matching record instead.
+- `FUN_180065A80` is the bulk analogue. A nonzero mode byte in `DL`
+  destroys/frees all records and resets vector end to begin. A zero mode
+  byte invokes `FUN_180077A40` for each existing record without removing
+  the vector entries.
+- Crucially, public export `VAEClearGuideSound` at `0x1800799A0`
+  passes `R8D = 0` to `FUN_180065920`; public export
+  `VAEClearGuideSoundAll` at `0x1800799C0` passes `EDX = 0` to
+  `FUN_180065A80`. They therefore take the helper/update branch, not the
+  internal remove/free branch. `FUN_180077A40` rewrites record timing
+  metadata, including setting its `+0x08` double field to approximately
+  0.001 seconds and recalculating the `+0x30..+0x47) time/range block.
+  This is consistent with shortening/expiring a guide-sound record; it is
+  not evidence that the record is immediately deleted.
+- The state-transition path around `FUN_180068F0F` separately locks the
+  collection, destroys all remaining records, resets vector end to begin,
+  and then updates AudioEngine render-mode state through `FUN_180069670`.
 
-This proves that the two-buffer records are retained in an AudioEngine
-collection with keyed and bulk cleanup paths. The functions inspected so
-far expose insertion and lifetime management, not the final consumer that
-reads the two float arrays and renders or mixes them. The collection should
-therefore be described as a callback-result record queue/vector, not as a
-confirmed PCM output ring.
+The public API names and these control branches show that the vector is a
+guide-sound result collection with key-based and bulk lifecycle operations.
+The functions inspected so far expose insertion, timing updates and
+cleanup, not the final consumer that reads the two float arrays and renders
+or mixes them. The collection should be described as a guide-sound callback
+record vector, not as a confirmed PCM output ring.
 
 ## Other VAE audio exports: current separation
 
