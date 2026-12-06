@@ -131,6 +131,39 @@ The detailed bounded vftable and method decompilation is retained in the
 workflow artifact `VSM_ASYNC_REQUEST_VTABLE.md`. This is static evidence
 only; no VSM code was executed.
 
+## Recovered task-state callable construction sites
+
+The expanded Ghidra report identifies four distinct callable adapters that
+are embedded in MSVC task-state objects by separate helper functions:
+
+| Task-state constructor | Captured callable type | Callable vftable |
+|---|---|---:|
+| `FUN_180077DB0` | `Renderer::start(MidiPart const&)::lambda_1` | `0x18035E540` |
+| `FUN_180077F40` | `Renderer::start(MidiPart const&)::lambda_2` | `0x18035E888` |
+| `FUN_18007E930` | `RendererManager::addRequest(...)::lambda_1` | `0x18035EA00` |
+| `FUN_18007EAC0` | `RendererManager::startAsyncRendering()::lambda_1` | `0x18035EA38` |
+
+The constructor instructions show the common task-object layout for these
+sites: the callable adapter vftable is written at task-relative `+0xD0`,
+the captured pointer at `+0xD8`, and the task's callable-subobject pointer
+at `+0x108` points back to the adapter object. This is concrete evidence
+that the task-state object owns a callable adapter and capture; it is not a
+plain parameter-only request record.
+
+These four sites are separate call paths with separate captured lambda
+types. In particular, their existence does not yet prove that any one of
+them is the callable supplied by the `FUN_180074880` partial-render setup.
+That function calls the generic task factory `FUN_1800780D0`, which
+constructs the task through `FUN_180079670` using a local argument record.
+The factory's callable-construction path therefore remains a separate
+trace target.
+
+A new static pass dumps the RTTI and executable slots of all four callable
+adapter vftables and decompiles their recovered methods. The complete
+results are in the workflow artifact `VSM_ASYNC_REQUEST_VTABLE.md`.
+No callable is assigned to the partial-render worker path until its
+invocation body and capture dataflow are recovered.
+
 ## Related callback: `FUN_1800647F0`
 
 This is a distinct large worker function. Its entry sequence is:
