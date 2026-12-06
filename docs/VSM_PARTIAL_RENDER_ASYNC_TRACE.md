@@ -307,11 +307,11 @@ placement for `FUN_180074A30`. The callback receives:
 
 | Callback argument | Adapter source | Observed use |
 |---|---|---|
-| arg 1 (RCX) | address of the 16-byte block copied from request source `+0x40` to adapter `+0x48` | two captured object pointers; qword 0 is used as a partial-render session object, qword 1 provides the service-interface owner |
+| arg 1 (RCX) | address of the 16-byte block copied from request source `+0x40` to adapter `+0x48` | qword 0 is the partial-render session object; qword 1 is the caller-supplied seventh argument to the exported MIDI-part wrapper |
 | arg 2 (RDX) | request source `+0x40` dword copied to adapter `+0x40` | frame-range start; saved as the start index |
 | arg 3 (R8D) | request source `+0x38` dword copied to adapter `+0x38` | frame count; non-positive values exit early |
 | arg 4 (R9B) | request source `+0x30` byte copied to adapter `+0x30` | mode/control byte forwarded into frame preparation |
-| arg 5 (stack) | address of the two-pointer ownership pair copied from request source `+0x18/+0x20` | shared ownership of the large render-context object; callback reads its object pointer and retains/releases the control block |
+| arg 5 (stack) | address of the two-pointer shared-ownership pair copied from the return value of `FUN_1801294D0` | shared ownership of the 0xD90-byte per-render context; callback uses its object pointer and releases the control block |
 | arg 6 (stack) | request source `+0x10` dword copied to adapter `+0x18` | forwarded as a scalar to the callback/service path |
 | arg 7 (stack) | request source `+0x08` float64 copied to adapter `+0x10` | forwarded as a floating-point value to the callback/service path |
 
@@ -322,31 +322,37 @@ last two scalar controls.
 
 The callback distinguishes three object roles:
 
-1. The shared object from arg 5 is the render context whose object pointer
-   has the callback-visible fields at `+0x7D`, `+0x618`, and the
-   16-byte-stride collection at `+0x438/+0x440`. The context is held as a
-   shared pointer for the callback's duration.
+1. The shared object from arg 5 is the 0xD90-byte render context created by
+   `FUN_1801294D0`. The setup call passes that function's returned
+   two-qword shared-pointer pair through `FUN_1800780D0`; the task adapter
+   retains it at adapter `+0x20/+0x28), and `FUN_18007A0E0` passes the
+   pair's address as callback arg 5. The callback reads the object pointer,
+   uses its fields at `+0x7D` and `+0x618), iterates the collection at
+   `+0x438/+0x440), and later releases the shared ownership.
 2. The first qword in arg 1 points to the partial-render session object.
-   The callback reads its descriptor pointer at `+0x48`, mode byte at
-   `+0x40`, and sets its completion byte at `+0x41`.
-3. The second qword in arg 1 points to an owner whose field at `+0x38`
-   yields the service/interface object. The callback calls that object's
-   vtable slot `+0x10` with the prepared request data.
+   The callback reads its descriptor pointer at `+0x48), mode byte at
+   `+0x40), and sets its completion byte at `+0x41).
+3. The second qword in arg 1 is the caller-supplied seventh argument to
+   `VIS_VSM_WIVSMMidiPart_renderPartiallyAsync`. Its field at `+0x38)
+   yields the service/interface object; the callback calls that object's
+   vtable slot `+0x10` with the prepared request data. The concrete type
+   must be resolved from the export's actual caller sites, not from offset
+   similarity.
 
-These roles explain why the same callback touches offsets from several
-objects; the offsets are not members of one shared structure. The concrete
-class identity for the session and service-interface owner, and the
-implementation behind the service vtable `+0x10`, remain unresolved.
+These roles explain why the same callback touches several objects; the
+offsets are not members of one shared structure. The concrete class identity
+for the session and seventh-argument service owner, and the implementation
+behind the service vtable `+0x10`, remain unresolved.
 
-`FUN_1801294D0` constructs a separate 0xD90-byte render-context object.
-The constructor installs a vftable, initializes its nested frame/model
-subobjects, retains a pointer to the selected source object at root-relative
-`+0x7A8`, and stores the selected source subobject pointer at root
-`+0x38`. It also builds the event/frame collection subsequently consumed
-through root `+0x438/+0x440`. This matches the callback's observed context
-layout and is strong evidence that the request builder supplies the
-shared render context used by the callback; exact shared-pointer identity is
-still required before treating every matching field as the same instance.
+`FUN_1801294D0` allocates a 0xD90-byte context, installs its vftable and
+initializes nested frame/model subobjects. It retains the selected source
+object at root-relative `+0x7A8` and stores the selected source subobject
+pointer at root `+0x38`. It builds the event/frame collection later
+consumed through root `+0x438/+0x440). At function exit it writes the
+object pointer and control-block pointer to its shared-pointer output pair
+and returns the address of that pair. The caller at `FUN_180074880`
+passes this returned pair into `FUN_1800780D0`, establishing its exact
+ownership path into callback arg 5.
 
 ### What the callback itself does
 
