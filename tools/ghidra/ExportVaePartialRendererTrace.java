@@ -26,7 +26,10 @@ public class ExportVaePartialRendererTrace extends GhidraScript {
         0x180079780L, // VAEAddAudioBuffer
         0x180067650L, // VAEPartialRendererCallback target
         0x180067660L, // adjacent internal render/audio callback helper
-        0x180068A40L  // VAESetAudioEngineContext target
+        0x180068A40L, // VAESetAudioEngineContext target
+        0x1800692A0L, // AudioEngine callback/function-object context update path
+        0x180064FE0L, // internal std::function implementation construction/copy helper
+        0x180064A4AL  // AudioEngine callback/function-object destruction path
     };
     private static final String[] NAMES = {
         "VAEInitialize",
@@ -39,7 +42,10 @@ public class ExportVaePartialRendererTrace extends GhidraScript {
         "VAEAddAudioBuffer",
         "VAEPartialRendererCallback internal getter target",
         "adjacent VAE internal helper",
-        "VAESetAudioEngineContext internal target"
+        "VAESetAudioEngineContext internal target",
+        "AudioEngine callback/function-object context update path",
+        "std::function implementation object construction/copy helper",
+        "AudioEngine callback/function-object destruction path"
     };
 
     @Override
