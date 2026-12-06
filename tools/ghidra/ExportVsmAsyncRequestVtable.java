@@ -267,7 +267,7 @@ public class ExportVsmAsyncRequestVtable extends GhidraScript {
                     0x180077db0L, 0x180077f40L, 0x1800780d0L,
                     0x180079670L, 0x180079060L, 0x18007a0e0L,
                     0x180079810L, 0x18007aae0L, 0x180079d70L,
-                    0x180073c20L, 0x180073c90L, 0x180079f90L,
+                    0x180073c20L, 0x180073c90L, 0x1800737e0L, 0x180079f90L,
                     0x180073100L, 0x1800742c0L, 0x180073a80L,
                     0x180078620L, 0x180071270L, 0x1800792d0L,
                     0x180073420L, 0x180072ef0L, 0x180072f30L,
@@ -300,6 +300,7 @@ public class ExportVsmAsyncRequestVtable extends GhidraScript {
                     "PPL task-handle wrapper constructor FUN_180079D70",
                     "PPL task schedule/dispatch helper FUN_180073C20",
                     "Concurrency task continuation/scheduler bridge FUN_180073C90",
+                    "Concurrency _Task_impl base subobject initializer FUN_1800737E0",
                     "Concurrency task callable/handle binder FUN_180079F90",
                     "Concurrency cancellation registration helper FUN_180073100",
                     "shared-task/continuation cleanup helper FUN_1800742C0",
@@ -544,6 +545,52 @@ public class ExportVsmAsyncRequestVtable extends GhidraScript {
             } finally {
                 decompiler.dispose();
             }
+
+            out.println("## Concurrency scheduler singleton and object storage");
+            out.println();
+            out.println("The scheduler/context pointer assigned by FUN_1800737E0 to task-implementation +0x130 is sourced from the three-qword registration state passed through FUN_180079730/FUN_180079D70. FUN_180072FF0 is the initialization/accessor path. The addresses below are emitted separately so the static image contents, references, and runtime initialization sites can be reviewed without assigning a class name from field offsets.");
+            out.println();
+            long[] schedulerGlobals = {
+                0x18041bdf0L, 0x18041bdf8L, 0x18041be08L,
+                0x18041be10L, 0x18041bcbcL
+            };
+            String[] schedulerGlobalLabels = {
+                "scheduler-context pointer global DAT_18041BDF0",
+                "scheduler-context BSS object DAT_18041BDF8",
+                "InitOnce/control object DAT_18041BE08",
+                "runtime/TLS init state DAT_18041BE10",
+                "TLS index DAT_18041BCBC"
+            };
+            out.println("| Global | Address | Image qword | Memory block |");
+            out.println("|---|---:|---:|---|");
+            for (int i = 0; i < schedulerGlobals.length; i++) {
+                monitor.checkCancelled();
+                Address globalAddress = toAddr(Long.toHexString(schedulerGlobals[i]));
+                String qword = "<unmapped>";
+                String blockName = "<unmapped>";
+                if (memory.contains(globalAddress) && memory.contains(globalAddress.add(7))) {
+                    qword = "0x" + Long.toHexString(memory.getLong(globalAddress));
+                    MemoryBlock block = memory.getBlock(globalAddress);
+                    if (block != null) blockName = block.getName() +
+                        (block.isInitialized() ? " (file-backed)" : " (uninitialized/BSS)");
+                }
+                out.printf("| %s | %s | %s | %s |%n",
+                    schedulerGlobalLabels[i], globalAddress, qword, blockName);
+            }
+            out.println();
+            out.println("### Global references");
+            out.println();
+            out.println("| Global target | Reference site | Type | Containing function |");
+            out.println("|---|---:|---|---|");
+            int globalReferenceCount = 0;
+            for (long globalValue : schedulerGlobals) {
+                Address target = toAddr(Long.toHexString(globalValue));
+                globalReferenceCount += dumpReferences(out, target, 80);
+            }
+            if (globalReferenceCount == 0) {
+                out.println("| - | - | no references recovered | - |");
+            }
+            out.println();
 
             out.println("## Interpretation boundary");
             out.println();
