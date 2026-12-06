@@ -325,6 +325,107 @@ public class ExportVsmAsyncRequestVtable extends GhidraScript {
                     }
                     out.println();
                 }
+
+                out.println("## Stored callable adapter vftables");
+                out.println();
+                out.println("Task-state constructors embed std::_Func_impl_no_alloc callable adapters at task +0xD0, store one captured pointer at task +0xD8, and set the task's callable subobject pointer to task +0x108. The tables below are the concrete adapter vftables written by the traced constructors. Their executable entries are decompiled to identify the invoke/operator() body rather than infer a worker from nearby call references.");
+                out.println();
+                long[] callableVftables = {
+                    0x18035e540L, 0x18035e888L, 0x18035ea00L, 0x18035ea38L
+                };
+                String[] callableLabels = {
+                    "Renderer::start lambda_1 (FUN_180077db0)",
+                    "Renderer::start lambda_2 (FUN_180077f40)",
+                    "RendererManager::addRequest lambda_1 (FUN_18007e930)",
+                    "RendererManager::startAsyncRendering lambda_1 (FUN_18007eac0)"
+                };
+                for (int tableIndex = 0; tableIndex < callableVftables.length; tableIndex++) {
+                    monitor.checkCancelled();
+                    Address table = toAddr(Long.toHexString(callableVftables[tableIndex]));
+                    out.println("### " + callableLabels[tableIndex]);
+                    out.println();
+                    out.println("- Vftable: " + table);
+                    Address colAddress = table.subtract(8);
+                    if (memory.contains(colAddress) && memory.contains(colAddress.add(23))) {
+                        long colPointer = memory.getLong(colAddress);
+                        Address col = toAddr(Long.toHexString(colPointer));
+                        if (memory.contains(col) && memory.contains(col.add(23))) {
+                            int signature = memory.getInt(col);
+                            int typeRva = memory.getInt(col.add(12));
+                            out.println("- RTTI COL: " + col + " / signature 0x" +
+                                Integer.toHexString(signature));
+                            if (signature == 1) {
+                                Address typeDescriptor = currentProgram.getImageBase()
+                                    .add(Integer.toUnsignedLong(typeRva));
+                                String typeName = readCString(typeDescriptor.add(16), 768);
+                                out.println("- MSVC callable type: " +
+                                    (typeName.isEmpty() ? "<unreadable>" : typeName));
+                            }
+                        }
+                    }
+
+                    LinkedHashMap<Address, Function> callableMethods = new LinkedHashMap<>();
+                    out.println();
+                    out.println("| Slot | Byte offset | Target | Recovered function |");
+                    out.println("|---:|---:|---:|---|");
+                    for (int slot = 0; slot < 12; slot++) {
+                        Address entry = table.add((long)slot * 8L);
+                        if (!memory.contains(entry) || !memory.contains(entry.add(7))) break;
+                        long pointer = memory.getLong(entry);
+                        if (pointer == 0L) {
+                            out.printf("| %d | +0x%x | null | null |%n", slot, slot * 8);
+                            continue;
+                        }
+                        Address target = toAddr(Long.toHexString(pointer));
+                        MemoryBlock targetBlock = memory.getBlock(target);
+                        if (targetBlock == null || !targetBlock.isExecute()) {
+                            out.printf("| %d | +0x%x | %s | non-executable; stop |%n",
+                                slot, slot * 8, target);
+                            break;
+                        }
+                        Function method = functionAt(target);
+                        out.printf("| %d | +0x%x | %s | %s |%n",
+                            slot, slot * 8, target,
+                            method == null ? "function not recovered" : method.getName());
+                        if (method != null) callableMethods.put(method.getEntryPoint(), method);
+                    }
+                    out.println();
+
+                    int methodIndex = 0;
+                    for (Map.Entry<Address, Function> item : callableMethods.entrySet()) {
+                        monitor.checkCancelled();
+                        Function method = item.getValue();
+                        methodIndex++;
+                        out.println("#### Callable method " + methodIndex + ": " +
+                            method.getName() + " at " + method.getEntryPoint());
+                        out.println();
+                        out.println("- Prototype: " + prototype(method));
+                        ReferenceIterator methodRefs =
+                            currentProgram.getReferenceManager().getReferencesTo(method.getEntryPoint());
+                        int callerCount = 0;
+                        while (methodRefs.hasNext() && callerCount < 24) {
+                            Reference ref = methodRefs.next();
+                            if (!ref.getReferenceType().isCall()) continue;
+                            Function caller = currentProgram.getFunctionManager()
+                                .getFunctionContaining(ref.getFromAddress());
+                            out.println("- Direct call xref: " +
+                                (caller == null ? "<unknown>" : caller.getName() + " at " +
+                                    caller.getEntryPoint()) + " / " + ref.getFromAddress());
+                            callerCount++;
+                        }
+                        DecompileResults callableResult =
+                            decompiler.decompileFunction(method, 45, monitor);
+                        if (callableResult != null && callableResult.decompileCompleted() &&
+                            callableResult.getDecompiledFunction() != null) {
+                            out.println();
+                            out.println(callableResult.getDecompiledFunction().getC());
+                        } else {
+                            out.println("- Decompilation unavailable: " +
+                                (callableResult == null ? "no result" : callableResult.getErrorMessage()));
+                        }
+                        out.println();
+                    }
+                }
             } finally {
                 decompiler.dispose();
             }
