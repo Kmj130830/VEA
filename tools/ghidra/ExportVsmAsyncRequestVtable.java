@@ -277,7 +277,11 @@ public class ExportVsmAsyncRequestVtable extends GhidraScript {
                     0x180077c40L, 0x180074580L, 0x180150eb0L,
                     0x18007e930L, 0x18007eac0L,
                     0x18011ed50L, 0x180129130L,
-                    0x1800247e0L, 0x180081310L, 0x18007a170L, 0x1800647f0L
+                    0x1800247e0L,
+                    0x180030330L, 0x180030370L, 0x1800303b0L,
+                    0x18002d5e0L, 0x18002d660L, 0x18002d6e0L, 0x18002d730L,
+                    0x18002f800L, 0x18002f900L,
+                    0x180081310L, 0x18007a170L, 0x1800647f0L
                 };
                 String[] contextLabels = {
                     "task-state/callable construction helper FUN_180077db0",
@@ -312,6 +316,15 @@ public class ExportVsmAsyncRequestVtable extends GhidraScript {
                     "additional async setup caller FUN_18011ED50",
                     "additional async setup caller FUN_180129130",
                     "exported MIDI-part partial-render async wrapper and direct callers",
+                    "VSM RendererObserver create export",
+                    "VSM RendererObserver destroy export",
+                    "VSM RendererObserver setContext export",
+                    "VSM Sequence addRendererObserver export",
+                    "VSM Sequence removeRendererObserver export",
+                    "VSM Sequence canInvokeRendererObservers export",
+                    "VSM Sequence invokeRendererObservers export",
+                    "VSM Sequence createPartialRenderer export",
+                    "VSM Sequence destroyPartialRenderer export",
                     "session callback caller FUN_180081310",
                     "related worker caller FUN_18007A170",
                     "related worker candidate FUN_1800647F0"
@@ -381,7 +394,8 @@ public class ExportVsmAsyncRequestVtable extends GhidraScript {
                     0x18035e698L, 0x18035e750L, 0x18035e818L,
                     0x18035e9c8L, 0x18035eab0L,
                     0x18035e540L, 0x18035e888L,
-                    0x18035ea00L, 0x18035ea38L
+                    0x18035ea00L, 0x18035ea38L,
+                    0x18035a5c0L
                 };
                 String[] callableLabels = {
                     "Partial-render task callable (constructed by FUN_180079670)",
@@ -393,7 +407,8 @@ public class ExportVsmAsyncRequestVtable extends GhidraScript {
                     "Renderer::start lambda_1 (FUN_180077db0)",
                     "Renderer::start lambda_2 (FUN_180077f40)",
                     "RendererManager::addRequest lambda_1 (FUN_18007e930)",
-                    "RendererManager::startAsyncRendering lambda_1 (FUN_18007eac0)"
+                    "RendererManager::startAsyncRendering lambda_1 (FUN_18007eac0)",
+                    "VSM RendererObserver object vftable"
                 };
                 for (int tableIndex = 0; tableIndex < callableVftables.length; tableIndex++) {
                     monitor.checkCancelled();
