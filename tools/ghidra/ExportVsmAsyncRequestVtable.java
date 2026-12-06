@@ -416,9 +416,9 @@ public class ExportVsmAsyncRequestVtable extends GhidraScript {
                     out.println("### " + callableLabels[tableIndex]);
                     out.println();
                     out.println("- Vftable: " + table);
-                    Address colAddress = table.subtract(8);
-                    if (memory.contains(colAddress) && memory.contains(colAddress.add(23))) {
-                        long colPointer = memory.getLong(colAddress);
+                    Address callableColAddress = table.subtract(8);
+                    if (memory.contains(callableColAddress) && memory.contains(callableColAddress.add(23))) {
+                        long colPointer = memory.getLong(callableColAddress);
                         Address col = toAddr(Long.toHexString(colPointer));
                         if (memory.contains(col) && memory.contains(col.add(23))) {
                             int signature = memory.getInt(col);
