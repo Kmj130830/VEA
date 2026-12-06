@@ -254,6 +254,9 @@ public class ExportVsmAsyncRequestVtable extends GhidraScript {
                 long[] contextAddresses = {
                     0x180077db0L, 0x180077f40L, 0x1800780d0L,
                     0x180079670L, 0x180079060L, 0x18007a0e0L,
+                    0x180079810L, 0x18007aae0L, 0x180079d70L,
+                    0x1800742c0L, 0x180073a80L, 0x180078620L,
+                    0x180071270L,
                     0x180074880L, 0x180074a30L,
                     0x18006a0d0L, 0x18008cc10L,
                     0x180076db0L, 0x180128fe0L,
@@ -269,8 +272,15 @@ public class ExportVsmAsyncRequestVtable extends GhidraScript {
                     "task-state/callable construction helper FUN_180077f40",
                     "generic async task-state factory FUN_1800780d0",
                     "partial-render callable constructor FUN_180079670",
-                    "async task-state wait/invoke method FUN_180079060",
+                    "async task-state wait/completion method FUN_180079060 (not callable invoke)",
                     "partial-render callable adapter invoke FUN_18007A0E0",
+                    "stored-callable invocation wrapper FUN_180079810 (loads task +0x108 and calls callable vtable +0x10)",
+                    "candidate async-invoker thunk FUN_18007AAE0 (loads wrapper +0x08 then tail-calls FUN_180079810)",
+                    "scheduler/request wrapper constructor FUN_180079D70",
+                    "shared-task/continuation cleanup helper FUN_1800742C0",
+                    "task-state flag/check helper FUN_180073A80",
+                    "scheduler task-registration helper FUN_180078620",
+                    "scheduler argument/vector helper FUN_180071270",
                     "partial-render async setup FUN_180074880",
                     "actual partial-render callback FUN_180074A30",
                     "partial-render request builder branch FUN_18006A0D0",
@@ -354,11 +364,19 @@ public class ExportVsmAsyncRequestVtable extends GhidraScript {
                 out.println("Task-state constructors embed std::_Func_impl_no_alloc callable adapters at task +0xD0, store one captured pointer at task +0xD8, and set the task's callable subobject pointer to task +0x108. The tables below are the concrete adapter vftables written by the traced constructors. Their executable entries are decompiled to identify the invoke/operator() body rather than infer a worker from nearby call references.");
                 out.println();
                 long[] callableVftables = {
-                    0x18035e600L, 0x18035e540L, 0x18035e888L,
+                    0x18035e600L,
+                    0x18035e698L, 0x18035e750L, 0x18035e818L,
+                    0x18035e9c8L, 0x18035eab0L,
+                    0x18035e540L, 0x18035e888L,
                     0x18035ea00L, 0x18035ea38L
                 };
                 String[] callableLabels = {
                     "Partial-render task callable (constructed by FUN_180079670)",
+                    "Candidate async-invoker host vftable A; slot +0x10 contains FUN_18007AAE0",
+                    "Candidate async-invoker host vftable B; slot +0x10 contains FUN_18007AAE0",
+                    "Candidate async-invoker host vftable C; slot +0x10 contains FUN_18007AAE0",
+                    "Candidate async-invoker host vftable D; slot +0x10 contains FUN_18007AAE0",
+                    "Candidate async-invoker host vftable E; slot +0x10 contains FUN_18007AAE0",
                     "Renderer::start lambda_1 (FUN_180077db0)",
                     "Renderer::start lambda_2 (FUN_180077f40)",
                     "RendererManager::addRequest lambda_1 (FUN_18007e930)",
