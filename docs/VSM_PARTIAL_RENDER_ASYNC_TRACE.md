@@ -216,19 +216,25 @@ functions; the `+0x158..0x230` references in `FUN_180074D20`,
 collisions in C++ vtables, Clipboard members and MidiTrack vector fields
 are documented in `S5API_VSM_DISPATCH_BOUNDARY.md`.
 
-## Next evidence targets
+## Updated next evidence targets
 
-1. Recover the vftable/RTTI identity at `0x18035E638` and trace its callback
-   slot to determine how the object created by `FUN_1800780D0` reaches a
-   worker.
-2. Establish whether that callback reaches `FUN_1800647F0`, or whether the
-   latter is invoked by a separate scheduler.
+The RTTI/vftable identity at `0x18035E638` is now recovered as
+`std::_Task_async_state<void>`. Its six executable vftable entries and
+task-state synchronization methods are documented above. The remaining
+callback edge is not yet proven.
+
+1. Trace the callable/function object passed through the task-state
+   construction helpers and determine which target is invoked through the
+   guarded indirect-call slot at vtable displacement `+0x20`.
+2. Establish whether that callable reaches `FUN_180074D20`,
+   `FUN_1800647F0`, another worker, or an independent scheduler.
 3. Recover the class/interface returned by the `+0xB8` call in
-   `FUN_180065460`, including the contracts for `+0x20/+0x30/+0x10/+0x38/
-   +0x40/+0x58).
-4. Only then attempt to identify PCM buffer format and the handoff from VSM
-   service records to S5API frame/model functions.
+   `FUN_180065460`, including the contracts for
+   `+0x20/+0x30/+0x10/+0x38/+0x40/+0x58`.
+4. Trace the handoff from VSM phone/event records and per-frame control
+   buffers into the S5API frame/model entry points; only after that identify
+   the final VSM audio-buffer format and export boundary.
 
-Until those edges are recovered, the Android adapter should not fabricate
-this path or label the independently implemented PCM16 WAV writer as a
-working voice-render backend.
+Until those edges and input-buffer contracts are recovered, the Android
+adapter must not fabricate the missing callback or label the independently
+implemented PCM16 WAV writer as a working voice-render backend.
