@@ -311,7 +311,7 @@ public class ExportVsmAsyncRequestVtable extends GhidraScript {
                     "partial-render downstream helper FUN_180128FE0",
                     "partial-render request-record builder FUN_1801294D0",
                     "async task registration helper FUN_180079730",
-                    "task-state scheduler handoff helper FUN_180072FF0",
+                    "Concurrency runtime singleton / InitOnce-TLS initialization accessor FUN_180072FF0",
                     "shared-task ownership transfer FUN_18007D000",
                     "partial-render frame helper FUN_18006F500",
                     "partial-render session constructor helper FUN_180077C40",
