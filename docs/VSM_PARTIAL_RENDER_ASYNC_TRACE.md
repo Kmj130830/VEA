@@ -69,13 +69,11 @@ disassembly of the exported wrappers shows:
   `invokeRendererObservers` dispatches `+0x1E0`.
 
 This establishes a public VSM observer registration/context/invocation
-surface. It does **not** establish that this is the same object as the
-seventh argument supplied to `VIS_VSM_WIVSMMidiPart_renderPartiallyAsync`.
-The latter is forwarded into the partial-render callback as the second
-qword of callback arg 1 and accessed via an object field at `+0x38`.
-Until a caller passes a known `IRendererObserver` instance there, or the
-RTTI/class layout and dataflow prove the equivalence, keep these interfaces
-separate.
+surface. It is a separate API from the partial-render seventh argument:
+the latter is passed to `FUN_180074A30` as a pointer to a
+`std::function` wrapper, and that wrapper's own `+0x38` field stores
+its callable implementation pointer. No evidence currently identifies
+that callback wrapper as an `IRendererObserver` object.
 
 The VSM module also contains RTTI names `IRendererObserver` and
 `ConcreteRendererObserver`, plus a decorated
@@ -460,19 +458,21 @@ The callback then selects between two request-preparation paths:
 - when that control byte is nonzero, it calls
   `FUN_18008CC10`.
 
-After preparing the local descriptor/owned pointer triple, it obtains an
-interface pointer through a field at `+0x38` and dispatches that
-interface's virtual method at `+0x10`. The callback then atomically sets
-the session completion/active byte at `+0x41` and releases its retained
-shared state.
+After preparing the local descriptor/owned pointer triple, the callback
+loads the second qword from callback arg 1. That pointer addresses the
+callback `std::function` wrapper. It reads the implementation pointer at
+wrapper-relative `+0x38`, dereferences the implementation vftable and
+invokes slot `+0x10`. The callback then atomically sets the session
+completion/active byte at `+0x41` and releases its retained shared state.
 
 These are observed control-flow and pointer operations. The semantic names
-of the two request builders, the collection interface, the `+0x38`
-service interface and its `+0x10` operation are not yet established.
-Although this is now the confirmed callback for VSM partial rendering, this
-trace still does **not** prove a call through the S5API per-sequence 28-slot
-function table or prove that the callback directly enters the AI Megpoid
-`FUN_1800C7AD0` spectral renderer.
+of the two request builders and the collection interface remain unresolved.
+The callback wrapper layout and invoke sequence now match the VAE
+`setupGuideSound` function object. The host's actual assignment of the VAE
+getter result to the exported VSM wrapper's seventh argument is still not
+proven. This trace also does **not** prove a call through the S5API
+per-sequence 28-slot function table or prove that the callback directly
+enters the AI Megpoid `FUN_1800C7AD0` spectral renderer.
 
 The expanded Ghidra pass now reports the adapter vftable and decompiles
 `FUN_180079670`, `FUN_180079060`, `FUN_18007A0E0`,
