@@ -419,6 +419,14 @@ two stack-passed pointer values and tail-calls `FUN_1800630B0` with the
 captured AudioEngine pointer. The RTTI, calling signature, wrapper offset,
 and vtable slot therefore match across the supplied VSM and VAE modules.
 
+The VAE side has a second concrete callsite: export
+`VAESetGuideSound` calls the same internal getter target
+`0x180067650`, loads the resulting function object's implementation
+pointer at `+0x38), and invokes vtable slot `+0x10). This proves the
+same callback object is actively used by VAE's guide-sound setter and is
+connected to the VAE guide-sound record collection. It is not merely an
+unreferenced exported accessor.
+
 This closes the **module-level callback ABI boundary**: VSM's
 `renderPartiallyAsync` callback object layout and call contract match the
 callback object exposed by VAE. It does not yet prove the application host
