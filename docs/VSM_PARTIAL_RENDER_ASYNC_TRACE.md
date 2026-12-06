@@ -362,17 +362,18 @@ The callback distinguishes these object roles:
    `FUN_1801294D0`. The setup call passes that function's returned
    two-qword shared-pointer pair through `FUN_1800780D0`; the task adapter
    retains it at adapter `+0x20/+0x28`, and `FUN_18007A0E0` passes the
-   pair's address as callback arg 5. The callback reads its object pointer,
-   uses its fields at `+0x7D) and `+0x618), iterates the collection at
-   `+0x438/+0x440), and later releases the shared ownership.
+   pair's address as callback arg 5. The callback writes callback arg 6's
+   low byte to render-context `+0x7D`, sets render-context flag
+   `+0x618`, iterates the collection at `+0x438/+0x440), and later
+   releases the shared ownership.
 2. The first qword in arg 1 points to the partial-render session object.
-   The callback reads its descriptor pointer at `+0x48), mode byte at
-   `+0x40), and sets its completion byte at `+0x41).
+   The callback reads its descriptor pointer at `+0x48`, checks its state
+   byte at `+0x40`, and sets its completion byte at `+0x41`.
 3. The second qword in arg 1 is the caller-supplied seventh argument to
    `VIS_VSM_WIVSMMidiPart_renderPartiallyAsync`. It points directly to the
    callback `std::function` wrapper. The callback reads the callable
-   implementation pointer from wrapper-relative `+0x38) and dispatches
-   the implementation's vtable slot `+0x10). The wrapper is the callback
+   implementation pointer from wrapper-relative `+0x38` and dispatches
+   the implementation's vtable slot `+0x10`. The wrapper is the callback
    object, not an outer service owner with an inner interface.
 
 These roles explain why the callback touches several objects; the offsets
@@ -445,9 +446,9 @@ disassembly targets are recorded in
 
 ### What the callback itself does
 
-The callback body at `FUN_180074A30` first checks the shared session state
-and a positive frame-count argument. It writes a supplied byte control into
-the render-context object at `+0x7D`, sets a flag at the underlying render root
+The callback body at `FUN_180074A30` first checks the shared render-context
+pointer from arg 5 and a positive frame-count argument. It writes callback
+arg 6's low byte into render-context `+0x7D`, sets a flag at render-context
 `+0x618`, and walks a 16-byte-stride collection at root-relative
 `+0x438/+0x440`. The collection entries are invoked through their own
 virtual methods at `+0x48`; a second `+0x58` call is used in the
