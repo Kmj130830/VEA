@@ -300,6 +300,54 @@ but the scheduler/continuation edge that causes this task instance to enter
 be described as an already-proven end-to-end scheduled call until that edge
 is tied to the exact task instance.
 
+### Captured callback arguments and owned render context
+
+The adapter's call setup at `FUN_18007A0E0` also fixes the native argument
+placement for `FUN_180074A30`. The callback receives:
+
+| Callback argument | Adapter source | Observed use |
+|---|---|---|
+| arg 1 (RCX) | address of the 16-byte block copied from request source `+0x40` to adapter `+0x48` | two captured object pointers; qword 0 is used as a partial-render session object, qword 1 provides the service-interface owner |
+| arg 2 (RDX) | request source `+0x40` dword copied to adapter `+0x40` | frame-range start; saved as the start index |
+| arg 3 (R8D) | request source `+0x38` dword copied to adapter `+0x38` | frame count; non-positive values exit early |
+| arg 4 (R9B) | request source `+0x30` byte copied to adapter `+0x30` | mode/control byte forwarded into frame preparation |
+| arg 5 (stack) | address of the two-pointer ownership pair copied from request source `+0x18/+0x20` | shared ownership of the large render-context object; callback reads its object pointer and retains/releases the control block |
+| arg 6 (stack) | request source `+0x10` dword copied to adapter `+0x18` | forwarded as a scalar to the callback/service path |
+| arg 7 (stack) | request source `+0x08` float64 copied to adapter `+0x10` | forwarded as a floating-point value to the callback/service path |
+
+The register/stack mapping above is directly visible in the adapter's
+argument setup and the callback's entry loads. It deliberately retains
+opaque source offsets rather than assigning vendor semantic names to the
+last two scalar controls.
+
+The callback distinguishes three object roles:
+
+1. The shared object from arg 5 is the render context whose object pointer
+   has the callback-visible fields at `+0x7D`, `+0x618`, and the
+   16-byte-stride collection at `+0x438/+0x440`. The context is held as a
+   shared pointer for the callback's duration.
+2. The first qword in arg 1 points to the partial-render session object.
+   The callback reads its descriptor pointer at `+0x48`, mode byte at
+   `+0x40`, and sets its completion byte at `+0x41`.
+3. The second qword in arg 1 points to an owner whose field at `+0x38`
+   yields the service/interface object. The callback calls that object's
+   vtable slot `+0x10` with the prepared request data.
+
+These roles explain why the same callback touches offsets from several
+objects; the offsets are not members of one shared structure. The concrete
+class identity for the session and service-interface owner, and the
+implementation behind the service vtable `+0x10`, remain unresolved.
+
+`FUN_1801294D0` constructs a separate 0xD90-byte render-context object.
+The constructor installs a vftable, initializes its nested frame/model
+subobjects, retains a pointer to the selected source object at root-relative
+`+0x7A8`, and stores the selected source subobject pointer at root
+`+0x38`. It also builds the event/frame collection subsequently consumed
+through root `+0x438/+0x440`. This matches the callback's observed context
+layout and is strong evidence that the request builder supplies the
+shared render context used by the callback; exact shared-pointer identity is
+still required before treating every matching field as the same instance.
+
 ### What the callback itself does
 
 The callback body at `FUN_180074A30` first checks the shared session state
