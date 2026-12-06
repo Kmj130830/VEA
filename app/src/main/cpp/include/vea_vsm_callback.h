@@ -48,6 +48,14 @@ typedef struct VeaVsmRenderBlockView {
     const float* plane_b;
 } VeaVsmRenderBlockView;
 
+/* Opaque callback metadata is retained without assigning vendor semantics. */
+typedef struct VeaVsmCapturedBlockInfo {
+    uint32_t metadata_u32;
+    double metadata_f64;
+    uint64_t first_sample_index;
+    uint64_t sample_count;
+} VeaVsmCapturedBlockInfo;
+
 VEA_VSM_API uint32_t vea_vsm_callback_abi_version(void);
 VEA_VSM_API uint32_t vea_vsm_default_sample_rate(void);
 
@@ -61,12 +69,15 @@ VEA_VSM_API VeaVsmStatus vea_vsm_capture_append(
 
 VEA_VSM_API uint64_t vea_vsm_capture_sample_count(const VeaVsmCapture* capture);
 VEA_VSM_API uint64_t vea_vsm_capture_block_count(const VeaVsmCapture* capture);
+VEA_VSM_API VeaVsmStatus vea_vsm_capture_get_block_info(
+    const VeaVsmCapture* capture,
+    uint64_t block_index,
+    VeaVsmCapturedBlockInfo* out_info);
 
 /*
- * Writes the two recovered float planes as two channels in a 32-bit IEEE
- * float WAV file. This is a transport/export adapter, not a synthesizer.
- * The plane-to-channel interpretation is intentionally kept configurable
- * at the integration boundary until the VSM audio-buffer mapping is proven.
+ * Writes a 32-bit IEEE-float WAV inspection file by interleaving plane_a and
+ * plane_b as channels 1 and 2. This is only a transport probe; it does not
+ * assert that the vendor planes are semantic left/right audio channels.
  */
 VEA_VSM_API VeaVsmStatus vea_vsm_capture_write_wav_f32(
     const VeaVsmCapture* capture,
