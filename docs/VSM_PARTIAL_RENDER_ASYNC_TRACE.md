@@ -424,42 +424,50 @@ are documented in `S5API_VSM_DISPATCH_BOUNDARY.md`.
 
 ## Updated next evidence targets
 
-The concrete partial-render callback edge is now recovered:
+The task's callable construction and its invocation body are now separately
+identified:
 
-`VIS_VSM_WIVSMMidiPart_renderPartiallyAsync`
--> `FUN_180074880`
--> `FUN_1800780D0`
--> `FUN_180079670`
--> task-state invoke `FUN_180079060`
--> callable adapter `FUN_18007A0E0`
--> `FUN_180074A30`.
+- `FUN_180079670` constructs the partial-render callable adapter and stores
+  it at task-relative `+0x108`.
+- `FUN_18007A0E0` is the adapter's invoke body and directly calls
+  `FUN_180074A30`.
+- `FUN_180079810` loads task `+0x108` and invokes its callable vtable
+  `+0x10`, providing the concrete stored-callable invocation body.
+- `FUN_18007AAE0` loads a task pointer from wrapper `+0x08` and tail-calls
+  `FUN_180079810`. It appears at slot `+0x10` in five additional
+  candidate invoker/continuation vftables.
 
-The callback identity is no longer an open question. The remaining boundary
-is the request-record and service-object ownership, followed by the
-callback-to-S5API frame/model handoff.
+The remaining gap is not the adapter's body; it is proving which scheduler
+or continuation object actually drives this exact task instance through
+`FUN_180079810`. `FUN_180079060` remains the task wait/completion path
+and is not described as the callable invoker.
 
 1. Recover the full request-record contract created by `FUN_1801294D0`
-   and the task registration/callable transfer performed by
-   `FUN_180079730` and `FUN_180072FF0`. Establish which source object
-   fields become the two pointer captures used by `FUN_18007A0E0`.
-2. Decompile and map both callback request builders
+   and the task registration/callable transfer in `FUN_180079730`,
+   `FUN_180079D70` and `FUN_180072FF0`. Establish which wrapper class
+   is constructed, and whether one of the five candidate vftables is
+   actually attached to the task/continuation created by this path.
+2. Trace callers and construction sites for `FUN_180079810` and
+   `FUN_18007AAE0`, and prove whether the scheduler invokes this thunk
+   for the task returned by `FUN_1800780D0`.
+3. Decompile and map both callback request builders
    `FUN_18006A0D0` and `FUN_18008CC10`, including the three-pointer
    result they return and the fields passed to the downstream service call.
-3. Recover the object reached from the callback request/session state at
+4. Recover the object reached from the callback request/session state at
    `+0x38`, including its vtable entry `+0x10`, and trace its concrete
    implementation and callers. Separately resolve the collection-entry
    `+0x48/+0x58` methods used for range selection.
-4. Trace downstream helpers `FUN_180076DB0` and `FUN_180128FE0`,
+5. Trace downstream helpers `FUN_180076DB0` and `FUN_180128FE0`,
    then follow their data and owner pointers to establish whether they
    dispatch into the S5API per-sequence owner table or another rendering
    service.
-5. Compare the callback's request buffers and frame controls with the
+6. Compare the callback's request buffers and frame controls with the
    known S5API timed-phone/frame inputs and AI Megpoid spectral path. Do not
    merge owners or offsets until pointer identity and dataflow prove it.
-6. Only after the model-frame handoff is recovered, establish final audio
+7. Only after the model-frame handoff is recovered, establish final audio
    buffer format, sample-rate conversion, and WAV/PCM export semantics.
 
 The Android adapter must continue to reject incomplete renderer inputs and
 must not label the independently implemented PCM16 WAV writer as a working
-voice-render backend until the callback-to-model and audio-output boundaries
-are validated.
+voice-render backend until the scheduler-to-callback, callback-to-model,
+and audio-output boundaries are validated.
