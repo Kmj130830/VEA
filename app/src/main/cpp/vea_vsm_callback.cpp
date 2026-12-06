@@ -15,6 +15,7 @@ struct VeaVsmCapture {
     mutable std::mutex mutex;
     std::vector<float> plane_a;
     std::vector<float> plane_b;
+    std::vector<VeaVsmCapturedBlockInfo> blocks;
     uint64_t block_count = 0;
 };
 
@@ -87,36 +88,52 @@ extern "C" VeaVsmStatus vea_vsm_capture_append(
 
     const size_t count = static_cast<size_t>(block->sample_count);
     std::lock_guard<std::mutex> lock(capture->mutex);
+    const size_t old_a = capture->plane_a.size();
+    const size_t old_b = capture->plane_b.size();
+    const size_t old_blocks = capture->blocks.size();
 
-    if (count > capture->plane_a.max_size() - capture->plane_a.size() ||
-        count > capture->plane_b.max_size() - capture->plane_b.size()) {
+    if (count > capture->plane_a.max_size() - old_a ||
+        count > capture->plane_b.max_size() - old_b ||
+        old_blocks == capture->blocks.max_size()) {
         return VEA_VSM_STATUS_RIFF_LIMIT_EXCEEDED;
     }
 
-    const uint64_t next_samples = static_cast<uint64_t>(capture->plane_a.size()) + block->sample_count;
-    // Stereo IEEE float32 needs 8 bytes per sample frame. A classic RIFF
-    // chunk stores a 32-bit size, so reject an export that cannot be represented.
+    const uint64_t next_samples = static_cast<uint64_t>(old_a) + block->sample_count;
+    // This WAV inspection format uses two float32 channels (8 bytes/frame).
+    // Keep the accumulated data below the classic RIFF 32-bit chunk limit.
     if (next_samples > (static_cast<uint64_t>(UINT32_MAX) - 36u) / 8u) {
         return VEA_VSM_STATUS_RIFF_LIMIT_EXCEEDED;
     }
 
     try {
+        // Reserve every destination before modifying any of them. Float and
+        // metadata inserts are trivial after reserve, keeping each callback
+        // block and its two planes transactionally aligned.
+        capture->plane_a.reserve(old_a + count);
+        capture->plane_b.reserve(old_b + count);
+        capture->blocks.reserve(old_blocks + 1u);
+
         capture->plane_a.insert(capture->plane_a.end(), block->plane_a, block->plane_a + count);
         capture->plane_b.insert(capture->plane_b.end(), block->plane_b, block->plane_b + count);
-        ++capture->block_count;
+        capture->blocks.push_back(VeaVsmCapturedBlockInfo{
+            block->metadata_u32,
+            block->metadata_f64,
+            static_cast<uint64_t>(old_a),
+            block->sample_count
+        });
+        capture->block_count = static_cast<uint64_t>(capture->blocks.size());
         return VEA_VSM_STATUS_OK;
     } catch (const std::bad_alloc&) {
-        // Keep both planes aligned after a partial allocation failure.
-        const size_t common = capture->plane_a.size() < capture->plane_b.size()
-            ? capture->plane_a.size() : capture->plane_b.size();
-        capture->plane_a.resize(common);
-        capture->plane_b.resize(common);
+        capture->plane_a.resize(old_a);
+        capture->plane_b.resize(old_b);
+        capture->blocks.resize(old_blocks);
+        capture->block_count = static_cast<uint64_t>(old_blocks);
         return VEA_VSM_STATUS_OUT_OF_MEMORY;
     } catch (...) {
-        const size_t common = capture->plane_a.size() < capture->plane_b.size()
-            ? capture->plane_a.size() : capture->plane_b.size();
-        capture->plane_a.resize(common);
-        capture->plane_b.resize(common);
+        capture->plane_a.resize(old_a);
+        capture->plane_b.resize(old_b);
+        capture->blocks.resize(old_blocks);
+        capture->block_count = static_cast<uint64_t>(old_blocks);
         return VEA_VSM_STATUS_OUT_OF_MEMORY;
     }
 }
@@ -131,6 +148,23 @@ extern "C" uint64_t vea_vsm_capture_block_count(const VeaVsmCapture* capture) {
     if (capture == nullptr) return 0;
     std::lock_guard<std::mutex> lock(capture->mutex);
     return capture->block_count;
+}
+
+extern "C" VeaVsmStatus vea_vsm_capture_get_block_info(
+    const VeaVsmCapture* capture,
+    uint64_t block_index,
+    VeaVsmCapturedBlockInfo* out_info) {
+    if (capture == nullptr || out_info == nullptr) {
+        return VEA_VSM_STATUS_INVALID_ARGUMENT;
+    }
+
+    std::lock_guard<std::mutex> lock(capture->mutex);
+    if (block_index >= static_cast<uint64_t>(capture->blocks.size())) {
+        return VEA_VSM_STATUS_INVALID_ARGUMENT;
+    }
+
+    *out_info = capture->blocks[static_cast<size_t>(block_index)];
+    return VEA_VSM_STATUS_OK;
 }
 
 extern "C" VeaVsmStatus vea_vsm_capture_write_wav_f32(
