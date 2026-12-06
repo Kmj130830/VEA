@@ -1,12 +1,25 @@
 package com.kmj.vea.engine
 
+data class CapturedVsmBlockMetadata(
+    /** Raw uint32 bits exposed as a non-negative Long. */
+    val metadataU32: Long,
+    /** Original callback double, reconstructed without numeric conversion. */
+    val metadataF64: Double,
+    /** Sample-frame offset in the capture, not a vendor timestamp. */
+    val firstSampleIndex: Long,
+    /** Number of float32 elements in each of the two callback planes. */
+    val sampleCount: Long
+)
+
 /**
  * Android-native VSM callback transport and float32 WAV capture adapter.
  *
- * This is the output boundary for the ongoing renderer port. It does not yet
- * execute Yamaha S5API neural inference or synthesize Megpoid V7 by itself.
+ * This is a lossless transport probe for callback scalars and two float
+ * planes. It does not yet execute Yamaha S5API inference or synthesize
+ * Megpoid V7 by itself.
  */
 object NativeVsmCallbackBridge {
+
     const val STATUS_OK = 0
     const val STATUS_INVALID_ARGUMENT = 1
     const val STATUS_OUT_OF_MEMORY = 2
@@ -78,6 +91,20 @@ object NativeVsmCallbackBridge {
         }
 
         @Synchronized
+        fun blockInfo(index: Long): CapturedVsmBlockMetadata? {
+            val current = handle
+            if (current == 0L || index < 0L) return null
+            val values = nativeCaptureBlockInfo(current, index) ?: return null
+            if (values.size != 4) return null
+            return CapturedVsmBlockMetadata(
+                metadataU32 = values[0],
+                metadataF64 = java.lang.Double.longBitsToDouble(values[1]),
+                firstSampleIndex = values[2],
+                sampleCount = values[3]
+            )
+        }
+
+        @Synchronized
         fun writeWavF32(absolutePath: String): Int {
             val current = handle
             if (current == 0L || absolutePath.isBlank()) {
@@ -108,6 +135,7 @@ object NativeVsmCallbackBridge {
     ): Int
     private external fun nativeCaptureSampleCount(handle: Long): Long
     private external fun nativeCaptureBlockCount(handle: Long): Long
+    private external fun nativeCaptureBlockInfo(handle: Long, blockIndex: Long): LongArray?
     private external fun nativeCaptureWriteWavF32(handle: Long, absolutePath: String): Int
     private external fun nativeCaptureDestroy(handle: Long)
 }
