@@ -81,6 +81,56 @@ The setup function also inspects the resulting handle and a state byte at
 scheduler/thread boundary still needs to be traced through the object created
 by `FUN_1800780D0` and its vtable.
 
+## Recovered async task-state RTTI and vftable
+
+A focused Ghidra pass against the same supplied Windows x64 VSM.dll recovered
+the complete-object locator for the vftable installed by FUN_1800780D0.
+The RTTI TypeDescriptor name is:
+
+```
+.?AV?$_Task_async_state@X@std@@
+```
+
+This is MSVC's `std::_Task_async_state<void>` implementation type. The
+complete-object offset is zero. The bounded vftable scan recovered these
+executable entries before the first non-executable pointer:
+
+| Slot | Offset | Target |
+|---:|---:|---|
+| 0 | +0x00 | FUN_1800794C0 |
+| 1 | +0x08 | FUN_1800791B0 |
+| 2 | +0x10 | FUN_180079060 |
+| 3 | +0x18 | FUN_180078320 |
+| 4 | +0x20 | _guard_check_icall |
+| 5 | +0x28 | FUN_1800782E0 |
+
+The recovered method bodies show task-state synchronization and lifetime
+handling. In particular, FUN_180079060 locks a mutex-like field, checks an
+exception state, waits on a condition variable while the completion field at
++0xBC remains zero, and returns a result subobject at +0x0C. Its code also
+contains an indirect virtual call at vtable displacement +0x20; the Ghidra
+target is the CFG guard helper, so the actual guarded callable target is not
+resolved by this vftable listing alone. FUN_1800782E0 sets completion-related
+state and either broadcasts the condition variable at +0x70 or registers
+state for thread-exit completion. These observations support an asynchronous
+task-state interpretation; they do not identify the rendering callable.
+
+The task vftable is referenced in FUN_180077DB0, FUN_180077F40,
+FUN_18007E930, FUN_18007EAC0 and FUN_1800780D0. The constructor/factory
+FUN_1800780D0 is called from FUN_180074880. The latter is called by
+VIS_VSM_WIVSMMidiPart_renderPartiallyAsync, and also has direct callsites in
+FUN_18011ED50 and FUN_180129130.
+
+The candidate worker links remain separate:
+- FUN_180074D20 is directly called by FUN_1800647F0 and FUN_180081310.
+- FUN_1800647F0 is directly called by FUN_18007A170.
+- No direct call/xref in this pass proves that the task object created in
+  FUN_180074880 stores either of those worker routines as its callable.
+
+The detailed bounded vftable and method decompilation is retained in the
+workflow artifact `VSM_ASYNC_REQUEST_VTABLE.md`. This is static evidence
+only; no VSM code was executed.
+
 ## Related callback: `FUN_1800647F0`
 
 This is a distinct large worker function. Its entry sequence is:
