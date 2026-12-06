@@ -260,7 +260,7 @@ public class ExportVsmAsyncRequestVtable extends GhidraScript {
         println("Async request-object vftable report written: " + output.getAbsolutePath());
     }
 
-    private int dumpReferences(PrintWriter out, Address target, int limit) {
+    private int dumpReferences(PrintWriter out, Address target, int limit) throws Exception {
         ReferenceIterator refs = currentProgram.getReferenceManager().getReferencesTo(target);
         int count = 0;
         while (refs.hasNext() && count < limit) {
