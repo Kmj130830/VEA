@@ -356,29 +356,31 @@ argument setup and the callback's entry loads. It deliberately retains
 opaque source offsets rather than assigning vendor semantic names to the
 last two scalar controls.
 
-The callback distinguishes three object roles:
+The callback distinguishes these object roles:
 
 1. The shared object from arg 5 is the 0xD90-byte render context created by
    `FUN_1801294D0`. The setup call passes that function's returned
    two-qword shared-pointer pair through `FUN_1800780D0`; the task adapter
-   retains it at adapter `+0x20/+0x28), and `FUN_18007A0E0` passes the
-   pair's address as callback arg 5. The callback reads the object pointer,
-   uses its fields at `+0x7D` and `+0x618), iterates the collection at
+   retains it at adapter `+0x20/+0x28`, and `FUN_18007A0E0` passes the
+   pair's address as callback arg 5. The callback reads its object pointer,
+   uses its fields at `+0x7D) and `+0x618), iterates the collection at
    `+0x438/+0x440), and later releases the shared ownership.
 2. The first qword in arg 1 points to the partial-render session object.
    The callback reads its descriptor pointer at `+0x48), mode byte at
    `+0x40), and sets its completion byte at `+0x41).
 3. The second qword in arg 1 is the caller-supplied seventh argument to
-   `VIS_VSM_WIVSMMidiPart_renderPartiallyAsync`. Its field at `+0x38)
-   yields the service/interface object; the callback calls that object's
-   vtable slot `+0x10` with the prepared request data. The concrete type
-   must be resolved from the export's actual caller sites, not from offset
-   similarity.
+   `VIS_VSM_WIVSMMidiPart_renderPartiallyAsync`. It points directly to the
+   callback `std::function` wrapper. The callback reads the callable
+   implementation pointer from wrapper-relative `+0x38) and dispatches
+   the implementation's vtable slot `+0x10). The wrapper is the callback
+   object, not an outer service owner with an inner interface.
 
-These roles explain why the same callback touches several objects; the
-offsets are not members of one shared structure. The concrete class identity
-for the session and seventh-argument service owner, and the implementation
-behind the service vtable `+0x10`, remain unresolved.
+These roles explain why the callback touches several objects; the offsets
+belong to different owners and must not be combined into one structure.
+The concrete class identity for the partial-render session remains
+unresolved. The callback wrapper's layout and invocation ABI match the VAE
+`AudioEngine + 0x2918` function object, although the host's actual pointer
+handoff remains unproven.
 
 `FUN_1801294D0` allocates a 0xD90-byte context, installs its vftable and
 initializes nested frame/model subobjects. It retains the selected source
