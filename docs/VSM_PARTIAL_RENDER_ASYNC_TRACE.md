@@ -392,6 +392,49 @@ and returns the address of that pair. The caller at `FUN_180074880`
 passes this returned pair into `FUN_1800780D0`, establishing its exact
 ownership path into callback arg 5.
 
+### VSM-to-VAE callback ABI bridge
+
+The supplied VAE module contains a matching concrete callback implementation.
+Its export `VAEPartialRendererCallback` returns the address
+`AudioEngine + 0x2918). That member is a 0x40-byte MSVC
+`std::function` object whose implementation pointer is at function-object
+offset `+0x38).
+
+The VAE RTTI names the active implementation as
+`std::_Func_impl_no_alloc` for:
+
+```cpp
+void(const unsigned int&, const bool&, const unsigned __int64&, float*, float*)
+```
+
+The VSM decorated callback type has the same five-parameter signature.
+This is corroborated by the actual dispatch sequence in
+`FUN_180074A30`: it reads the callback wrapper pointer from the second
+qword of callback arg 1, loads the implementation pointer from wrapper
+`+0x38), reads the implementation vftable, and invokes slot `+0x10).
+
+In VAE, the matching implementation vftable is at `0x180085320), and
+its slot `+0x10) resolves to `FUN_1800650C0`. That adapter unwraps the
+two stack-passed pointer values and tail-calls `FUN_1800630B0` with the
+captured AudioEngine pointer. The RTTI, calling signature, wrapper offset,
+and vtable slot therefore match across the supplied VSM and VAE modules.
+
+This closes the **module-level callback ABI boundary**: VSM's
+`renderPartiallyAsync` callback object layout and call contract match the
+callback object exposed by VAE. It does not yet prove the application host
+actually passes the pointer returned by `VAEPartialRendererCallback` as
+the seventh argument to `VIS_VSM_WIVSMMidiPart_renderPartiallyAsync`.
+That host callsite remains a distinct evidence target.
+
+VAE's concrete callback body then allocates a 0x48-byte record, copies two
+separate `count * 4)-byte float buffers into owned storage, adds time/range
+metadata, and appends the record to an AudioEngine-owned pointer vector
+around `+0x29A8/+0x29B0/+0x29B8). The observed buffer count and 32-bit
+element width are established; channel meaning, sample units, sample rate,
+and final PCM interpretation are not. The detailed VAE-side evidence and
+disassembly targets are recorded in
+`docs/VAE_PARTIAL_RENDER_CALLBACK_TRACE.md`.
+
 ### What the callback itself does
 
 The callback body at `FUN_180074A30` first checks the shared session state
