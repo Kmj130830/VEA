@@ -1,0 +1,314 @@
+// Focused static trace for the async partial-render request object created by
+// FUN_1800780D0. This inspects RTTI, vftable slots, constructor references,
+// and candidate links to the VSM worker functions. No target code is executed.
+import ghidra.app.decompiler.DecompInterface;
+import ghidra.app.decompiler.DecompileOptions;
+import ghidra.app.decompiler.DecompileResults;
+import ghidra.app.script.GhidraScript;
+import ghidra.program.model.address.Address;
+import ghidra.program.model.listing.Function;
+import ghidra.program.model.listing.Instruction;
+import ghidra.program.model.listing.InstructionIterator;
+import ghidra.program.model.mem.Memory;
+import ghidra.program.model.mem.MemoryBlock;
+import ghidra.program.model.symbol.Reference;
+import ghidra.program.model.symbol.ReferenceIterator;
+import ghidra.program.model.scalar.Scalar;
+import java.io.File;
+import java.io.PrintWriter;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.util.LinkedHashMap;
+import java.util.Map;
+
+public class ExportVsmAsyncRequestVtable extends GhidraScript {
+    private static final long REQUEST_VFTABLE = 0x18035E638L;
+    private static final long REQUEST_CONSTRUCTOR = 0x1800780D0L;
+    private static final long ASYNC_SETUP = 0x180074880L;
+    private static final long SESSION_WORKER = 0x180074D20L;
+    private static final long RELATED_WORKER = 0x1800647F0L;
+    private static final int MAX_VTABLE_SLOTS = 24;
+    private static final int MAX_XREFS = 120;
+
+    @Override
+    public void run() throws Exception {
+        String[] args = getScriptArgs();
+        if (args.length < 1) {
+            throw new IllegalArgumentException(
+                "Usage: ExportVsmAsyncRequestVtable.java <output.md>");
+        }
+        File output = new File(args[0]);
+        if (output.getParentFile() != null) output.getParentFile().mkdirs();
+
+        Memory memory = currentProgram.getMemory();
+        Address vftable = toAddr(Long.toHexString(REQUEST_VFTABLE));
+        Address constructorAddress = toAddr(Long.toHexString(REQUEST_CONSTRUCTOR));
+
+        try (PrintWriter out = new PrintWriter(Files.newBufferedWriter(
+                output.toPath(), StandardCharsets.UTF_8))) {
+            out.println("# VSM async partial-render request-object vftable trace");
+            out.println();
+            out.println("> Static Ghidra/PE analysis only. VSM.dll and S5API.dll are not executed.");
+            out.println();
+            out.println("- Program: `" + currentProgram.getName() + "`");
+            out.println("- Architecture: `" +
+                currentProgram.getLanguage().getLanguageID().getIdAsString() + "`");
+            out.println("- Image base: `" + currentProgram.getImageBase() + "`");
+            out.println("- Candidate request-object vftable: `" + vftable + "`");
+            out.println("- Previously traced constructor/factory: `FUN_1800780D0`");
+            out.println();
+
+            out.println("## RTTI complete-object locator");
+            out.println();
+            Address colAddress = vftable.subtract(8);
+            if (memory.contains(colAddress) && memory.contains(colAddress.add(23))) {
+                long colPointer = memory.getLong(colAddress);
+                Address col = toAddr(Long.toHexString(colPointer));
+                out.println("- COL pointer stored at vftable - 8: `" + col + "`");
+                if (memory.contains(col) && memory.contains(col.add(23))) {
+                    int signature = memory.getInt(col);
+                    int objectOffset = memory.getInt(col.add(4));
+                    int constructorDisplacement = memory.getInt(col.add(8));
+                    int typeDescriptorRva = memory.getInt(col.add(12));
+                    int classDescriptorRva = memory.getInt(col.add(16));
+                    int selfRva = memory.getInt(col.add(20));
+                    out.println("- Signature: `0x" + Integer.toHexString(signature) + "`");
+                    out.println("- Complete-object offset: `0x" +
+                        Integer.toHexString(objectOffset) + "`");
+                    out.println("- Constructor displacement: `0x" +
+                        Integer.toHexString(constructorDisplacement) + "`");
+                    out.println("- TypeDescriptor RVA: `0x" +
+                        Integer.toHexString(typeDescriptorRva) + "`");
+                    out.println("- ClassHierarchyDescriptor RVA: `0x" +
+                        Integer.toHexString(classDescriptorRva) + "`");
+                    out.println("- Self RVA: `0x" + Integer.toHexString(selfRva) + "`");
+                    if (signature == 1) {
+                        Address typeDescriptor = currentProgram.getImageBase()
+                            .add(Integer.toUnsignedLong(typeDescriptorRva));
+                        Address classDescriptor = currentProgram.getImageBase()
+                            .add(Integer.toUnsignedLong(classDescriptorRva));
+                        Address self = currentProgram.getImageBase()
+                            .add(Integer.toUnsignedLong(selfRva));
+                        out.println("- Resolved TypeDescriptor: `" + typeDescriptor + "`");
+                        out.println("- Resolved ClassHierarchyDescriptor: `" +
+                            classDescriptor + "`");
+                        out.println("- Resolved self RVA address: `" + self + "`");
+                        String typeName = readCString(typeDescriptor.add(16), 512);
+                        out.println("- MSVC type name: " +
+                            (typeName.isEmpty() ? "`<unreadable>`" : "`" + typeName + "`"));
+                        if (memory.contains(classDescriptor) &&
+                            memory.contains(classDescriptor.add(15))) {
+                            int chdSignature = memory.getInt(classDescriptor);
+                            int chdAttributes = memory.getInt(classDescriptor.add(4));
+                            int baseCount = memory.getInt(classDescriptor.add(8));
+                            int baseArrayRva = memory.getInt(classDescriptor.add(12));
+                            Address baseArray = currentProgram.getImageBase()
+                                .add(Integer.toUnsignedLong(baseArrayRva));
+                            out.println("- Class hierarchy signature: `0x" +
+                                Integer.toHexString(chdSignature) + "`");
+                            out.println("- Class hierarchy attributes: `0x" +
+                                Integer.toHexString(chdAttributes) + "`");
+                            out.println("- Base-class descriptor count: " + baseCount);
+                            out.println("- Base-class array: `" + baseArray + "`");
+                        }
+                    } else {
+                        out.println("- Type name not decoded: this script resolves relative x64 RTTI only when COL signature is 1.");
+                    }
+                } else {
+                    out.println("- COL pointer does not resolve to a readable 24-byte record.");
+                }
+            } else {
+                out.println("- The expected COL qword is outside initialized memory.");
+            }
+            out.println();
+
+            out.println("## Bounded vftable pointer window");
+            out.println();
+            out.println("The table length is not inferred from this bounded scan. Enumeration stops at the first pointer that does not resolve into an executable block.");
+            out.println();
+            out.println("| Slot | Byte offset | Pointer | Target function |");
+            out.println("|---:|---:|---:|---|");
+            LinkedHashMap<Address, Function> methods = new LinkedHashMap<>();
+            int slotCount = 0;
+            for (int slot = 0; slot < MAX_VTABLE_SLOTS; slot++) {
+                monitor.checkCancelled();
+                Address entry = vftable.add((long)slot * 8L);
+                if (!memory.contains(entry) || !memory.contains(entry.add(7))) break;
+                long pointer = memory.getLong(entry);
+                if (pointer == 0L) {
+                    out.printf("| %d | +0x%x | null | null |%n", slot, slot * 8);
+                    continue;
+                }
+                Address target = toAddr(Long.toHexString(pointer));
+                MemoryBlock block = memory.getBlock(target);
+                Function function = functionAt(target);
+                if (block == null || !block.isExecute()) {
+                    out.printf("| %d | +0x%x | `%s` | non-executable target; stop |%n",
+                        slot, slot * 8, target);
+                    break;
+                }
+                slotCount++;
+                out.printf("| %d | +0x%x | `%s` | %s |%n",
+                    slot, slot * 8, target,
+                    function == null ? "function not recovered" :
+                        "`" + function.getName() + "` at `" + function.getEntryPoint() + "`");
+                if (function != null) methods.put(function.getEntryPoint(), function);
+            }
+            out.println();
+            out.println("- Executable entries recovered in bounded window: " + slotCount);
+            out.println();
+
+            out.println("## References to the vftable and constructor");
+            out.println();
+            out.println("| Target | Reference site | Type | Containing function |");
+            out.println("|---|---:|---|---|");
+            int referenceCount = dumpReferences(out, vftable, MAX_XREFS);
+            referenceCount += dumpReferences(out, constructorAddress, MAX_XREFS);
+            if (referenceCount == 0) {
+                out.println("| - | - | no references recovered | - |");
+            }
+            out.println();
+
+            out.println("## Constructor, setup and worker function references");
+            out.println();
+            long[] targetAddresses = {
+                REQUEST_CONSTRUCTOR, ASYNC_SETUP, SESSION_WORKER, RELATED_WORKER
+            };
+            String[] targetNames = {
+                "FUN_1800780D0 request-object constructor/factory",
+                "FUN_180074880 async request setup",
+                "FUN_180074D20 session worker callback candidate",
+                "FUN_1800647F0 related worker candidate"
+            };
+            out.println("| Target | Caller | Reference site | Reference type |");
+            out.println("|---|---|---:|---|");
+            for (int i = 0; i < targetAddresses.length; i++) {
+                Address target = toAddr(Long.toHexString(targetAddresses[i]));
+                ReferenceIterator refs = currentProgram.getReferenceManager()
+                    .getReferencesTo(target);
+                int found = 0;
+                while (refs.hasNext() && found < 40) {
+                    monitor.checkCancelled();
+                    Reference ref = refs.next();
+                    Function caller = currentProgram.getFunctionManager()
+                        .getFunctionContaining(ref.getFromAddress());
+                    out.printf("| %s | %s | `%s` | %s |%n",
+                        targetNames[i],
+                        caller == null ? "-" : "`" + caller.getName() + "` at `" +
+                            caller.getEntryPoint() + "`",
+                        ref.getFromAddress(), ref.getReferenceType());
+                    found++;
+                }
+                if (found == 0) {
+                    out.printf("| %s | no references recovered | - | - |%n", targetNames[i]);
+                }
+            }
+            out.println();
+
+            out.println("## Decompilation of recovered vftable methods");
+            out.println();
+            DecompInterface decompiler = new DecompInterface();
+            decompiler.setOptions(new DecompileOptions());
+            decompiler.openProgram(currentProgram);
+            try {
+                int index = 0;
+                for (Map.Entry<Address, Function> item : methods.entrySet()) {
+                    monitor.checkCancelled();
+                    Function function = item.getValue();
+                    index++;
+                    out.println("### Slot target " + index + ": `" + function.getName() +
+                        "` at `" + function.getEntryPoint() + "`");
+                    out.println();
+                    out.println("- Prototype: `" + prototype(function) + "`");
+                    ReferenceIterator refs = currentProgram.getReferenceManager()
+                        .getReferencesTo(function.getEntryPoint());
+                    int callXrefs = 0;
+                    while (refs.hasNext() && callXrefs < 24) {
+                        Reference ref = refs.next();
+                        if (!ref.getReferenceType().isCall()) continue;
+                        Function caller = currentProgram.getFunctionManager()
+                            .getFunctionContaining(ref.getFromAddress());
+                        out.println("- Direct call xref: " +
+                            (caller == null ? "<unknown>" : caller.getName() + " at " +
+                                caller.getEntryPoint()) + " / " + ref.getFromAddress());
+                        callXrefs++;
+                    }
+                    DecompileResults result = decompiler.decompileFunction(function, 30, monitor);
+                    if (result != null && result.decompileCompleted() &&
+                        result.getDecompiledFunction() != null) {
+                        out.println();
+                        out.println("```c");
+                        out.println(result.getDecompiledFunction().getC());
+                        out.println("```");
+                    } else {
+                        out.println("- Decompilation unavailable: " +
+                            (result == null ? "no result" : result.getErrorMessage()));
+                    }
+                    out.println();
+                }
+            } finally {
+                decompiler.dispose();
+            }
+
+            out.println("## Interpretation boundary");
+            out.println();
+            out.println("- A type name and vftable slot list identify the request object, not by themselves its scheduler semantics.");
+            out.println("- A callback relationship is reported only when a concrete constructor/vtable/worker reference or call edge supports it.");
+            out.println("- Absence of a direct xref does not exclude a callback stored through an opaque function pointer, task object, or runtime registration.");
+            out.println("- No S5API owner/table call is inferred from a coincidentally matching numeric offset.");
+        }
+        println("Async request-object vftable report written: " + output.getAbsolutePath());
+    }
+
+    private int dumpReferences(PrintWriter out, Address target, int limit) {
+        ReferenceIterator refs = currentProgram.getReferenceManager().getReferencesTo(target);
+        int count = 0;
+        while (refs.hasNext() && count < limit) {
+            monitor.checkCancelled();
+            Reference ref = refs.next();
+            Function owner = currentProgram.getFunctionManager()
+                .getFunctionContaining(ref.getFromAddress());
+            out.printf("| `%s` | `%s` | %s | %s |%n",
+                target,
+                ref.getFromAddress(),
+                ref.getReferenceType(),
+                owner == null ? "-" : "`" + owner.getName() + "` at `" +
+                    owner.getEntryPoint() + "`");
+            count++;
+        }
+        return count;
+    }
+
+    private Function functionAt(Address address) {
+        Function function = currentProgram.getFunctionManager().getFunctionAt(address);
+        if (function == null) {
+            function = currentProgram.getFunctionManager().getFunctionContaining(address);
+        }
+        return function;
+    }
+
+    private String prototype(Function function) {
+        StringBuilder value = new StringBuilder();
+        value.append(function.getReturnType().getDisplayName()).append(" ")
+            .append(function.getName()).append("(");
+        ghidra.program.model.listing.Parameter[] parameters = function.getParameters();
+        for (int i = 0; i < parameters.length; i++) {
+            if (i > 0) value.append(", ");
+            value.append(parameters[i].getDataType().getDisplayName());
+        }
+        return value.append(")").toString();
+    }
+
+    private String readCString(Address start, int maximum) throws Exception {
+        StringBuilder result = new StringBuilder();
+        for (int i = 0; i < maximum; i++) {
+            Address current = start.add(i);
+            if (!currentProgram.getMemory().contains(current)) break;
+            int value = currentProgram.getMemory().getByte(current) & 0xff;
+            if (value == 0) break;
+            if (value < 0x20 || value > 0x7e) return "";
+            result.append((char)value);
+        }
+        return result.toString();
+    }
+}
