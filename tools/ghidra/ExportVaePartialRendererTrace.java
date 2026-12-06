@@ -37,6 +37,10 @@ public class ExportVaePartialRendererTrace extends GhidraScript {
         0x180077AC0L, // callback result time/range metadata helper
         0x1800632F0L, // AudioEngine result pointer vector growth
         0x180066CD0L, // AudioEngine mixdown / file output helper
+        0x180065920L, // keyed AudioEngine callback-record maintenance/removal
+        0x180065A80L, // bulk AudioEngine callback-record maintenance/removal
+        0x180068F0FL, // AudioEngine mode transition and callback-record clearing
+        0x180069670L, // AudioEngine render mode/frame state update
         0x180080BA7L, // AudioEngine callback result collection lock
         0x180080BADL  // AudioEngine callback result collection unlock
     };
@@ -62,6 +66,10 @@ public class ExportVaePartialRendererTrace extends GhidraScript {
         "callback result timing/range metadata helper (FUN_180077AC0)",
         "AudioEngine callback result pointer vector growth (FUN_1800632F0)",
         "AudioEngine mixdown / file output helper (FUN_180066CD0)",
+        "keyed AudioEngine callback-record maintenance/removal (FUN_180065920)",
+        "bulk AudioEngine callback-record maintenance/removal (FUN_180065A80)",
+        "AudioEngine mode transition / callback-record clearing path",
+        "AudioEngine render mode/frame state update (FUN_180069670)",
         "AudioEngine callback result collection lock",
         "AudioEngine callback result collection unlock"
     };
