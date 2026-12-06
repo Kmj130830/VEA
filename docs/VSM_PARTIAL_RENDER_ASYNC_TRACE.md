@@ -396,26 +396,29 @@ The concrete partial-render callback edge is now recovered:
 -> callable adapter `FUN_18007A0E0`
 -> `FUN_180074A30`.
 
-The callback identity is therefore no longer an open question. The next
-unresolved boundary is what this callback's request/service interfaces do
-with the prepared range and descriptor data, and whether that handoff reaches
-the S5API frame/model interfaces.
+The callback identity is no longer an open question. The remaining boundary
+is the request-record and service-object ownership, followed by the
+callback-to-S5API frame/model handoff.
 
-1. Decompile and map both callback request builders
+1. Recover the full request-record contract created by `FUN_1801294D0`
+   and the task registration/callable transfer performed by
+   `FUN_180079730` and `FUN_180072FF0`. Establish which source object
+   fields become the two pointer captures used by `FUN_18007A0E0`.
+2. Decompile and map both callback request builders
    `FUN_18006A0D0` and `FUN_18008CC10`, including the three-pointer
    result they return and the fields passed to the downstream service call.
-2. Recover the object reached from the callback request/session state at
-   `+0x38`, including its vtable entries `+0x10`, and trace its concrete
-   implementation/callers. Separately resolve the collection-entry
+3. Recover the object reached from the callback request/session state at
+   `+0x38`, including its vtable entry `+0x10`, and trace its concrete
+   implementation and callers. Separately resolve the collection-entry
    `+0x48/+0x58` methods used for range selection.
-3. Trace downstream helpers `FUN_180076DB0` and `FUN_180128FE0`,
+4. Trace downstream helpers `FUN_180076DB0` and `FUN_180128FE0`,
    then follow their data and owner pointers to establish whether they
    dispatch into the S5API per-sequence owner table or another rendering
    service.
-4. Compare the callback's request buffers and frame controls with the
+5. Compare the callback's request buffers and frame controls with the
    known S5API timed-phone/frame inputs and AI Megpoid spectral path. Do not
    merge owners or offsets until pointer identity and dataflow prove it.
-5. Only after the model-frame handoff is recovered, establish final audio
+6. Only after the model-frame handoff is recovered, establish final audio
    buffer format, sample-rate conversion, and WAV/PCM export semantics.
 
 The Android adapter must continue to reject incomplete renderer inputs and
