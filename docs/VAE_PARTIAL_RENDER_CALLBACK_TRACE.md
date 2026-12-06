@@ -190,6 +190,41 @@ cleanup, not the final consumer that reads the two float arrays and renders
 or mixes them. The collection should be described as a guide-sound callback
 record vector, not as a confirmed PCM output ring.
 
+## Direct access scan of the AudioEngine callback-record vector
+
+A module-wide disassembly search for the AudioEngine-owned vector fields
+`+0x29A8), `+0x29B0), and `+0x29B8) found the following categories of
+direct access:
+
+- `FUN_1800630B0): append a newly prepared 0x48-byte callback record,
+  growing the vector when needed.
+- AudioEngine initialization around `FUN_180063C51): zero the three
+  begin/end/capacity pointers.
+- Callback replacement/engine reset around `FUN_180064A20): clear or
+  replace the `std::function` implementation at `+0x2950), adjacent to
+  the callback wrapper.
+- `FUN_180065920` / `FUN_180065A80): keyed and bulk record timing-update
+  or internal remove/free paths, selected by a mode byte.
+- `FUN_180068F0F): render-mode state transition and bulk record cleanup.
+- `FUN_1800692A8): engine state reset. It locks the engine state, copies
+  record pointers from the old vector to a newly allocated vector when
+  capacity is insufficient, frees the old pointer array, resets/replaces
+  the guide-sound callback function object at `+0x2918/+0x2950), and
+  reinitializes adjacent AudioEngine state.
+
+In `FUN_1800692A8`, the vector elements are copied as 8-byte record
+pointers. The inspected code does not dereference each record's `+0x20)
+or `+0x28) float-buffer members to consume sample data. Therefore this
+function is vector relocation/reinitialization, not an audio-record
+consumer. Across the direct vector-field references recovered so far, no
+function has yet been shown to iterate the records and read the two float
+buffers for playback or mixdown.
+
+This is a bounded static disassembly result, not proof that no consumer
+exists elsewhere: an indirect accessor, copied vector handle, or separate
+AudioEngine subsystem could hide that relationship. The final float-array
+consumer remains open.
+
 ## Other VAE audio exports: current separation
 
 The nearby VAE exports do not yet prove the final wave/PCM boundary for
