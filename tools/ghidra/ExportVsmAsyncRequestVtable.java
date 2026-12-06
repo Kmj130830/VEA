@@ -277,7 +277,7 @@ public class ExportVsmAsyncRequestVtable extends GhidraScript {
                     0x180077c40L, 0x180074580L, 0x180150eb0L,
                     0x18007e930L, 0x18007eac0L,
                     0x18011ed50L, 0x180129130L,
-                    0x180081310L, 0x18007a170L, 0x1800647f0L
+                    0x1800247e0L, 0x180081310L, 0x18007a170L, 0x1800647f0L
                 };
                 String[] contextLabels = {
                     "task-state/callable construction helper FUN_180077db0",
@@ -311,6 +311,7 @@ public class ExportVsmAsyncRequestVtable extends GhidraScript {
                     "task-state helper FUN_18007eac0",
                     "additional async setup caller FUN_18011ED50",
                     "additional async setup caller FUN_180129130",
+                    "exported MIDI-part partial-render async wrapper and direct callers",
                     "session callback caller FUN_180081310",
                     "related worker caller FUN_18007A170",
                     "related worker candidate FUN_1800647F0"
