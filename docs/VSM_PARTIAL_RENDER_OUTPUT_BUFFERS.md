@@ -257,6 +257,27 @@ upper bound are replaced with `+1.0`; values inside the range are retained.
 Each resulting float is appended into a local vector using
 `FUN_180062300`.
 
+The called sample-stream reader `FUN_180005590` has the raw call
+contract `(streamObject, destinationFloatPointer, requestedFloatCount)`
+and returns a boolean success value in `AL`. If its internal read-ahead
+buffer is empty, it calls the stream object's nested source interface at
+object-relative `+0x58`, virtual slot `+0x10`, passing the requested count
+and destination pointer by reference. Otherwise it drains/copies data from
+its existing ring/buffer state and updates its read cursor. The helper also
+uses an internal buffered-copy routine (`FUN_1802C023A`) and an internal
+ring/read helper (`FUN_1800058A0`). This confirms that
+`FUN_180005590` is the block reader for a stateful float sample stream;
+the concrete producer behind its nested `+0x58/+0x10` interface remains
+unresolved.
+
+The processing object constructor `FUN_1800050E0` stores the callsite's
+rate-like values at object offsets `+0x08` and `+0x0C`, and stores the
+16-bit selector `1` at `+0x10`. It also initializes stream and ring
+state. The callsite passes `32000` then `44100`; the exact meaning and
+direction of these fields still need confirmation from the producer
+interface, but their relationship agrees with the observed output-count
+ratio above.
+
 When the requested element count is exhausted, the local vector is copied
 into the caller's result object through `FUN_18006A050`, and the success
 byte at result-object offset `+0x20` is set to `1`. The outer
@@ -283,8 +304,8 @@ FUN_18008CC10
 The evidence supports a rate-scaled, sample-domain float output sequence
 rather than a 513-bin complex spectrum at this boundary. It does not yet
 establish whether the underlying source object is the active Megpoid
-S5API model's output, what preprocessing or resampling algorithm
-`FUN_180005590` performs, the stream's exact timeline origin, or the
+S5API model's output, the producer-side sample layout, the exact
+resampling/filter algorithm, the stream's timeline origin, or the
 eventual channel/sample format after VAE consumes the duplicated callback
 planes. Do not equate this boundary with verified final PCM.
 
@@ -299,14 +320,17 @@ PCM path.
 
 ## Remaining work
 
-1. Trace `FUN_180005590` and the source object reached through its nested
-   vtable `+0x10`, including the origin/time alignment of retrieved blocks.
-2. Identify which VSM voice/runtime object and model graph feed the
-   `FUN_1800050E0` sample-stream processing object.
-3. Find the VAE guide-sound record consumer and determine how the two
+1. Trace the nested source interface reached by `FUN_180005590` through
+   stream-object `+0x58` / vtable slot `+0x10`, including the producer
+   object, sample layout and timeline origin.
+2. Confirm the role/order of the `32000` and `44100` fields initialized
+   by `FUN_1800050E0`, and inspect `FUN_1800058A0` ring/read handling.
+3. Identify which VSM voice/runtime object and model graph feed this
+   sample-stream processing object.
+4. Find the VAE guide-sound record consumer and determine how the two
    duplicated owned buffers are used or transformed.
-4. Connect the alternate sample-stream input object to the active S5API
+5. Connect the alternate sample-stream input object to the active S5API
    per-sequence/model processing only after owner and pointer dataflow are
    demonstrated.
-5. Recover the host callsite that passes the VAE callback object into
+6. Recover the host callsite that passes the VAE callback object into
    VSM's seventh partial-render argument.
