@@ -1,12 +1,27 @@
 #include "vea_vsm_callback.h"
 
 #include <cstdio>
+#include <cstddef>
 #include <cstring>
 #include <limits>
 #include <mutex>
 #include <new>
 #include <string>
 #include <vector>
+
+// The callback bridge is a 64-bit port of the recovered x64/ARM64 contract.
+// Keep the explicit C transport layouts stable across host tests and Android.
+static_assert(sizeof(void*) == 8, "VSM callback bridge requires a 64-bit target");
+static_assert(offsetof(VeaVsmRenderBlockView, metadata_u32) == 0);
+static_assert(offsetof(VeaVsmRenderBlockView, metadata_f64) == 8);
+static_assert(offsetof(VeaVsmRenderBlockView, sample_count) == 16);
+static_assert(offsetof(VeaVsmRenderBlockView, plane_a) == 24);
+static_assert(offsetof(VeaVsmRenderBlockView, plane_b) == 32);
+static_assert(sizeof(VeaVsmRenderBlockView) == 40);
+static_assert(offsetof(VeaVsmCapturedBlockInfo, metadata_f64) == 8);
+static_assert(offsetof(VeaVsmCapturedBlockInfo, first_sample_index) == 16);
+static_assert(offsetof(VeaVsmCapturedBlockInfo, sample_count) == 24);
+static_assert(sizeof(VeaVsmCapturedBlockInfo) == 32);
 
 struct VeaVsmCapture {
     explicit VeaVsmCapture(uint32_t rate) : sample_rate(rate) {}
