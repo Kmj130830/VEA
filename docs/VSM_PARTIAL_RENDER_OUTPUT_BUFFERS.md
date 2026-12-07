@@ -318,6 +318,53 @@ of the resulting floats are not yet recovered. A float-vector return type
 does not make this branch a proven active Megpoid S5API spectrum or final
 PCM path.
 
+## The alternate processing stage is the S5Renderer guide-sound lambda
+
+The expanded decompilation exposes the compiler RTTI for the callable
+constructed inside `FUN_1800A06C0`. Its type name embeds
+`Yamaha::VOCALOID::VSM::S5Renderer::renderGuideSound` and identifies this
+function as the nested `lambda_2` used by that method. This is stronger
+than inferring its purpose from the helper names alone: the alternate
+request branch reaches the S5Renderer guide-sound implementation.
+
+The callback object built inside `FUN_1800A06C0` is a
+`std::_Func_impl_no_alloc` lambda with a block-output signature
+`bool(float*, unsigned int)` (the output pointer and block-length value
+are passed by the stream reader). It captures the per-render state and is
+then supplied to `FUN_1800050E0`.
+
+The stream pipeline is explicit in the decompilation:
+
+1. `FUN_1800050E0(capturedGuideSoundCallback, 32000, 0xAC44, 1)`
+   constructs the sample stream. The numeric arguments are 32,000,
+   44,100 and one channel; `0xAC44` is 44,100 decimal.
+2. The function allocates and zeroes a `0x2000)-byte temporary output
+   area, exactly 2,048 float32 values.
+3. The target output length is calculated from the prepared render-state
+   sample count using `count * 44100 / 32000`. Each read request is
+   limited to `0x800` (2,048) float samples.
+4. `FUN_180005590(stream, outputBuffer, requestedCount)` fills each
+   block. If it returns false, the function sets the guide-sound cancel
+   reason to 1 and leaves the optional float vector disengaged.
+5. On a successful block, each output sample is clamped to `[-1.0, 1.0]`
+   and appended to the result vector through `FUN_180062300`.
+6. After all requested output samples have been read, the function sets
+   cancel reason 0, deep-copies the completed vector into the optional
+   result through `FUN_18006A050), and marks the optional as engaged.
+
+This establishes a concrete 32 kHz -> 44.1 kHz, mono float32 guide-sound
+streaming path and its block-read/failure behavior. It also explains why
+`FUN_18006A050` is only the final vector copy, while
+`FUN_180062300` performs the per-sample vector append.
+
+The identity of the lambda's captured voice/model callback and the exact
+implementation behind `FUN_1800050E0)/`FUN_180005590` remain open.
+Although the closure's RTTI names `S5Renderer::renderGuideSound`, this is
+specifically the guide-sound path reached by the alternate partial-render
+branch. It must not be conflated with the main song-render pipeline or
+declared a verified Megpoid V7 full-song render until its model callback
+and owner are traced to the active Megpoid S5API model path.
+
 ## Remaining work
 
 1. Trace the nested source interface reached by `FUN_180005590` through
