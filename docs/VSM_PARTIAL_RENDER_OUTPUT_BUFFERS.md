@@ -1,0 +1,148 @@
+# VSM partial-render callback output-buffer contract
+
+Date: 2026-12-07
+
+## Scope
+
+This note follows the values built by the two request-preparation branches
+inside VSM `FUN_180074A30` and the exact arguments passed into the callback
+`std::function`. It is static analysis of the supplied VSM/VAE modules;
+neither DLL was executed.
+
+The key finding is that the VSM callback's two float-pointer arguments
+are not independent buffers at this callsite. For both request-preparation
+branches, the callback copies the same `std::vector<float>` begin pointer
+into both pointer variables before invoking the callback.
+
+## Callback request selection
+
+`FUN_180074A30` chooses the builder using the shared render-context byte
+at `renderContext + 0x7D`:
+
+- If the byte is zero, and the partial-render session's descriptor pointer
+  at `session + 0x48` is non-null, it calls `FUN_18006A0D0`.
+- If the byte is nonzero, it calls `FUN_18008CC10`.
+
+Both builders receive an output address for a three-qword result. The
+callback moves those three qwords into local variables:
+
+| Local | Meaning established by later arithmetic |
+|---|---|
+| `local_78` | begin pointer |
+| `pvStack_70` | end pointer |
+| `local_68` | capacity/end-of-allocation pointer |
+
+The callback computes the element count as
+`(end - begin) / sizeof(float)`. This identifies the returned result as
+a `std::vector<float>`-shaped buffer descriptor at this call boundary.
+The callback only invokes the supplied function object when begin and end
+differ. When the session state byte at `session + 0x40` is set to 1, it
+takes the cleanup path rather than invoking the function object.
+
+## Exact callback arguments and pointer aliasing
+
+Immediately before the callback invocation, `FUN_180074A30` performs:
+
+```cpp
+local_90 = local_78; // first float pointer
+local_88 = local_78; // second float pointer
+local_80 = (end - begin) / sizeof(float);
+
+callback(metadataU32, metadataF64, local_80, local_90, local_88);
+```
+
+The actual Win64 call sequence passes addresses of the two local pointer
+variables as the final two stack arguments. The callback ABI is:
+
+```cpp
+void(
+    const uint32_t& metadataU32,
+    const double& metadataF64,
+    const uint64_t& elementCount,
+    float* planeA,
+    float* planeB
+);
+```
+
+At this VSM invocation site, `planeA == planeB == local_78`: both
+arguments point to the same first element of the same float vector. VAE's
+`FUN_1800650C0` dereferences the two pointer temporaries and passes the
+resulting pointers to `FUN_1800630B0`, which separately copies
+`elementCount * 4` bytes from each pointer into two owned buffers.
+
+Therefore, for this call path, VAE receives two separate owned copies of
+the same float sequence. This is positive evidence against treating the
+two callback arguments as independent left/right channels. Their eventual
+consumer semantics are still unknown.
+
+The scalar metadata remains opaque:
+- `metadataU32` is forwarded from the callback's earlier scalar argument
+  (the async adapter's request source at `+0x10`).
+- `metadataF64` is forwarded from the adapter's 64-bit floating-point
+  request value (request source at `+0x08`).
+- `elementCount` is the number of float elements in the returned vector,
+  not a byte count.
+
+## First builder: `FUN_18006A0D0`
+
+The first builder takes the partial-render descriptor, an output triple,
+the session/request context and a frame-range descriptor. It first validates
+the descriptor through a virtual method at `+0x60`; invalid or unavailable
+inputs produce an all-zero output triple.
+
+It calls `FUN_18006F500` to prepare the VSM event records used by the
+render request. In the 44.1 kHz branch, the builder processes those records
+through the selected VSM voice-engine interface:
+
+- The per-block output buffer is 0x200 bytes.
+- The interface call is through voice-engine vtable offset `+0x78`.
+- The block-size argument is `0x100` (256 samples).
+- The returned short samples are converted into float values using
+  `int16 / 32767.0f` before being appended to the returned float vector.
+
+This matches the separately documented VSM 44.1 kHz / 256-sample /
+16-bit-width boundary. It does not, by itself, establish that this branch
+uses the AI Megpoid S5API forward graph. The exact mapping from this
+voice-engine interface to the 28 S5API exports remains unresolved.
+
+For sample rates other than the explicit `0xAC44` branch, this function
+does not establish a populated output vector in the inspected path.
+
+## Alternate builder: `FUN_18008CC10`
+
+The alternate builder also returns a three-qword vector descriptor and
+the callback consumes its begin/end pointers as float elements. Its body
+selects render-state/model objects through several virtual calls, prepares
+per-request state, copies context data, and updates a collection of
+per-render entries protected by mutexes.
+
+Its output population depends on additional helpers including
+`FUN_18006A050`, `FUN_180087140`, `FUN_1800889C0`,
+`FUN_180086480` and `FUN_180086C60`. Their full data contracts and
+the relationship of the resulting float vector to the active AI Megpoid
+model output are not yet recovered. This branch should not be labeled as
+the final PCM or S5API spectral output solely from its float-vector type.
+
+## Consequence for the Android callback port
+
+The Android bridge currently preserves the two callback planes separately,
+which is safe for lossless capture. For this VSM invocation path, tests
+should additionally include an aliasing case where both source pointers
+refer to the same float array. The bridge must preserve that source behavior
+without interpreting the planes as stereo channels.
+
+The WAV writer's two-channel interleave remains an inspection/export format
+only. Since this callback path supplies the same pointer twice, a resulting
+two-channel WAV will contain duplicated channel data for these calls; it
+must not be described as confirmed stereo rendering.
+
+## Remaining work
+
+1. Trace the alternate builder's output-population helper
+   `FUN_18006A050` and establish the float-vector contents and lifetime.
+2. Find the VAE guide-sound record consumer and determine how the two
+   duplicated owned buffers are used or transformed.
+3. Connect the builder outputs to the active S5API per-sequence/model
+   processing only after owner and pointer dataflow are demonstrated.
+4. Recover the host callsite that passes the VAE callback object into
+   VSM's seventh partial-render argument.
