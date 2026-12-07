@@ -218,6 +218,76 @@ same byte-preserving vector-copy routine for one of its intermediate/output
 buffers. The helper itself remains packaging/ownership code rather than a
 sample generator.
 
+## Alternate sample-stream output stage: rate fields, block reads and clipping
+
+The previously missing value-producing body of `FUN_1800A06C0` was
+inspected directly in the supplied `VSM.dll` machine code. It constructs a
+sample-stream processing object through `FUN_1800050E0` with these explicit
+arguments at the callsite:
+
+- first rate-like integer: `0x7D00` = 32,000;
+- second rate-like integer: `0xAC44` = 44,100;
+- a 16-bit mode/selector argument: `1`;
+- a pointer to a local descriptor passed on the stack.
+
+The semantic names and direction contract of those fields are not exposed
+by this callsite alone. However, the same function calculates its requested
+float output element count by taking a local integer length, converting it
+to double, multiplying by 44,100.0 and dividing by 32,000.0, then truncating
+to a signed integer. This is concrete evidence that the alternate path
+scales sample count by the 32,000-to-44,100 rate ratio.
+
+The function allocates a temporary block of `0x2000` bytes (2,048
+float32 elements). It repeatedly asks `FUN_180005590` to fill that buffer
+with up to `0x800` float elements at a time. The helper returns a boolean
+status; its first branch dispatches through a nested source object's vtable
+slot `+0x10` with the requested count and destination pointer, while
+other branches handle already buffered data/state. The complete source
+object and its sample production method are still being recovered.
+
+For each successfully retrieved element, `FUN_1800A06C0` applies a
+saturating clamp. The two comparison constants were read from the PE
+`.rdata` bytes:
+
+- `0x180364E70` = float32 `+1.0`;
+- `0x180365140` = float32 `-1.0`.
+
+Values below the lower bound are replaced with `-1.0`; values above the
+upper bound are replaced with `+1.0`; values inside the range are retained.
+Each resulting float is appended into a local vector using
+`FUN_180062300`.
+
+When the requested element count is exhausted, the local vector is copied
+into the caller's result object through `FUN_18006A050`, and the success
+byte at result-object offset `+0x20` is set to `1`. The outer
+`FUN_18008CC10` then sees that success state and makes a second deep copy
+of the returned vector into its own callback-result vector. Thus the
+alternate path contains two distinct vector ownership/copy stages after
+the sample-stream processing.
+
+This closes more of the alternate branch's value path:
+
+```text
+FUN_18008CC10
+  -> FUN_1800A06C0
+       FUN_1800050E0(rate fields 32000, 44100, mode 1)
+       -> FUN_180005590(temp float block, <= 2048 elements)
+       -> clamp samples to [-1.0, +1.0]
+       -> append with FUN_180062300
+       -> deep-copy local vector with FUN_18006A050
+       -> set result success byte +0x20
+  -> FUN_18006A050 (second vector deep copy)
+  -> VSM partial-render callback std::function
+```
+
+The evidence supports a rate-scaled, sample-domain float output sequence
+rather than a 513-bin complex spectrum at this boundary. It does not yet
+establish whether the underlying source object is the active Megpoid
+S5API model's output, what preprocessing or resampling algorithm
+`FUN_180005590` performs, the stream's exact timeline origin, or the
+eventual channel/sample format after VAE consumes the duplicated callback
+planes. Do not equate this boundary with verified final PCM.
+
 These observations establish that the alternate branch is driven by
 voice/runtime-object resolution, per-render model/cache state and prepared
 input descriptors. `FUN_18006A050` is only a vector deep-copy helper; the
@@ -229,11 +299,14 @@ PCM path.
 
 ## Remaining work
 
-1. Trace the value-producing body of `FUN_1800A06C0` and its caller-side
-   data source, then establish the float-vector contents and lifetime.
-2. Find the VAE guide-sound record consumer and determine how the two
+1. Trace `FUN_180005590` and the source object reached through its nested
+   vtable `+0x10`, including the origin/time alignment of retrieved blocks.
+2. Identify which VSM voice/runtime object and model graph feed the
+   `FUN_1800050E0` sample-stream processing object.
+3. Find the VAE guide-sound record consumer and determine how the two
    duplicated owned buffers are used or transformed.
-3. Connect the builder outputs to the active S5API per-sequence/model
-   processing only after owner and pointer dataflow are demonstrated.
-4. Recover the host callsite that passes the VAE callback object into
+4. Connect the alternate sample-stream input object to the active S5API
+   per-sequence/model processing only after owner and pointer dataflow are
+   demonstrated.
+5. Recover the host callsite that passes the VAE callback object into
    VSM's seventh partial-render argument.
