@@ -102,5 +102,47 @@ int main() {
 
     std::remove(path.c_str());
     vea_vsm_capture_destroy(capture);
+
+    // VSM FUN_180074A30 currently passes the same float-vector begin pointer
+    // as both callback planes. Preserve that aliasing as two equal captures.
+    VeaVsmCapture* alias_capture = nullptr;
+    assert(vea_vsm_capture_create(44100u, &alias_capture) == VEA_VSM_STATUS_OK);
+    const float shared_plane[] = {0.375f, -0.625f, 0.875f};
+    VeaVsmRenderBlockView aliased{
+        0x12345678u,
+        0.125,
+        3u,
+        shared_plane,
+        shared_plane
+    };
+    assert(vea_vsm_capture_append(alias_capture, &aliased) == VEA_VSM_STATUS_OK);
+    assert(vea_vsm_capture_sample_count(alias_capture) == 3u);
+    assert(vea_vsm_capture_block_count(alias_capture) == 1u);
+
+    VeaVsmCapturedBlockInfo alias_info{};
+    assert(vea_vsm_capture_get_block_info(alias_capture, 0u, &alias_info) ==
+        VEA_VSM_STATUS_OK);
+    assert(alias_info.metadata_u32 == 0x12345678u);
+    assert(alias_info.metadata_f64 == 0.125);
+    assert(alias_info.first_sample_index == 0u);
+    assert(alias_info.sample_count == 3u);
+
+    const std::string alias_path = "veavsm_alias_capture_test.wav";
+    assert(vea_vsm_capture_write_wav_f32(alias_capture, alias_path.c_str()) ==
+        VEA_VSM_STATUS_OK);
+    std::ifstream alias_stream(alias_path, std::ios::binary);
+    std::vector<unsigned char> alias_bytes(
+        (std::istreambuf_iterator<char>(alias_stream)),
+        std::istreambuf_iterator<char>());
+    assert(alias_bytes.size() == 44u + 3u * 8u);
+    assert(ReadF32(alias_bytes, 44) == 0.375f);
+    assert(ReadF32(alias_bytes, 48) == 0.375f);
+    assert(ReadF32(alias_bytes, 52) == -0.625f);
+    assert(ReadF32(alias_bytes, 56) == -0.625f);
+    assert(ReadF32(alias_bytes, 60) == 0.875f);
+    assert(ReadF32(alias_bytes, 64) == 0.875f);
+
+    std::remove(alias_path.c_str());
+    vea_vsm_capture_destroy(alias_capture);
     return 0;
 }
