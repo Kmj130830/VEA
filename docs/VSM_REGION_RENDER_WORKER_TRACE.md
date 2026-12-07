@@ -48,6 +48,33 @@ passes under the same render-context ownership. The disassembly proves the
 call count and separate local argument records; the reason for that split
 (e.g. a particular musical boundary type) remains unassigned.
 
+## Descriptor and progress handoff helpers
+
+The worker's initial call to `FUN_180074D20` writes a descriptor at
+worker-local `[rbp + 0x100]`. Immediately after the call, the caller tests
+the byte at `[rbp + 0x1A8]`, which is descriptor-relative `+0xA8).
+A zero byte takes the early exit; a nonzero byte allows render-context
+construction and region work to continue. This is the validity gate visible
+at the caller. Other members of this descriptor are not yet assigned
+semantic names.
+
+After each `FUN_180082380` region call, the worker passes the selected
+region/range state through `FUN_180083660`. Its second argument is an
+output record pointer. At function exit, `FUN_180083660` writes:
+
+| Output offset | Stored value | Current description |
+|---:|---|---|
+| `+0x00` | 32-bit signed value | computed lower/current sample boundary |
+| `+0x04` | 32-bit value | computed upper/current sample boundary |
+| `+0x08` | byte 0 or 1 | result validity flag |
+
+The function returns the same output-record pointer. The worker copies
+these three fields into its own stack locals and uses them to update
+subsequent region bounds and progress state. The two integer fields are
+derived from a current-position query, range descriptor values and
+`FUN_18005EBC0`; treat them as sample-boundary values rather than as
+timestamps until the conversion units are fully mapped.
+
 ## Region coordinator: `FUN_180082380`
 
 At entry, `FUN_180082380` saves its second argument as a pointer to a
