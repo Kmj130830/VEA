@@ -201,7 +201,7 @@ than the direct 44.1 kHz voice-engine conversion:
    and separate cache collections owned by the render context. The code
    increments/decrements those counters on the success and failure paths.
 6. The builder then constructs render parameters including the constants
-   `32000` and `0xA0), calls `FUN_1800A06C0`), and releases a temporary
+   `32000` and `0xA0`, calls `FUN_1800A06C0`, and releases a temporary
    processing object through `FUN_180005C00`). If the returned state
    contains the success flag in stack local variable `local_128`, it calls
    `FUN_18006A050(param_1, local_140)` to populate the callback's
