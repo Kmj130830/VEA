@@ -510,6 +510,26 @@ That branch is not yet mapped to the active Megpoid S5API forward graph.
 The alternate `FUN_18008CC10` returns the same vector-shaped result, but
 its sample-population helpers and model relationship remain under analysis.
 
+### Separate S5Renderer region-render worker path
+
+A separate worker path has now been traced from
+`FUN_180081310` through `FUN_180082380` into
+`S5Renderer::renderAsyncRegion` (`FUN_18009E3C0` /
+`FUN_18009FEF0`). It prepares a descriptor with `FUN_180074D20),
+constructs its own render context with `FUN_1801294D0), sets root flag
+`+0x618), and invokes the region coordinator twice with distinct local
+range records. The coordinator resolves voice/runtime/model state and calls
+the region renderer, which streams 32 kHz float blocks to 44.1 kHz mono
+PCM16.
+
+This is **not** asserted to be the same async task or callback object as the
+exported `renderPartiallyAsync` path documented above. It is a separate
+region-render worker chain that shares VSM render-context construction and
+some downstream render services. Its descriptor, captured array inputs and
+the connection to active Megpoid S5API weights remain unresolved. See
+`docs/VSM_REGION_RENDER_WORKER_TRACE.md` and the region callback section
+in `docs/VSM_PARTIAL_RENDER_OUTPUT_BUFFERS.md` for the separate evidence.
+
 ### What the callback itself does
 
 The callback body at `FUN_180074A30` first checks the shared render-context
