@@ -276,6 +276,7 @@ public class ExportVsmAsyncRequestVtable extends GhidraScript {
                     0x18007a320L, 0x18007a8d0L, 0x18007aa40L,
                     0x180078f70L, 0x18007a450L, 0x18007a7b0L,
                     0x180074880L, 0x180074a30L,
+                    0x180074d20L, 0x180083660L,
                     0x18006a0d0L, 0x18008cc10L,
                     0x18006a050L, 0x180086480L, 0x180086c60L,
                     0x180087140L, 0x1800889c0L,
@@ -337,6 +338,8 @@ public class ExportVsmAsyncRequestVtable extends GhidraScript {
                     "PPL task-handle wrapper helper FUN_18007A7B0",
                     "partial-render async setup FUN_180074880",
                     "actual partial-render callback FUN_180074A30",
+                    "region-render worker request/descriptor builder FUN_180074D20",
+                    "region-render worker result/progress descriptor helper FUN_180083660",
                     "partial-render request builder branch FUN_18006A0D0",
                     "partial-render alternate request branch FUN_18008CC10",
                     "float-vector allocation/deep-copy helper FUN_18006A050",
@@ -402,7 +405,7 @@ public class ExportVsmAsyncRequestVtable extends GhidraScript {
                     "VSM Sequence invokeRendererObservers export",
                     "VSM Sequence createPartialRenderer export",
                     "VSM Sequence destroyPartialRenderer export",
-                    "session callback caller FUN_180081310",
+                    "S5Renderer region-render outer worker/coordinator FUN_180081310",
                     "related worker caller FUN_18007A170",
                     "related worker candidate FUN_1800647F0"
                 };
