@@ -5,38 +5,46 @@ Date: 2026-12-07
 ## Result
 
 The provider object used by `S5Renderer::renderAsyncRegion` is passed
-through a copied parameter record. The first qword of that record points to
-the render-context subobject at `renderContext + 0x150`. This establishes
-the provider's provenance within the VSM render context. It does not, by
-itself, prove that the object is an exported S5API owner or that its native
+through a copied parameter record. The first qword of that record points to the subobject at `R12 + 0x150`,
+where `R12` is obtained from a pointer chain rooted at the worker owner.
+The fourth helper argument (`R14`) is a separate retained MIDI-part/context
+object. The two must not be conflated merely because another constructor
+path also initializes a `+0x150` subobject. This provenance does not, by
+itself, prove that the provider is an exported S5API owner or that its native
 implementation can be called from Android.
 
 ## Construction and copy provenance
 
 At `FUN_180082B80` entry:
 
-- `RDI` receives the caller's second argument, the output base.
-- `R14` receives the caller's fourth argument, the retained render context.
-- `RSI` receives the caller's third argument, the request descriptor.
+- `RDI` receives the caller's second argument, the output-base address.
+- `R14` receives the caller's fourth argument, a separately retained
+  MIDI-part/context object.
+- `RSI` receives the caller's third argument, the worker request descriptor.
+- `R13` retains the caller's first argument, the worker owner.
+- `R12` is resolved from the worker-owner object chain by three pointer
+  dereferences followed by a `+0x30` field access. It is not `R14`.
+
+The helper obtains a renderer-side object through virtual slot `+0xA0`
+on `R12`, then constructs a source record beginning at helper stack
+`[RBP + 0x2A0]`.
 
 The helper constructs a source record beginning at helper stack
 `[RBP + 0x2A0]`. The following fields are written before the copy:
 
 | Record offset | Source expression | Evidence-level description |
 |---:|---|---|
-| `+0x00` | `R14 + 0x150` | Provider object pointer from the retained render context |
-| `+0x08` | `R14 + 0x288` | Companion context/parameter object pointer |
+| `+0x00` | `R12 + 0x150` | Provider/context subobject consumed by `S5Renderer::renderAsyncRegion` |
+| `+0x08` | `R12 + 0x288` | Companion context/parameter subobject |
 | `+0x10` | `*R13 + 0x30` | Pointer derived from the worker owner |
 | `+0x18` | `RSI + 0x20` | Pointer into the request descriptor |
-| `+0x20` | `R14` | Retained render-context pointer |
+| `+0x20` | `R14` | Separately retained MIDI-part/context pointer |
 | `+0x28` | `RSI + 0x08` | Another pointer into the request descriptor |
 
 The helper then calls `FUN_180083DB0` with destination
 `outputBase + 0x110` and source `[RBP + 0x2A0]`. At the worker callsite,
-the output base is `[worker RBP + 0x1C0]`; therefore the copied parameter
-record begins at `[worker RBP + 0x2D0]`, which is the address passed as
-`local_358` to the region coordinator. This is the beginning of the
-record, not the vector member inside it.
+the output base is `[worker RBP + 0x1C0]`; therefore the copied
+`S5RendererParams` record begins at `[worker RBP + 0x2D0]`.
 
 `FUN_180083DB0` copies the first six pointer-sized fields and the following
 scalars into that destination. It also deep-copies the vector-like member
@@ -45,33 +53,43 @@ of the first qword and does not replace the provider pointer.
 
 ## Coordinator-to-renderer argument mapping
 
-The worker calls `FUN_180082380` with:
+The worker callsite at `0x180081865` sets:
 
 - RCX: worker owner
-- RDX: region/context descriptor
-- R8: region tick/range record
-- R9: address of the copied parameter record at `worker RBP + 0x2D0`
-- stack argument 5: the retained render context
+- RDX: address `worker RBP + 0x98`, the region-call descriptor
+- R8: address `worker RBP + 0x3E8`, the associated tick/range values
+- R9: address `worker RBP + 0x2D0`, the copied `S5RendererParams` record
+- stack argument 5: address `worker RBP + 0x1C0`, the enclosing
+  `S5RendererContext` record
 
-`FUN_180082380` saves R9 as its fourth argument. At its call to
-`FUN_18009E3C0`, it forwards that fourth argument as the renderer's fifth
-argument at `[rsp + 0x20]`, and forwards its original stack argument as the
-renderer's sixth argument. Thus the renderer's `param_5` is the copied
-parameter record beginning at `local_358`.
+The second region call at `0x180081DC1` uses the same final two arguments
+(`R9 = RBP + 0x2D0`, stack argument 5 = `RBP + 0x1C0`) with a separately
+populated region descriptor and tick/range record.
+
+At coordinator callsite `0x180082A3E..0x180082A5F`, `FUN_180082380`
+forwards its fourth argument (`S5RendererParams`) as renderer argument 5
+at `[rsp + 0x20]`, and its fifth argument (`S5RendererContext`) as renderer
+argument 6 at `[rsp + 0x28]`. Therefore renderer `param_5` is the copied
+parameter record at worker `RBP + 0x2D0`, and `param_6` is the enclosing
+context record at worker `RBP + 0x1C0`.
 
 At renderer entry:
 
-- `param_5[0]` becomes `local_210`, the provider object pointer.
-- `param_5[1]` becomes `local_2A0`, the companion object pointer.
-- The renderer checks the provider's first vtable pointer and checks a
+- `param_5[0]` becomes `local_210`, the provider/context pointer from
+  `R12 + 0x150`.
+- `param_5[1]` becomes `local_2A0`, the companion object pointer from
+  `R12 + 0x288`.
+- The renderer checks the provider pointer's first qword and checks a
   member at `local_2A0 + 0x18` before continuing.
 
-This resolves the apparent offset collision: the vector is at record
-`+0xB0`; the provider pointer is record `+0x00`.
+This resolves the argument/offset collision: the vector is at
+`S5RendererParams + 0xB0`; the provider pointer is at
+`S5RendererParams + 0x00`; and the enclosing `S5RendererContext`
+is the separate sixth renderer argument.
 
-## Provider function-table operations
+## Provider function-pointer members
 
-The renderer uses the provider's function table at these byte offsets:
+The renderer calls direct function-pointer members on the provider/context object at these byte offsets (not C++ vtable slots):
 
 | Byte offset | Renderer use observed in the decompilation |
 |---:|---|
@@ -99,18 +117,24 @@ the native object layout or its vtable:
 5. Convert/resample and write to the VEA output stream.
 6. Release the block context on success, cancellation, and error paths.
 
-The native provider table is part of the Windows VSM implementation. Do not
-cast the render-context pointer to an Android JNI/native function table, and
-do not claim Megpoid synthesis is complete from this static trace alone.
+The provider callback members are part of the Windows VSM implementation.
+The exact owner/type that constructs and populates the object at `R12 + 0x150`
+remains unresolved. A separate `FUN_180122B40` constructor call is visible
+for a `+0x150` subobject of a `FUN_1801294D0`-allocated 0xD90-byte object,
+but no pointer-identity proof ties that instance to the provider supplied
+from `R12 + 0x150`. Do not use that constructor as evidence that the actual
+provider callbacks are initialized or populated. Do not cast this context
+pointer to an Android JNI/native function table, and do not claim Megpoid
+synthesis is complete from this static trace alone.
 
 ## Remaining unknowns
 
 - The concrete C++ class and lifecycle contract of the object at
-  `renderContext + 0x150`.
+  `R12 + 0x150`.
 - Whether this object ultimately delegates to the active Megpoid
   VTB2/VTMG/S5API forward graph or to another VSM rendering service.
 - The semantic names, units, and complete ownership rules for the
-  companion object at `renderContext + 0x288`.
+  companion object at `R12 + 0x288`.
 - The exact mapping from the block callback's 256-float output to all
   voice-model tensors and frame-state inputs.
 
