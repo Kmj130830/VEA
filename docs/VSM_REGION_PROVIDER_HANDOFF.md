@@ -105,6 +105,31 @@ feeds the 32 kHz float stream described in
 `docs/VSM_REGION_LAMBDA_CAPTURE_LAYOUT.md`. The parent stream converts
 that float data into 44.1 kHz mono PCM16.
 
+## Callsite shape verification
+
+The provider callback representation is a set of direct function-pointer
+fields inside the pointed-to provider structure, not a C++ vtable:
+
+- In `FUN_18009E3C0`, `local_210 = (longlong *)*param_5`.
+  The decompiled calls `local_210[0x14](...)` and
+  `local_210[0x15](...)` therefore read the pointers at provider-relative
+  byte offsets `0xA0` and `0xA8`.
+- In `FUN_18009FEF0`, the block call is emitted as
+  `( *(code **)(param_1[0x0e] + 200) )(...)`. Since
+  `200 == 0xC8`, this is a direct load of the provider-relative
+  `+0xC8` callback pointer. There is no dereference of a leading vtable
+  pointer in this expression.
+- The closure capture at lambda offset `+0x78` (callback parameter
+  `param_1[0x0e]`) carries this same provider pointer into the block callback.
+
+This confirms the call form and relative offsets, but it does **not**
+identify the constructor or setter that populates the provider's callback
+fields. `FUN_180122B40` remains only an unproven candidate: its observed
+writes use offsets `+0x158..+0x230` relative to its own first argument,
+and no pointer-identity or data-flow edge ties that argument to the
+provider pointer stored at `S5RendererParams + 0x00`. Do not mark it as
+the provider initializer yet.
+
 ## Integration implications
 
 The stable, portable boundary to reproduce in VEA is the *contract*, not
