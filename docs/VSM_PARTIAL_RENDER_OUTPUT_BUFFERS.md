@@ -108,6 +108,45 @@ voice-engine interface to the 28 S5API exports remains unresolved.
 For sample rates other than the explicit `0xAC44` branch, this function
 does not establish a populated output vector in the inspected path.
 
+## Additional detail: 44.1 kHz conversion path and empty-result guards
+
+The 44.1 kHz branch condition is an exact integer comparison against
+`0xAC44` in the selected render options object. It is not an inferred
+default. In this branch, the output vector is initialized by
+`FUN_180062AB0`; each source event/chunk record is processed in the
+`FUN_18006F500` result list; and each voice-engine call receives:
+
+- a freshly allocated and zeroed 0x200-byte temporary output area;
+- an initial sample-count value of `0x100` (256);
+- the voice-engine interface pointer taken from the active VSM render
+  descriptor, with virtual dispatch at byte offset `+0x78`.
+
+When that virtual call returns status zero, the builder uses the sample
+count returned through its output parameter and reads signed 16-bit samples
+from the 0x200-byte temporary area. Each value is converted to float with
+the observed expression `(float)(int)sample / 32767.0f` and appended
+through `FUN_180062300`. The temporary 0x200-byte area and the copied
+event/chunk record are then released before the next record is processed.
+
+The decompilation also contains a counter guard: after a successful
+voice-engine call, the local counter is incremented while it is below
+`0xC4C`; sample conversion/appending only occurs after that condition is
+false. The exact semantic role of this counter has not been named, so it
+is recorded as a raw observed gate rather than labeled as a specific
+latency, preroll or warm-up interval.
+
+When the render option is not exactly `0xAC44`, this builder's inspected
+control flow initializes the output triple to zero and cleans up the
+intermediate event vector. No alternate sample-rate conversion branch is
+shown in this function. The invalid descriptor, unavailable voice engine,
+and failed request-preparation paths likewise return an empty result
+triple.
+
+This makes the first builder a specific VSM voice-engine block conversion
+path, not a generic float-frame interface. It still does not establish
+whether that VSM voice-engine virtual method enters the active AI Megpoid
+S5API model graph.
+
 ## Alternate builder: `FUN_18008CC10`
 
 The alternate builder also returns a three-qword vector descriptor and
