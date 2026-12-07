@@ -64,16 +64,16 @@ output record pointer. At function exit, `FUN_180083660` writes:
 
 | Output offset | Stored value | Current description |
 |---:|---|---|
-| `+0x00` | 32-bit signed value | computed lower/current sample boundary |
-| `+0x04` | 32-bit value | computed upper/current sample boundary |
+| `+0x00` | 32-bit signed value | opaque computed integer A |
+| `+0x04` | 32-bit value | opaque computed integer B |
 | `+0x08` | byte 0 or 1 | result validity flag |
 
 The function returns the same output-record pointer. The worker copies
 these three fields into its own stack locals and uses them to update
 subsequent region bounds and progress state. The two integer fields are
 derived from a current-position query, range descriptor values and
-`FUN_18005EBC0`; treat them as sample-boundary values rather than as
-timestamps until the conversion units are fully mapped.
+`FUN_18005EBC0`. Their units and exact semantics remain unresolved; do
+not treat them as sample counts or timestamps yet.
 
 ## Region coordinator: `FUN_180082380`
 
