@@ -183,14 +183,12 @@ the native object layout or its vtable:
 5. Convert/resample and write to the VEA output stream.
 6. Release the block context on success, cancellation, and error paths.
 
-The provider callback members are part of the Windows VSM implementation.
-The exact owner/type that constructs and populates the object at `R12 + 0x150`
-remains unresolved. A separate `FUN_180122B40` constructor call is visible
-for a `+0x150` subobject of a `FUN_1801294D0`-allocated 0xD90-byte object,
-but no pointer-identity proof ties that instance to the provider supplied
-from `R12 + 0x150`. Do not use that constructor as evidence that the actual
-provider callbacks are initialized or populated. Do not cast this context
-pointer to an Android JNI/native function table, and do not claim Megpoid
+The provider is the embedded S5API export table owned by the
+per-sequence `SequenceManager`, populated by `FUN_18003B380` through
+`FUN_180086750` as described above. The earlier `FUN_180122B40` candidate
+belongs to a separate Note-construction object and is not part of this
+provider initialization path. Do not cast the Windows table or its function
+pointers into an Android JNI/native function table, and do not claim Megpoid
 synthesis is complete from this static trace alone.
 
 ## Remaining unknowns
