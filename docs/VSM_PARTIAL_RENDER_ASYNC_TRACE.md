@@ -117,7 +117,7 @@ separate function and is not part of this body.
 
 Observed actions:
 
-1. It saves the first argument in `RSI` (the session/worker pointer`.
+1. It saves the first argument in `RSI` (the session/worker pointer.
 2. It checks an associated object from a stack argument using
    `FUN_1802C0234`, a type/cast helper, and returns through cleanup when the
    result is null.
@@ -276,15 +276,15 @@ subobject. Its disassembly does not directly call `FUN_18007A0E0`.
 ### Stored-callable invocation body: `FUN_180079810`
 
 `FUN_180079810` loads the stored callable pointer from task-relative
-`+0x108), dereferences the callable object's vftable and calls slot
-`+0x10). For the adapter installed by `FUN_180079670`, that slot resolves
-to `FUN_18007A0E0), which unpacks the captured request fields and directly
+`+0x108`), dereferences the callable object's vftable and calls slot
+`+0x10`). For the adapter installed by `FUN_180079670`, that slot resolves
+to `FUN_18007A0E0`), which unpacks the captured request fields and directly
 calls `FUN_180074A30`.
 
 The thunk `FUN_18007AAE0` loads a task pointer from its closure-relative
 `+0x08` and tail-calls `FUN_180079810`. Its vftable at
 `0x18035E698) is directly installed by `FUN_18007A320) while preparing
-the PPL task procedure; the table's `+0x10) slot is
+the PPL task procedure; the table's `+0x10`) slot is
 `FUN_18007AAE0`. This is no longer just a nearby candidate vftable.
 
 ### PPL task-handle dispatch back to the exact partial-render task
@@ -294,26 +294,26 @@ through the scheduled work item and into the stored callable:
 
 1. `FUN_1800780D0` allocates the 0x120-byte MSVC
    `std::_Task_async_state<void>` object. It stores the partial-render
-   callable adapter at task-relative `+0x108), then calls
+   callable adapter at task-relative `+0x108`), then calls
    `FUN_180072FF0` to obtain the shared Concurrency continuation-context
    state.
 2. `FUN_1800780D0` initializes the third qword of the 3-qword state passed
-   to `FUN_180079730` as zero (`local_d8 = 0)). The first two qwords
+   to `FUN_180079730` as zero (`local_d8 = 0`). The first two qwords
    retain the shared context pointer/control block returned by
    `FUN_180072FF0`.
 3. `FUN_180079730` forwards that state to `FUN_180079D70`.
    `FUN_180079D70` passes the same three qwords through
-   `FUN_180078620` and `FUN_180079F90) into
+   `FUN_180078620` and `FUN_180079F90`) into
    `FUN_1800737E0`. The base initializer stores the first two qwords
-   at task-implementation `+0x120/+0x128), and stores the third qword at
-   `+0x130). For this `renderPartiallyAsync` instance, that third qword
+   at task-implementation `+0x120/+0x128`), and stores the third qword at
+   `+0x130`). For this `renderPartiallyAsync` instance, that third qword
    is the explicitly initialized zero, so task-implementation `+0x130`
    is null.
 4. `FUN_180079D70` constructs the PPL
    `_PPLTaskHandle<unsigned char, _InitialTaskHandle<...>>` object with
-   vftable `0x18035E4F8). It stores the shared task-implementation pair
-   in handle `+0x08/+0x10), and stores the original 0x120-byte async
-   task-state pointer in handle `+0x18).
+   vftable `0x18035E4F8`). It stores the shared task-implementation pair
+   in handle `+0x08/+0x10`), and stores the original 0x120-byte async
+   task-state pointer in handle `+0x18`).
 5. `FUN_180073C20` receives the task-implementation object and the PPL
    handle. It checks task-implementation `+0x130`; because this field
    is null for this instance, it takes the fallback branch and calls
@@ -328,18 +328,18 @@ through the scheduled work item and into the stored callable:
 7. The runtime trampoline `FUN_180072EF0` invokes the stored callback
    with the stored context, then releases and frees the chore record.
    `FUN_180073420(handle)` invokes handle vtable slot `+0x08`
-   (`FUN_18007A320)) followed by slot `+0x00`
-   (`FUN_18007A8D0)).
+   (`FUN_18007A320`) followed by slot `+0x00`
+   (`FUN_18007A8D0`).
 8. `FUN_18007A320` checks the task state with `FUN_18007AA40`.
-   For the ready task, it captures handle `+0x18) — the original async
+   For the ready task, it captures handle `+0x18`) — the original async
    task-state pointer — in the `TaskProcHandle` closure, wraps the
-   closure with `FUN_1800741C0), and invokes its function object through
-   vtable slot `+0x10).
+   closure with `FUN_1800741C0`), and invokes its function object through
+   vtable slot `+0x10`).
 9. The closure implementation's invoke slot resolves to
-   `FUN_18007AAE0), which extracts the captured original task pointer
-   and tail-calls `FUN_180079810). That wrapper loads task
-   `+0x108), invokes the partial-render adapter `FUN_18007A0E0),
-   and the adapter directly calls `FUN_180074A30).
+   `FUN_18007AAE0`), which extracts the captured original task pointer
+   and tail-calls `FUN_180079810`). That wrapper loads task
+   `+0x108`), invokes the partial-render adapter `FUN_18007A0E0`),
+   and the adapter directly calls `FUN_180074A30`).
 
 The per-instance call chain is therefore:
 
@@ -404,7 +404,7 @@ The callback distinguishes these object roles:
    retains it at adapter `+0x20/+0x28`, and `FUN_18007A0E0` passes the
    pair's address as callback arg 5. The callback writes callback arg 6's
    low byte to render-context `+0x7D`, sets render-context flag
-   `+0x618`, iterates the collection at `+0x438/+0x440), and later
+   `+0x618`, iterates the collection at `+0x438/+0x440`), and later
    releases the shared ownership.
 2. The first qword in arg 1 points to the partial-render session object.
    The callback reads its descriptor pointer at `+0x48`, checks its state
@@ -427,7 +427,7 @@ handoff remains unproven.
 initializes nested frame/model subobjects. It retains the selected source
 object at root-relative `+0x7A8` and stores the selected source subobject
 pointer at root `+0x38`. It builds the event/frame collection later
-consumed through root `+0x438/+0x440). At function exit it writes the
+consumed through root `+0x438/+0x440`). At function exit it writes the
 object pointer and control-block pointer to its shared-pointer output pair
 and returns the address of that pair. The caller at `FUN_180074880`
 passes this returned pair into `FUN_1800780D0`, establishing its exact
@@ -437,9 +437,9 @@ ownership path into callback arg 5.
 
 The supplied VAE module contains a matching concrete callback implementation.
 Its export `VAEPartialRendererCallback` returns the address
-`AudioEngine + 0x2918). That member is a 0x40-byte MSVC
+`AudioEngine + 0x2918`). That member is a 0x40-byte MSVC
 `std::function` object whose implementation pointer is at function-object
-offset `+0x38).
+offset `+0x38`).
 
 The VAE RTTI names the active implementation as
 `std::_Func_impl_no_alloc` for:
@@ -452,10 +452,10 @@ The VSM decorated callback type has the same five-parameter signature.
 This is corroborated by the actual dispatch sequence in
 `FUN_180074A30`: it reads the callback wrapper pointer from the second
 qword of callback arg 1, loads the implementation pointer from wrapper
-`+0x38), reads the implementation vftable, and invokes slot `+0x10).
+`+0x38`), reads the implementation vftable, and invokes slot `+0x10`).
 
-In VAE, the matching implementation vftable is at `0x180085320), and
-its slot `+0x10) resolves to `FUN_1800650C0`. That adapter unwraps the
+In VAE, the matching implementation vftable is at `0x180085320`), and
+its slot `+0x10`) resolves to `FUN_1800650C0`. That adapter unwraps the
 two stack-passed pointer values and tail-calls `FUN_1800630B0` with the
 captured AudioEngine pointer. The RTTI, calling signature, wrapper offset,
 and vtable slot therefore match across the supplied VSM and VAE modules.
@@ -463,7 +463,7 @@ and vtable slot therefore match across the supplied VSM and VAE modules.
 The VAE side has a second concrete callsite: export
 `VAESetGuideSound` calls the same internal getter target
 `0x180067650`, loads the resulting function object's implementation
-pointer at `+0x38), and invokes vtable slot `+0x10). This proves the
+pointer at `+0x38`), and invokes vtable slot `+0x10`). This proves the
 same callback object is actively used by VAE's guide-sound setter and is
 connected to the VAE guide-sound record collection. It is not merely an
 unreferenced exported accessor.
@@ -476,9 +476,9 @@ the seventh argument to `VIS_VSM_WIVSMMidiPart_renderPartiallyAsync`.
 That host callsite remains a distinct evidence target.
 
 VAE's concrete callback body then allocates a 0x48-byte record, copies two
-separate `count * 4)-byte float buffers into owned storage, adds time/range
+separate `count * 4`-byte float buffers into owned storage, adds time/range
 metadata, and appends the record to an AudioEngine-owned pointer vector
-around `+0x29A8/+0x29B0/+0x29B8). The observed buffer count and 32-bit
+around `+0x29A8/+0x29B0/+0x29B8`). The observed buffer count and 32-bit
 element width are established; channel meaning, sample units, sample rate,
 and final PCM interpretation are not. The detailed VAE-side evidence and
 disassembly targets are recorded in
@@ -504,7 +504,7 @@ same source sequence into two separately owned float arrays. This is not
 evidence of independent left/right channels or final stereo PCM.
 
 For the 44.1 kHz path, `FUN_18006A0D0` builds its float vector from
-256-sample blocks returned by a VSM voice-engine vtable `+0x78), with
+256-sample blocks returned by a VSM voice-engine vtable `+0x78`), with
 16-bit sample values converted to float using `sample / 32767.0f`.
 That branch is not yet mapped to the active Megpoid S5API forward graph.
 The alternate `FUN_18008CC10` returns the same vector-shaped result, but
@@ -602,7 +602,7 @@ accesses at `[RSP + 0x158..0x230]` are therefore local workspace and are
 not S5API owner-relative references.
 
 A service/interface object is obtained through an indirect virtual call at
-`0x180065CD8` (vtable displacement `+0xB8``. The returned object is then
+`0x180065CD8` (vtable displacement `+0xB8`). The returned object is then
 used through virtual methods at displacements `+0x20`, `+0x30`,
 `+0x10`, `+0x38`, `+0x40`, and later `+0x58`. The code builds a
 descriptor-like structure in local memory and passes it to those methods.
@@ -638,7 +638,7 @@ are documented in `S5API_VSM_DISPATCH_BOUNDARY.md`.
 
 The Windows Concurrency execution path for this partial-render task is
 now statically connected to `FUN_180074A30`. The task implementation's
-`+0x130) field is zero for this instance, and
+`+0x130`) field is zero for this instance, and
 `FUN_180073C20` therefore uses the
 `Concurrency::details::_Schedule_chore` fallback. The exact PPL handle
 then runs the stored async-state callable and enters the VSM callback.
