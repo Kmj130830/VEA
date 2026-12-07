@@ -64,16 +64,25 @@ output record pointer. At function exit, `FUN_180083660` writes:
 
 | Output offset | Stored value | Current description |
 |---:|---|---|
-| `+0x00` | 32-bit signed value | opaque computed integer A |
-| `+0x04` | 32-bit value | opaque computed integer B |
-| `+0x08` | byte 0 or 1 | result validity flag |
+| Output offset | Stored value | Meaning established by the producer |
+|---:|---|---|
+| `+0x00` | 32-bit signed value (`iVar9`) | Tick coordinate converted from the current stream position at `lVar5 + 0x68` |
+| `+0x04` | 32-bit value (`iVar10`) | Second tick-domain boundary; converted from `lVar5 + 0x70` when a usable region range is supplied, otherwise copied from descriptor field `+0x9C` |
+| `+0x08` | byte 0 or 1 | Result-validity flag; set to 1 only after the range/stream preparation path succeeds |
 
 The function returns the same output-record pointer. The worker copies
 these three fields into its own stack locals and uses them to update
-subsequent region bounds and progress state. The two integer fields are
-derived from a current-position query, range descriptor values and
-`FUN_18005EBC0`. Their units and exact semantics remain unresolved; do
-not treat them as sample counts or timestamps yet.
+subsequent region bounds and progress state.
+
+The tick interpretation is supported by the helper body, not merely by
+the call-site names. `FUN_180083660` feeds normalized stream positions
+into `FUN_18005EBC0`. That helper walks the tempo-map entries and
+accumulates elapsed time using the expression
+`(tempo / 100) * (elapsed_seconds / 60) * 480`, with rounding at the
+segment boundaries. The `480` factor establishes a 480-PPQ musical tick
+coordinate. Thus these two fields are not audio sample counts or wall-clock
+timestamps. The exact semantic distinction between the first coordinate
+and the fallback/second boundary is still not fully assigned.
 
 ## Region coordinator: `FUN_180082380`
 
@@ -134,7 +143,7 @@ callback discussed in `docs/VSM_PARTIAL_RENDER_ASYNC_TRACE.md`.
 
 - The precise semantics of the request descriptor returned by
   `FUN_180074D20` and all frame/range fields assembled by
-  `FUN_180081310`.
+  `FUN_180081310`, beyond the tick-domain progress values now mapped.
 - The names and units of the arrays/parameters captured by the
   `renderAsyncRegion` lambda and consumed by `FUN_18009FEF0`.
 - The exact connection between the voice/runtime objects resolved by
