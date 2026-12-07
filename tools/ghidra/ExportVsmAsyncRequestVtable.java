@@ -13,6 +13,7 @@ import ghidra.program.model.mem.Memory;
 import ghidra.program.model.mem.MemoryBlock;
 import ghidra.program.model.symbol.Reference;
 import ghidra.program.model.symbol.ReferenceIterator;
+import ghidra.program.model.symbol.SourceType;
 import ghidra.program.model.scalar.Scalar;
 import java.io.File;
 import java.io.PrintWriter;
@@ -374,6 +375,9 @@ public class ExportVsmAsyncRequestVtable extends GhidraScript {
                     monitor.checkCancelled();
                     Address address = toAddr(Long.toHexString(contextAddresses[i]));
                     Function function = functionAt(address);
+                    if (function == null) {
+                        function = recoverFunctionAt(address);
+                    }
                     out.println("### " + contextLabels[i]);
                     out.println();
                     if (function == null) {
@@ -647,6 +651,32 @@ public class ExportVsmAsyncRequestVtable extends GhidraScript {
             function = currentProgram.getFunctionManager().getFunctionContaining(address);
         }
         return function;
+    }
+
+    /**
+     * Some direct-call targets in vendor PE files are not auto-discovered as
+     * function entries by the initial analyzer. If the address is executable
+     * code and no containing function exists, disassemble from the known call
+     * target and create an analysis function so its body can be reviewed.
+     */
+    private Function recoverFunctionAt(Address address) throws Exception {
+        if (!currentProgram.getMemory().contains(address)) return null;
+        Instruction instruction = currentProgram.getListing().getInstructionAt(address);
+        if (instruction == null) {
+            disassemble(address);
+            instruction = currentProgram.getListing().getInstructionAt(address);
+        }
+        if (instruction == null) return null;
+
+        String name = "FUN_" + address.toString().replace(":", "_");
+        try {
+            return currentProgram.getFunctionManager().createFunction(
+                name, address, null, SourceType.ANALYSIS);
+        } catch (Exception creationFailure) {
+            Function recovered = functionAt(address);
+            if (recovered != null) return recovered;
+            throw creationFailure;
+        }
     }
 
     private String prototype(Function function) {
