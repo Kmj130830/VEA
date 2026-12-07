@@ -175,6 +175,47 @@ only. Since this callback path supplies the same pointer twice, a resulting
 two-channel WAV will contain duplicated channel data for these calls; it
 must not be described as confirmed stereo rendering.
 
+## Alternate builder: confirmed model/cache control-flow (partial)
+
+The visible body of `FUN_18008CC10` already shows a more stateful path
+than the direct 44.1 kHz voice-engine conversion:
+
+1. It resolves the active voice/runtime object through an object vtable
+   method at byte offset `+0xA0). A null result returns an all-zero
+   three-qword vector descriptor.
+2. It selects a voice/category value from the VSM render context or the
+   current MIDI track's property storage, then calls the resolved object's
+   vtable method at `+0x48). A fallback object method at `+0x28` is used
+   when the first lookup fails.
+3. It resolves a second object through vtable slot `+0x80), using
+   `FUN_180123D00(renderContext)` as the key/context argument. It then
+   queries object metadata through slots `+0x20), `+0x18) and
+   `+0x70`, and prepares several intermediate descriptors using
+   `FUN_180087140`.
+4. When the first descriptor is absent, `FUN_180086C60` prepares a
+   fallback descriptor and the builder merges it with the first result.
+   The selected descriptors are passed to `FUN_1800889C0), which returns
+   status values that control cache lookup/creation and cleanup.
+5. The cache bookkeeping is not a simple linear buffer. It uses
+   0x50-byte-stride entries, several mutex-protected reference counters
+   and separate cache collections owned by the render context. The code
+   increments/decrements those counters on the success and failure paths.
+6. The builder then constructs render parameters including the constants
+   `32000` and `0xA0), calls `FUN_1800A06C0), and releases a temporary
+   processing object through `FUN_180005C00). If the returned state
+   contains the success flag at local byte `+0x128), it calls
+   `FUN_18006A050(param_1, local_140)` to populate the callback's
+   float-vector output. Otherwise it resets the returned vector triple
+   to zero.
+
+These observations establish that the alternate branch is driven by
+voice/runtime-object resolution, per-render model/cache state, prepared
+input descriptors and a separate output-packaging helper. They do not
+identify the exact neural graph invoked by `FUN_1800A06C0), the semantics
+of the opaque intermediate descriptors, or the sample units emitted by
+`FUN_18006A050`. In particular, a float-vector return type does not make
+this branch a proven active Megpoid S5API spectrum or final PCM path.
+
 ## Remaining work
 
 1. Trace the alternate builder's output-population helper
