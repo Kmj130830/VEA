@@ -365,6 +365,101 @@ branch. It must not be conflated with the main song-render pipeline or
 declared a verified Megpoid V7 full-song render until its model callback
 and owner are traced to the active Megpoid S5API model path.
 
+## Main region renderer: `S5Renderer::renderAsyncRegion` lambda_3
+
+This is a separate callback from the guide-sound lambda_2 described above.
+The RTTI names `S5Renderer::renderAsyncRegion` and the concrete function
+object vftable at `0x18035F6C0` identify the main region-render callback:
+
+| Vtable slot | Target | Observed role |
+|---:|---|---|
+| `+0x00` | `FUN_1800A3560` | copy/construct |
+| `+0x10` | `FUN_1800A3550` | invoke thunk |
+| `+0x18` | `FUN_1800A3540` | RTTI/type accessor |
+| `+0x20` | `FUN_1800A3530` | destroy |
+
+The invoke thunk `FUN_1800A3550` dereferences the output pointer and
+sample-count references, adjusts the closure pointer to its captured
+subobject, and tail-jumps to `FUN_18009FEF0`. That callback returns a
+boolean status and fills the caller's float output region.
+
+### Captured render state
+
+The parent method `FUN_18009E3C0` allocates a 0xE0-byte lambda object,
+installs vftable `0x18035F6C0`, and populates a captured-state layout.
+The field values below are recovered directly from the constructor's
+stores; names remain deliberately raw until their owners are traced:
+
+| Lambda offset | Constructor source |
+|---:|---|
+| `+0x08` | address of parent stack local `rsp+0xC8` |
+| `+0x10` | address of parent stack local `rsp+0x138` |
+| `+0x18` | address of parent stack local `rsp+0x13C` |
+| `+0x20` | pointer value loaded from parent local `rsp+0x1A0` |
+| `+0x28` | address of parent stack local `rsp+0xB0` |
+| `+0x30` | address of parent stack local `rsp+0x1F0` |
+| `+0x38` | address of parent stack local `rsp+0x1C0` |
+| `+0x40` | address of parent stack local `rsp+0x58` |
+| `+0x48` | parent object pointer held in `RDI` |
+| `+0x50` | address of parent stack local `rsp+0x178` |
+| `+0x58` | address of parent stack local `rsp+0xB4` |
+| `+0x60` | pointer value loaded from parent local `rsp+0x1F8` |
+| `+0x68` | pointer value loaded from parent local `rsp+0x1B0` |
+| `+0x70` | pointer value loaded from parent local `rsp+0xA8` |
+| `+0x78` | parent object pointer held in `R15` |
+| `+0x80` | address of parent stack local `rsp+0x60` |
+| `+0x88` | address of parent stack local `rsp+0x198` |
+| `+0x90` | pointer value loaded from parent local `rsp+0x200` |
+| `+0x98` | pointer value loaded from parent local `rsp+0x210` |
+| `+0xA0` | address of parent stack local `rsp+0x140` |
+| `+0xA8` | address of parent stack local `rsp+0xE8` |
+| `+0xB0` | address of parent stack local `rsp+0x108` |
+| `+0xB8` | address of parent stack local `rsp+0x10C` |
+| `+0xC0` | address of parent stack local `rsp+0x50` |
+| `+0xC8` | address of parent stack local `rsp+0x110` |
+| `+0xD0` | address of parent stack local `rsp+0x114` |
+| `+0xD8` | pointer value loaded from parent local `rsp+0x1B8` |
+
+These pointers remain valid for the synchronous stream-read lifetime
+inside `FUN_18009E3C0`; they refer to that invocation's stack-local state
+and must not be persisted after the method returns.
+
+### Per-frame generation and PCM16 boundary
+
+The disassembly of `FUN_18009FEF0` shows that it:
+
+- obtains the current stream position/state through `FUN_1800058A0`;
+- uses the captured frame index to compute an input sample base of
+  `frameIndex * 160 - regionSampleOffset`;
+- processes up to 160 samples per frame group, with an inner sample loop
+  from 0 through `0x9F`;
+- reads multiple float arrays and mode-selected parameter values from the
+  captured render state, applies per-sample interpolation/parameter
+  transforms, and writes generated float samples into the captured output
+  ring buffer;
+- returns a boolean status to the stream reader when it has completed or
+  encounters an unavailable/invalid state.
+
+The parent method then creates the stream with
+`FUN_1800050E0(owner, 32000, 44100, 1, ...)`. It computes the output
+sample count from the input count using the 44,100/32,000 rate ratio,
+reads float blocks through `FUN_180005590` (maximum `0x800) samples
+per read), and converts each float to signed 16-bit by multiplying by
+`32768.0f), truncating to integer and saturating to
+`[-32768, 32767]`. It stores the resulting 16-bit samples in the
+caller-provided destination buffer.
+
+This is a concrete S5Renderer region-render output path ending in
+44.1 kHz mono PCM16 storage. The internal callback produces float samples
+at the 32 kHz stream rate, in 160-sample frame groups (5 ms at 32 kHz);
+the parent stream layer performs the rate conversion and integer packing.
+
+The data contract between the captured arrays/model objects and the active
+Megpoid VTB2/S5API model forward graph is not yet proven. This region-render
+path is therefore stronger evidence for the native audio output boundary,
+but it is not yet a verified Android Megpoid implementation or proof that
+all model inputs are already connected to VEA's current frame graph.
+
 ## Remaining work
 
 1. Trace the nested source interface reached by `FUN_180005590` through
