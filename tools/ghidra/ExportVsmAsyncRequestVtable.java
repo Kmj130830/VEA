@@ -328,7 +328,7 @@ public class ExportVsmAsyncRequestVtable extends GhidraScript {
                     "actual partial-render callback FUN_180074A30",
                     "partial-render request builder branch FUN_18006A0D0",
                     "partial-render alternate request branch FUN_18008CC10",
-                    "alternate request float-vector append helper FUN_18006A050",
+                    "float-vector allocation/deep-copy helper FUN_18006A050",
                     "alternate request context copy helper FUN_180086480",
                     "alternate request state fallback helper FUN_180086C60",
                     "alternate request per-frame state preparation FUN_180087140",
