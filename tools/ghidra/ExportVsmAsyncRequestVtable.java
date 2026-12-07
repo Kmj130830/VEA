@@ -282,6 +282,8 @@ public class ExportVsmAsyncRequestVtable extends GhidraScript {
                     0x1800a06c0L, 0x180005c00L,
                     0x1800050e0L, 0x180005590L, 0x1800058a0L,
                     0x18000bbf0L, 0x180084d40L,
+                    0x1800a34b0L, 0x1800dfd0L, 0x1800a34a0L,
+                    0x1800a3490L, 0x1800a3480L,
                     0x180088de0L, 0x180088cb0L,
                     0x180062ab0L, 0x180062300L, 0x1800698b0L,
                     0x180123d00L,
@@ -344,6 +346,11 @@ public class ExportVsmAsyncRequestVtable extends GhidraScript {
                     "sample-stream internal buffer/state helper FUN_1800058A0",
                     "sample-stream downstream block processing helper FUN_18000BBF0",
                     "sample-stream property/parameter lookup helper FUN_180084D40",
+                    "S5Renderer renderGuideSound lambda_2 vtable slot +0x00 method FUN_1800A34B0",
+                    "S5Renderer renderGuideSound lambda_2 vtable slot +0x08 method FUN_1800DFD0",
+                    "S5Renderer renderGuideSound lambda_2 invoke slot +0x10 FUN_1800A34A0",
+                    "S5Renderer renderGuideSound lambda_2 vtable slot +0x18 method FUN_1800A3490",
+                    "S5Renderer renderGuideSound lambda_2 vtable slot +0x20 method FUN_1800A3480",
                     "alternate input-row transformer FUN_180088DE0",
                     "alternate input-row finalizer FUN_180088CB0",
                     "standard voice-engine float-output vector initializer FUN_180062AB0",
@@ -446,6 +453,7 @@ public class ExportVsmAsyncRequestVtable extends GhidraScript {
                 out.println();
                 long[] callableVftables = {
                     0x18035e600L,
+                    0x18035f6f8L,
                     0x18035e4f8L, 0x18035e5b0L, 0x18035e670L,
                     0x18035e528L, 0x18035e470L, 0x18035e7a0L,
                     0x18035e698L, 0x18035e750L, 0x18035e818L,
@@ -456,6 +464,7 @@ public class ExportVsmAsyncRequestVtable extends GhidraScript {
                 };
                 String[] callableLabels = {
                     "Partial-render task callable (constructed by FUN_180079670)",
+                    "S5Renderer::renderGuideSound lambda_2 std::function vftable (constructed by FUN_1800A06C0)",
                     "PPLTaskHandle / initial task wrapper vftable (installed in FUN_180079D70)",
                     "PPLTaskHandle initial wrapper base vftable",
                     "Concurrency _Task_impl<unsigned char> vftable (FUN_180078620)",
