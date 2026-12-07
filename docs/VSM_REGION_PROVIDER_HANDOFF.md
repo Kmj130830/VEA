@@ -171,6 +171,64 @@ Evidence cross-checks:
 - `FUN_18009E3C0` / `FUN_18009FEF0`: renderer-side direct-table reads at
   `+0xA0` through `+0xC8`.
 
+## Render-handle lifecycle and callback data contract
+
+The create/process calls now resolve to concrete S5API exports:
+
+| Provider field | S5API export | Role in the region path |
+|---:|---|---|
+| `+0xB0` | `Func_6b47c126` | Creates and returns the opaque render-block handle |
+| `+0xB8` | `Func_0425ac3f` | Releases the handle |
+| `+0xC0` | `Func_a5e8ddbb` | Queries the handle's output/sample extent |
+| `+0xC8` | `Func_92864e29` | Processes one frame-state record into the output planes |
+
+The VSM parent stores the qword returned by `+0xB0` in the captured handle
+pair. The lambda capture at closure `+0x80` points to that pair, and
+`FUN_18009FEF0` reads its second qword and passes it as argument 1 to the
+direct `+0xC8` call. This connects the create result to the process call;
+it is not merely an offset/name match.
+
+At `Func_92864e29` entry:
+
+- `param_1` is the opaque render-block handle returned by
+  `Func_6b47c126`.
+- `param_2` is the current frame-state record. The body reads values through
+  offsets up to `+0x24`.
+- `param_3` is the base of the output area. The S5API body accesses the
+  second plane at `param_3 + 0x100`, so the output layout is two contiguous
+  256-element float32 planes.
+- The body reads the per-handle subcontext at `param_1 + 0x10), including
+  its field at `+0x58), and updates handle-owned state.
+
+The handle also links the callback into the initialized Megpoid render root.
+The callsite in `Func_92864e29` passes
+`*(*(param_1 + 0x10) + 0x20E8)` to `FUN_180126C20`, together with the
+handle-owned session object at `param_1 + 0x1A128` and workspace at
+`param_1 + 0x1A130`. The existing render-root trace follows the forward
+path from `FUN_180126C20` through `FUN_1800AEC40` to
+`FUN_1800C7AD0`. This is the first direct bridge from the VSM callback
+handle to the model-backed render-root path.
+
+VSM's `FUN_18009FEF0` allocates the two planes as adjacent stack arrays:
+`local_8e8[256]` followed by `afStack_4e8[256]`. After the S5API call it
+does not expose them as separate audio channels. Instead, it interpolates
+two gain values and writes their weighted sum into the single staging stream:
+
+```text
+stream[i] = gainA[i] * afStack_4e8[i]
+          + gainB[i] * local_8e8[i]
+```
+
+The callback then transfers staged samples into the queue consumed by the
+32 kHz float producer and the 44.1 kHz mono PCM16 output path. The exact
+semantic names of the two S5API planes remain unknown; they must not be
+called left/right channels.
+
+This corrects the earlier description of the provider call as a vtable
+dispatch and the output as one 256-float buffer. The call is a direct S5API
+function-table dispatch, and its output area is 512 floats arranged as two
+256-float planes.
+
 ## Integration implications
 
 The stable, portable boundary to reproduce in VEA is the *contract*, not
