@@ -200,26 +200,30 @@ than the direct 44.1 kHz voice-engine conversion:
    0x50-byte-stride entries, several mutex-protected reference counters
    and separate cache collections owned by the render context. The code
    increments/decrements those counters on the success and failure paths.
-6. The builder then constructs render parameters including the constants
+6. The builder constructs render parameters including the constants
    `32000` and `0xA0`, calls `FUN_1800A06C0`, and releases a temporary
-   processing object through `FUN_180005C00`). If the returned state
-   contains the success flag in stack local variable `local_128`, it calls
-   `FUN_18006A050(param_1, local_140)` to populate the callback's
-   float-vector output. Otherwise it resets the returned vector triple
-   to zero.
+   processing object through `FUN_180005C00`. If the returned state
+   contains the success flag in stack local `local_128`, it calls
+   `FUN_18006A050(param_1, local_140)`. This helper computes the source
+   byte length as `end - begin`, divides by four to obtain a float-element
+   count, allocates a new output vector buffer of that size and copies the
+   source bytes verbatim with `memcpy`. It performs no sample conversion,
+   scaling, normalization or interleaving. If the success flag is false,
+   the returned vector triple is reset to zero.
 
 These observations establish that the alternate branch is driven by
-voice/runtime-object resolution, per-render model/cache state, prepared
-input descriptors and a separate output-packaging helper. They do not
-identify the exact neural graph invoked by `FUN_1800A06C0`), the semantics
-of the opaque intermediate descriptors, or the sample units emitted by
-`FUN_18006A050`. In particular, a float-vector return type does not make
-this branch a proven active Megpoid S5API spectrum or final PCM path.
+voice/runtime-object resolution, per-render model/cache state and prepared
+input descriptors. `FUN_18006A050` is only a vector deep-copy helper; the
+value-producing stage is upstream in `FUN_1800A06C0`. The exact neural
+graph, semantics of the opaque intermediate descriptors and sample units
+of the resulting floats are not yet recovered. A float-vector return type
+does not make this branch a proven active Megpoid S5API spectrum or final
+PCM path.
 
 ## Remaining work
 
-1. Trace the alternate builder's output-population helper
-   `FUN_18006A050` and establish the float-vector contents and lifetime.
+1. Trace the value-producing body of `FUN_1800A06C0` and its caller-side
+   data source, then establish the float-vector contents and lifetime.
 2. Find the VAE guide-sound record consumer and determine how the two
    duplicated owned buffers are used or transformed.
 3. Connect the builder outputs to the active S5API per-sequence/model
