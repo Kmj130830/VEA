@@ -211,6 +211,13 @@ than the direct 44.1 kHz voice-engine conversion:
    scaling, normalization or interleaving. If the success flag is false,
    the returned vector triple is reset to zero.
 
+The helper `FUN_18006A050` is not unique to the partial-render wrapper:
+its direct callers also include `FUN_1800A06C0` (call at
+`0x1800A1B99`). This confirms that the upstream processing stage uses the
+same byte-preserving vector-copy routine for one of its intermediate/output
+buffers. The helper itself remains packaging/ownership code rather than a
+sample generator.
+
 These observations establish that the alternate branch is driven by
 voice/runtime-object resolution, per-render model/cache state and prepared
 input descriptors. `FUN_18006A050` is only a vector deep-copy helper; the
