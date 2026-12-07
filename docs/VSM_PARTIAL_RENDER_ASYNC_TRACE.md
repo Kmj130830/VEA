@@ -484,6 +484,32 @@ and final PCM interpretation are not. The detailed VAE-side evidence and
 disassembly targets are recorded in
 `docs/VAE_PARTIAL_RENDER_CALLBACK_TRACE.md`.
 
+### Output-vector contract and two-plane aliasing
+
+The two request-preparation branches now have a separate output-buffer
+trace in `docs/VSM_PARTIAL_RENDER_OUTPUT_BUFFERS.md`. Both return a
+three-qword `std::vector<float>`-shaped descriptor. Before invoking the
+callback `std::function`, `FUN_180074A30` computes the element count as
+`(end - begin) / 4`, then assigns both callback float-pointer arguments
+from the same vector begin pointer:
+
+```cpp
+planeA = vector.begin;
+planeB = vector.begin;
+elementCount = (vector.end - vector.begin) / sizeof(float);
+```
+
+Thus the VSM callsite passes `planeA == planeB`. VAE later copies that
+same source sequence into two separately owned float arrays. This is not
+evidence of independent left/right channels or final stereo PCM.
+
+For the 44.1 kHz path, `FUN_18006A0D0` builds its float vector from
+256-sample blocks returned by a VSM voice-engine vtable `+0x78), with
+16-bit sample values converted to float using `sample / 32767.0f`.
+That branch is not yet mapped to the active Megpoid S5API forward graph.
+The alternate `FUN_18008CC10` returns the same vector-shaped result, but
+its sample-population helpers and model relationship remain under analysis.
+
 ### What the callback itself does
 
 The callback body at `FUN_180074A30` first checks the shared render-context
