@@ -338,7 +338,7 @@ The stream pipeline is explicit in the decompilation:
 1. `FUN_1800050E0(capturedGuideSoundCallback, 32000, 0xAC44, 1)`
    constructs the sample stream. The numeric arguments are 32,000,
    44,100 and one channel; `0xAC44` is 44,100 decimal.
-2. The function allocates and zeroes a `0x2000)-byte temporary output
+2. The function allocates and zeroes a `0x2000`-byte temporary output
    area, exactly 2,048 float32 values.
 3. The target output length is calculated from the prepared render-state
    sample count using `count * 44100 / 32000`. Each read request is
@@ -350,7 +350,7 @@ The stream pipeline is explicit in the decompilation:
    and appended to the result vector through `FUN_180062300`.
 6. After all requested output samples have been read, the function sets
    cancel reason 0, deep-copies the completed vector into the optional
-   result through `FUN_18006A050), and marks the optional as engaged.
+   result through `FUN_18006A050`, and marks the optional as engaged.
 
 This establishes a concrete 32 kHz -> 44.1 kHz, mono float32 guide-sound
 streaming path and its block-read/failure behavior. It also explains why
@@ -358,7 +358,7 @@ streaming path and its block-read/failure behavior. It also explains why
 `FUN_180062300` performs the per-sample vector append.
 
 The identity of the lambda's captured voice/model callback and the exact
-implementation behind `FUN_1800050E0)/`FUN_180005590` remain open.
+implementation behind `FUN_1800050E0` / `FUN_180005590` remain open.
 Although the closure's RTTI names `S5Renderer::renderGuideSound`, this is
 specifically the guide-sound path reached by the alternate partial-render
 branch. It must not be conflated with the main song-render pipeline or
