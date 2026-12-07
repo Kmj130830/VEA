@@ -289,75 +289,92 @@ the PPL task procedure; the table's `+0x10) slot is
 
 ### PPL task-handle dispatch back to the exact partial-render task
 
-The task-instance pointer identity is now visible across the construction
-and dispatch sequence:
+The exact task-state pointer identity is visible from factory construction
+through the scheduled work item and into the stored callable:
 
 1. `FUN_1800780D0` allocates the 0x120-byte MSVC
-   `std::_Task_async_state<void>` object. The task pointer is retained in
-   `RBX`, its task-state vftable is installed, and
-   `FUN_180079670` constructs the partial-render callable adapter and
-   stores its pointer in task-relative `+0x108).
-2. At the call to `FUN_180079730`, `FUN_1800780D0` passes that same
-   task pointer in `RDX). `FUN_180079730` copies `RDX` to `RBX` and
-   forwards it as `RDX` to `FUN_180079D70).
-3. `FUN_180079D70` saves that exact `RDX) task-state pointer in `RBX),
-   creates a PPL task-handle wrapper, installs its vftable
-   `0x18035E4F8), and writes the original task pointer to wrapper
-   `+0x18). Its `+0x08/+0x10) fields retain the separate
-   `Concurrency::_Task_impl<unsigned char>` shared object.
-4. The task implementation constructor `FUN_180078620` calls
-   `FUN_1800737E0` to initialize the task-implementation base subobject.
-   That constructor stores the scheduler/context pointer supplied in the
-   registration state at task-implementation-relative `+0x130).
-5. `FUN_180079D70` calls `FUN_180073C20(taskImpl, handle, 0)).
-   `FUN_180073C20` passes the PPL handle and callback
-   `FUN_180073420) to the scheduler object at taskImpl `+0x130)
-   through its virtual slot `+0x00). The alternate
-   `FUN_180072F30` / `Concurrency::details::_Schedule_chore` path is
-   only the fallback when that scheduler pointer is null; it must not be
-   presented as the path taken by this registered task instance. The
-   concrete implementation behind the scheduler object's slot `+0x00)
-   is still unresolved.
-6. The scheduled callback `FUN_180073420` invokes PPL handle vtable slot
-   `+0x08), which resolves to `FUN_18007A320), and then calls handle
-   slot `+0x00) (`FUN_18007A8D0)) for its completion/cleanup path.
-7. In `FUN_18007A320`, the task status is checked through
-   `FUN_18007AA40`. When the task procedure is ready, it constructs a
-   closure using vftable `0x18035E698) and captures PPL handle
-   `+0x18) — the original 0x120-byte async task-state pointer from step 3.
-   `FUN_1800741C0` wraps that closure in a `std::function` object.
-   The function object's implementation vtable slot `+0x10) invokes
+   `std::_Task_async_state<void>` object. It stores the partial-render
+   callable adapter at task-relative `+0x108), then calls
+   `FUN_180072FF0` to obtain the shared Concurrency continuation-context
+   state.
+2. `FUN_1800780D0` initializes the third qword of the 3-qword state passed
+   to `FUN_180079730` as zero (`local_d8 = 0)). The first two qwords
+   retain the shared context pointer/control block returned by
+   `FUN_180072FF0`.
+3. `FUN_180079730` forwards that state to `FUN_180079D70`.
+   `FUN_180079D70` passes the same three qwords through
+   `FUN_180078620` and `FUN_180079F90) into
+   `FUN_1800737E0`. The base initializer stores the first two qwords
+   at task-implementation `+0x120/+0x128), and stores the third qword at
+   `+0x130). For this `renderPartiallyAsync` instance, that third qword
+   is the explicitly initialized zero, so task-implementation `+0x130`
+   is null.
+4. `FUN_180079D70` constructs the PPL
+   `_PPLTaskHandle<unsigned char, _InitialTaskHandle<...>>` object with
+   vftable `0x18035E4F8). It stores the shared task-implementation pair
+   in handle `+0x08/+0x10), and stores the original 0x120-byte async
+   task-state pointer in handle `+0x18).
+5. `FUN_180073C20` receives the task-implementation object and the PPL
+   handle. It checks task-implementation `+0x130`; because this field
+   is null for this instance, it takes the fallback branch and calls
+   `FUN_180072F30(&local, FUN_180073420, handle)`.
+6. `FUN_180072F30` allocates a 0x28-byte
+   `_Threadpool_chore` record, stores `FUN_180072EF0` as its trampoline,
+   stores `FUN_180073420` as the chore callback and the PPL handle as
+   its callback context, then calls the imported
+   `Concurrency::details::_Schedule_chore`. A nonzero return triggers
+   cleanup and a scheduling exception; the normal path returns after
+   registration.
+7. The runtime trampoline `FUN_180072EF0` invokes the stored callback
+   with the stored context, then releases and frees the chore record.
+   `FUN_180073420(handle)` invokes handle vtable slot `+0x08`
+   (`FUN_18007A320)) followed by slot `+0x00`
+   (`FUN_18007A8D0)).
+8. `FUN_18007A320` checks the task state with `FUN_18007AA40`.
+   For the ready task, it captures handle `+0x18) — the original async
+   task-state pointer — in the `TaskProcHandle` closure, wraps the
+   closure with `FUN_1800741C0), and invokes its function object through
+   vtable slot `+0x10).
+9. The closure implementation's invoke slot resolves to
    `FUN_18007AAE0), which extracts the captured original task pointer
-   and enters `FUN_180079810`.
+   and tail-calls `FUN_180079810). That wrapper loads task
+   `+0x108), invokes the partial-render adapter `FUN_18007A0E0),
+   and the adapter directly calls `FUN_180074A30).
 
-The exact per-instance path is therefore:
+The per-instance call chain is therefore:
 
 ```text
 VIS_VSM_WIVSMMidiPart_renderPartiallyAsync
   -> FUN_180074880
   -> FUN_1800780D0
-       task state = RBX (0x120 bytes)
        task state +0x108 = partial-render callable adapter
-  -> FUN_180079730(RDX = same task-state pointer)
-  -> FUN_180079D70(RDX = same task-state pointer)
-       PPL handle +0x18 = same task-state pointer
-  -> FUN_180073C20(taskImpl, PPL handle, 0)
-       scheduler vtable +0x00 receives FUN_180073420 + handle
+       continuation state third qword = 0
+  -> FUN_180079730
+  -> FUN_180079D70
+       PPL handle +0x18 = original task-state pointer
+  -> FUN_180073C20
+       task implementation +0x130 == 0
+  -> FUN_180072F30
+       Concurrency::details::_Schedule_chore
+       callback = FUN_180073420, context = PPL handle
+  -> FUN_180072EF0
   -> FUN_180073420
   -> PPL handle vtable +0x08 = FUN_18007A320
   -> FUN_1800741C0 (wrap TaskProcHandle closure)
-  -> std::function vtable +0x10 = FUN_18007AAE0
+  -> std::function invoke slot +0x10
+  -> FUN_18007AAE0
   -> FUN_180079810 (loads original task +0x108)
   -> FUN_18007A0E0
   -> FUN_180074A30
+  -> callback std::function invoke
 ```
 
-This closes the identity gap between the task created by the exported
-partial-render setup and the task pointer eventually captured by the PPL
-callable wrapper. The scheduler object's virtual `+0x00) implementation
-is not yet named, so its internal queuing/thread-selection policy remains
-unresolved. The fallback `_Schedule_chore` path is separately documented
-and must not be confused with this task's non-null scheduler-object branch.
+This closes the task-instance identity and the Windows Concurrency
+registration path down to the VSM partial-render callback. The
+`FUN_180073C20` non-null scheduler-object virtual-call branch remains a
+separate generic path used when task-implementation `+0x130` is supplied;
+it is **not** the branch taken by this particular task, whose
+`+0x130` value is zero.
 
 ### Captured callback arguments and owned render context
 
@@ -593,51 +610,32 @@ are documented in `S5API_VSM_DISPATCH_BOUNDARY.md`.
 
 ## Updated next evidence targets
 
-The exact task-state identity now reaches the PPL task-procedure callable:
+The Windows Concurrency execution path for this partial-render task is
+now statically connected to `FUN_180074A30`. The task implementation's
+`+0x130) field is zero for this instance, and
+`FUN_180073C20` therefore uses the
+`Concurrency::details::_Schedule_chore` fallback. The exact PPL handle
+then runs the stored async-state callable and enters the VSM callback.
 
-- `FUN_1800780D0` creates the async task-state and stores its partial-render
-  callable at task-relative `+0x108).
-- The same task-state pointer is forwarded through `FUN_180079730) and
-  `FUN_180079D70), then stored at PPL handle `+0x18).
-- `FUN_180073C20` dispatches callback `FUN_180073420) through the
-  non-null scheduler object held at task-implementation `+0x130).
-- `FUN_180073420` dispatches PPL handle slot `+0x08) to
-  `FUN_18007A320).
-- `FUN_18007A320` captures the same task-state pointer in the
-  `TaskProcHandle` closure, wraps it through `FUN_1800741C0), and
-  invokes `FUN_18007AAE0) -> `FUN_180079810) ->
-  `FUN_18007A0E0) -> `FUN_180074A30).
-
-The only scheduler-level uncertainty left in this section is the concrete
-implementation behind the scheduler object's vtable slot `+0x00) and its
-queuing/thread dispatch policy. The `FUN_180072F30) /
-`Concurrency::details::_Schedule_chore` path is the null-scheduler fallback,
-not the path taken after this task instance receives its non-null scheduler
-pointer from the Concurrency runtime accessor.
-
-1. Recover the runtime object/type returned by `FUN_180072FF0), which is
-   installed as task-implementation `+0x130), and identify the scheduler
-   vtable slot `+0x00) implementation used by `FUN_180073C20).
-2. Decompile and map both callback request builders
-   `FUN_18006A0D0` and `FUN_18008CC10`, including the three-pointer
-   result they return, the frame-range metadata they set, and the two float
-   buffers passed to the VAE callback. The buffer element meaning, units
-   and relationship to model output remain unproven.
-3. Trace the VAE guide-sound record vector consumers and establish whether
-   their two float arrays are consumed by `VAERenderWaveDataParams`,
-   `VAEMixdownToFile`, or a separate render path. Do not assume the arrays
-   are final PCM or left/right stereo.
-4. Find the application-host callsite that passes the pointer returned by
+1. Decompile both callback request builders `FUN_18006A0D0` and
+   `FUN_18008CC10`. Recover their three-pointer result ownership,
+   descriptor contents, data lengths and which pointers become the two
+   float-array arguments passed to the callback `std::function`.
+2. Trace the callback buffers on the VAE side. VAE's guide-sound callback
+   stores two owned float buffers in a 0x48-byte record, but the direct
+   vector access scan so far found insertion, timing updates, relocation
+   and cleanup — not the sample-buffer consumer.
+3. Find the application-host callsite that passes the pointer returned by
    `VAEPartialRendererCallback` to the VSM export's seventh argument.
-   The VSM and VAE callback ABI match is established at module level; the
+   The VSM/VAE callback ABI match is established at module level; the
    host pointer assignment itself remains unproven.
-5. Follow the callback request buffers into the S5API per-sequence owner
-   and active AI Megpoid frame/model inputs. Do not merge owners or offsets
-   until pointer identity and call dataflow prove it.
-6. Only after the model-frame handoff is recovered, establish the final
-   audio buffer format, sample-rate conversion and WAV/PCM export semantics.
+4. Follow the request buffers and their frame metadata into the S5API
+   per-sequence owner and the active AI Megpoid model input. Do not assume
+   the two float buffers are final PCM or left/right channels.
+5. Only after the model-frame handoff is recovered, establish final audio
+   buffer format, sample-rate conversion and WAV/PCM export semantics.
 
 The Android adapter must continue to reject incomplete renderer inputs and
-must not label the independently implemented PCM16 WAV writer as a working
-voice-render backend until the callback-to-model and audio-output boundaries
-are validated.
+must not label the independently implemented WAV capture writer as a
+working voice-render backend until the callback-to-model and audio-output
+boundaries are validated.
