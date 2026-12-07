@@ -1,6 +1,6 @@
 # VSM region-render provider handoff
 
-Date: 2026-12-07
+Date: 2026-12-08
 
 ## Result
 
@@ -87,7 +87,7 @@ This resolves the argument/offset collision: the vector is at
 `S5RendererParams + 0x00`; and the enclosing `S5RendererContext`
 is the separate sixth renderer argument.
 
-## Provider function-pointer members
+## Embedded S5API export table used as the render provider
 
 The renderer calls direct function-pointer members on the provider/context object at these byte offsets (not C++ vtable slots):
 
@@ -105,30 +105,71 @@ feeds the 32 kHz float stream described in
 `docs/VSM_REGION_LAMBDA_CAPTURE_LAYOUT.md`. The parent stream converts
 that float data into 44.1 kHz mono PCM16.
 
-## Callsite shape verification
+## SequenceManager table initialization and export identity
 
-The provider callback representation is a set of direct function-pointer
-fields inside the pointed-to provider structure, not a C++ vtable:
+The provider is now identified as the embedded S5API export table owned by
+the per-sequence `SequenceManager`; it is not an independently allocated
+callback object.
 
-- In `FUN_18009E3C0`, `local_210 = (longlong *)*param_5`.
-  The decompiled calls `local_210[0x14](...)` and
-  `local_210[0x15](...)` therefore read the pointers at provider-relative
-  byte offsets `0xA0` and `0xA8`.
-- In `FUN_18009FEF0`, the block call is emitted as
-  `( *(code **)(param_1[0x0e] + 200) )(...)`. Since
-  `200 == 0xC8`, this is a direct load of the provider-relative
-  `+0xC8` callback pointer. There is no dereference of a leading vtable
-  pointer in this expression.
-- The closure capture at lambda offset `+0x78` (callback parameter
-  `param_1[0x0e]`) carries this same provider pointer into the block callback.
+The static initialization chain is:
 
-This confirms the call form and relative offsets, but it does **not**
-identify the constructor or setter that populates the provider's callback
-fields. `FUN_180122B40` remains only an unproven candidate: its observed
-writes use offsets `+0x158..+0x230` relative to its own first argument,
-and no pointer-identity or data-flow edge ties that argument to the
-provider pointer stored at `S5RendererParams + 0x00`. Do not mark it as
-the provider initializer yet.
+```text
+FUN_180031800
+  -> allocates a 0x590-byte SequenceManager
+  -> FUN_180039A80 constructs it with SequenceManager::vftable
+  -> per-sequence manager retains the object
+
+SequenceManager vtable slot 24 (+0xC0)
+  -> FUN_18003B380
+       -> stores the loaded S5API.dll handle at SequenceManager +0x238
+       -> calls FUN_180086750(SequenceManager +0x150,
+                             SequenceManager +0x238)
+
+FUN_180086750
+  -> table[0] = HMODULE
+  -> table[1..28] = GetProcAddress results
+```
+
+This matches the render handoff exactly: the worker path resolves the
+SequenceManager owner as `R12`, and the source record's first qword is
+`R12 + 0x150`. The first qword at that address is the module handle, not a
+C++ vtable pointer. The renderer's direct calls therefore read the resolved
+S5API export table.
+
+The renderer-relative offsets map to these S5API exports (the resolver array
+has the leading module-handle qword at index 0, so its array indices are one
+greater than the API slot numbers):
+
+| Provider byte offset | S5API export slot | Export | Recovered prototype |
+|---:|---:|---|---|
+| `+0xA0` | 19 | `Func_b2d96da8` | `int(int64, int64*)` |
+| `+0xA8` | 20 | `Func_133d38ab` | `uint64(int64, int64*, int64*)` |
+| `+0xB0` | 21 | `Func_6b47c126` | `int64(int64, void**, int64*)` |
+| `+0xB8` | 22 | `Func_0425ac3f` | `void(void*)` |
+| `+0xC0` | 23 | `Func_a5e8ddbb` | `int(int64)` |
+| `+0xC8` | 24 | `Func_92864e29` | `uint64(int64, int64*, float*)` |
+
+The prototypes are Ghidra-recovered and remain provisional where the full
+argument ownership or semantic units have not yet been verified. The
+`+0xC8` call is the S5API block processor `Func_92864e29`; it receives the
+render handle/context, the frame-state record, and the float output area.
+
+The earlier candidate `FUN_180122B40` is not needed to explain this table.
+Its writes at `+0x158..+0x230` were relative to a different object in the
+Note-construction path and are not the S5API table initialization.
+
+This updates the earlier conclusion that the provider initializer was
+unknown. The table owner and population routine are identified at the
+class/layout level. Static analysis still does not prove the exact runtime
+invocation timing for every render session.
+
+Evidence cross-checks:
+- `docs/S5API_VSM_SEQUENCE_MANAGER_OWNER_FLOW.md`: per-sequence owner
+  factory and SequenceManager table-loader path.
+- `docs/S5API_VSM_ABI_MAP.md`: export order, recovered RVAs, and
+  provisional signatures.
+- `FUN_18009E3C0` / `FUN_18009FEF0`: renderer-side direct-table reads at
+  `+0xA0` through `+0xC8`.
 
 ## Integration implications
 
@@ -154,10 +195,10 @@ synthesis is complete from this static trace alone.
 
 ## Remaining unknowns
 
-- The concrete C++ class and lifecycle contract of the object at
-  `R12 + 0x150`.
-- Whether this object ultimately delegates to the active Megpoid
-  VTB2/VTMG/S5API forward graph or to another VSM rendering service.
+- The exact runtime timing and failure/reload behavior of the
+  SequenceManager S5API table for each render session.
+- The complete runtime path from the S5API block processor into the
+  active Megpoid VTB2/VTMG model execution graph.
 - The semantic names, units, and complete ownership rules for the
   companion object at `R12 + 0x288`.
 - The exact mapping from the block callback's 256-float output to all
