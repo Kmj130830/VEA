@@ -1,6 +1,6 @@
 # VSM renderAsyncRegion lambda capture layout
 
-Date: 2026-12-07
+Date: 2026-12-08
 
 ## Scope and evidence boundary
 
@@ -37,8 +37,8 @@ consumer; it does not assign vendor class or parameter names.
 | `+0x60` | 11 | `local_1c0` (`local_310 + 0x60`) | Pointer-range pair for another per-frame float sequence |
 | `+0x68` | 12 | `local_208` (`local_310 + 0x90`) | Mode-dependent arrays are read at offsets `+0xA8/+0xB0`, `+0xD8/+0xE0`, and, in another mode, `+0xF0/+0xF8` |
 | `+0x70` | 13 | `local_310` (the parent argument `param_6`) | Supplies the descriptor/parameter fields and is also retained as part of the callback context |
-| `+0x78` | 14 | `plVar25` (the parent local copied from `local_210`) | Indirect provider object; callback invokes its vtable entry at byte offset `+0xC8` |
-| `+0x80` | 15 | `&local_358` | Address of the handle pair; callback reads the qword at `+0x08`, which is `local_350` |
+| `+0x78` | 14 | `plVar25` (the parent local copied from `local_210`) | Pointer to the embedded S5API export table; callback directly loads the function pointer at provider-relative byte offset `+0xC8` |
+| `+0x80` | 15 | `&local_358` | Address of the handle pair; callback reads the qword at `+0x08` (`local_350`), the opaque render-block handle returned by provider field `+0xB0` |
 | `+0x88` | 16 | `local_220` | Frame offset used to align the second per-frame lookup with the output block count |
 | `+0x90` | 17 | `local_1b8` (`local_310 + 0x78`) | Pointer-range pair for another per-frame float sequence |
 | `+0x98` | 18 | `local_1a8` (`local_310 + 0xC0`) | Pointer-range pair for another per-frame float sequence |
@@ -63,16 +63,19 @@ consumer; it does not assign vendor class or parameter names.
    `+0x1C`, `+0x20` and `+0x24`. Some values depend on the mode selector
    at descriptor `+0xD8`; the callback does not use the same arrays in all
    modes.
-4. It calls the captured provider object's vtable entry at `+0xC8`, passing
+4. It directly calls the function pointer at provider field `+0xC8`, passing
    the handle stored at `local_358 + 0x08`, the current state-record
-   pointer, and a 256-float stack output area. This proves a concrete
-   per-block provider call, but does not identify that provider with a
-   particular S5API export or model graph.
+   pointer, and the base address of two adjacent 256-float stack arrays:
+   `local_8e8[256]` and `afStack_4e8[256]`. The S5API implementation
+   addresses the second plane at `param_3 + 0x100`, so the complete output
+   area is 512 float32 values (0x800 bytes), not a single 256-float plane.
 5. It processes a frame group of `0xA0` (160) positions. The source code
-   reads additional per-frame arrays, applies interpolation via
-   `FUN_180099010`, combines the returned 256-float block with the
-   captured coefficient/state values, and writes the generated samples to
-   the captured staging buffer.
+   reads additional per-frame arrays and applies interpolation via
+   `FUN_180099010`, then mixes the two returned planes into one stream using
+   `fVar23 * afStack_4e8[i] + fVar22 * local_8e8[i]`. Additional gain
+   factors and the silence control are applied before writing samples to
+   the captured staging buffer. The two planes are therefore not evidence
+   of left/right stereo output.
 6. The staging data is copied into the captured queue/ring structure,
    including a wrapped-copy path. The current frame counter is then
    incremented and the callback continues until the requested output block
@@ -90,7 +93,8 @@ Established by the parent/callback dataflow:
 
 - The closure has a fully recoverable 27-slot capture layout.
 - The callback uses indexed per-frame arrays and a mode-dependent descriptor.
-- A concrete provider vtable call at `+0xC8` supplies a 256-float block.
+- The provider is the embedded S5API export table; field `+0xC8` maps to
+  `Func_92864e29` and supplies two adjacent 256-float planes.
 - The callback accumulates/generated samples into a queue which feeds the
   32 kHz-to-44.1 kHz stream.
 
@@ -98,9 +102,8 @@ Still unresolved:
 
 - The concrete C++ type and semantic names of most captured arrays and
   scalar states.
-- The implementation behind the provider vtable entry at `+0xC8`.
-- Whether that provider call reaches the active AI Megpoid VTB2/VTMG/S5API
-  forward graph, or a separate VSM-side rendering service.
+- The semantic names and full tensor meaning of every field in the
+  per-frame state record and the two output planes.
 - The exact meaning/units of the captured mode-dependent arrays.
 
 This note is a static integration map, not evidence that Android VEA can
