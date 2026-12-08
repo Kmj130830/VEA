@@ -39,7 +39,8 @@ public class ExportS5RootScalarTrace extends GhidraScript {
             "1800bca40", "1800cdbb0", "1800d4a90", "1800d4610",
             "1800cd0f0", "1800c1a30", "1800ccdb0", "180013830", "180019630",
             "1800e2070", "1800e23f0", "1800e6670",
-            "1800dc0a0", "1800b6a20", "1800b6d40"
+            "1800dc0a0", "1800b6a20", "1800b6d40",
+            "18009c9e0", "18009b7b0", "180035b70", "180059c90"
         };
         LinkedHashMap<Address, Function> selected = new LinkedHashMap<>();
         for (String hex : seeds) {
@@ -65,7 +66,8 @@ public class ExportS5RootScalarTrace extends GhidraScript {
             String[] targets = {
                 "1800bca40", "1800ced10", "1800d5a00", "1800af170",
                 "1800cd0f0", "1800c1a30", "1800ccdb0", "180013830", "180019630",
-                "1800dc0a0", "1800b6a20", "1800b6d40"
+                "1800dc0a0", "1800b6a20", "1800b6d40",
+                "18009c9e0", "18009b7b0", "180035b70", "180059c90"
             };
             for (String hex : targets) {
                 Address target = toAddr(hex);
