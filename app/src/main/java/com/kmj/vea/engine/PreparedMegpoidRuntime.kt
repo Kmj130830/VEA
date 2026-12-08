@@ -199,7 +199,8 @@ data class PreparedMegpoidRuntime(
             excitationGenerator = createNativeMegpoidExcitationGenerator(randomSeed),
             fftSize = spectrumOutputShape.fftSize,
             hopSamples = runtimeOptions.param3,
-            frameWindow = runtimeOptions.buildNativeMegpoidExcitationFrameWindow()
+            frameWindow = runtimeOptions.buildNativeMegpoidExcitationFrameWindow(),
+            nativeHistoryAlignment = true
         )
 
     /**
