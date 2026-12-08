@@ -20,7 +20,12 @@ The callsite at `0x1800c6367` installs the returned function pointer for the sta
 - The CPU probe requires OSXSAVE, AVX, FMA, XCR0 XMM/YMM state, and AVX2. When AVX2 is available, it separately reads CPUID leaf 1 ECX bit 29 (F16C).
 - It then reads `MRW_CONDPROJ_Q`.
 - When the variable is absent, the return value is the detected F16C capability (which is only established after the AVX2 gate).
-- The configured-value branches can force false or request the AVX2+F16C / F16C condition. The exact 5-byte tokens are pending the raw-constant export; do not substitute guessed labels.
+- The raw constants are the strings `fp32`, `fp16`, and `int8` (five-byte comparisons include the terminating NUL in the stored data). Their behavior is:
+  - `fp32`: returns false;
+  - `fp16`: returns true only when the AVX2 gate and F16C bit are both satisfied;
+  - `int8`: returns the F16C capability flag. That flag is only populated after the AVX2 gate, so it also requires AVX2 in this function;
+  - unset or another nonzero-leading value: defaults to the detected F16C capability;
+  - a value beginning with `0`: returns false.
 
 Its result is cached at `0x1801d5cf8` by the caller around `0x1801311fc`.
 
@@ -38,7 +43,11 @@ The earlier `analysis/model-object-tree` branch contains independent operator tr
 - `MRW_DWCONV_SIMD` controls the depthwise-convolution kernel selector `FUN_18012e0d0`; a leading `0` selects scalar `FUN_18012f280`, while the AVX2 path is selected only after the CPU feature gate.
 - `MRW_LNSTATS_SIMD` controls the layer-normalization-statistics dispatcher `FUN_180130b70`.
 
-These variables are separate from `S5_SIMD_TIER`. The latter acts as a common tier ceiling: a value of 2 (`sse2`) or 3 (`naive`) prevents the AVX2 branches described above, even if an operation-specific variable does not request scalar mode.
+These variables are separate from `S5_SIMD_TIER`. The latter acts as a common tier ceiling: a value of 2 (`sse2`) or 3 (`naive`) prevents the AVX2 branches described above, even if an operation-specific variable does not request scalar mode. The current Ghidra export of `FUN_18012e0d0` confirms the depthwise path: `MRW_DWCONV_SIMD` beginning with `0` selects `FUN_18012f280`; otherwise tier 2 falls back to `FUN_18012e220`, tier 3 to `FUN_18012f280`, and tier 0/1 attempts the AVX2 gate before the same fallback.
+
+## Additional sighting not yet fully mapped
+
+The recurrent/model-processing function containing `FUN_1800c7ad0` also reads `MRW_MODROT_SIMD`. Its scalar fallback condition includes `FUN_18003cbe0() == 3`, so the global tier parser affects that path as well. The complete operator dispatch and its callsite contract have not yet been isolated in this branch.
 
 ## Evidence boundary
 
