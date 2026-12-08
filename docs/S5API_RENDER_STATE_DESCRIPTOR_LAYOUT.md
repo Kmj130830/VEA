@@ -546,3 +546,44 @@ constructor at `0x180010BA0`, array-copy assignment at
 `0x18001A840`, and element destructor at `0x1800BE930`.
 The DLL was not executed; this is static code-path evidence, not a
 runtime mutation or aliasing test.
+
+### Forward-path consumer of the +0x2F8 state records
+
+The state records are consumed as mutable per-block working state, not
+merely retained as copied model descriptors. In `FUN_1800c7ad0`, the
+residual-stage loop computes one block index and uses it to select matching
+records from both vectors:
+
+- Block-data record:
+  `root +0x2E0 + blockIndex * 0x100`
+- Block-state record:
+  `root +0x2F8 + blockIndex * 0x88`
+
+At callsite `0x1800CAE94`, the forward routine passes those records,
+along with the two position/lane workspace slices, to
+`FUN_1800c5d50(blockData, workspaceA, workspaceB, stateRecord)`.
+
+Inside `FUN_1800c5d50`, the state record is actively updated:
+
+- It compares cached dimension words at state-relative `+0x18` and
+  `+0x1C) with dimensions from the block-data and workspace inputs.
+- When the dimensions differ, it writes the new dimension values back to
+  the state record.
+- It ensures the dynamic array at state-relative `+0x00) has room for
+  `blockData[0] * workspaceA[0x1C]` 4-byte elements.
+- It ensures the dynamic array at state-relative `+0x20) has room for
+  `blockData[0] * blockData[1] * workspaceA[0x1C]` 4-byte elements.
+- It then calls `FUN_1800c67e0` with the block-data subobject,
+  workspace input, the state record, and the state subobject at
+  `stateRecord +0x40`.
+
+This gives the first two internal arrays a confirmed role as shape-sized
+working storage owned by each residual state record. Their precise tensor
+layout and the roles of the remaining two arrays at `+0x50` and `+0x70)
+are still unresolved; the current evidence does not justify naming them
+as activations, gradients, or caches more specifically.
+
+The distinction matters for the Android port: the state records must be
+mutable and independently owned per block. Sharing their inner buffers
+between render-state clones would contradict the native copy path and could
+cause one render request to overwrite another request's intermediate state.
