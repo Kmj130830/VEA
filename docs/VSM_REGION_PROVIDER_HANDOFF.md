@@ -262,3 +262,57 @@ synthesis is complete from this static trace alone.
 
 Static disassembly and decompilation only; no Windows renderer was executed
 and no sample audio was generated during this analysis.
+
+## Frame-state pitch to excitation F0 handoff — 2026-12-08
+
+The pitch supplied to the excitation generator is derived by
+`Func_92864e29` before it calls the S5API frame wrapper.
+
+In the normal, non-batched frame-state path, the renderer reads the float at
+`param_2 + 0x08` into its working pitch-cents value (`local_36fc)).
+In the batched/queued path it selects the corresponding cached record from
+the renderer's `+0x15728) ring, using the same pitch field. The working
+value is converted to Hz as:
+
+```text
+f0Hz = 440 * 2^(pitchCents / 1200)
+```
+
+If the converted value is below 40 Hz, it is passed through without the
+renderer clamp. Otherwise it is clamped using the renderer-context float
+bounds at `+0x17c) (lower) and `+0x180) (upper). The clamp values are
+not the VTB2 `param[4]` excitation phase scale; they belong to a separate
+renderer-context object and must be supplied independently.
+
+The final F0 is placed in `XMM3) at the callsite
+`0x18009572F) and passed as argument 4 to `FUN_180126C20). That wrapper
+dereferences its argument-4 float and forwards it through
+`FUN_1800AEC40` to `FUN_1800C7AD0`. The latter preserves the value in
+`XMM2` and passes it through `FUN_18012B150` to the third float argument
+of `FUN_18012AD70`, where it controls the periodic excitation component.
+
+The Android session now exposes
+`processNativeFrameFromPitchCents(pitchCents, minimumFrequencyHz,
+maximumFrequencyHz)`. It applies the same A4 reference, cents conversion,
+40 Hz bypass and explicit clamp bounds, then runs the native excitation
+frame with the recovered defaults (noise gain 0.01 and harmonic gain 0.1).
+The minimum/maximum values remain explicit rather than being guessed from
+voicebank data; the exact source that populates those renderer-context
+bounds remains to be connected.
+
+### Evidence chain
+
+```text
+VSM frame-state param_2 + 0x08 (pitch cents)
+  -> Func_92864e29: 440 * 2^(cents / 1200)
+  -> conditional clamp using renderer context +0x17c/+0x180
+  -> XMM3 at 0x18009572F
+  -> FUN_180126C20 argument 4
+  -> FUN_1800AEC40
+  -> FUN_1800C7AD0: XMM2
+  -> FUN_18012B150
+  -> FUN_18012AD70 targetF0
+```
+
+Static disassembly only; this mapping does not claim parity against a live
+vendor render.
