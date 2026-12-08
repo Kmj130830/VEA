@@ -129,6 +129,7 @@ public class ExportS5RootScalarTrace extends GhidraScript {
                 "0x36c8", "0x36c9", "0x3700", "0x3708",
                 "0x638", "0x640", "0x648", "0x64c",
                 "0x16a", "0x16b", "0x181", "0x182",
+                "0x570", "0x5a8", "0x5ac", "0x604", "0x608",
                 "0xd7c", "0xd7e", "0xd80", "0x3559"
             };
             LinkedHashMap<String, Integer> hitCounts = new LinkedHashMap<>();
