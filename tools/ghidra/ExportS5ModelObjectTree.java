@@ -58,6 +58,9 @@ public class ExportS5ModelObjectTree extends GhidraScript {
         "18007b700", // streambuf-to-string copy used by digest formatting
         "1800262e0", // S5_SIMD_TIER environment override parser
         "18004f2d0", // F16 converter and SIMD-tier dispatch selector
+        "180130b70", // caller of cached S5_SIMD_TIER; selects a secondary backend path
+        "180130fa0", // caller of cached S5_SIMD_TIER; contains a second feature gate
+        "180011a30", // AVX/CPUID caller of the cached tier parser
         "18003cbe0", // cached S5_SIMD_TIER override initializer
         "180045130", // model-configured 16-bit scalar conversion callback provider
         "180054b50", // typed tensor destination allocation/setup
