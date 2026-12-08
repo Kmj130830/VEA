@@ -69,6 +69,26 @@ The runtime caller in `FUN_1800c7ad0` chooses this kernel when the model's cache
 
 `FUN_1800c3840` is not itself the FP32 arithmetic kernel. It initializes/caches a thread-local backend object using `FUN_18013a850(0)`, then forwards the call arguments through `FUN_18013aa00`. That dispatcher writes dimensions/flags into the backend object and invokes an indirect worker through the function pointer at object offset `+0x18`. The selected worker is returned by `FUN_18013a600`; that selector and its concrete worker are the next tracing target. Accordingly, the current evidence proves the FP16-flag branch switches between the specialized FP16 kernel and a generic FP32 backend-dispatch path, but does not yet establish exact arithmetic equivalence between those two paths.
 
+## Separate FP32 backend ISA selector: RD_BLAS_AUTO_ISA
+
+The FP32 generic-dispatch branch reaches `FUN_1800c3840`, which caches a thread-local backend object from `FUN_18013a850(0)`. The factory stores the selected worker function pointer at object offset `+0x18`; `FUN_18013aa00` later invokes that pointer. The worker is selected by `FUN_18013a600`, which reads the independent environment variable `RD_BLAS_AUTO_ISA`.
+
+Exact override strings and function mappings:
+
+| `RD_BLAS_AUTO_ISA` | Tier | Selected wrapper | Underlying worker |
+|---|---:|---|---|
+| `avx512` | 0 | `FUN_18013a2a0` | `FUN_180163a60` |
+| `avx2` | 1 | `FUN_18013a3c0` | `FUN_180170d40` |
+| `sse2` | 2 | `FUN_18013a420` | `FUN_180177690` |
+| `neon` | 3 | `FUN_18013a5a0` | `FUN_1801832e0` |
+| `scalar` | 4 | `FUN_180139b10` | `FUN_180143460` |
+
+When the variable is unset or unrecognized, automatic detection first checks CPUID leaf 7 EBX bit 16 (AVX-512F), CPUID leaf 1 ECX bit 27 (OSXSAVE), and XCR0/XINUSE mask `0xe6` (XMM/YMM plus opmask/ZMM state). If that gate is not satisfied, it checks CPUID leaf 7 EBX bit 5 (AVX2), OSXSAVE, and XCR0/XINUSE mask `0x06` (XMM/YMM state). If neither automatic gate passes, it selects tier 2.
+
+The explicit string branches assign the requested tier directly and do not perform the automatic CPU/OS-state checks. Therefore these values are forced ISA selections, not safe capability probes. An unsupported explicit tier can select code the current CPU/OS cannot execute.
+
+This selector is independent of `S5_SIMD_TIER`. In particular, the specialized FP16 branch is selected through `MRW_CONDPROJ_Q` and the F16C/AVX2 gate, while the generic FP32 branch's implementation is selected through `RD_BLAS_AUTO_ISA`. The two branches can therefore use different ISA tiers. The five underlying worker functions have been mapped, but their internal arithmetic is still to be traced before claiming that they compute an operation numerically identical to the specialized FP16 kernel.
+
 ## Environment selection
 
 The recovered `MRW_CONDPROJ_Q` string branches are:
