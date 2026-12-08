@@ -149,6 +149,9 @@ public class ExportS5ModelObjectTree extends GhidraScript {
             out.println();
             out.println("## Exact x64 call-site windows");
             out.println();
+            out.println("### Dispatch function body: FUN_18004f2d0");
+            dumpWindow(out, toAddr("18004f2d0"), 0, 0x220);
+            out.println();
             for (Map.Entry<Address, Function> item : selected.entrySet()) {
                 monitor.checkCancelled();
                 Function target = item.getValue();
