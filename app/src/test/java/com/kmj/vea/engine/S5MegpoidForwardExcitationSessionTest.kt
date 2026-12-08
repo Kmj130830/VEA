@@ -267,4 +267,50 @@ class S5MegpoidForwardExcitationSessionTest {
         )
     }
 
+    @Test
+    fun nativeFramePitchCentsUseA440AndRendererFrequencyBounds() {
+        val converter = S5MegpoidFramePitchConverter
+
+        assertEquals(440f, converter.fromPitchCents(0f, 80f, 1000f), 1e-4f)
+        assertEquals(880f, converter.fromPitchCents(1200f, 80f, 1000f), 1e-3f)
+        assertEquals(220f, converter.fromPitchCents(-1200f, 80f, 1000f), 1e-3f)
+
+        // Native clamp is only applied at or above 40 Hz.
+        assertEquals(100f, converter.fromPitchCents(-3600f, 100f, 500f), 1e-4f)
+        assertEquals(27.5f, converter.fromPitchCents(-4800f, 100f, 500f), 1e-4f)
+        assertEquals(500f, converter.fromPitchCents(2400f, 100f, 500f), 1e-3f)
+    }
+
+    @Test
+    fun nativeFramePitchCentsAdapterFeedsConvertedFrequencyToExcitation() {
+        val fromCents = S5MegpoidForwardExcitationSession(
+            excitationGenerator = generator { 0.5f },
+            fftSize = 8,
+            hopSamples = 3,
+            frameWindow = FloatArray(8) { 1f },
+            nativeHistoryAlignment = true
+        )
+        val fromHz = S5MegpoidForwardExcitationSession(
+            excitationGenerator = generator { 0.5f },
+            fftSize = 8,
+            hopSamples = 3,
+            frameWindow = FloatArray(8) { 1f },
+            nativeHistoryAlignment = true
+        )
+
+        val actual = fromCents.processNativeFrameFromPitchCents(
+            pitchCents = 1200f,
+            minimumFrequencyHz = 80f,
+            maximumFrequencyHz = 1000f
+        )
+        val expected = fromHz.processNativeFrame(targetF0 = 880f)
+
+        assertArrayEquals(expected, actual, 0f)
+        assertArrayEquals(
+            fromHz.copyLastExcitationSamples(),
+            fromCents.copyLastExcitationSamples(),
+            0f
+        )
+    }
+
 }
