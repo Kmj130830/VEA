@@ -292,10 +292,16 @@ dereferences its argument-4 float and forwards it through
 of `FUN_18012AD70`, where it controls the periodic excitation component.
 
 The Android session now exposes
-`processNativeFrameFromPitchCents(pitchCents, minimumFrequencyHz,
+`processNativeProviderFrameFromPitchCents(pitchCents, minimumFrequencyHz,
 maximumFrequencyHz)`. It applies the same A4 reference, cents conversion,
 40 Hz bypass and explicit clamp bounds, then runs the native excitation
 frame with the recovered defaults (noise gain 0.01 and harmonic gain 0.1).
+It returns both outputs in one result:
+`providerExcitationSamples` (the exact sample hop corresponding to
+companion `+0xB8)) and `interleavedSpectrum` (the matching one-sided
+complex FFT frame). Lower-level `processNativeFrameFromPitchCents` remains
+available when only the spectrum is needed.
+
 The minimum/maximum values remain explicit rather than being guessed from
 voicebank data; the exact source that populates those renderer-context
 bounds remains to be connected.
