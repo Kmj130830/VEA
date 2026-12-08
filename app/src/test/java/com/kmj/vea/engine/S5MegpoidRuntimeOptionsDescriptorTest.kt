@@ -369,4 +369,27 @@ class S5MegpoidRuntimeOptionsDescriptorTest {
         }
     }
 
+    @Test
+    fun buildsTheNativeFullLengthHannExcitationWindow() {
+        val window = S5MegpoidRuntimeOptionsDescriptor.from(tree())
+            .buildNativeMegpoidExcitationFrameWindow()
+
+        assertEquals(1024, window.size)
+        assertEquals(0f, window.first(), 0f)
+        assertEquals(0f, window.last(), 1e-6f)
+        assertEquals(0.5f, window[256], 1e-5f)
+        assertEquals(1f, window[511], 1e-5f)
+        assertEquals(1f, window[512], 1e-5f)
+    }
+
+    @Test
+    fun nativeExcitationWindowRequiresAtLeastTwoFftSamples() {
+        val options = S5MegpoidRuntimeOptionsDescriptor.from(
+            tree(mapOf(S5MegpoidRuntimeOptionKeys.PARAM_1 to S5ModelValue.NumberValue(1.0)))
+        )
+        assertThrows(IllegalArgumentException::class.java) {
+            options.buildNativeMegpoidExcitationFrameWindow()
+        }
+    }
+
 }
