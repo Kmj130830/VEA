@@ -2064,3 +2064,44 @@ Instruction evidence:
   are respectively F0, noise gain and harmonic gain.
 
 Static disassembly only; values are not inferred from a live render.
+## Conditional skip of the excitation FFT — 2026-12-08
+
+`FUN_1800C7AD0` computes a frame flag and writes it to transform-state
+`+0x1499` through `FUN_18012C730` before calling `FUN_18012B150`.
+The flag is true when all of the following conditions hold:
+
+- root `+0x3400` is at least 2;
+- bytes at root `+0x8B9`, `+0x8BB`, and `+0x36C9` are false;
+- root pointer `+0x8B0` is null; and
+- either byte `+0x36C8` is false, or the pointers at root `+0x3700`
+  and `+0x3708` are equal.
+
+`FUN_18012B150` always generates the excitation hop into its local buffer,
+copies it to transform-state `+0x1480`, and appends its samples to the
+circular history. It then checks state byte `+0x1499`:
+
+- false: apply the window, advance the frame cursor, run the forward FFT,
+  and copy the one-sided spectrum to the supplied spectrum destination;
+- true: advance the frame cursor and return without windowing or FFT.
+
+The outer `FUN_1800C7AD0` still calls `FUN_18012B450` afterward, so the
+generated excitation hop is copied into provider `+0xB8` in either mode.
+This confirms that excitation payload production and excitation-spectrum
+production are separate outputs with a conditional FFT stage.
+
+`S5MegpoidForwardExcitationSession.processFrame()` currently always runs its
+FFT and therefore models the non-skipped branch. Its
+`copyLastExcitationSamples()` payload remains the direct equivalent of
+provider `+0xB8` regardless of the native FFT gate. The Android port has not
+yet connected the above root flags to a frame-level skip decision; do not
+treat the returned excitation spectrum as valid for a native frame whose
+`+0x1499` gate is true.
+
+Static disassembly evidence:
+
+- `FUN_1800C7AD0` at `0x1800C7B5C`–`0x1800C7BA7` evaluates the root flags;
+- `0x1800C7BB4` calls `FUN_18012C730` with the resulting byte;
+- `FUN_18012B150` at `0x18012B1EE` branches on transform-state `+0x1499`;
+- the true branch adds the hop count to the frame cursor and returns;
+- the common caller invokes `FUN_18012B450` at `0x1800C7BFE` after
+  `FUN_18012B150`, independent of the FFT branch.
