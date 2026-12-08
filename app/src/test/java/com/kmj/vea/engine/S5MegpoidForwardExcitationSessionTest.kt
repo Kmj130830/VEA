@@ -208,4 +208,31 @@ class S5MegpoidForwardExcitationSessionTest {
         assertEquals(0L, session.processedFrameCount)
     }
 
+    @Test
+    fun exposesExactGeneratedHopForProviderExcitationVectorCopy() {
+        val session = S5MegpoidForwardExcitationSession(
+            excitationGenerator = generator { 0.25f },
+            fftSize = 8,
+            hopSamples = 3,
+            frameWindow = FloatArray(8) { 1f },
+            nativeHistoryAlignment = true
+        )
+
+        session.processFrame(
+            targetF0 = 0f,
+            targetNoiseGain = 1f,
+            targetHarmonicGain = 0f
+        )
+
+        val providerPayload = session.copyLastExcitationSamples()
+        assertArrayEquals(floatArrayOf(0f, 1f / 12f, 1f / 6f), providerPayload, 1e-6f)
+        assertEquals(3, providerPayload.size)
+
+        providerPayload[0] = 99f
+        assertEquals(0f, session.copyLastExcitationSamples()[0], 0f)
+
+        session.reset()
+        assertArrayEquals(FloatArray(3), session.copyLastExcitationSamples(), 0f)
+    }
+
 }
