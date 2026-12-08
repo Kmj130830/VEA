@@ -49,6 +49,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          mkdir -p build/ghidra-renderer-projects build/renderer-core-analysis/ghidra
           "$GHIDRA_HEADLESS" "$PWD/build/ghidra-renderer-projects" VEA_S5API             -import "$PWD/build/editor-package/modules/S5API.dll"             -scriptPath "$PWD/tools/ghidra"             -postScript ExportS5ApiAnalysis.java "$PWD/build/renderer-core-analysis/ghidra/S5API_EXPORT_ANALYSIS.md"             -analysisTimeoutPerFile 600 -deleteProject
           test -s build/renderer-core-analysis/ghidra/S5API_EXPORT_ANALYSIS.md
 
