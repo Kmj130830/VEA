@@ -1064,3 +1064,44 @@ gradient / audio meaning yet.
 Artifact: `VEA-renderer-core-analysis`, artifact ID `16155972909`,
 from the successful workflow above. The analysis artifact includes the exact
 S5API/VSM modules and Ghidra reports; it does not execute the Windows DLL.
+
+## Result of the whole-module +0x70 access scan — 2026-12-08
+
+The successful Ghidra run 48034553337 produced a whole-program scan of
+non-stack memory operands with exact positive displacements +0x70, +0x78
+and +0x80. The scan is a candidate generator: a matching displacement is
+not enough to identify a residual-state member.
+
+After correlating candidates with the established 0x88-byte record base,
+the scan adds no confirmed numerical reader of the +0x70 float payload:
+
+- In FUN_1800d5a00, the record address is derived from
+  root[+0x2F8] + recordIndex * 0x88. The function then forms
+  record + 0x70 and resizes/zero-fills the float32 vector. This is
+  initialization, not a read of existing payload values.
+- FUN_1800bbcc0 and FUN_1800c05e0 pass the descriptor to copy helpers.
+  These are ownership/copy operations.
+- FUN_1800becd0 and FUN_1800be9f0 release the descriptor storage. These
+  are destruction operations.
+- FUN_1800c5d50 / FUN_1800c67e0 remain the recovered residual forward
+  workers, and neither consumes the +0x70 payload.
+
+The scan also reports many unrelated +0x70 reads in phone-context,
+FFT/DSP, and other objects. They are not attributed to the residual
+record because their base-register provenance does not resolve to a
+0x88-byte record selected from root +0x2F8.
+
+Current conclusion: allocation, zero-initialization, copying and cleanup
+of the residual-state +0x70 vector are established. Its numerical
+consumer is still not found in the analyzed S5API module path. The next
+investigation should follow the other state-record lifecycle callers and
+their owning object/context, rather than treating every +0x70 operand
+as a payload access.
+
+### Evidence
+
+The scan is in the Ghidra report from
+[renderer-core workflow run 48034553337](https://github.com/Kmj130830/VEA/actions/runs/48034553337),
+artifact ID 16155972909. The workflow completed successfully. The
+artifact contains the exact S5API.dll used for analysis. The DLL was
+statically analyzed, not executed.
