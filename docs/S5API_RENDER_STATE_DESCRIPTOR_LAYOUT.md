@@ -1525,3 +1525,42 @@ producer.
   `FUN_18001A840`.
 
 Static disassembly only; no runtime execution was performed.
+
+## Type evidence for the provider +0xB8 member — 2026-12-08
+
+The helper used to copy the source and destination members at `+0xB8`
+is `FUN_18001A840`. Its implementation confirms that the member is a
+dynamic array descriptor for four-byte elements, rather than a single pointer
+field.
+
+The helper receives descriptor addresses in `RCX` (destination) and
+`RDX` (source). It reads the begin, logical-end, and capacity-end
+pointers at descriptor offsets `+0x00`, `+0x08`, and
+`+0x10`. It computes the source element count as
+`(source.end - source.begin) / 4`. If destination capacity is
+insufficient, it grows the destination and copies `count * 4`
+bytes. Otherwise it reuses the existing allocation and copies into it,
+updating the destination logical-end pointer. Thus the `+0xB8`
+member is a vector-like container of opaque 4-byte values.
+
+This is stronger than the earlier inference that `+0xB8` was merely
+some embedded container: its element width and descriptor layout are now
+confirmed. It still does not establish whether those four-byte values are
+float32, integer values, or another packed scalar representation. The
+provider's original companion object remains the source of the vector, so
+the producer/writer that fills its begin/end range is still the next target.
+
+### Instruction evidence
+
+- `0x1800C4800`–`0x1800C480E`: `FUN_1800CDBB0`
+  passes addresses of source and destination `+0xB8` members to
+  `FUN_18001A840`.
+- `0x18001A852`–`0x18001A879`: helper reads descriptor
+  begin/end/capacity pointers and derives element counts using a four-byte
+  stride.
+- `0x18001A887`–`0x18001A8A8`: insufficient-capacity path
+  allocates and copies `4 * count` bytes.
+- `0x18001A8B5`–`0x18001A90B`: reuse-capacity path copies
+  existing and appended portions, then updates destination logical end.
+
+Static disassembly only; no runtime execution was performed.
