@@ -32,6 +32,16 @@ internal object S5MegpoidFramePitchConverter {
             maximumFrequencyHz = DEFAULT_MAXIMUM_FREQUENCY_HZ
         )
 
+    /** Applies the exact F0 bounds prepared from the active voicebank's VTB2. */
+    fun fromPitchCents(
+        pitchCents: Float,
+        bounds: S5MegpoidFramePitchBounds
+    ): Float = fromPitchCents(
+        pitchCents = pitchCents,
+        minimumFrequencyHz = bounds.minimumFrequencyHz,
+        maximumFrequencyHz = bounds.maximumFrequencyHz
+    )
+
     fun fromPitchCents(
         pitchCents: Float,
         minimumFrequencyHz: Float,
