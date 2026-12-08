@@ -35,7 +35,8 @@ class S5MegpoidForwardExcitationSession internal constructor(
     val hopSamples: Int,
     frameWindow: FloatArray,
     initialHistory: FloatArray = FloatArray(fftSize),
-    private val nativeHistoryAlignment: Boolean = false
+    private val nativeHistoryAlignment: Boolean = false,
+    private val framePitchBounds: S5MegpoidFramePitchBounds = S5MegpoidFramePitchBounds.DEFAULT
 ) {
     private val fft = S5MegpoidForwardRealFft(fftSize)
     private val window = frameWindow.copyOf()
@@ -124,7 +125,10 @@ class S5MegpoidForwardExcitationSession internal constructor(
     fun processNativeProviderFrameFromPitchCents(
         pitchCents: Float
     ): S5MegpoidNativeExcitationFrameOutput {
-        val targetF0 = S5MegpoidFramePitchConverter.fromPitchCents(pitchCents)
+        val targetF0 = S5MegpoidFramePitchConverter.fromPitchCents(
+            pitchCents = pitchCents,
+            bounds = framePitchBounds
+        )
         return processNativeProviderFrame(targetF0)
     }
 
@@ -147,7 +151,10 @@ class S5MegpoidForwardExcitationSession internal constructor(
 
     /** Uses native fallback bounds (150..880 Hz) when pitch_range is absent. */
     fun processNativeFrameFromPitchCents(pitchCents: Float): FloatArray {
-        val targetF0 = S5MegpoidFramePitchConverter.fromPitchCents(pitchCents)
+        val targetF0 = S5MegpoidFramePitchConverter.fromPitchCents(
+            pitchCents = pitchCents,
+            bounds = framePitchBounds
+        )
         return processNativeFrame(targetF0)
     }
 
