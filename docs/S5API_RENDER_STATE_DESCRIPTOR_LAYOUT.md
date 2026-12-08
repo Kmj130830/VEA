@@ -1672,3 +1672,23 @@ The setup sequence therefore establishes the handle owner and applies configurat
 - `FUN_1800AF230` at `0x1800AF252` writes the boolean-like value to owner `+0x618`; at `0x1800AF263`–`0x1800AF2C3` it prepares parameters and calls `FUN_180129240`; at `0x1800AF2C9`–`0x1800AF2E6` it replaces and releases the previous owner `+0x78` resource.
 
 Static disassembly only; no runtime execution was performed.
+
+## FUN_180129240 resource factory inspection — 2026-12-08
+
+The call from `FUN_1800AF230` to `FUN_180129240` creates a separate configuration/resource object; it is not a direct constructor for the companion object whose `+0xB8` vector is read by `FUN_1800AEA60`.
+
+`FUN_180129240` receives a caller-allocated output holder in `RCX`, allocates an internal `0x14A0`-byte object, and passes that object plus scalar/flag parameters to `FUN_180128C40`. It then stores the returned object pointer into the caller's holder (`[holder]`) and returns the holder address. Thus the caller's 8-byte allocation is an owning pointer slot, not the resource object itself.
+
+`FUN_180128C40` initializes the `0x14A0` object. It stores three integer parameters at offsets `+0x00`, `+0x04`, and `+0x08`, a float parameter at `+0x0C`, and initializes several embedded pointer/array descriptors. It also calls helper routines to prepare internal arrays and computes size/count-related fields at `+0x10`, `+0x14`, `+0x18`, and `+0x20`. The visible implementation is therefore a structured processing/configuration object with internal buffers, not a trivial resource token.
+
+Important separation: the `+0xB8` field under investigation belongs to the provider companion object reached through `FUN_1800C4730`. The `0x14A0` object created here is stored under the handle owner's `+0x78` resource slot. No pointer flow in this call chain connects this resource object's internal arrays to the companion object's `+0xB8` vector. This route is therefore not yet the missing writer; it is a distinct configuration resource path.
+
+### Instruction evidence
+
+- `FUN_180129240` at `0x180129265`–`0x1801292C2`: allocate `0x14A0` bytes, marshal arguments, call `FUN_180128C40`, and retain its returned pointer.
+- `FUN_180129240` at `0x1801292CA`–`0x1801292CD`: store the created object pointer in the caller-provided holder and return that holder.
+- `FUN_180128C40` at `0x180128C6C`–`0x180128C7F`: initialize the first four scalar fields.
+- `FUN_180128C40` at `0x180128CF9`–`0x180128D35`: initialize embedded descriptors and pointer fields in the `0x14A0` object.
+- `FUN_180128C40` at `0x180128D5D`–`0x180128EAF`: call buffer/array preparation helpers and compute internal count/capacity fields.
+
+Static disassembly only; no runtime execution was performed.
