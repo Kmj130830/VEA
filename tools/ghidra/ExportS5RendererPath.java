@@ -548,8 +548,8 @@ public class ExportS5RendererPath extends GhidraScript {
                     if (residualFieldAccessCount <= 1000) {
                         out.printf("| %s | %s | %s | %s | %s | %s | %s |%n",
                             ins.getAddress(), containing.getName(), containing.getEntryPoint(),
-                            access, displacement, operands[operandIndex].replace("|", "\\\\|"),
-                            assembly.replace("|", "\\\\|"));
+                            access, displacement, operands[operandIndex].replace("|", "\\|"),
+                            assembly.replace("|", "\\|"));
                     }
                 }
             }
