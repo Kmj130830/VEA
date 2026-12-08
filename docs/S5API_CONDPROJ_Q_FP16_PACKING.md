@@ -65,7 +65,9 @@ This completes the static link from the `MRW_CONDPROJ_Q=fp16` capability gate, t
 
 
 
-The runtime caller in `FUN_1800c7ad0` chooses this kernel when the model's cached FP16-path flag `param_1[0x58]` is set. Its other branch calls `FUN_1800c3840` using the FP32 matrix pointer at `param_1 + 0x44`. This confirms that the cached flag switches between the packed-FP16 vector kernel and a separate FP32 processing path. The exact arithmetic equivalence of `FUN_1800c3840` has not yet been established.
+The runtime caller in `FUN_1800c7ad0` chooses this kernel when the model's cached FP16-path flag `param_1[0x58]` is set. Its other branch calls `FUN_1800c3840` using the FP32 matrix pointer at `param_1 + 0x44`.
+
+`FUN_1800c3840` is not itself the FP32 arithmetic kernel. It initializes/caches a thread-local backend object using `FUN_18013a850(0)`, then forwards the call arguments through `FUN_18013aa00`. That dispatcher writes dimensions/flags into the backend object and invokes an indirect worker through the function pointer at object offset `+0x18`. The selected worker is returned by `FUN_18013a600`; that selector and its concrete worker are the next tracing target. Accordingly, the current evidence proves the FP16-flag branch switches between the specialized FP16 kernel and a generic FP32 backend-dispatch path, but does not yet establish exact arithmetic equivalence between those two paths.
 
 ## Environment selection
 
