@@ -77,6 +77,22 @@ class S5MegpoidForwardExcitationSession internal constructor(
         @Synchronized get() = processedFrameCountValue
 
     /**
+     * Runs one frame with the default excitation gains supplied by the native
+     * AI Megpoid render path: root +0x614 (0.01) and callsite constant 0.1.
+     * F0 remains a per-frame renderer input.
+     */
+    fun processNativeFrame(targetF0: Float): FloatArray {
+        check(nativeHistoryAlignment) {
+            "Native excitation defaults require native history alignment."
+        }
+        return processFrame(
+            targetF0 = targetF0,
+            targetNoiseGain = NATIVE_DEFAULT_NOISE_GAIN,
+            targetHarmonicGain = NATIVE_DEFAULT_HARMONIC_GAIN
+        )
+    }
+
+    /**
      * Generates one hop, appends it to the circular history and transforms
      * the selected FFT window. Native mode reads at its independent delayed
      * frameReadCursor; generic mode reads the latest fftSize samples.
@@ -181,6 +197,9 @@ class S5MegpoidForwardExcitationSession internal constructor(
     }
 
     private companion object {
+        const val NATIVE_DEFAULT_NOISE_GAIN = 0.01f
+        const val NATIVE_DEFAULT_HARMONIC_GAIN = 0.1f
+
         /** Initial read offset stored by FUN_180128C40 at resource +0x20. */
         fun nativeInitialReadCursor(fftSize: Int, hopSamples: Int): Long {
             val blocks = (fftSize.toLong() + hopSamples.toLong() - 1L) /
