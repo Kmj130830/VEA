@@ -74,7 +74,7 @@ data class S5VoicebankModelPackage(
      * to approximately 240.05..880 Hz; absent overrides use the 150..880 Hz
      * S5API constructor defaults.
      */
-    val framePitchBounds: S5MegpoidFramePitchBounds by lazy(
+    internal val framePitchBounds: S5MegpoidFramePitchBounds by lazy(
         LazyThreadSafetyMode.PUBLICATION
     ) {
         S5MegpoidFramePitchBounds.fromModelTree(singerModel.tree)
