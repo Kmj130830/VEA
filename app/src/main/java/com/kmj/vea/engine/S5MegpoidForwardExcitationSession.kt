@@ -118,6 +118,17 @@ class S5MegpoidForwardExcitationSession internal constructor(
     }
 
     /**
+     * Uses the default native 150..880 Hz fallback bounds when no optional
+     * pitch_range model property overrides them.
+     */
+    fun processNativeProviderFrameFromPitchCents(
+        pitchCents: Float
+    ): S5MegpoidNativeExcitationFrameOutput {
+        val targetF0 = S5MegpoidFramePitchConverter.fromPitchCents(pitchCents)
+        return processNativeProviderFrame(targetF0)
+    }
+
+    /**
      * Converts VSM's frame pitch-cents value, then returns the provider sample
      * payload and excitation spectrum as one frame result.
      */
@@ -132,6 +143,12 @@ class S5MegpoidForwardExcitationSession internal constructor(
             maximumFrequencyHz = maximumFrequencyHz
         )
         return processNativeProviderFrame(targetF0)
+    }
+
+    /** Uses native fallback bounds (150..880 Hz) when pitch_range is absent. */
+    fun processNativeFrameFromPitchCents(pitchCents: Float): FloatArray {
+        val targetF0 = S5MegpoidFramePitchConverter.fromPitchCents(pitchCents)
+        return processNativeFrame(targetF0)
     }
 
     /**
