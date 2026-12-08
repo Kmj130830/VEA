@@ -58,6 +58,22 @@ The earlier `analysis/model-object-tree` branch contains independent operator tr
 
 These variables are separate from `S5_SIMD_TIER`. The latter acts as a common tier ceiling: a value of 2 (`sse2`) or 3 (`naive`) prevents the AVX2 branches described above, even if an operation-specific variable does not request scalar mode. The current Ghidra export of `FUN_18012e0d0` confirms the depthwise path: `MRW_DWCONV_SIMD` beginning with `0` selects `FUN_18012f280`; otherwise tier 2 falls back to `FUN_18012e220`, tier 3 to `FUN_18012f280`, and tier 0/1 attempts the AVX2 gate before the same fallback.
 
+## Independent FP32 backend ISA control
+
+The generic FP32 dispatch adapter `FUN_1800c3840` does not use `S5_SIMD_TIER` to pick its backend. It initializes a thread-local dispatch object and delegates to `FUN_18013a600`, which reads `RD_BLAS_AUTO_ISA`.
+
+The exact override map is:
+
+- `avx512` → tier 0 → `FUN_18013a2a0` → `FUN_180163a60`
+- `avx2` → tier 1 → `FUN_18013a3c0` → `FUN_180170d40`
+- `sse2` → tier 2 → `FUN_18013a420` → `FUN_180177690`
+- `neon` → tier 3 → `FUN_18013a5a0` → `FUN_1801832e0`
+- `scalar` → tier 4 → `FUN_180139b10` → `FUN_180143460`
+
+When unset or unrecognized, the selector auto-detects AVX-512F + OSXSAVE + XCR0/XINUSE mask `0xe6`, then AVX2 + OSXSAVE + XCR0/XINUSE mask `0x06`, and otherwise selects tier 2. Explicit values directly select their tier without rechecking CPU/OS support. These controls are independent of the `S5_SIMD_TIER`, `MRW_LNSTATS_SIMD`, `MRW_DWCONV_SIMD`, and `MRW_CONDPROJ_Q` controls.
+
+The underlying worker bodies are the next target; do not assume that the label or tier alone establishes numerical behavior.
+
 ## Additional sighting not yet fully mapped
 
 The recurrent/model-processing function containing `FUN_1800c7ad0` also reads `MRW_MODROT_SIMD`. Its scalar fallback condition includes `FUN_18003cbe0() == 3`, so the global tier parser affects that path as well. The complete operator dispatch and its callsite contract have not yet been isolated in this branch.
