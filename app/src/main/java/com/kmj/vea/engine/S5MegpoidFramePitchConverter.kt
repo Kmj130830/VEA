@@ -10,14 +10,27 @@ import kotlin.math.pow
  * 440 * 2^(cents / 1200), then clamps values >= 40 Hz to the two renderer
  * context bounds. Values below 40 Hz bypass that clamp.
  *
- * The bound fields are intentionally caller-supplied: their storage offsets
- * are observed (+0x17c lower, +0x180 upper), but their active values have not
- * been tied to the Android voicebank options yet.
+ * S5API stores the active bounds at render-root +0x17c/+0x180. When no
+ * optional pitch_range model property overrides them, the native constructor
+ * defaults resolve to 150 Hz and 880 Hz. Callers can still provide explicit
+ * bounds for a model that supplies a custom pitch_range.
  */
 internal object S5MegpoidFramePitchConverter {
     const val A4_REFERENCE_HZ = 440f
     const val CENTS_PER_OCTAVE = 1200f
     const val LOW_FREQUENCY_CLAMP_BYPASS_HZ = 40f
+
+    /** Defaults decoded from FUN_1800697F0 when pitch_range is absent. */
+    const val DEFAULT_MINIMUM_FREQUENCY_HZ = 150f
+    const val DEFAULT_MAXIMUM_FREQUENCY_HZ = 880f
+
+    /** Uses the native constructor fallback bounds (150..880 Hz). */
+    fun fromPitchCents(pitchCents: Float): Float =
+        fromPitchCents(
+            pitchCents = pitchCents,
+            minimumFrequencyHz = DEFAULT_MINIMUM_FREQUENCY_HZ,
+            maximumFrequencyHz = DEFAULT_MAXIMUM_FREQUENCY_HZ
+        )
 
     fun fromPitchCents(
         pitchCents: Float,
