@@ -302,9 +302,24 @@ companion `+0xB8)) and `interleavedSpectrum` (the matching one-sided
 complex FFT frame). Lower-level `processNativeFrameFromPitchCents` remains
 available when only the spectrum is needed.
 
-The minimum/maximum values remain explicit rather than being guessed from
-voicebank data; the exact source that populates those renderer-context
-bounds remains to be connected.
+The bounds are stored in the original S5API render-state root, not in
+an unrelated VSM context. `FUN_180012B40` stores its third argument at
+handle `+0x10`; the `Func_6b47c126` constructor call supplies the
+root there, and `Func_92864e29` follows that pointer before reading
+root `+0x17c` and `+0x180`.
+
+Their fallback values are now recovered from `FUN_1800697F0`:
+the routine initializes root `+0x16c` from `log2f(0.3409090936) * 1200`
+and root `+0x170` from `log2f(2.0) * 1200`, then converts those
+cents values back to Hz with `440 * 2^(cents / 1200)`. This yields
+**150 Hz minimum and 880 Hz maximum** when the optional `pitch_range`
+property does not override the defaults. The mode-3 branch can read a
+`pitch_range` subtree; its full hashed-field decoding is not yet ported,
+so the explicit-bound overload remains available for that case.
+
+The Kotlin converter now exposes the recovered 150..880 Hz fallback and
+keeps the native under-40-Hz clamp bypass. Tests cover the fallback limits,
+the bypass, and caller-supplied custom bounds.
 
 ### Evidence chain
 
