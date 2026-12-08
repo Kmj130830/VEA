@@ -417,6 +417,7 @@ class S5MegpoidForwardExcitationSessionTest {
     fun nativeSessionUsesPitchBoundsLoadedFromVoicebankModelTree() {
         val modelTree = S5ModelObjectTree.parseUtf8(
             """{
+              "0f457de4deea73b586c1096a67f5043d": "2f9585e327df5df9eaffdbabc4b52d8b",
               "6b78ce9af1743762545fa180158733ea": {
                 "151173e29449dcc9406d5b1a36650050": 1,
                 "1982036396871edbf206dbde09710e55": {
