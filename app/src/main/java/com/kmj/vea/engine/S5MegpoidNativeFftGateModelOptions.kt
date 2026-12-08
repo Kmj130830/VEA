@@ -33,19 +33,21 @@ internal data class S5MegpoidNativeFftGateModelOptions(
          * types fail rather than silently choosing a render branch.
          */
         fun fromRuntimeOptionsTree(tree: S5ModelObjectTree): S5MegpoidNativeFftGateModelOptions {
+            // FUN_1800B6A20 accepts bool/int/uint/double JSON nodes and
+            // casts numeric values to int32 (double values truncate toward zero).
             val mode = when (val value = tree.findByLookupKey(RENDER_MODE_KEY)) {
                 null -> DEFAULT.renderMode3400
+                is S5ModelValue.BooleanValue -> if (value.value) 1 else 0
                 is S5ModelValue.NumberValue -> {
                     require(value.value.isFinite() &&
-                        value.value % 1.0 == 0.0 &&
                         value.value >= Int.MIN_VALUE.toDouble() &&
                         value.value <= Int.MAX_VALUE.toDouble()) {
-                        "Native render mode option must be an int32."
+                        "Native render mode option must fit int32."
                     }
                     value.value.toInt()
                 }
                 else -> throw IllegalArgumentException(
-                    "Native render mode option must be numeric."
+                    "Native render mode option must be a boolean or number."
                 )
             }
 
