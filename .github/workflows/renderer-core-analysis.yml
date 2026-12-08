@@ -45,6 +45,13 @@ jobs:
           test -n "$tool"
           echo "GHIDRA_HEADLESS=$tool" >> "$GITHUB_ENV"
 
+      - name: Decompile S5API opaque functions and bounded call graph
+        shell: bash
+        run: |
+          set -euo pipefail
+          "$GHIDRA_HEADLESS" "$PWD/build/ghidra-renderer-projects" VEA_S5API             -import "$PWD/build/editor-package/modules/S5API.dll"             -scriptPath "$PWD/tools/ghidra"             -postScript ExportS5ApiAnalysis.java "$PWD/build/renderer-core-analysis/ghidra/S5API_EXPORT_ANALYSIS.md"             -analysisTimeoutPerFile 600 -deleteProject
+          test -s build/renderer-core-analysis/ghidra/S5API_EXPORT_ANALYSIS.md
+
       - name: Decompile VSM sequence and audio-buffer boundary
         shell: bash
         run: |
@@ -52,13 +59,6 @@ jobs:
           mkdir -p build/renderer-core-analysis/ghidra build/ghidra-renderer-projects
           "$GHIDRA_HEADLESS" "$PWD/build/ghidra-renderer-projects" VEA_VSM             -import "$PWD/build/editor-package/modules/VSM.dll"             -scriptPath "$PWD/tools/ghidra"             -postScript ExportVsmAnalysis.java "$PWD/build/renderer-core-analysis/ghidra/VSM_RENDER_BOUNDARY.md"             -analysisTimeoutPerFile 600 -deleteProject
           test -s build/renderer-core-analysis/ghidra/VSM_RENDER_BOUNDARY.md
-
-      - name: Decompile S5API opaque functions and bounded call graph
-        shell: bash
-        run: |
-          set -euo pipefail
-          "$GHIDRA_HEADLESS" "$PWD/build/ghidra-renderer-projects" VEA_S5API             -import "$PWD/build/editor-package/modules/S5API.dll"             -scriptPath "$PWD/tools/ghidra"             -postScript ExportS5ApiAnalysis.java "$PWD/build/renderer-core-analysis/ghidra/S5API_EXPORT_ANALYSIS.md"             -analysisTimeoutPerFile 600 -deleteProject
-          test -s build/renderer-core-analysis/ghidra/S5API_EXPORT_ANALYSIS.md
 
       - name: Deep-decompile S5API model and inference call path
         shell: bash
