@@ -372,10 +372,10 @@ three native identifiers:
 
 `FUN_1800697F0` reads the `pitch_range` subtree only when render-root
 `+0x20 == 3`; modes 0, 1 and 2 retain the constructor defaults. The
-Android parser now mirrors that gate before reading the `pitch_range`
-object. An archive-level diagnostic prints the selector value and inferred
-mode for the actual AI Megpoid VTB2 so the active branch can be checked
-against the model rather than inferred from the presence of the property.
+archive diagnostic confirmed that the actual `AI_Megpoid.vtb2` selector
+value is `2f9585e327df5df9eaffdbabc4b52d8b`, selecting **mode 3**.
+Thus the `-1049`-cent minimum override is active for this voicebank, not
+merely a dormant property. The Android parser mirrors this gate.
 
 Static evidence: the selector lookup and mode assignments are in
 `Func_47a12a73` at `0x1800873a0`; the conditional pitch-range lookup is
