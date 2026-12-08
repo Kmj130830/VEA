@@ -69,6 +69,18 @@ data class S5VoicebankModelPackage(
     }
 
     /**
+     * Native frame-pitch clamp reconstructed from the top-level VTB2
+     * pitch_range object. For the supplied AI Megpoid package this resolves
+     * to approximately 240.05..880 Hz; absent overrides use the 150..880 Hz
+     * S5API constructor defaults.
+     */
+    val framePitchBounds: S5MegpoidFramePitchBounds by lazy(
+        LazyThreadSafetyMode.PUBLICATION
+    ) {
+        S5MegpoidFramePitchBounds.fromModelTree(singerModel.tree)
+    }
+
+    /**
      * Exact VTB2 tensors used by the pre-residual dense and global-normalization operators.
      */
     val preResidualTensorIndex: S5MegpoidPreResidualTensorIndex by lazy(
