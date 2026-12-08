@@ -2031,4 +2031,36 @@ The session resets this hop to a zero-filled array, and callers cannot mutate
 the retained native-equivalent payload through the returned array. Unit test
 `exposesExactGeneratedHopForProviderExcitationVectorCopy` checks payload size,
 sample values, defensive-copy isolation, and reset behavior.
+## Native Megpoid per-frame excitation gain defaults — 2026-12-08
 
+The `FUN_1800C7AD0` callsite supplies the three float controls consumed by
+`FUN_18012AD70` through `FUN_18012B150`:
+
+- F0 is the frame's incoming float in `XMM2`; `FUN_1800C7AD0` saves and
+  restores it before calling the transform.
+- Noise gain is loaded from render-root `+0x614` into `XMM3`.
+- Harmonic gain is the immediate single-precision constant
+  `0x3dcccccd` (0.1), stored in the fifth-argument stack slot.
+
+`FUN_1800BCA40` initializes root `+0x614` with bits `0x3c23d70a`,
+which represent float32 `0.01`. The constructor evidence and the
+`FUN_1800C7AD0` callsite together establish the normal default controls:
+`targetNoiseGain = 0.01f` and `targetHarmonicGain = 0.1f`. F0 remains
+per-frame input; it is not a fixed voicebank constant.
+
+The Kotlin native session exposes `processNativeFrame(targetF0)`, which
+uses these defaults and retains the generated hop for
+`copyLastExcitationSamples()`. Lower-level `processFrame(...)` remains
+available when explicitly supplied gains are needed.
+
+Instruction evidence:
+
+- `FUN_1800BCA40` at `0x1800BCA40` stores `0x3c23d70a` at root `+0x614`.
+- `FUN_1800C7AD0` at `0x1800C7BC5` loads root `+0x614` into `XMM3`.
+- `FUN_1800C7AD0` at `0x1800C7BB9` loads `0x3dcccccd`; at
+  `0x1800C7BD8` it places the value into the fifth-argument stack slot.
+- `FUN_18012B150` at `0x18012B179`–`0x18012B193` forwards the float
+  controls to `FUN_18012AD70`, whose third, fourth and fifth parameters
+  are respectively F0, noise gain and harmonic gain.
+
+Static disassembly only; values are not inferred from a live render.
