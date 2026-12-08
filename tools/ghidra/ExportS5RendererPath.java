@@ -220,6 +220,9 @@ public class ExportS5RendererPath extends GhidraScript {
                 // Residual-state record orchestrator: FUN_1800c67e0 only consumes
                 // the +0x50 history descriptor; inspect its caller for +0x70 use.
                 "1800c5d50",
+                // Trace the +0x2F8 state-record vector lifecycle: vector growth,
+                // per-record copy construction/assignment and destruction.
+                "1800af720", "1800bbcc0", "1800c05e0", "1800be930",
                 // Populate the root scalar fields consumed by FUN_1800d5a00.
                 "1800ced10", "1800bc5e0", "1800d4bf0", "1800d5a00",
                 "1800ccafd"
