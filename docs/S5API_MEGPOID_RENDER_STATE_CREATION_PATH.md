@@ -202,13 +202,14 @@ This interpretation is consistent with `FUN_1800c4730`, which checks the
 root's `+0x38` pointer and then checks a member at `(+0x38) + 0x10`
 before permitting the provider-dependent operation to continue.
 
-The `0x30` allocation is therefore shared-string ownership state, not the
-`+0xB8` vector storage. In the decompilation of `FUN_1800ced10`, the
-root-relative byte offset `+0xB8` (word offset `param_1 + 0x2e` in this
-function's `int *` view) is not directly accessed. This rules out
-`FUN_1800ced10` as the direct writer of the investigated `+0xB8` vector;
-the original population site remains unresolved.
+The `0x30` allocation is shared-string ownership state, not the
+four-byte-element vector descriptor read from the separate companion object
+by `FUN_1800AEA60`. The byte offset `+0xB8` within
+`FUN_1800CED10`'s first argument is a different object-relative location;
+the decompilation does not establish that it aliases the companion object's
+`+0xB8` member. The string setup therefore provides no evidence about the
+companion-vector writer. That producer remains unresolved.
 
-The routine is still responsible for the broad residual-block/configuration
-population described above. The shared-string installation is only its
-early ownership setup and must not be mistaken for its full purpose.
+The routine is still responsible for broad configuration and residual-block
+population on its own argument object. The shared-string installation is
+only its early ownership setup and must not be mistaken for its full purpose.
