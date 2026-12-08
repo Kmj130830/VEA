@@ -1,0 +1,45 @@
+# S5API SIMD override consumers
+
+> Evidence is static Ghidra decompilation and cross-branch source documentation. No S5API DLL execution is claimed here.
+
+## Confirmed direct consumers of S5_SIMD_TIER
+
+### Layer-normalization statistics: FUN_180130b70
+
+- Reads `MRW_LNSTATS_SIMD`.
+- If the environment value begins with `0`, caches the scalar label at `0x180130ce0` immediately.
+- Otherwise it reads the cached `S5_SIMD_TIER`; values greater than 1 take the scalar branch.
+- The optimized branch additionally requires CPUID leaf 1 ECX bits 27 (OSXSAVE), 28 (AVX), and 12 (FMA), XCR0 XMM/YMM state bits 1 and 2, and CPUID leaf 7 EBX bit 5 (AVX2).
+- On success it caches `FUN_180130d90`; on failure it uses the scalar label.
+
+The callsite at `0x1800c6367` installs the returned function pointer for the statistics reduction path. The earlier `analysis/model-object-tree` branch documents its caller as `FUN_1800c5d50` and the scalar sum/sum-of-squares contract in `docs/S5API_CORE_OPERATOR_TRACE.md`.
+
+### Conditional projection-Q gate: FUN_180130fa0
+
+- Reads the same cached `S5_SIMD_TIER`; the AVX2/F16C capability probe runs only when the tier is less than 2.
+- The CPU probe requires OSXSAVE, AVX, FMA, XCR0 XMM/YMM state, and AVX2. When AVX2 is available, it separately reads CPUID leaf 1 ECX bit 29 (F16C).
+- It then reads `MRW_CONDPROJ_Q`.
+- When the variable is absent, the return value is the detected F16C capability (which is only established after the AVX2 gate).
+- The configured-value branches can force false or request the AVX2+F16C / F16C condition. The exact 5-byte tokens are pending the raw-constant export; do not substitute guessed labels.
+
+Its result is cached at `0x1801d5cf8` by the caller around `0x1801311fc`.
+
+### SIMD initialization flag: FUN_180011a30
+
+- Reads the cached `S5_SIMD_TIER` and CPUID leaf 7 EBX bit 5.
+- Writes `param_1[3] = 0` only when the tier is less than 2 and AVX2 is present; otherwise it writes 1.
+- Allocates a 32-byte-aligned 0x80-byte buffer and fills it with a deterministic integer sequence.
+- It is called from two object initialization paths (callsites near `0x1800118ce` and `0x180013bb6`). The downstream consumer of this flag has not yet been identified, so its exact algorithmic purpose remains open.
+
+## Separate operation-specific overrides found on other analysis branches
+
+The earlier `analysis/model-object-tree` branch contains independent operator traces:
+
+- `MRW_DWCONV_SIMD` controls the depthwise-convolution kernel selector `FUN_18012e0d0`; a leading `0` selects scalar `FUN_18012f280`, while the AVX2 path is selected only after the CPU feature gate.
+- `MRW_LNSTATS_SIMD` controls the layer-normalization-statistics dispatcher `FUN_180130b70`.
+
+These variables are separate from `S5_SIMD_TIER`. The latter acts as a common tier ceiling: a value of 2 (`sse2`) or 3 (`naive`) prevents the AVX2 branches described above, even if an operation-specific variable does not request scalar mode.
+
+## Evidence boundary
+
+All statements above describe recovered static control flow. They do not establish which path a live process selected on a particular host. The conditional-projection tokens and the downstream meaning of the initialization flag remain unresolved.
