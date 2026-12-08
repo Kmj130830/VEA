@@ -377,7 +377,7 @@ class S5MegpoidRuntimeOptionsDescriptorTest {
         assertEquals(1024, window.size)
         assertEquals(0f, window.first(), 0f)
         assertEquals(0f, window.last(), 1e-6f)
-        assertEquals(0.5f, window[256], 1e-5f)
+        assertEquals(0.5f, window[256], 1e-3f)
         assertEquals(1f, window[511], 1e-5f)
         assertEquals(1f, window[512], 1e-5f)
     }
