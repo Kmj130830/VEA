@@ -37,6 +37,18 @@ Its result is cached at `0x1801d5cf8` by the caller around `0x1801311fc`.
 - Allocates a 32-byte-aligned 0x80-byte buffer and fills it with a deterministic integer sequence.
 - It is called from two object initialization paths (callsites near `0x1800118ce` and `0x180013bb6`). The downstream consumer of this flag has not yet been identified, so its exact algorithmic purpose remains open.
 
+## Conditional projection consumer
+
+The capability result is cached by `FUN_1801311b0` at `DAT_1801d5cf8`. Its only recovered code caller is `FUN_1800ced10`, which consumes the return value as an exact boolean:
+
+- The block is entered only when `param_1[0x15] == 1`.
+- It calls `FUN_1801311b0()` and proceeds only when the return value equals 1.
+- The buffer size is computed as `param_1[0x13] * param_1[2] * align8(param_1[0] + 7)`.
+- It allocates the buffer, then calls `FUN_180131320(**(param_1 + 0x44), param_1[0x13] * param_1[2], param_1[0], **(param_1 + 0x5a))`.
+- Afterward it updates `param_1[0x58] = 1`.
+
+This proves the capability gate changes model-initialization data preparation and is not merely diagnostic. The internal operation and tensor layout of `FUN_180131320` are still being examined; the arguments above are transcribed from the decompiler and should not yet be assigned higher-level semantic names.
+
 ## Separate operation-specific overrides found on other analysis branches
 
 The earlier `analysis/model-object-tree` branch contains independent operator traces:
