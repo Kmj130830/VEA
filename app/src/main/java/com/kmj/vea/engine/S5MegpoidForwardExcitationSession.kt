@@ -80,6 +80,9 @@ class S5MegpoidForwardExcitationSession internal constructor(
         require(initialHistory.size == fftSize) {
             "Initial excitation history must contain exactly $fftSize samples."
         }
+        require(nativeFftGateState == null || nativeHistoryAlignment) {
+            "The native FFT gate requires native excitation history alignment."
+        }
         require(window.all { it.isFinite() } && initialHistory.all { it.isFinite() }) {
             "Excitation window or initial history contains a non-finite value."
         }
