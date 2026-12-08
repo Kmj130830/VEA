@@ -1781,3 +1781,102 @@ The pointer identity follows from the unchanged `param_1` passed at the
 already established for `FUN_1800AEA60). Element semantics remain opaque:
 four-byte width is proven, but float32 versus integer/packed scalar meaning
 is not.
+
+## Superseding trace: per-frame excitation writer for companion +0xB8 — 2026-12-08
+
+The earlier producer question is now resolved. The vector at byte offset
+`+0xB8` on the per-frame clone is not left as a zero-filled configuration
+array: `FUN_1800C7AD0` writes the generated excitation samples into it on
+each frame, before the public getter copies it out.
+
+### Frame writer chain
+
+`FUN_1800C7AD0` receives the clone object as `param_1`. Its leading
+frame-preparation calls include:
+
+```c
+FUN_18012B150(*(undefined8 *)(param_1 + 0x1e),
+              *(undefined8 *)(param_1 + 0x22), ...);
+FUN_18012B470(*(undefined8 *)(param_1 + 0x1e),
+              *(undefined8 *)(param_1 + 0x28));
+FUN_18012B450(*(undefined8 *)(param_1 + 0x1e),
+              *(undefined8 *)(param_1 + 0x2e));
+```
+
+Because this function views the clone as `int *`, `param_1 + 0x2e`
+is its vector member at byte offset `+0xB8`.
+
+`FUN_18012B150` generates the current frame's sample block by calling
+`FUN_18012AD70` with a temporary `float[1024]` buffer. It then copies
+`count * 4` bytes from that temporary buffer into the resource's sample
+buffer at resource byte offset `+0x1480` (integer-word offset
+`+0x520`). The routine also appends the values to its circular history
+buffer and, on its enabled transform path, applies the window and forward
+FFT for the separate spectrum output.
+
+`FUN_18012B450` is the direct writer for the clone's `+0xB8` vector:
+
+```c
+memcpy(clone + 0xB8,
+       *(void **)((int *)resource + 0x520),
+       (longlong)*(int *)resource << 2);
+```
+
+The source count and destination vector length both correspond to the
+render-state sample count at `+0x0C). The debug-instrumentation branch
+inside `FUN_1800C7AD0` independently labels this exact vector
+`"excitation"` and passes the same `param_1[3]` count to
+`FUN_1800CCDB0`. Together with the float stores in `FUN_18012AD70`,
+this establishes the element type and semantic role: **`+0xB8` is the
+per-frame float32 excitation sample block**.
+
+### Getter order and clone identity
+
+The render wrapper `FUN_1800AEC40` passes the object held by the clone
+holder to `FUN_1800C7AD0` as its first argument. The subsequent wrapper
+`FUN_180126D40` passes that same holder to `FUN_1800AEA60`; the latter
+dereferences the holder and copies from the clone's `+0xB8` member.
+The enclosing frame loop therefore performs the write before the read:
+
+```text
+FUN_180126C20
+  -> FUN_1800AEC40
+      -> FUN_1800C7AD0(clone)
+          -> FUN_18012B150
+              -> FUN_18012AD70 -> float32 excitation samples
+          -> FUN_18012B450 -> clone +0xB8
+FUN_180126D40(clone holder, destination)
+  -> FUN_1800AEA60 -> copy clone +0xB8, count * 4 bytes
+```
+
+This closes the earlier uncertainty about whether the per-frame callback
+returns an initially zeroed vector: it returns the excitation block written
+by that frame's forward-preparation path.
+
+### Match to the existing Kotlin excitation implementation
+
+The native algorithm in `FUN_18012AD70` matches the structure already
+implemented by `S5MegpoidExcitationGenerator`: continuous phase
+accumulation, optional phase wrapping, interpolated F0/noise/harmonic gains,
+the periodic pulse-shaping term, and a cached-pair Gaussian noise term.
+`FUN_180127720` is the Gaussian sampler; it draws two 24-bit uniform values
+from the MT19937 stream, applies the Marsaglia polar transform, and caches
+the second result. `FUN_180127A40` initializes the MT19937 state using
+seed `0x2A` on the observed Megpoid resource-construction path.
+
+One configuration detail matters for exact stream parity:
+`FUN_180128C40` forwards its sixth argument into
+`FUN_180127A40`'s optional initial-phase flag. The normal setup path
+calls `FUN_180127630(handle, 0)`, which sets owner `+0x618` false;
+`FUN_1800AF230` forwards that flag to the resource constructor. Therefore
+the normal Megpoid path starts phase at zero and does not consume an extra
+MT value before Gaussian generation. When the flag is enabled, the
+constructor consumes one 24-bit uniform draw and truncates
+`uniform * 2π` to an integer phase before the Gaussian stream begins.
+
+The Kotlin factory now shares a single MT19937 instance between this
+optional initial-phase draw and the Gaussian sampler, with
+`randomizeInitialPhase=false` as the default for the observed setup.
+Tests cover both the normal zero-phase path and the flag-enabled stream
+ordering. The remaining parity check is against a live native render; no
+vendor runtime was executed during this static analysis.
