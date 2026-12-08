@@ -357,3 +357,26 @@ VSM frame-state param_2 + 0x08 (pitch cents)
 
 Static disassembly only; this mapping does not claim parity against a live
 vendor render.
+### Native model-mode gate for pitch_range — 2026-12-08
+
+`Func_47a12a73` initializes render-root `+0x20` to mode 0, then reads
+the root selector property key
+`0f457de4deea73b586c1096a67f5043d` and compares its string value against
+three native identifiers:
+
+| Selector value | Render-root mode |
+|---|---:|
+| `33b7e0362ddc29ee3680fb4ec0cd444e` | 1 |
+| `54b41d56a2014ccfcc0c39ad7c738d62` | 2 |
+| `2f9585e327df5df9eaffdbabc4b52d8b` | 3 |
+
+`FUN_1800697F0` reads the `pitch_range` subtree only when render-root
+`+0x20 == 3`; modes 0, 1 and 2 retain the constructor defaults. The
+Android parser now mirrors that gate before reading the `pitch_range`
+object. An archive-level diagnostic prints the selector value and inferred
+mode for the actual AI Megpoid VTB2 so the active branch can be checked
+against the model rather than inferred from the presence of the property.
+
+Static evidence: the selector lookup and mode assignments are in
+`Func_47a12a73` at `0x1800873a0`; the conditional pitch-range lookup is
+at the entry of `FUN_1800697F0` (`0x1800697f0`).
