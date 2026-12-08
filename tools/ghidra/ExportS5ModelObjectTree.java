@@ -22,15 +22,15 @@ public class ExportS5ModelObjectTree extends GhidraScript {
     private static final int WINDOW_AFTER = 0x30;
     private static final int MAX_CALLERS = 80;
     private static final String[] SEEDS = {
-        "1800c3840", // FP32 fallback adapter
+        "18013a600", // RD_BLAS_AUTO_ISA parser and ISA selector
+        "18013a2a0", // selected backend worker tier 0
+        "18013a3c0", // selected backend worker tier 1
+        "18013a420", // selected backend worker tier 2
+        "18013a5a0", // selected backend worker tier 3
+        "180139b10", // selected backend worker tier 4
         "18013a850", // thread-local backend object factory
-        "18013a600", // backend kernel selector
-        "18013a110", // candidate backend worker A
-        "18013a540", // candidate backend worker B
-        "180131220", // FP16 matrix-vector runtime kernel
-        "180131320", // FP32-to-FP16 matrix packer
-        "180130fa0", // conditional-projection CPU/environment gate
-        "1801311b0"  // cached conditional-projection capability
+        "1800c3840", // FP32 conditional-projection adapter
+        "180131220"  // specialized FP16 matrix-vector kernel
     };
 
     @Override
@@ -111,6 +111,8 @@ public class ExportS5ModelObjectTree extends GhidraScript {
             dumpBytes(out, "18019b778", 4);
             dumpBytes(out, "18019c178", 8);
             dumpBytes(out, "18019c180", 8);
+            dumpBytes(out, "1801a0f3c", 8); // RD_BLAS_AUTO_ISA tier 0 token
+            dumpBytes(out, "1801a0f44", 8); // RD_BLAS_AUTO_ISA tier 3 token
             dumpBytes(out, "1801a08f0", 24); // MRW_LNSTATS_SIMD key
             dumpBytes(out, "1801a0908", 24); // MRW_CONDPROJ_Q key
             dumpBytes(out, "1801a0918", 8);  // MRW_CONDPROJ_Q value token 1
