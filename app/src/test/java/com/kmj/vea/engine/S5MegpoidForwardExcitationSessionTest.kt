@@ -326,7 +326,7 @@ class S5MegpoidForwardExcitationSessionTest {
         val frame = session.processNativeProviderFrame(targetF0 = 0f)
 
         assertEquals(3, frame.providerExcitationSamples.size)
-        assertEquals(10, frame.interleavedSpectrum.size)
+        assertEquals(10, frame.interleavedSpectrum!!.size)
         assertArrayEquals(
             floatArrayOf(0f, 0.00083333335f, 0.0016666667f),
             frame.providerExcitationSamples,
@@ -364,7 +364,7 @@ class S5MegpoidForwardExcitationSessionTest {
         val expected = fromHz.processNativeProviderFrame(targetF0 = 880f)
 
         assertArrayEquals(expected.providerExcitationSamples, actual.providerExcitationSamples, 0f)
-        assertArrayEquals(expected.interleavedSpectrum, actual.interleavedSpectrum, 0f)
+        assertArrayEquals(expected.interleavedSpectrum!!, actual.interleavedSpectrum!!, 0f)
     }
 
     @Test
@@ -405,7 +405,7 @@ class S5MegpoidForwardExcitationSessionTest {
         )
         val highPitchOutput = highPitchSession.processNativeProviderFrameFromPitchCents(2400f)
         val highReferenceOutput = highReferenceSession.processNativeProviderFrame(880f)
-        assertArrayEquals(highReferenceOutput.interleavedSpectrum, highPitchOutput.interleavedSpectrum, 0f)
+        assertArrayEquals(highReferenceOutput.interleavedSpectrum!!, highPitchOutput.interleavedSpectrum!!, 0f)
         assertArrayEquals(
             highReferenceOutput.providerExcitationSamples,
             highPitchOutput.providerExcitationSamples,
@@ -446,12 +446,75 @@ class S5MegpoidForwardExcitationSessionTest {
         val result = modelBoundSession.processNativeProviderFrameFromPitchCents(-2400f)
         val expectedSpectrum = explicitReference.processNativeProviderFrame(240.05032f)
 
-        assertArrayEquals(expectedSpectrum.interleavedSpectrum, result.interleavedSpectrum, 1e-5f)
+        assertArrayEquals(expectedSpectrum.interleavedSpectrum!!, result.interleavedSpectrum!!, 1e-5f)
         assertArrayEquals(
             expectedSpectrum.providerExcitationSamples,
             result.providerExcitationSamples,
             1e-5f
         )
+    }
+
+    @Test
+    fun nativeSkipGateStillGeneratesProviderHopAndAdvancesHistoryCursors() {
+        val gate = S5MegpoidNativeFftGateState.normalMegpoidDefault(
+            S5MegpoidNativeFftGateModelOptions(
+                renderMode3400 = 4,
+                flag8B9 = false,
+                flag8BB = false
+            )
+        )
+        val skipped = S5MegpoidForwardExcitationSession(
+            excitationGenerator = generator { 0.25f },
+            fftSize = 8,
+            hopSamples = 3,
+            frameWindow = FloatArray(8) { 1f },
+            nativeHistoryAlignment = true,
+            nativeFftGateState = gate
+        )
+        val fullFft = S5MegpoidForwardExcitationSession(
+            excitationGenerator = generator { 0.25f },
+            fftSize = 8,
+            hopSamples = 3,
+            frameWindow = FloatArray(8) { 1f },
+            nativeHistoryAlignment = true
+        )
+
+        val skippedFrame = skipped.processNativeProviderFrame(targetF0 = 220f)
+        val referenceFrame = fullFft.processNativeProviderFrame(targetF0 = 220f)
+
+        assertTrue(skippedFrame.excitationFftSkipped)
+        assertEquals(null, skippedFrame.interleavedSpectrum)
+        assertArrayEquals(
+            referenceFrame.providerExcitationSamples,
+            skippedFrame.providerExcitationSamples,
+            0f
+        )
+        assertArrayEquals(
+            fullFft.copyHistoryOldestToNewest(),
+            skipped.copyHistoryOldestToNewest(),
+            0f
+        )
+        assertEquals(fullFft.writeCursorForTesting, skipped.writeCursorForTesting)
+        assertEquals(fullFft.readCursorForTesting, skipped.readCursorForTesting)
+        assertEquals(fullFft.processedFrameCount, skipped.processedFrameCount)
+    }
+
+    @Test
+    fun spectrumOnlyNativeMethodRejectsFramesWhoseNativeGateSkipsFft() {
+        val session = S5MegpoidForwardExcitationSession(
+            excitationGenerator = generator(),
+            fftSize = 8,
+            hopSamples = 3,
+            frameWindow = FloatArray(8) { 1f },
+            nativeHistoryAlignment = true,
+            nativeFftGateState = S5MegpoidNativeFftGateState.normalMegpoidDefault(
+                S5MegpoidNativeFftGateModelOptions(4, false, false)
+            )
+        )
+
+        org.junit.Assert.assertThrows(IllegalStateException::class.java) {
+            session.processNativeFrame(220f)
+        }
     }
 
 }
