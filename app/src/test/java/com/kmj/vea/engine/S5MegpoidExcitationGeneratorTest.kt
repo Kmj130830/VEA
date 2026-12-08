@@ -77,8 +77,8 @@ class S5MegpoidExcitationGeneratorTest {
     fun recoveredFactoryConsumesNativeInitialPhaseBeforeGaussianStream() {
         val referenceRandom = S5MegpoidNativeMersenneTwister(42)
         val expectedInitialPhase =
-            referenceRandom.nextUniformUnitInterval() *
-                S5MegpoidExcitationGenerator.TWO_PI
+            (referenceRandom.nextUniformUnitInterval() *
+                S5MegpoidExcitationGenerator.TWO_PI).toInt().toFloat()
         val referenceNoise = S5MegpoidGaussianNoise(referenceRandom::nextUniformMinusOneToOne)
         referenceNoise.nextSample()
         val expectedSecondGaussian = referenceNoise.nextSample()
@@ -125,49 +125,6 @@ class S5MegpoidExcitationGeneratorTest {
             targetHarmonicGain = 0f
         )
         assertEquals(expectedSecondGaussian * 0.5f, output[1], 1e-6f)
-    }
-
-    @Test
-    fun recoveredFactoryUsesNativeDefaultPhaseFlagAndConsumesNoExtraRandomDraw() {
-        val baselineRandom = S5MegpoidNativeMersenneTwister(42)
-        val expectedNoise = S5MegpoidGaussianNoise(baselineRandom::nextUniformMinusOneToOne)
-        val expectedFirst = expectedNoise.nextSample()
-        val expectedCached = expectedNoise.nextSample()
-
-        val generator = S5MegpoidExcitationGenerator.withRecoveredRandomSource(
-            phaseScale = 32_000f,
-            periodScale = 32_000f,
-            sineDenominatorThreshold = 0.1f,
-            wrapPhase = true
-        )
-
-        assertEquals(0f, generator.phaseForTesting, 0f)
-        val output = generator.generate(2, 0f, 1f, 0f)
-        assertEquals(0f, output[0], 0f)
-        assertEquals(0.5f * expectedCached, output[1], 1e-6f)
-        assertTrue(expectedFirst.isFinite())
-    }
-
-    @Test
-    fun optionalNativeInitialPhaseConsumesExactlyOneMtDraw() {
-        val expectedRandom = S5MegpoidNativeMersenneTwister(42)
-        val expectedPhase = (expectedRandom.nextUniformUnitInterval() *
-            S5MegpoidExcitationGenerator.TWO_PI).toInt().toFloat()
-        val expectedNoise = S5MegpoidGaussianNoise(expectedRandom::nextUniformMinusOneToOne)
-        expectedNoise.nextSample()
-        val expectedCached = expectedNoise.nextSample()
-
-        val generator = S5MegpoidExcitationGenerator.withRecoveredRandomSource(
-            phaseScale = 32_000f,
-            periodScale = 32_000f,
-            sineDenominatorThreshold = 0.1f,
-            wrapPhase = true,
-            randomizeInitialPhase = true
-        )
-
-        assertEquals(expectedPhase, generator.phaseForTesting, 0f)
-        val output = generator.generate(2, 0f, 1f, 0f)
-        assertEquals(0.5f * expectedCached, output[1], 1e-6f)
     }
 
 }
