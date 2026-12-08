@@ -74,7 +74,7 @@ data class S5MegpoidRuntimeOptionsDescriptor(
      * The remaining values are native constants: threshold 0x358637bd
      * and wrapPhase=true.
      */
-    fun buildNativeMegpoidExcitationConfiguration(): S5MegpoidExcitationConfiguration {
+    internal fun buildNativeMegpoidExcitationConfiguration(): S5MegpoidExcitationConfiguration {
         require(param4 > 0) {
             "Megpoid param[4] must be positive for the native excitation transform."
         }
