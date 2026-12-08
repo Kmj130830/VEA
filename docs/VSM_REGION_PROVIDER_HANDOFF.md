@@ -310,18 +310,36 @@ handle `+0x10`; the `Func_6b47c126` constructor call supplies the
 root there, and `Func_92864e29` follows that pointer before reading
 root `+0x17c` and `+0x180`.
 
-Their fallback values are now recovered from `FUN_1800697F0`:
-the routine initializes root `+0x16c` from `log2f(0.3409090936) * 1200`
-and root `+0x170` from `log2f(2.0) * 1200`, then converts those
-cents values back to Hz with `440 * 2^(cents / 1200)`. This yields
-**150 Hz minimum and 880 Hz maximum** when the optional `pitch_range`
-property does not override the defaults. The mode-3 branch can read a
-`pitch_range` subtree; its full hashed-field decoding is not yet ported,
-so the explicit-bound overload remains available for that case.
+`FUN_1800697F0` uses the same 150..880 Hz values only as constructor
+fallbacks. The supplied AI Megpoid V7 VTB2 actually has a top-level
+`pitch_range` object, so its active values differ from those fallbacks.
 
-The Kotlin converter now exposes the recovered 150..880 Hz fallback and
-keeps the native under-40-Hz clamp bypass. Tests cover the fallback limits,
-the bypass, and caller-supplied custom bounds.
+The archive inspection decoded `megpoidV7.zip!/AI_Megpoid.vtb2` and found:
+
+- `pitch_range` key `6b78ce9af1743762545fa180158733ea`;
+- reader-version child `151173e29449dcc9406d5b1a36650050` = `1`;
+- nested range object key `1982036396871edbf206dbde09710e55`;
+- minimum-pitch child `c141aee69982d610c6c43015916db111` = `-1049` cents;
+- optional maximum-pitch and allowed-range children are absent.
+
+`FUN_1800697F0` therefore keeps its default upper pitch of `+1200` cents
+and converts the active pair to approximately **240.0503 Hz minimum and
+880 Hz maximum**. Its separate allowed interval remains `-3600..+1200`
+cents. The additional `df5abecc6dfa319734eeaf3302b43ae5` member is present
+in the model object but is not read by this function.
+
+Kotlin now parses this exact hashed schema in
+`S5MegpoidFramePitchBounds.fromModelTree()`. `S5VoicebankModelPackage`
+exposes the result and `PreparedMegpoidRuntime` injects it into the native
+excitation session. The one-argument pitch-cents methods consequently use
+the loaded voicebank's actual limits; the explicit-bound overload remains
+available for independently supplied ranges. Missing `pitch_range` still
+uses the 150..880 Hz native fallback, and reader versions above 1 are
+rejected as the native code does.
+
+Tests cover the actual `-1049`-cent Megpoid setting, its resulting Hz
+bounds, fallback behavior, unsupported versions, invalid-range fallback,
+and end-to-end use by the excitation session.
 
 ### Evidence chain
 
