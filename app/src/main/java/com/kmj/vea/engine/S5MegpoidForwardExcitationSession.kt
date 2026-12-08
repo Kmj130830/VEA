@@ -40,6 +40,7 @@ class S5MegpoidForwardExcitationSession internal constructor(
         0L
     }
     private var processedFrameCountValue = 0L
+    private var lastExcitationSamples = FloatArray(hopSamples)
 
     internal val historyCapacityForTesting: Int
         get() = historyCapacity
@@ -109,6 +110,9 @@ class S5MegpoidForwardExcitationSession internal constructor(
             targetNoiseGain = targetNoiseGain,
             targetHarmonicGain = targetHarmonicGain
         )
+        // This exact hop is copied by native FUN_18012B450 into provider +0xB8.
+        // Keep the fresh generator buffer private and expose only defensive copies.
+        lastExcitationSamples = chunk
         for (sample in chunk) {
             history[writeCursor.toInt() and historyMask] = sample
             writeCursor++
@@ -131,6 +135,13 @@ class S5MegpoidForwardExcitationSession internal constructor(
         processedFrameCountValue++
         return spectrum
     }
+
+    /**
+     * Returns the last generated excitation hop, matching the count*4 payload
+     * copied by FUN_18012B450 into the provider's +0xB8 vector.
+     */
+    @Synchronized
+    fun copyLastExcitationSamples(): FloatArray = lastExcitationSamples.copyOf()
 
     /** Returns the latest fftSize samples in chronological order. */
     @Synchronized
@@ -157,6 +168,7 @@ class S5MegpoidForwardExcitationSession internal constructor(
         }
 
         excitationGenerator.reset(initialPhase)
+        lastExcitationSamples = FloatArray(hopSamples)
         history.fill(0f)
         if (!nativeHistoryAlignment) initialHistory.copyInto(history)
         writeCursor = 0L
