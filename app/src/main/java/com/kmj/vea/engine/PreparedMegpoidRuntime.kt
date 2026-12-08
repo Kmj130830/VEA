@@ -201,7 +201,8 @@ data class PreparedMegpoidRuntime(
             hopSamples = runtimeOptions.param3,
             frameWindow = runtimeOptions.buildNativeMegpoidExcitationFrameWindow(),
             nativeHistoryAlignment = true,
-            framePitchBounds = modelPackage.framePitchBounds
+            framePitchBounds = modelPackage.framePitchBounds,
+            nativeFftGateState = modelPackage.nativeFftGateState
         )
 
     /**
