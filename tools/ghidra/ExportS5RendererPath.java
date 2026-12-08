@@ -214,6 +214,9 @@ public class ExportS5RendererPath extends GhidraScript {
                 // the 32-to-8 projection/normalization contracts separately.
                 "1800c3740", "1800c5260", "1800c7920",
                 "1800d52b0", "1800d5610", "1800cea30", "1800ceba0",
+                // Residual-state record worker: inspect the final two per-record arrays
+                // passed from FUN_1800c5d50 rather than infer their purpose from layout.
+                "1800c67e0",
                 // Populate the root scalar fields consumed by FUN_1800d5a00.
                 "1800ced10", "1800bc5e0", "1800d4bf0", "1800d5a00",
                 "1800ccafd"
