@@ -519,11 +519,11 @@ public class ExportS5RendererPath extends GhidraScript {
                     if (!operand.contains("[") ||
                         operand.contains("[rsp") || operand.contains("[rbp")) continue;
                     String displacement = null;
-                    if (operand.matches(".*\\\\+\\\\s*0x70(?![0-9a-f]).*")) {
+                    if (operand.matches(".*\\+\\s*0x70(?![0-9a-f]).*")) {
                         displacement = "+0x70";
-                    } else if (operand.matches(".*\\\\+\\\\s*0x78(?![0-9a-f]).*")) {
+                    } else if (operand.matches(".*\\+\\s*0x78(?![0-9a-f]).*")) {
                         displacement = "+0x78";
-                    } else if (operand.matches(".*\\\\+\\\\s*0x80(?![0-9a-f]).*")) {
+                    } else if (operand.matches(".*\\+\\s*0x80(?![0-9a-f]).*")) {
                         displacement = "+0x80";
                     }
                     if (displacement == null) continue;
