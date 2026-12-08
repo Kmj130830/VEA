@@ -2238,3 +2238,30 @@ properties; `FUN_1800BCA40` zero-initializes the root pointer/flag fields;
 `FUN_1800D5A00` applies the `FILE*` cleanup; and the instruction scan
 shows `FUN_1800CD0F0` as the writer of `+0x36C8/+0x36C9/+0x3700/+0x3708`.
 Static analysis only; no target function was executed.
+### Android port status: model gate plus default runtime state
+
+VEA now represents the complete predicate with
+`S5MegpoidNativeFftGateModelOptions` and `S5MegpoidNativeFftGateState`.
+`S5VoicebankModelPackage` reads the model-owned options from its selected
+`runtimeOptionsTree`. `PreparedMegpoidRuntime` supplies the normal Megpoid
+runtime state (no root output handle, golden dump disabled, no active
+golden-injection range) to the native excitation session.
+
+`S5MegpoidForwardExcitationSession.processNativeProviderFrame()` now
+matches the two native branches:
+
+- FFT gate false: generate the hop, append history, apply the frame window,
+  advance the read cursor, and return the one-sided excitation spectrum;
+- FFT gate true: generate the same hop, append history, advance the read
+  cursor, and return before windowing/FFT. The provider hop is still
+  available as `providerExcitationSamples`; `interleavedSpectrum` is null.
+
+The spectrum-only helper `processNativeFrame()` rejects a frame whose
+native gate selects the no-FFT branch, instead of returning an invented
+zero spectrum. The lower-level `processFrame(...)` remains an explicit
+always-FFT analysis path.
+
+Unit tests cover the full gate predicate, file-output/golden-mode overrides,
+and equivalence of generated provider samples, history and cursors between
+the skip and non-skip branches. This does not implement the separate neural
+forward pass or final spectrum/PCM renderer.
