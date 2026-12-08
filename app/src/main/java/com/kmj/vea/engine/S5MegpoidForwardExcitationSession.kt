@@ -93,6 +93,24 @@ class S5MegpoidForwardExcitationSession internal constructor(
     }
 
     /**
+     * Accepts the pitch-cents value read from VSM frameState +0x08, converts
+     * it using the native A4 reference and explicit renderer F0 bounds, then
+     * runs one frame with the normal AI Megpoid excitation gains.
+     */
+    fun processNativeFrameFromPitchCents(
+        pitchCents: Float,
+        minimumFrequencyHz: Float,
+        maximumFrequencyHz: Float
+    ): FloatArray {
+        val targetF0 = S5MegpoidFramePitchConverter.fromPitchCents(
+            pitchCents = pitchCents,
+            minimumFrequencyHz = minimumFrequencyHz,
+            maximumFrequencyHz = maximumFrequencyHz
+        )
+        return processNativeFrame(targetF0)
+    }
+
+    /**
      * Generates one hop, appends it to the circular history and transforms
      * the selected FFT window. Native mode reads at its independent delayed
      * frameReadCursor; generic mode reads the latest fftSize samples.
