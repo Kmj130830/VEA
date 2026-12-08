@@ -481,7 +481,7 @@ them.
 The disassembly was checked from the `S5API.dll` carried in the
 [renderer-core analysis artifact, workflow run 48001830996](https://github.com/Kmj130830/VEA/actions/runs/48001830996).
 This is static binary evidence; the DLL was not executed. The classification
-applies to the `+0x2E0` block-data vector and its `0x100)-byte record
+applies to the `+0x2E0` block-data vector and its `0x100`-byte record
 type only. It must not be extrapolated to the `+0x2F8` residual block-state
 vector, whose `0x88`-byte elements use the separate
 `FUN_1800af720` path.
