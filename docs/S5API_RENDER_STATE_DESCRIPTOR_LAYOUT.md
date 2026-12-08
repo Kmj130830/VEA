@@ -467,7 +467,7 @@ assignment routine is `FUN_1800c0710`. Both show a mixed ownership policy:
   through `FUN_1800c0290`, which retains the new control block and releases
   the previous one.
 
-This means the copied render root owns a separate `0x100)-stride block
+This means the copied render root owns a separate `0x100`-stride block
 record buffer and separate record objects, while the model/workspace
 allocations referenced by those eleven managed members remain shared under
 reference-counted lifetime. The operation is therefore **deep at the
@@ -483,5 +483,5 @@ The disassembly was checked from the `S5API.dll` carried in the
 This is static binary evidence; the DLL was not executed. The classification
 applies to the `+0x2E0` block-data vector and its `0x100)-byte record
 type only. It must not be extrapolated to the `+0x2F8` residual block-state
-vector, whose `0x88)-byte elements use the separate
+vector, whose `0x88`-byte elements use the separate
 `FUN_1800af720` path.
