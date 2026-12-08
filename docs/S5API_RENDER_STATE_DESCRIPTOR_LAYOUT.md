@@ -383,3 +383,59 @@ The raw VTB2 tensor-axis mapping to the native row-major `[M][3*C]`
 weight pointer remains the outstanding model-weight parity check; a
 matching element count alone does not prove that axis mapping.
 
+## FUN_1800c0290 descriptor-copy semantics — 2026-12-08
+
+The helper called by `FUN_1800cdbb0` for pointer-pair descriptors at
+render-root offsets `+0x208`, `+0x218`, `+0x230` and `+0x240` is not
+a tensor/vector deep-copy routine. Disassembly at
+`S5API.dll!0x1800c0290` shows a two-word, reference-counted holder copy
+assignment.
+
+The Windows x64 argument roles are `RCX = destination` and
+`RDX = source`. The relevant instruction sequence is:
+
+```asm
+mov   rax, [rdx+0x08]       ; source control-block pointer
+test  rax, rax
+je    source_is_empty
+lock inc dword ptr [rax+8]  ; retain source strong reference
+
+mov   rbx, [rcx+0x08]       ; old destination control block
+mov   r8,  [rdx+0x08]
+mov   rax, [rdx]
+mov   [rcx], rax            ; copy payload pointer
+mov   [rcx+0x08], r8        ; copy control-block pointer
+
+; if old destination was non-null:
+lock xadd dword ptr [rbx+8], -1
+; when the old strong count reaches zero, call control-block vtable +0
+lock xadd dword ptr [rbx+0x0c], -1
+; when the old weak count reaches zero, call control-block vtable +8
+```
+
+This establishes the following member representation and behavior:
+
+- Descriptor word `+0x00` is the managed data pointer.
+- Descriptor word `+0x08` is its control-block pointer.
+- The control block's counters at `+0x08` and `+0x0c` are adjusted as
+  strong and weak lifetime counters.
+- Assignment retains the source control block, replaces the two destination
+  words, and releases the destination's previous control block.
+- The helper does not allocate a new tensor payload, traverse tensor
+  elements, or copy their bytes.
+
+Consequently, the render-state clone has a separate root object and separate
+descriptor subobjects, but the backing allocations referenced by these four
+Dense/normalization vector descriptors are shared through reference-counted
+ownership. This is a shallow descriptor copy with retained lifetime, not an
+independent copy of the tensor data.
+
+### Scope boundary
+
+This finding applies only to the four pointer-pair descriptor members for
+which `FUN_1800cdbb0` calls `FUN_1800c0290`. It does not establish the
+ownership policy for the sequence descriptor arrays at `+0x250`,
+`+0x280`, `+0x2b0`, the workspace arrays, or the residual block-data and
+state vectors at `+0x2e0` and `+0x2f8`. Those use different helper paths
+and require separate inspection before classifying them as deep-copied,
+shared, or moved.
