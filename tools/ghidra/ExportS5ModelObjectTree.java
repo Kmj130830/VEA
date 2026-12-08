@@ -22,12 +22,15 @@ public class ExportS5ModelObjectTree extends GhidraScript {
     private static final int WINDOW_AFTER = 0x30;
     private static final int MAX_CALLERS = 80;
     private static final String[] SEEDS = {
-        "1800c3840", // FP32 fallback for conditional projection
+        "1800c3840", // FP32 fallback adapter
+        "18013a850", // thread-local backend object factory
+        "18013a600", // backend kernel selector
+        "18013a110", // candidate backend worker A
+        "18013a540", // candidate backend worker B
         "180131220", // FP16 matrix-vector runtime kernel
         "180131320", // FP32-to-FP16 matrix packer
         "180130fa0", // conditional-projection CPU/environment gate
-        "1801311b0", // cached conditional-projection capability
-        "18004f2d0"  // common SIMD/F16 converter dispatcher
+        "1801311b0"  // cached conditional-projection capability
     };
 
     @Override
