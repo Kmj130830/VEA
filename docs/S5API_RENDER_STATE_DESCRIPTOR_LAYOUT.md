@@ -587,3 +587,51 @@ The distinction matters for the Android port: the state records must be
 mutable and independently owned per block. Sharing their inner buffers
 between render-state clones would contradict the native copy path and could
 cause one render request to overwrite another request's intermediate state.
+
+## FUN_1800c67e0 history-ring use of the +0x50 state array — 2026-12-08
+
+The focused decompilation of `FUN_1800c67e0` confirms that the dynamic
+array at residual state-record offset `+0x50` is the depthwise input-history
+ring. The function receives:
+
+- `param_1`: the matching `0x100)-byte residual block-data record;
+- `param_2`: the current input workspace descriptor; its position count is
+  read at workspace-relative `+0x1C), and its data pointer is the first
+  word of the descriptor;
+- `param_3`: the residual state record, whose first dynamic-array buffer is
+  used as the convolution result workspace;
+- `param_4`: `param_3 + 0x40`, the history-ring control subobject.
+
+Within the control subobject, the helper uses these fields:
+
+| State-record offset | Observed use |
+|---:|---|
+| `+0x40` | Number of history rows, copied from block-data word `[2]` |
+| `+0x44` | Number of float elements in one stored chunk: channels × positions |
+| `+0x48` | Next history slot to write |
+| `+0x50` | Three-pointer dynamic-array descriptor for the history storage |
+| `+0x68` | Cached input position count used to detect shape changes |
+
+When the current position count differs from the cached value at `+0x68`,
+the routine updates the row count and chunk stride, resets the write index,
+and resizes the `+0x50) storage to
+`channels × positions × historyRows` float32 elements. It then copies the
+current `channels × positions` input chunk into the active ring slot,
+advances the cursor modulo `historyRows`, and constructs the history-row
+pointers starting at the oldest retained slot.
+
+The selected history rows and the per-block depthwise filter are then used
+by the convolution path. When both filter width and history-row count are
+seven, the helper dispatches its specialized 7×7 implementation through
+`FUN_18012e0d0`; otherwise it executes its general scalar path. This confirms
+why the Android `S5MegpoidDepthwiseHistoryState` stores one chunk per ring
+slot and returns the slots in oldest-to-newest order.
+
+### Evidence boundary
+
+This is a static decompilation of `S5API.dll!0x1800C67E0` from
+[renderer-core analysis workflow run 48008282355](https://github.com/Kmj130830/VEA/actions/runs/48008282355).
+The DLL was not executed. The function directly establishes the behavior of
+the `+0x50) history array and its control fields. It does not reference the
+separate state-record array descriptor at `+0x70); that descriptor's
+consumer and semantics remain unresolved.
