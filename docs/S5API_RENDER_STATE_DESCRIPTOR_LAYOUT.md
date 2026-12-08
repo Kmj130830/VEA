@@ -2105,3 +2105,41 @@ Static disassembly evidence:
 - the true branch adds the hop count to the frame cursor and returns;
 - the common caller invokes `FUN_18012B450` at `0x1800C7BFE` after
   `FUN_18012B150`, independent of the FFT branch.
+### Gate-field population: confirmed owners and remaining unknowns
+
+The displacement scan of the supplied `S5API.dll` correlates several gate
+fields to their owners. The scan itself is displacement-only; the
+assignments below are accepted only where the containing function and
+object base are established by the surrounding decompilation:
+
+- Root `+0x3400` is assigned by `FUN_1800CED10` from an integer-valued
+  property (`FUN_1800E2070` lookup helper); missing property defaults to 0.
+- Root bytes `+0x8B9`, `+0x8BA`, and `+0x8BB` are assigned by
+  `FUN_1800CED10` from three boolean-valued model properties. Missing
+  properties default to false. The key-preimage helpers for `+0x8B9` and
+  `+0x8BB` are `FUN_1800E23F0` and `FUN_1800E6670`, respectively.
+- Root `+0x8B0` is initialized to null by `FUN_1800BCA40`. In
+  `FUN_1800D5A00`, a non-null value is treated as a `FILE*`, closed with
+  `fclose`, and reset to null before the state refresh.
+- Root `+0x36C8` and `+0x36C9` are initialized to zero by the root
+  constructor. Their non-default writes occur in `FUN_1800CD0F0`.
+- Root pointer fields `+0x3700` and `+0x3708` are initialized to null by
+  the root constructor and are updated/compared by `FUN_1800CD0F0`.
+
+This confirms that the FFT gate combines three distinct sources: model
+configuration fields (`+0x3400`, `+0x8B9`, `+0x8BB`), an optional file
+handle (`+0x8B0`), and mutable render-state flags/range pointers
+(`+0x36C8`, `+0x36C9`, `+0x3700`, `+0x3708`).
+
+The exact model-tree property names and actual AI Megpoid values for
+`+0x3400`, `+0x8B9`, and `+0x8BB` remain to be decoded from their
+hashed-key helper functions. The precise API argument contract and caller
+for `FUN_1800CD0F0` also remain under investigation. Until those are
+resolved, the Android session must not infer that a particular frame should
+skip the FFT from voicebank type alone.
+
+Evidence: `FUN_1800CED10` decompilation stores the integer/boolean model
+properties; `FUN_1800BCA40` zero-initializes the root pointer/flag fields;
+`FUN_1800D5A00` applies the `FILE*` cleanup; and the instruction scan
+shows `FUN_1800CD0F0` as the writer of `+0x36C8/+0x36C9/+0x3700/+0x3708`.
+Static analysis only; no target function was executed.
