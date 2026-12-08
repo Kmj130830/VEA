@@ -510,12 +510,13 @@ public class ExportS5RendererPath extends GhidraScript {
                     ? assembly.substring(0, comma).toLowerCase()
                     : assembly.toLowerCase();
                 if (!destination.contains("[")) continue;
+                if (destination.contains("[rsp") || destination.contains("[rbp")) continue;
                 String displacement = null;
-                if (destination.contains("0x70") || destination.contains("70h")) {
+                if (destination.matches(".*\\\\+\\\\s*0x70(?![0-9a-f]).*")) {
                     displacement = "+0x70";
-                } else if (destination.contains("0x78") || destination.contains("78h")) {
+                } else if (destination.matches(".*\\\\+\\\\s*0x78(?![0-9a-f]).*")) {
                     displacement = "+0x78";
-                } else if (destination.contains("0x80") || destination.contains("80h")) {
+                } else if (destination.matches(".*\\\\+\\\\s*0x80(?![0-9a-f]).*")) {
                     displacement = "+0x80";
                 }
                 if (displacement == null) continue;
