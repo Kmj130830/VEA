@@ -413,4 +413,44 @@ class S5MegpoidForwardExcitationSessionTest {
         )
     }
 
+    @Test
+    fun nativeSessionUsesPitchBoundsLoadedFromVoicebankModelTree() {
+        val modelTree = S5ModelObjectTree.parseUtf8(
+            """{
+              "6b78ce9af1743762545fa180158733ea": {
+                "151173e29449dcc9406d5b1a36650050": 1,
+                "1982036396871edbf206dbde09710e55": {
+                  "c141aee69982d610c6c43015916db111": -1049
+                }
+              }
+            }"""
+        )
+        val modelBounds = S5MegpoidFramePitchBounds.fromModelTree(modelTree)
+        val modelBoundSession = S5MegpoidForwardExcitationSession(
+            excitationGenerator = generator(),
+            fftSize = 8,
+            hopSamples = 3,
+            frameWindow = FloatArray(8) { 1f },
+            nativeHistoryAlignment = true,
+            framePitchBounds = modelBounds
+        )
+        val explicitReference = S5MegpoidForwardExcitationSession(
+            excitationGenerator = generator(),
+            fftSize = 8,
+            hopSamples = 3,
+            frameWindow = FloatArray(8) { 1f },
+            nativeHistoryAlignment = true
+        )
+
+        val result = modelBoundSession.processNativeProviderFrameFromPitchCents(-2400f)
+        val expectedSpectrum = explicitReference.processNativeProviderFrame(240.05032f)
+
+        assertArrayEquals(expectedSpectrum.interleavedSpectrum, result.interleavedSpectrum, 1e-5f)
+        assertArrayEquals(
+            expectedSpectrum.providerExcitationSamples,
+            result.providerExcitationSamples,
+            1e-5f
+        )
+    }
+
 }
