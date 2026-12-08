@@ -2018,3 +2018,17 @@ latest-window mode for standalone use and exposes `nativeHistoryAlignment`
 for the recovered S5API cursor/ring behavior. The prepared AI Megpoid runtime
 selects native alignment. Tests verify both the generic behavior and the
 native 4096-element ring / `-1792) starting cursor.
+## Kotlin bridge for the provider excitation vector — 2026-12-08
+
+`S5MegpoidForwardExcitationSession.processFrame()` retains the exact newly
+generated hop before the FFT-history update. Its `copyLastExcitationSamples()`
+method returns a defensive copy of that hop. This corresponds to the native
+buffer copied by `FUN_18012B450` into provider `+0xB8`: exactly
+`root[+0x0C]` float32 samples, not the `fftSize`-length window and not the
+FFT spectrum returned by `processFrame()`.
+
+The session resets this hop to a zero-filled array, and callers cannot mutate
+the retained native-equivalent payload through the returned array. Unit test
+`exposesExactGeneratedHopForProviderExcitationVectorCopy` checks payload size,
+sample values, defensive-copy isolation, and reset behavior.
+
