@@ -114,16 +114,28 @@ internal class S5MegpoidExcitationGenerator(
             periodScale: Float,
             sineDenominatorThreshold: Float,
             wrapPhase: Boolean,
-            randomSeed: Int = S5MegpoidNativeMersenneTwister.DEFAULT_SEED
+            randomSeed: Int = S5MegpoidNativeMersenneTwister.DEFAULT_SEED,
+            randomizeInitialPhase: Boolean = true
         ): S5MegpoidExcitationGenerator {
-            val noise = S5MegpoidGaussianNoise.fromNativeSeed(randomSeed)
+            // Native FUN_180128c40 passes param_4=1 to FUN_180127a40.
+            // That constructor consumes one MT value for its integer phase
+            // before FUN_18012ad70 asks for the first cached-pair Gaussian.
+            val random = S5MegpoidNativeMersenneTwister(randomSeed)
+            val initialPhase = if (randomizeInitialPhase) {
+                (random.nextUniformUnitInterval() * TWO_PI).toInt().toFloat()
+            } else {
+                0f
+            }
+            val noise = S5MegpoidGaussianNoise(random::nextUniformMinusOneToOne)
             return S5MegpoidExcitationGenerator(
                 phaseScale = phaseScale,
                 periodScale = periodScale,
                 sineDenominatorThreshold = sineDenominatorThreshold,
                 wrapPhase = wrapPhase,
                 gaussianNoise = noise::nextSample
-            )
+            ).apply {
+                reset(initialPhase)
+            }
         }
 
         const val TWO_PI = 6.2831855f
