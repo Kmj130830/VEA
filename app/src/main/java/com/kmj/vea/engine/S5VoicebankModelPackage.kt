@@ -75,7 +75,7 @@ data class S5VoicebankModelPackage(
     internal val nativeFftGateModelOptions: S5MegpoidNativeFftGateModelOptions by lazy(
         LazyThreadSafetyMode.PUBLICATION
     ) {
-        S5MegpoidNativeFftGateModelOptions.fromSelectedRenderConfig(runtimeOptionsTree)
+        S5MegpoidNativeFftGateModelOptions.fromRuntimeOptionsTree(runtimeOptionsTree)
     }
 
     /**
