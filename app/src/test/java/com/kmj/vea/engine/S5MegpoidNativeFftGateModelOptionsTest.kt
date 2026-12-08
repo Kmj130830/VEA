@@ -38,6 +38,25 @@ class S5MegpoidNativeFftGateModelOptionsTest {
     }
 
     @Test
+    fun suppliedAiMegpoidV7OptionsSatisfyModelOnlySkipPredicate() {
+        // Values read from the selected runtime-options object in AI_Megpoid.vtb2.
+        val tree = S5ModelObjectTree.parseUtf8(
+            """{
+              "f4e011d914c8e2b43b6001d3b1b25d61": 4,
+              "cbd2fdc974d29ff082731867aaf987ef": false,
+              "c66fd316423b92858a57f3d97e637544": false
+            }"""
+        )
+
+        val parsed = S5MegpoidNativeFftGateModelOptions.fromRuntimeOptionsTree(tree)
+
+        assertEquals(4, parsed.renderMode3400)
+        assertFalse(parsed.flag8B9)
+        assertFalse(parsed.flag8BB)
+        assertTrue(parsed.modelFieldsAllowFftSkip)
+    }
+
+    @Test
     fun eitherTrueBooleanBlocksModelOnlyFftSkipPredicate() {
         val firstFlag = S5ModelObjectTree.parseUtf8(
             """{
