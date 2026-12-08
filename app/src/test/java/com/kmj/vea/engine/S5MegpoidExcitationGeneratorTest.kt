@@ -77,8 +77,8 @@ class S5MegpoidExcitationGeneratorTest {
     fun recoveredFactoryConsumesNativeInitialPhaseBeforeGaussianStream() {
         val referenceRandom = S5MegpoidNativeMersenneTwister(42)
         val expectedInitialPhase =
-            (referenceRandom.nextUniformUnitInterval() *
-                S5MegpoidExcitationGenerator.TWO_PI).toInt().toFloat()
+            referenceRandom.nextUniformUnitInterval() *
+                S5MegpoidExcitationGenerator.TWO_PI
         val referenceNoise = S5MegpoidGaussianNoise(referenceRandom::nextUniformMinusOneToOne)
         referenceNoise.nextSample()
         val expectedSecondGaussian = referenceNoise.nextSample()
