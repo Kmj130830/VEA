@@ -724,3 +724,41 @@ is established separately by the copy helpers and destructor in the
 [renderer-core analysis workflow run 48001830996](https://github.com/Kmj130830/VEA/actions/runs/48001830996).
 The DLL was not executed. This conclusion is restricted to the recovered
 initialization and residual forward path.
+## Direct render-root reference audit for the +0x2F8 state vector — 2026-12-08
+
+In the recovered render hot-path disassembly, the only direct read of the
+render-root vector pointer at `+0x2F8` is at instruction
+`0x1800CAE7B` inside `FUN_1800c7ad0`. The surrounding instructions show
+the state-record address calculation:
+
+```asm
+IMUL R9,RDX,0x88
+MOV  RCX,RDX
+MOV  RDX,[RSI+0x380]
+ADD  R9,[RSI+0x2F8]  ; base of the 0x88-byte state-record vector
+ADD  RDX,-0x20
+SHL  RCX,0x8
+ADD  RDX,RDI
+ADD  RCX,[RSI+0x2E0] ; matching 0x100-byte block-data record vector
+CALL 0x1800C5D50
+```
+
+The hot-path report prints this same instruction sequence in two report
+sections, but both entries have the identical instruction address
+`0x1800CAE7B`; they are not two independent access sites. The state-record
+base plus `blockIndex * 0x88` is passed as the fourth argument to the
+residual-state consumer.
+
+No other direct `+0x2F8` reference appears in the currently recovered
+bounded render hot-path disassembly. This is not a whole-module proof that
+no other code accesses the vector: the report is a selected call-path
+decompilation, not a complete instruction scan of every S5API function.
+The separate lifecycle-function decompilations added to the next analysis
+run will help validate construction, copying and destruction, but will not
+by themselves prove global absence of another consumer.
+
+### Evidence boundary
+
+Instruction bytes and callsite are from the static render hot-path export
+for [renderer-core analysis workflow run 48008282355](https://github.com/Kmj130830/VEA/actions/runs/48008282355),
+at instruction address `0x1800CAE7B`. The DLL was not executed.
