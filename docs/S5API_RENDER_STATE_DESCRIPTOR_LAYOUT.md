@@ -1148,3 +1148,29 @@ The `+0x70` vector count remains `C * (N + 2*P)`, with `C = record[+0x18]`, `N =
 - `0x1800D7521`–`0x1800D754C`: compares the resize fill scalar with zero and uses zero `rep stosd` for the newly exposed range.
 
 Evidence is the exact `S5API.dll` from renderer-core workflow run 48034553337, SHA-256 `9ec85e74cedb09a858170b321cfaeabc450644ef9269ea42398bf3290ce82908`. Static disassembly only; the DLL was not executed.
+
+## Confirmed residual forward consumer does not read record +0x70 — 2026-12-08
+
+The callsite inside `FUN_1800c7ad0` passes an individual residual state record as the fourth argument to `FUN_1800c5d50`:
+
+```c
+FUN_1800c5d50(
+    blockDataBase + blockIndex * 0x100,
+    workspaceA,
+    workspaceB,
+    stateRecordBase + blockIndex * 0x88);
+```
+
+This resolves the consumer's fourth argument to the same `0x88`-byte record selected from the root `+0x2F8` vector. The decompiled body of `FUN_1800c5d50` reads and updates record-local work/history state and calls `FUN_1800c67e0` with the record base and `record + 0x08`. The latter uses the ring-buffer fields passed at that shifted base. Across both recovered bodies, the highest record-relative field reached is within the existing work/history region ending at `+0x50`; neither function forms or dereferences the descriptor at `record + 0x70`.
+
+This is a stronger negative result than merely observing no `+0x70` displacement in an uncorrelated global scan: the actual state-record pointer provenance is established at the `FUN_1800c7ad0` callsite, and the two downstream residual-forward functions are available for inspection. It establishes that the current residual forward block calculation does not consume the `+0x70` float vector. It does not rule out another phase, callback, or helper outside these two functions reading it.
+
+The residual forward operation still uses the other record members: the first work-buffer descriptor, the second work-buffer descriptor, the history control and history ring descriptor. The `+0x70` array is allocated and zero-initialized by `FUN_1800d5a00`, but its consumer is not part of this particular forward block call chain.
+
+### Evidence
+
+- `FUN_1800c7ad0` callsite at `0x1800CAE7B` passes `blockIndex * 0x88 + *(param_1 + 0x2F8)` as the fourth argument to `FUN_1800c5d50`.
+- `FUN_1800c5d50` decompilation at `0x1800C5D50` accesses the state record and calls `FUN_1800c67e0(record, record + 0x08)`.
+- `FUN_1800c67e0` decompilation at `0x1800C67E0` uses the ring-buffer fields from the shifted record pointer.
+
+Source: `S5API_RENDER_HOT_PATH.md` from renderer-core workflow run 48034553337, artifact ID 16155972909. Static analysis only; the DLL was not executed.
