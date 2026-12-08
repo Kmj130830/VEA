@@ -16,6 +16,19 @@ package com.kmj.vea.engine
  * non-zero initial history because the observed native constructor zeroes
  * its ring before frame processing.
  */
+/**
+ * The two outputs produced by one native excitation frame.
+ *
+ * [providerExcitationSamples] is the exact hop copied into the provider's
+ * companion +0xB8 vector. [interleavedSpectrum] is the corresponding
+ * one-sided complex FFT frame written to the native transform output buffer.
+ * Neither field is the final neural model spectrum or rendered PCM.
+ */
+data class S5MegpoidNativeExcitationFrameOutput(
+    val providerExcitationSamples: FloatArray,
+    val interleavedSpectrum: FloatArray
+)
+
 class S5MegpoidForwardExcitationSession internal constructor(
     private val excitationGenerator: S5MegpoidExcitationGenerator,
     val fftSize: Int,
@@ -90,6 +103,35 @@ class S5MegpoidForwardExcitationSession internal constructor(
             targetNoiseGain = NATIVE_DEFAULT_NOISE_GAIN,
             targetHarmonicGain = NATIVE_DEFAULT_HARMONIC_GAIN
         )
+    }
+
+    /**
+     * Processes one native excitation frame and returns both native output
+     * buffers: the exact sample hop for provider +0xB8 and its one-sided FFT.
+     */
+    fun processNativeProviderFrame(targetF0: Float): S5MegpoidNativeExcitationFrameOutput {
+        val spectrum = processNativeFrame(targetF0)
+        return S5MegpoidNativeExcitationFrameOutput(
+            providerExcitationSamples = copyLastExcitationSamples(),
+            interleavedSpectrum = spectrum
+        )
+    }
+
+    /**
+     * Converts VSM's frame pitch-cents value, then returns the provider sample
+     * payload and excitation spectrum as one frame result.
+     */
+    fun processNativeProviderFrameFromPitchCents(
+        pitchCents: Float,
+        minimumFrequencyHz: Float,
+        maximumFrequencyHz: Float
+    ): S5MegpoidNativeExcitationFrameOutput {
+        val targetF0 = S5MegpoidFramePitchConverter.fromPitchCents(
+            pitchCents = pitchCents,
+            minimumFrequencyHz = minimumFrequencyHz,
+            maximumFrequencyHz = maximumFrequencyHz
+        )
+        return processNativeProviderFrame(targetF0)
     }
 
     /**
