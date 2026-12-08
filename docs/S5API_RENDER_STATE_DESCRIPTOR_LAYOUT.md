@@ -839,9 +839,13 @@ The recovered direct callsites are:
 
 The record-vector copy helper `FUN_1800af720` has one direct `CALL rel32`
 caller in this module: `FUN_1800c47a0`, at callsite `0x1800C49C2`.
-That caller passes the source and destination vector triples at root offset
-`+0x2F8` to `FUN_1800af720`. The `FUN_1800c47a0` function itself is called
-directly from function entry `0x1800AEE20` at `0x1800AEE49`.
+That caller passes the source and destination vector triples at
+object-relative offset `+0x2F8` to `FUN_1800af720`. The offsets establish
+the field location within this caller's object, but the numeric offset alone
+does not prove that the caller's object base is identical to the primary
+render-state root discussed elsewhere in this document. The
+`FUN_1800c47a0` function itself is called directly from function entry
+`0x1800AEE20` at `0x1800AEE49`.
 
 The root initializer `FUN_1800d5a00` is called directly from
 `FUN_1800ced10` at `0x1800D3F6D`. Its `+0x2F8` state-vector growth path
