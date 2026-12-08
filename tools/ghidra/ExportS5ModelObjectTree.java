@@ -22,59 +22,12 @@ public class ExportS5ModelObjectTree extends GhidraScript {
     private static final int WINDOW_AFTER = 0x30;
     private static final int MAX_CALLERS = 80;
     private static final String[] SEEDS = {
-        "180068190", // model layer configuration entry
-        "18005ebe0", // recurrent parameter reader
-        "180064670", // matrix tensor loader
-        "180006c80", // typed numeric-array conversion
-        "1800656e0", // tagged F32/F16 tensor string parser
-        "18000fec0", // typed-object property lookup
-        "18000b100", // object insertion/access path
-        "180010260", // MD5 key hash
-        "1800103e0", // key/string conversion helper
-        "18001b1f0", // key serialization helper
-        "180024a90", // recurrent parameter name builder
-        "180026f60", // object/key lookup predicate
-        "18000f5f0", // Base64/numeric text parser
-        "180083610", // digest/string stream formatter
-        "18001acc0", // digest/string stream initializer
-        "180010890", // stream/object construction helper
-        "1800279f0", // stream finalization helper
-        "180081940", // typed-object tree lookup
-        "18000fe00", // tensor/object iterator accessor
-        "180082d20", // numeric output buffer setup
-        "18000f6d0", // text-to-number decode loop
-        "18002aa90", // model root-object setup
-        "180056f40", // enclosing model constructor
-        "180060270", // tensor/module consumer
-        "18005df50", // adjacent matrix preparation path
-        "180065510", // adjacent matrix preparation path
-        "18013aa00", // backend dispatch thunk
-        "18013a850", // backend object factory
-        "1800c7ad0", // candidate recurrent hot path
-        "1800c1a30", // candidate recurrent hot path
-        "1800c3740", // backend/operator registry path
-        "180081e20", // ostream numeric-base manipulator used by the digest formatter
-        "1800812a0", // MD5 block/final digest output helper
-        "18007b700", // streambuf-to-string copy used by digest formatting
-        "1800262e0", // S5_SIMD_TIER environment override parser
-        "18004f2d0", // F16 converter and SIMD-tier dispatch selector
-        "180130b70", // caller of cached S5_SIMD_TIER; selects a secondary backend path
-        "180130fa0", // caller of cached S5_SIMD_TIER; contains a second feature gate
-        "180011a30", // AVX/CPUID caller of the cached tier parser
-        "18012e0d0", // depthwise-convolution kernel dispatcher using the cached tier
-        "1801311d7", // lazy initializer that caches the MRW_CONDPROJ_Q capability result,
-        "1800ced10", // consumer of FUN_1801311b0 cached conditional-projection capability
-        "180131320", // conditional-projection FP32-to-FP16 packer
-        "180131220", // runtime consumer of the packed conditional-projection matrix
-        "1800c3840", // FP32 fallback used when the conditional-projection half path is disabled
-        "18003cbe0", // cached S5_SIMD_TIER override initializer
-        "180045130", // model-configured 16-bit scalar conversion callback provider
-        "180054b50", // typed tensor destination allocation/setup
-        "18001aa30", // assignment/copy helper for the per-model scalar converter
-        "180088949", // model constructor callsite that installs the converter
-        "180010740", // key concatenation helper
-        "180010540", // key suffix/helper
-        "180065d50"  // typed object child/value accessor
+        "1800c3840", // FP32 fallback for conditional projection
+        "180131220", // FP16 matrix-vector runtime kernel
+        "180131320", // FP32-to-FP16 matrix packer
+        "180130fa0", // conditional-projection CPU/environment gate
+        "1801311b0", // cached conditional-projection capability
+        "18004f2d0"  // common SIMD/F16 converter dispatcher
     };
 
     @Override
