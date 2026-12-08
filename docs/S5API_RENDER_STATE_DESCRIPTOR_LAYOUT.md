@@ -2131,6 +2131,42 @@ configuration fields (`+0x3400`, `+0x8B9`, `+0x8BB`), an optional file
 handle (`+0x8B0`), and mutable render-state flags/range pointers
 (`+0x36C8`, `+0x36C9`, `+0x3700`, `+0x3708`).
 
+### Golden-injection and golden-dump gate controls
+
+The Ghidra decompilation of `FUN_1800CD0F0` resolves the mutable fields
+used by the skip predicate. This routine is called by `FUN_1800D5A00`
+on the normal render-state preparation path:
+
+- It clears the previous per-track FILE handles and resets root `+0x36C8`.
+- It empties the pointer ranges at `+0x3700/+0x3708`,
+  `+0x3718/+0x3720`, `+0x3730/+0x3738`, `+0x3748/+0x3750`,
+  `+0x36B0/+0x36B8`, and `+0x3660/+0x3668` before reading environment
+  overrides.
+- When `MRW_GOLDEN_INJECT` is non-empty, it builds injection-file paths
+  including `prior.bin` and the associated parameter/binary files. If the
+  selected range is usable, it calculates the stride at root `+0x36F8`
+  and sets root byte `+0x36C8` to 1.
+- When `MRW_GOLDEN_DUMP` is non-empty, it sets root byte `+0x36C9` to 1
+  and stores the supplied path string at root `+0x36D0`.
+
+Consequently, `+0x36C8` is the golden-injection active flag and
+`+0x36C9` is the golden-dump active flag. With neither environment
+variable set, `+0x36C8/+0x36C9` remain zero and the injection pointer
+range `+0x3700/+0x3708` remains empty. This explains why the
+`+0x36C8 == false || +0x3700 == +0x3708` sub-condition is normally
+true without requiring an app-specific special case.
+
+The independent root `+0x8B0` value is also a `FILE*`:
+`FUN_1800D5A00` closes and clears an existing handle at entry, and later
+opens a writable file when the associated configured path/enable fields
+are present. The exact user-facing option name for that separate file
+output is not assigned here.
+
+These are diagnostic/golden-data controls, not the model's learned
+voice parameters. The remaining unresolved part of the skip predicate is
+the actual AI Megpoid values behind model properties for root `+0x3400`,
+`+0x8B9`, and `+0x8BB`.
+
 The exact model-tree property names and actual AI Megpoid values for
 `+0x3400`, `+0x8B9`, and `+0x8BB` remain to be decoded from their
 hashed-key helper functions. The precise API argument contract and caller
