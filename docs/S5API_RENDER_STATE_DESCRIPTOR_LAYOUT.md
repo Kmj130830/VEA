@@ -1654,3 +1654,21 @@ companion object.
   wrappers on the stored handle.
 
 Static disassembly only; no runtime execution was performed.
+
+## Effect of initial handle configuration wrappers — 2026-12-08
+
+The two setup calls following `FUN_180126940` do not directly populate the companion object's `+0xB8` vector.
+
+`FUN_180127220(handle, text)` validates the handle holder, builds a temporary string/conversion object through `FUN_1800B8F60` and `FUN_1800CED10`, then passes the converted value into `FUN_1800DC4B0`. Its visible effect is string/configuration handling; the function does not access the companion object's `+0xB8` descriptor.
+
+`FUN_180127630(handle, 0)` validates the handle holder and calls `FUN_1800AF230`. That helper sets a boolean-like flag at handle-owner `+0x618` from the supplied integer argument. If the owner has a non-null resource at `+0x78`, it creates an 8-byte replacement resource and calls `FUN_180129240` with values read from the owner, including fields at `+0x04`, `+0x0C`, `+0x10`, `+0x61C`, `+0x620`, and `+0x3418`; it then replaces and releases the previous `+0x78` resource. This is a configuration/resource-refresh path, not an observed write to the separate companion object's `+0xB8` vector.
+
+The setup sequence therefore establishes the handle owner and applies configuration, but the current evidence does not show either wrapper creating the companion object returned by `FUN_1800C4730`, nor filling its four-byte vector. The next trace should follow the handle owner's resource/companion creation path, starting with `FUN_180129240` and the owner field `+0x78`, while keeping that resource distinct from the companion object's `+0xB8` member until pointer provenance connects them.
+
+### Instruction evidence
+
+- `FUN_180127220` at `0x180127284` calls `FUN_1800AF170` with temporary wrapper slots; `FUN_1800AF170` performs string conversion/handling through `FUN_1800B8F60`, `FUN_1800CED10`, and `FUN_1800DC4B0`.
+- `FUN_180127630` at `0x180127693` calls `FUN_1800AF230`.
+- `FUN_1800AF230` at `0x1800AF252` writes the boolean-like value to owner `+0x618`; at `0x1800AF263`–`0x1800AF2C3` it prepares parameters and calls `FUN_180129240`; at `0x1800AF2C9`–`0x1800AF2E6` it replaces and releases the previous owner `+0x78` resource.
+
+Static disassembly only; no runtime execution was performed.
