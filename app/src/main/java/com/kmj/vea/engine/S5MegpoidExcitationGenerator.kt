@@ -115,11 +115,11 @@ internal class S5MegpoidExcitationGenerator(
             sineDenominatorThreshold: Float,
             wrapPhase: Boolean,
             randomSeed: Int = S5MegpoidNativeMersenneTwister.DEFAULT_SEED,
-            randomizeInitialPhase: Boolean = true
+            randomizeInitialPhase: Boolean = false
         ): S5MegpoidExcitationGenerator {
-            // Native FUN_180128c40 passes param_4=1 to FUN_180127a40.
-            // That constructor consumes one MT value for its integer phase
-            // before FUN_18012ad70 asks for the first cached-pair Gaussian.
+            // FUN_180128c40 forwards owner+0x618 as FUN_180127a40's
+            // initial-phase flag. The normal setup path sets it false through
+            // FUN_180127630(handle, 0); callers may enable the alternate path.
             val random = S5MegpoidNativeMersenneTwister(randomSeed)
             val initialPhase = if (randomizeInitialPhase) {
                 (random.nextUniformUnitInterval() * TWO_PI).toInt().toFloat()
