@@ -1729,3 +1729,55 @@ The field is therefore a shared subobject view: `owner+0x38` points 0x10 bytes i
 This proves the setter and pointer relationship. It does not yet establish the semantic meaning of the parsed 32-byte payload, nor does it prove that this `+0x38` subobject itself produces or owns the separate `+0xB8` 4-byte-element vector. The vector's writer remains a distinct unresolved question.
 
 Static disassembly only; no runtime execution was performed.
+
+## Original +0xB8 vector size initialization through FUN_1800D5A00 — 2026-12-08
+
+The provider companion object's vector is now linked to its initial
+configuration path.
+
+At the end of `FUN_1800CED10(int *param_1, ...)`, the routine calls
+`FUN_1800D5A00(param_1)` with the same object pointer. In
+`FUN_1800D5A00`, the following fields are addressed through that
+`int *` base:
+
+- `param_1[3]` is the 32-bit count at byte offset `+0x0C`;
+- `param_1 + 0x2e` is byte offset `+0xB8), the three-pointer
+  vector descriptor previously read by `FUN_1800AEA60`.
+
+The normalization call is:
+
+```c
+local_158 = local_158 & 0xffffffff00000000; /* low 32-bit fill value = 0 */
+FUN_18007b870(param_1 + 0x2e, (longlong)param_1[3], &local_158);
+```
+
+`FUN_18007B870` interprets its first argument as a dynamic-array
+descriptor with begin/end/capacity pointers and a four-byte element stride.
+It adjusts the logical end to the requested element count and delegates
+growth/fill work to `FUN_18000D410`; when reusing sufficient storage it
+uses `FUN_18000FA00` with the supplied zero value. The precise allocator
+growth helper `FUN_18000D410` has not yet been independently decompiled.
+
+This is the first direct producer-side evidence for the same object-relative
+`+0xB8) member consumed by `FUN_1800AEA60`: the vector is sized to the
+same `+0x0C` count that the accessor later copies, with a zero fill value.
+It establishes initialization/normalization, not the final runtime contents.
+No non-zero write to this exact vector has yet been proven; frame-time
+updates, if any, must be traced separately.
+
+### Evidence chain
+
+```text
+FUN_1800CED10(owner, parsedConfig)
+  -> FUN_1800D5A00(owner)
+       -> FUN_18007B870(owner + 0xB8, owner[+0x0C], zero)
+  ...
+FUN_1800AEA60(owner)
+  -> copy owner[+0x0C] * 4 bytes from owner + 0xB8
+```
+
+The pointer identity follows from the unchanged `param_1` passed at the
+`FUN_1800CED10 -> FUN_1800D5A00` call and the provider-owner resolution
+already established for `FUN_1800AEA60). Element semantics remain opaque:
+four-byte width is proven, but float32 versus integer/packed scalar meaning
+is not.
