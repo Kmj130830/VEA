@@ -1481,3 +1481,47 @@ subobject field read by `FUN_1800AEA60`; the pointer relationship
 must be followed through the `FUN_1800CCCE0` construction call.
 
 Static disassembly only. No runtime execution was performed.
+
+## Provenance of the object passed into FUN_1800CDBB0 — 2026-12-08
+
+The call to `FUN_1800CDBB0` inside `FUN_1800CCCE0` is a
+copy/clone operation from the provider's existing companion object, not an
+independent population of the `+0x0C` and `+0xB8` fields.
+
+`FUN_1800C4730(providerHandle)` first dereferences the handle at
+`[providerHandle]`, then checks the nested chain
+`[object+0x38]` and `[[object+0x38]+0x10]`. If valid, it
+returns the original `object` pointer unchanged. Therefore the
+`RDX` source argument to `FUN_1800CDBB0` is the existing
+provider companion object reached through the handle.
+
+`FUN_1800CDBB0` copies scalar `+0x0C` from that source
+object to the newly allocated destination. It also delegates multiple
+embedded members to copy helpers. At offsets `+0xA0` and
+`+0xB8` it passes the addresses of the source and destination
+members to `FUN_18001A840`, rather than directly assigning a
+single pointer-sized value. This is consistent with copying an embedded
+container/descriptor, but the exact member type and helper semantics remain
+unresolved.
+
+This narrows the producer question: the array descriptor used by
+`FUN_1800AEA60` is inherited from the existing companion object
+through this clone path. The actual writer that originally populates that
+companion object's `+0xB8` member must be found upstream of
+`FUN_1800C4730`; `FUN_1800CDBB0` itself is not the
+producer.
+
+### Instruction evidence
+
+- `FUN_1800C4730` at `0x1800C4734`–`0x1800C4750`:
+  handle dereference, nested validity checks, return original object pointer.
+- `FUN_1800CCCE0` at `0x1800CCD38`–`0x1800CCD46`:
+  call `FUN_1800C4730` and pass its return as `RDX` to
+  `FUN_1800CDBB0`.
+- `FUN_1800CDBB0` at `0x1800CDBE8`–`0x1800CDBEB`:
+  copy source `+0x0C` scalar to destination.
+- `FUN_1800CDBB0` at `0x1800C47ED`–`0x1800C480E`:
+  copy members at `+0xA0` and `+0xB8` through
+  `FUN_18001A840`.
+
+Static disassembly only; no runtime execution was performed.
