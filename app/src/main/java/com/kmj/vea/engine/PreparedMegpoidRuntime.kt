@@ -232,6 +232,23 @@ data class PreparedMegpoidRuntime(
         )
 
     /**
+     * Creates the carrier/noise FFT session for the normal AI Megpoid V7
+     * primary-state path. The blank render-root constructor leaves +0x61C
+     * (window core length) and +0x620 (odd-bin inversion) at zero/false;
+     * the native wrapper uses a null input pointer and seed 12345.
+     *
+     * This path is independent of the periodic excitation FFT gate.
+     */
+    fun createNativeMegpoidCarrierSpectrumSession(): S5MegpoidCarrierSpectrumSession =
+        createCarrierSpectrumSession(
+            hopSamples = runtimeOptions.param3,
+            windowCoreLength = 0,
+            invertOddComplexBins = false,
+            windowShapeMode = 0,
+            randomSeed = S5MegpoidCarrierSpectrumSession.NATIVE_RANDOM_SEED
+        )
+
+    /**
      * Converts a complete, already windowed native-size excitation frame to
      * one-sided complex bins. This requires fftSize samples (1024 for the
      * supplied Megpoid model); it does not assemble the 320-sample chunk into
