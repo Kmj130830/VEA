@@ -323,12 +323,12 @@ class S5MegpoidForwardExcitationSessionTest {
             nativeHistoryAlignment = true
         )
 
-        val frame = session.processNativeProviderFrame(targetF0 = 220f)
+        val frame = session.processNativeProviderFrame(targetF0 = 0f)
 
         assertEquals(3, frame.providerExcitationSamples.size)
         assertEquals(10, frame.interleavedSpectrum.size)
         assertArrayEquals(
-            floatArrayOf(0f, 0.0025f, 0.005f),
+            floatArrayOf(0f, 0.00083333335f, 0.0016666667f),
             frame.providerExcitationSamples,
             1e-6f
         )
