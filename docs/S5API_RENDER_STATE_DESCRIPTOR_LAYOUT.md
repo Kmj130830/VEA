@@ -1105,3 +1105,29 @@ The scan is in the Ghidra report from
 artifact ID 16155972909. The workflow completed successfully. The
 artifact contains the exact S5API.dll used for analysis. The DLL was
 statically analyzed, not executed.
+
+## State-vector growth and destruction helpers — 2026-12-08
+
+The two additional lifecycle callsites in the model-context builder are now tied to the same residual-state vector, rather than treated as unrelated objects.
+
+FUN_1800ced10 and its final call FUN_1800d5a00(param_1) share the same param_1. In both functions, the state-record vector triple begins at param_1 + 0xBE in 32-bit-word indexing, i.e. byte offset +0x2F8. The vector element stride is 0x88.
+
+The relevant helper contracts are:
+
+- FUN_1800b4490(destination, count, template, vector) constructs count records by repeatedly calling FUN_1800bbcc0, advancing the destination by 0x88 each time. The call in FUN_1800d5a00 grows this exact +0x2F8 vector from the initialized record template.
+- FUN_1800b36d0(vector, newCapacityOrCount, temporary) reallocates the same 0x88-stride vector. Its move loop transfers the record pointer/descriptor fields into the new allocation, advances source and destination by 0x88, and clears the moved-from pointer fields. The three words at record-relative +0x70/+0x78/+0x80 are among the transferred descriptor fields. This is a move/reallocation path, not a numerical read of the float payload.
+- FUN_1800b0b30(first, last, vector) iterates records in the range, calls FUN_1800be930 on each, and advances by 0x88. It is the range-destruction helper used when the state vector shrinks.
+
+This establishes the vector lifecycle more completely: construction from a template, conditional +0x70 population, deep copy, move during capacity growth, and per-record destruction when shrinking. None of these helper paths interprets the float elements stored behind the +0x70 descriptor.
+
+The consumer question therefore remains open. The next search should focus on runtime functions that receive the actual +0x2F8 vector base or an individual record pointer, rather than generic helpers that only copy/move/destroy 0x88-byte records.
+
+### Instruction evidence
+
+The exact module is S5API.dll from renderer-core workflow run 48034553337, SHA-256 9ec85e74cedb09a858170b321cfaeabc450644ef9269ea42398bf3290ce82908.
+
+- FUN_1800b4490 at 0x1800B4490: repeated call to FUN_1800bbcc0, increment RBX += 0x88.
+- FUN_1800b36d0 at 0x1800B36D0: computes allocation size using 0x88, then moves records with source/destination increments of 0x88; the descriptor triple at +0x70 is moved as part of the record.
+- FUN_1800b0b30 at 0x1800B0B30: calls FUN_1800be930 for each record and increments by 0x88.
+
+Static disassembly only; the DLL was not executed.
