@@ -15,7 +15,7 @@ class S5MegpoidForwardExcitationSessionTest {
     )
 
     @Test
-    fun appendsHopAndEmitsChronologicalWindowedFrameSpectrum() {
+    fun appendsHopAndEmitsTheNativeOffsetWindowedFrameSpectrum() {
         val initialHistory = FloatArray(8) { it.toFloat() }
         val session = S5MegpoidForwardExcitationSession(
             excitationGenerator = generator(),
@@ -31,9 +31,10 @@ class S5MegpoidForwardExcitationSessionTest {
             targetHarmonicGain = 0f
         )
 
-        val expectedFrame = floatArrayOf(3f, 4f, 5f, 6f, 7f, 0f, 0f, 0f)
-        assertArrayEquals(expectedFrame, session.copyHistoryOldestToNewest(), 0f)
-        assertArrayEquals(S5MegpoidForwardRealFft(8).transform(expectedFrame), spectrum, 0f)
+        val expectedHistory = floatArrayOf(3f, 4f, 5f, 6f, 7f, 0f, 0f, 0f)
+        val expectedNativeFrame = floatArrayOf(0f, 0f, 0f, 0f, 0f, 0f, 1f, 2f)
+        assertArrayEquals(expectedHistory, session.copyHistoryOldestToNewest(), 0f)
+        assertArrayEquals(S5MegpoidForwardRealFft(8).transform(expectedNativeFrame), spectrum, 0f)
         assertEquals(1L, session.processedFrameCount)
     }
 
@@ -55,9 +56,9 @@ class S5MegpoidForwardExcitationSessionTest {
         }
 
         // First chunk ramps noise gain from 0 to 2/3; following chunks start
-        // from the previous target gain and remain at full noise gain. After
-        // three 3-sample hops the ring cursor has wrapped once, retaining the
-        // latest eight samples in chronological (oldest-to-newest) order.
+        // from the previous target gain and remain at full noise gain. The
+        // latest eight written samples remain chronological and independent
+        // of the transform's delayed FFT read cursor.
         assertArrayEquals(
             floatArrayOf(1f / 3f, 2f / 3f, 1f, 1f, 1f, 1f, 1f, 1f),
             session.copyHistoryOldestToNewest(),
@@ -69,7 +70,7 @@ class S5MegpoidForwardExcitationSessionTest {
     @Test
     fun appliesTheCallerSuppliedWindowBeforeTheForwardTransform() {
         val initialHistory = floatArrayOf(1f, 2f, 3f, 4f, 5f, 6f, 7f, 8f)
-        val window = floatArrayOf(1f, 0.5f, 0f, 0f, 0f, 0f, 0f, 0f)
+        val window = floatArrayOf(0f, 0f, 0f, 0f, 1f, 0.5f, 0f, 0f)
         val session = S5MegpoidForwardExcitationSession(
             excitationGenerator = generator(),
             fftSize = 8,
@@ -79,10 +80,11 @@ class S5MegpoidForwardExcitationSessionTest {
         )
 
         val spectrum = session.processFrame(0f, 0f, 0f)
-        // The first old sample is overwritten by the zero-valued excitation;
-        // chronological history then starts at original sample 2.
-        val frame = floatArrayOf(2f, 3f, 4f, 5f, 6f, 7f, 8f, 0f)
-        val windowed = FloatArray(8) { frame[it] * window[it] }
+        // The native read cursor starts at -12 for an 8-sample FFT and
+        // 1-sample hop. Its first frame therefore intersects prehistory at
+        // sample positions -8..-5, i.e. the first four supplied values.
+        val frame = floatArrayOf(0f, 0f, 0f, 0f, 1f, 2f, 3f, 4f)
+        val windowed = floatArrayOf(0f, 0f, 0f, 0f, 1f, 1f, 0f, 0f)
         assertArrayEquals(
             S5MegpoidForwardRealFft(8).transform(windowed),
             spectrum,
