@@ -64,7 +64,8 @@ public class ExportS5ModelObjectTree extends GhidraScript {
         "18012e0d0", // depthwise-convolution kernel dispatcher using the cached tier
         "1801311d7", // lazy initializer that caches the MRW_CONDPROJ_Q capability result,
         "1800ced10", // consumer of FUN_1801311b0 cached conditional-projection capability
-        "180131320", // conditional-projection input preparation routine
+        "180131320", // conditional-projection FP32-to-FP16 packer
+        "180131220", // runtime consumer of the packed conditional-projection matrix
         "18003cbe0", // cached S5_SIMD_TIER override initializer
         "180045130", // model-configured 16-bit scalar conversion callback provider
         "180054b50", // typed tensor destination allocation/setup
