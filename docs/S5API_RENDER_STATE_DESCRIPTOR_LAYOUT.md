@@ -1198,3 +1198,56 @@ This confirms another lifecycle route by which a populated `+0x70` array can per
 - `FUN_1800af720` dispatches to `FUN_1800bbcc0` for newly constructed records, `FUN_1800c05e0` for reused records, and `FUN_1800be930` for excess records being destroyed.
 
 Binary provenance: `S5API.dll` from renderer-core workflow run 48034553337, SHA-256 `9ec85e74cedb09a858170b321cfaeabc450644ef9269ea42398bf3290ce82908`. Static disassembly only; the DLL was not executed.
+
+## Parent object copy path for FUN_180126850 — 2026-12-08
+
+A whole-module direct-call scan found one caller of `FUN_180126850`: the
+call at `0x180099A97` inside `FUN_180098F20`. The latter is itself a
+large object copy-assignment routine. Its entry uses `RCX` as destination
+and `RDX` as source, rejects null objects, and first requires the 64-bit
+member at object-relative `+0x10` to match. It then copies multiple
+fixed-size embedded regions and dynamically sized members from the source
+to the destination.
+
+Near the end of this assignment routine, the special-mode branch is taken
+only when the copied mode value in `r13d` equals 3. Within that branch, the
+routine checks the nested member pointers at object-relative `+0x1A128`
+on both destination and source, then calls `FUN_180126850`. The arguments
+are those two member pointers. This establishes the parent operation as
+conditional deep-copy/assignment of a nested member, rather than a direct
+render-frame numerical operation.
+
+The call chain is therefore:
+
+```text
+FUN_180098F20  (large object copy assignment; mode == 3)
+  -> FUN_180126850 (validates two pointer-to-pointer wrappers)
+    -> FUN_1800aee20 (resolves nested objects and conditionally assigns)
+      -> FUN_1800c47a0 (copies the object owning +0x2F8)
+        -> FUN_1800af720 (copies 0x88-byte records)
+          -> FUN_1800bbcc0 / FUN_1800c05e0
+             (deep-copy record +0x70 dynamic-array descriptor)
+```
+
+The offsets `+0x1A128` and `+0x2F8` are relative to different object
+bases and must not be conflated. The chain explains how the residual-state
+vector is preserved during a particular parent-object copy path. It still
+contains no numerical read of the float payload behind record `+0x70`,
+so the downstream-consumer question remains open.
+
+### Instruction evidence
+
+- `FUN_180098F20` entry at `0x180098F20`: destination/source arguments
+  are saved from `RCX/RDX`; object-relative `+0x10` is compared.
+- `0x180099A74`–`0x180099A97`: mode value is compared with 3, then the
+  nested member pointers at `+0x1A128` are validated before the call.
+- `FUN_180126850` at `0x180126850`: validates both wrapper arguments and
+  calls `FUN_1800aee20` at `0x1801268A1`.
+- Whole-module direct-call scan: the only direct call to
+  `FUN_180126850` is `0x180099A97`.
+
+Binary provenance: `S5API.dll` from renderer-core workflow run
+48034553337, SHA-256
+`9ec85e74cedb09a858170b321cfaeabc450644ef9269ea42398bf3290ce82908`.
+Static disassembly only; the DLL was not executed. The C++ type and public
+API name of the parent object remain unidentified.
