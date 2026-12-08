@@ -1564,3 +1564,46 @@ the producer/writer that fills its begin/end range is still the next target.
   existing and appended portions, then updates destination logical end.
 
 Static disassembly only; no runtime execution was performed.
+
+## Boundary check: S5API readers versus original provider writer — 2026-12-08
+
+A targeted whole-module call/reference review found that the object returned
+by `FUN_1800C4730` is consumed by a family of thin S5API accessors
+around `0x1800AE700`–`0x1800AEA60`. These accessors repeatedly
+resolve the same object through `FUN_1800C4730` and read individual
+scalar fields (for example `+0x0C`, `+0x10`, and fields in
+the `+0x600` range) or copy the `+0xB8` vector through
+`FUN_1800AEA60`. This accessor family is evidence that S5API exposes
+the companion object's fields through a provider-facing wrapper layer.
+
+The `+0xB8` member's copy helper `FUN_18001A840` has many
+callers in S5API, but the calls include unrelated object-copy paths and do
+not identify the original producer of this particular provider object's
+vector. A broad scan for raw stores to displacement `+0xB8` also
+returns many unrelated structures; displacement-only matches are not valid
+field provenance. No writer has therefore been attributed to the specific
+object returned by `FUN_1800C4730`.
+
+Current boundary conclusion: within the inspected S5API path, the companion
+object is resolved from the provider handle, then read and cloned. The
+original population of its `+0xB8` vector may occur in the provider
+implementation or another module, rather than in the S5API accessor/clone
+functions. This is a working boundary hypothesis, not proof that S5API never
+writes the member. The next trace should follow creation/registration of the
+provider handle at `[providerHandle]` and identify the concrete
+provider implementation/module behind it.
+
+### Instruction evidence
+
+- `0x1800C4730` is called by the accessor family at
+  `0x1800AE714`, `0x1800AE784`, `0x1800AE7F4`,
+  `0x1800AE874`, `0x1800AE8F4`, `0x1800AE964`,
+  `0x1800AE9F4`, and `0x1800AEA98`.
+- `0x1800AE8F4` reads a 32-bit value from the resolved object at
+  `+0x0C`; `FUN_1800AEA60` obtains the vector payload via
+  `+0xB8`.
+- `FUN_1800CDBB0` copies the object and delegates `+0xB8`
+  to `FUN_18001A840`; this is clone behavior, not original
+  population evidence.
+
+Static disassembly only. No runtime execution was performed.
