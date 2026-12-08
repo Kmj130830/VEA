@@ -119,12 +119,6 @@ data class PreparedMegpoidRuntime(
     fun newModelSpectrumFrame(): FloatArray = spectrumOutputShape.newInterleavedFrame()
 
     /**
-     * Creates the stateful periodic/noise excitation source for this prepared
-     * S5API voicebank. The native transform-state scales are required inputs:
-     * their constructor provenance is known, but their physical units and
-     * active values are not yet mapped to the VTB2 options.
-     */
-    /**
      * Creates the excitation source with the native AI Megpoid transform
      * constants decoded from this runtime's VTB2 options.
      */
@@ -184,6 +178,28 @@ data class PreparedMegpoidRuntime(
                 randomSeed = randomSeed,
                 randomizeInitialPhase = randomizeInitialPhase
             ),
+            fftSize = spectrumOutputShape.fftSize,
+            hopSamples = hopSamples,
+            frameWindow = frameWindow,
+            initialHistory = initialHistory
+        )
+
+    /**
+     * Creates the forward excitation session with transform scales and MT
+     * initialization taken from the loaded AI Megpoid runtime options.
+     *
+     * Hop length and frame window remain explicit until their exact native
+     * initialization path is mapped; outputSamples=320 is not assumed to be
+     * the excitation hop size.
+     */
+    fun createNativeMegpoidForwardExcitationSession(
+        hopSamples: Int,
+        frameWindow: FloatArray,
+        initialHistory: FloatArray = FloatArray(spectrumOutputShape.fftSize),
+        randomSeed: Int = S5MegpoidNativeMersenneTwister.DEFAULT_SEED
+    ): S5MegpoidForwardExcitationSession =
+        S5MegpoidForwardExcitationSession(
+            excitationGenerator = createNativeMegpoidExcitationGenerator(randomSeed),
             fftSize = spectrumOutputShape.fftSize,
             hopSamples = hopSamples,
             frameWindow = frameWindow,
