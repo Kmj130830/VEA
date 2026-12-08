@@ -15,6 +15,7 @@ import java.io.PrintWriter;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.ArrayDeque;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
@@ -106,7 +107,47 @@ public class ExportS5RootScalarTrace extends GhidraScript {
             decompiler.setOptions(new DecompileOptions());
             decompiler.openProgram(currentProgram);
             try {
-                out.println("## Selected function decompilation");
+                out.println("## Candidate references to conditional excitation-FFT gate fields");
+            out.println();
+            out.println("> This is a displacement-only candidate scan across S5API instructions. A matching immediate does not prove that the base register is the render-root pointer; every candidate requires call/dataflow correlation.");
+            out.println();
+            String[] gateOffsets = {
+                "0x3400", "0x8b0", "0x8b9", "0x8bb",
+                "0x36c8", "0x36c9", "0x3700", "0x3708"
+            };
+            LinkedHashMap<String, Integer> hitCounts = new LinkedHashMap<>();
+            LinkedHashMap<String, ArrayList<String>> hitSamples = new LinkedHashMap<>();
+            for (String offset : gateOffsets) {
+                hitCounts.put(offset, 0);
+                hitSamples.put(offset, new ArrayList<String>());
+            }
+            InstructionIterator allInstructions = currentProgram.getListing().getInstructions(true);
+            while (allInstructions.hasNext()) {
+                monitor.checkCancelled();
+                Instruction ins = allInstructions.next();
+                String text = ins.toString().toLowerCase();
+                Function owner = currentProgram.getFunctionManager().getFunctionContaining(ins.getAddress());
+                String functionName = owner == null ? "<no function>" : owner.getName() + "@" + owner.getEntryPoint();
+                for (String offset : gateOffsets) {
+                    if (!text.contains(offset)) continue;
+                    hitCounts.put(offset, hitCounts.get(offset) + 1);
+                    ArrayList<String> samples = hitSamples.get(offset);
+                    if (samples.size() < 100) {
+                        samples.add("| " + offset + " | " + functionName + " | " +
+                            ins.getAddress() + " | `" + ins.toString().replace("|", "\\|") + "` |");
+                    }
+                }
+            }
+            for (String offset : gateOffsets) {
+                out.println("### " + offset + " (" + hitCounts.get(offset) + " candidate instruction(s))");
+                out.println();
+                out.println("| Displacement candidate | Function | Address | Instruction |");
+                out.println("|---|---|---:|---|");
+                for (String sample : hitSamples.get(offset)) out.println(sample);
+                out.println();
+            }
+
+            out.println("## Selected function decompilation");
                 out.println();
                 int index = 0;
                 for (Map.Entry<Address, Function> entry : selected.entrySet()) {
