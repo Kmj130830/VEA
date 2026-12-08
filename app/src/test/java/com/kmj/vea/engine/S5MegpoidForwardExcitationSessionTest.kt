@@ -146,4 +146,66 @@ class S5MegpoidForwardExcitationSessionTest {
         }
         assertEquals(0L, session.processedFrameCount)
     }
+    @Test
+    fun nativeAlignmentUsesPowerOfTwoRingAndNegativeFrameReadCursor() {
+        val session = S5MegpoidForwardExcitationSession(
+            excitationGenerator = generator { 2f },
+            fftSize = 8,
+            hopSamples = 3,
+            frameWindow = FloatArray(8) { 1f },
+            nativeHistoryAlignment = true
+        )
+
+        assertEquals(16, session.historyCapacityForTesting)
+        assertEquals(0L, session.writeCursorForTesting)
+        assertEquals(-13L, session.readCursorForTesting)
+
+        repeat(3) {
+            val spectrum = session.processFrame(
+                targetF0 = 0f,
+                targetNoiseGain = 1f,
+                targetHarmonicGain = 0f
+            )
+            assertArrayEquals(FloatArray(10), spectrum, 1e-6f)
+        }
+
+        val fourthSpectrum = session.processFrame(
+            targetF0 = 0f,
+            targetNoiseGain = 1f,
+            targetHarmonicGain = 0f
+        )
+        val nativeAlignedFrame = floatArrayOf(
+            0f, 0f, 0f, 0f,
+            0f, 2f / 3f, 4f / 3f, 2f
+        )
+        assertArrayEquals(
+            S5MegpoidForwardRealFft(8).transform(nativeAlignedFrame),
+            fourthSpectrum,
+            1e-5f
+        )
+        assertEquals(12L, session.writeCursorForTesting)
+        assertEquals(-1L, session.readCursorForTesting)
+    }
+
+    @Test
+    fun nativeAlignmentUsesMegpoid1024By320RingGeometryAndResetsCursors() {
+        val session = S5MegpoidForwardExcitationSession(
+            excitationGenerator = generator(),
+            fftSize = 1024,
+            hopSamples = 320,
+            frameWindow = FloatArray(1024) { 1f },
+            nativeHistoryAlignment = true
+        )
+
+        assertEquals(4096, session.historyCapacityForTesting)
+        assertEquals(-1792L, session.readCursorForTesting)
+
+        session.processFrame(0f, 0f, 0f)
+        session.reset()
+
+        assertEquals(0L, session.writeCursorForTesting)
+        assertEquals(-1792L, session.readCursorForTesting)
+        assertEquals(0L, session.processedFrameCount)
+    }
+
 }
