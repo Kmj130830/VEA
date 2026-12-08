@@ -235,4 +235,36 @@ class S5MegpoidForwardExcitationSessionTest {
         assertArrayEquals(FloatArray(3), session.copyLastExcitationSamples(), 0f)
     }
 
+    @Test
+    fun nativeFrameHelperUsesRecoveredDefaultExcitationGains() {
+        val nativeSession = S5MegpoidForwardExcitationSession(
+            excitationGenerator = generator { 0.5f },
+            fftSize = 8,
+            hopSamples = 3,
+            frameWindow = FloatArray(8) { 1f },
+            nativeHistoryAlignment = true
+        )
+        val referenceSession = S5MegpoidForwardExcitationSession(
+            excitationGenerator = generator { 0.5f },
+            fftSize = 8,
+            hopSamples = 3,
+            frameWindow = FloatArray(8) { 1f },
+            nativeHistoryAlignment = true
+        )
+
+        val nativeSpectrum = nativeSession.processNativeFrame(targetF0 = 220f)
+        val referenceSpectrum = referenceSession.processFrame(
+            targetF0 = 220f,
+            targetNoiseGain = 0.01f,
+            targetHarmonicGain = 0.1f
+        )
+
+        assertArrayEquals(referenceSpectrum, nativeSpectrum, 0f)
+        assertArrayEquals(
+            referenceSession.copyLastExcitationSamples(),
+            nativeSession.copyLastExcitationSamples(),
+            0f
+        )
+    }
+
 }
