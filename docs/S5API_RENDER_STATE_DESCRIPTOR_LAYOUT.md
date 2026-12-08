@@ -2176,11 +2176,13 @@ key-helper decompilations:
 | `+0x8B9` | `FUN_1800E23F0` | `cbd2fdc974d29ff082731867aaf987ef` | false |
 | `+0x8BB` | `FUN_1800E6670` | `c66fd316423b92858a57f3d97e637544` | false |
 
-These keys are direct properties of the selected render-config object built
-from the VTB2 path `$/5be3f5d6495f68286523e230e2d0d9a4/154c806ba4d274fad9c7484acdc1779e`.
-The actual AI Megpoid values are being read from that exact subtree; until
-that archive check is complete, the Android session must not infer whether a
-particular frame should skip the FFT from voicebank type alone.
+These keys are direct properties of the nested runtime-options object
+selected by `FUN_1800CED10`. Its complete VTB2 path is
+`$/5be3f5d6495f68286523e230e2d0d9a4/154c806ba4d274fad9c7484acdc1779e/a4ba655a061e6151f80574e6088492a0`.
+The Android package already exposes this node as `runtimeOptionsTree`;
+the gate parser is attached to that object, not the parent render-config.
+The actual values still need the corrected archive check before the Android
+session can infer whether the native FFT skip is active for Megpoid.
 
 Evidence: `FUN_1800CED10` decompilation stores the integer/boolean model
 properties; `FUN_1800BCA40` zero-initializes the root pointer/flag fields;
