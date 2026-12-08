@@ -143,6 +143,91 @@ def printable_strings(data: bytes) -> list[str]:
     return output
 
 
+def decode_s5_model_payload(encoded: bytes) -> bytes:
+    """Static Python port of vea_s5_decode_model_payload for model inspection."""
+    if len(encoded) < 16:
+        return b""
+    if encoded[:4] not in {b"VTMB", b"VTBR", b"VTMG", b"VPIT", b"VPNV", b"VHNV"}:
+        return encoded
+
+    declared_size = struct.unpack_from("<I", encoded, 4)[0]
+    end_offset = declared_size + 8
+    if end_offset < 16 or len(encoded) < end_offset:
+        end_offset = len(encoded)
+    output_size = end_offset - 16
+    seed = struct.unpack_from("<I", encoded, 12)[0]
+    state_a, state_b, state_c = 0x159A55E5, 0x1F123BB5, 0x05491333
+    last_seed_source = seed
+    words, tail = divmod(output_size, 4)
+    output = bytearray(output_size)
+    mask = 0xFFFFFFFF
+
+    for index in range(words):
+        last_seed_source = state_a
+        previous_c = state_c
+        stepped_seed = (((seed << 11) & mask) ^ seed) & mask
+        state_c = (
+            previous_c
+            ^ ((((previous_c >> 11) ^ stepped_seed) >> 8) ^ stepped_seed)
+        ) & mask
+        cipher_word = struct.unpack_from("<I", encoded, 16 + index * 4)[0]
+        decoded_word = (state_c ^ cipher_word) & mask
+        struct.pack_into("<I", output, index * 4, decoded_word)
+        seed, state_a, state_b = state_a, state_b, previous_c
+
+    if tail:
+        tail_offset = 16 + words * 4
+        packed_tail = int.from_bytes(encoded[tail_offset:tail_offset + tail], "little")
+        tail_state = (((last_seed_source << 11) & mask) ^ last_seed_source) & mask
+        mixed = (
+            ((((state_c >> 11) ^ tail_state) >> 8)
+             ^ tail_state ^ state_c ^ packed_tail)
+        ) & mask
+        output[words * 4:] = mixed.to_bytes(4, "little")[:tail]
+    return bytes(output)
+
+
+def inspect_pitch_range_member(label: str, entry_name: str, encoded: bytes) -> None:
+    """Print only the selected pitch_range subtree from AI_Megpoid.vtb2."""
+    suffix = bytes.fromhex("692333652e635a5425356b396a32642c325a72532f2b2f32")
+    lookup_key = hashlib.md5(b"pitch_range" + suffix).hexdigest()
+    try:
+        decoded = decode_s5_model_payload(encoded)
+        root = json.loads(decoded.decode("utf-8-sig"))
+        value = root.get(lookup_key) if isinstance(root, dict) else None
+        print(
+            f"S5_PITCH_RANGE_LOOKUP archive={label} member={entry_name} "
+            f"key={lookup_key} found={isinstance(value, dict)}"
+        )
+        if not isinstance(value, dict):
+            return
+
+        candidate_names = (
+            "version", "reader_version", "format_version", "schema_version",
+            "minimum", "maximum", "min", "max", "lower", "upper",
+            "min_pitch", "max_pitch", "minimum_pitch", "maximum_pitch",
+            "min_f0", "max_f0", "minimum_frequency", "maximum_frequency",
+            "min_frequency", "max_frequency", "pitch_min", "pitch_max",
+        )
+        named_keys = {
+            hashlib.md5(name.encode("utf-8") + suffix).hexdigest(): name
+            for name in candidate_names
+        }
+        matches = [
+            f"{named_keys[key]}={child!r}"
+            for key, child in value.items()
+            if key in named_keys
+        ]
+        print("S5_PITCH_RANGE_FIELDS " + ("; ".join(matches) if matches else "no common field names matched"))
+        rendered = json.dumps(value, ensure_ascii=True, separators=(",", ":"))
+        print("S5_PITCH_RANGE_JSON " + rendered[:6000])
+    except Exception as exc:
+        print(
+            f"S5_PITCH_RANGE_DECODE_FAILED archive={label} member={entry_name} "
+            f"error={type(exc).__name__}: {exc}"
+        )
+
+
 def inspect_zip(zf: zipfile.ZipFile, label: str, depth: int = 0) -> None:
     infos = [item for item in zf.infolist() if not item.is_dir()]
     extensions = Counter(Path(item.filename).suffix.lower() or "[no extension]" for item in infos)
@@ -167,6 +252,8 @@ def inspect_zip(zf: zipfile.ZipFile, label: str, depth: int = 0) -> None:
         )
 
         suffix = Path(item.filename).suffix.lower()
+        if Path(item.filename).name == "AI_Megpoid.vtb2":
+            inspect_pitch_range_member(label, item.filename, data)
         if suffix == ".vmanifest":
             manifest_text = data.decode("utf-8-sig", errors="replace")
             match = re.search(r'(?m)^Version\s*=\s*"([^"]+)"\s*$', manifest_text)
