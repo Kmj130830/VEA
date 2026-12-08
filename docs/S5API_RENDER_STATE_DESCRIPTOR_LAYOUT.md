@@ -1412,3 +1412,43 @@ Binary provenance: `S5API.dll` from renderer-core workflow run
 48034553337, SHA-256
 `9ec85e74cedb09a858170b321cfaeabc450644ef9269ea42398bf3290ce82908`.
 Static disassembly only; the DLL was not executed.
+
+## Provider result-holder construction — 2026-12-08
+
+The frame-loop source argument at `context + 0x1A128` is initialized earlier in
+`Func_6b47c126`, not directly inside the frame callback. At
+`0x180091D87`–`0x180091D93`, the routine obtains the provider handle
+from `[r15 + 0x20E8]`, calls `FUN_1801269F0`, and stores the
+returned pointer in `[r14 + 0x1A128]`.
+
+`FUN_1801269F0` allocates an 8-byte holder, calls
+`FUN_1800CCCE0(providerHandle)`, and stores that call's return pointer
+in the holder at `0x180126A69`–`0x180126A71`. Thus
+`context + 0x1A128` points to a one-pointer holder whose pointee is
+produced by `FUN_1800CCCE0`. This is the concrete construction path
+for the object later passed as the second argument to `FUN_180126D40`.
+
+`FUN_1800CCCE0` itself allocates a `0x37A0`-byte object,
+initializes it, calls `FUN_1800C4730(providerHandle)`, passes that
+result with the new object to `FUN_1800CDBB0`, then wraps the
+resulting object pointer in a separately allocated 8-byte holder. The routine
+also contains cleanup of intermediate allocations. The exact class identity
+and the relationship between this object's internal fields and the
+`+0x0C/+0xB8` array descriptor read by `FUN_1800AEA60` are
+not yet proven; the next useful target is `FUN_1800CDBB0` and its
+field writes.
+
+### Instruction evidence
+
+- `0x180091D87`–`0x180091D93`: obtain handle, call
+  `FUN_1801269F0`, store return at context `+0x1A128`.
+- `0x180126A4C`–`0x180126A71`: allocate 8-byte holder and
+  store `FUN_1800CCCE0` return value in its first pointer slot.
+- `0x1800CCCF9`–`0x1800CCD46`: allocate/zero `0x37A0`
+  bytes, obtain `FUN_1800C4730` result, and pass both to
+  `FUN_1800CDBB0`.
+- `0x1800CCD4B`–`0x1800CCD70`: allocate an 8-byte holder
+  and store the newly built object pointer in it.
+
+Static disassembly only; no runtime behavior was executed or inferred from
+live memory.
