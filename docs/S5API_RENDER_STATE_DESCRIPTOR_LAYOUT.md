@@ -1031,3 +1031,36 @@ Its SHA-256 is
 `9ec85e74cedb09a858170b321cfaeabc450644ef9269ea42398bf3290ce82908`.
 The DLL was disassembled, not executed.
 
+
+### Whole-module reader scan (2026-12-08)
+
+The corrected Ghidra report from workflow run
+[48034553337](https://github.com/Kmj130830/VEA/actions/runs/48034553337)
+completed successfully. Its whole-program operand scan found the following
+state-record-adjacent references that merit distinction:
+
+- `FUN_1800c05e0` forms `record + 0x70` and passes it to the dynamic-array
+  assignment helper. This is copy/assignment lifecycle handling, not a
+  numerical consumer.
+- `FUN_1800becd0` reads the descriptor words at `+0x70/+0x78/+0x80`,
+  obtains the allocation pointer, and clears the `+0x70` pointer field.
+  This is consistent with release/cleanup handling; it is not evidence that
+  the float elements are consumed by the model.
+- The render-state forward worker `FUN_1800c7ad0` has nearby reads of
+  `+0x78` and `+0x80`, but no direct `+0x70` data read in the reported
+  instruction scan. Those reads must not be misattributed to the residual
+  record's fourth array without proving their base object.
+- `FUN_1800d5a00` remains the confirmed producer: it computes the record
+  address from the `+0x2F8` vector with stride `0x88`, then conditionally
+  allocates and zero-fills the `+0x70` float32 vector.
+
+The scan is displacement-based and deliberately reports candidates, not
+semantic field identifications. In particular, `+0x70` references in
+unrelated root, phone-context, FFT, and DSP objects were excluded from the
+state-record conclusion. The consumer of the vector's float payload remains
+unresolved. Do not implement a speculative reader or assign an activation /
+gradient / audio meaning yet.
+
+Artifact: `VEA-renderer-core-analysis`, artifact ID `16155972909`,
+from the successful workflow above. The analysis artifact includes the exact
+S5API/VSM modules and Ghidra reports; it does not execute the Windows DLL.
