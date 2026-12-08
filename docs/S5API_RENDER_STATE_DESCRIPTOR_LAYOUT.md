@@ -1871,8 +1871,8 @@ calls `FUN_180127630(handle, 0)`, which sets owner `+0x618` false;
 `FUN_1800AF230` forwards that flag to the resource constructor. Therefore
 the normal Megpoid path starts phase at zero and does not consume an extra
 MT value before Gaussian generation. When the flag is enabled, the
-constructor consumes one 24-bit uniform draw and truncates
-`uniform * 2π` to an integer phase before the Gaussian stream begins.
+constructor consumes one 24-bit uniform draw and stores the continuous float value
+`uniform * 2π` as a float phase before the Gaussian stream begins.
 
 The Kotlin factory now shares a single MT19937 instance between this
 optional initial-phase draw and the Gaussian sampler, with
