@@ -485,3 +485,64 @@ applies to the `+0x2E0` block-data vector and its `0x100`-byte record
 type only. It must not be extrapolated to the `+0x2F8` residual block-state
 vector, whose `0x88`-byte elements use the separate
 `FUN_1800af720` path.
+
+## Residual block-state vector copy semantics — 2026-12-08
+
+The render-root state vector at `+0x2F8` is copied through
+`FUN_1800af720` with an element stride of `0x88`. This helper manages
+the outer begin/end/capacity vector and chooses element copy construction
+or copy assignment depending on whether destination slots already exist:
+
+- New record slots call the element copy constructor
+  `FUN_1800bbcc0`.
+- Existing record slots call the element copy-assignment routine
+  `FUN_1800c05e0`.
+- Surplus destination records are destroyed through
+  `FUN_1800be930`.
+
+The `0x88)-byte state record contains four separate 24-byte dynamic-array
+descriptors at record-relative offsets:
+
+| Record offset | Copy helper used by constructor | Copy helper used by assignment |
+|---|---|---|
+| `+0x00` | `FUN_180010ba0` | `FUN_18001a840` |
+| `+0x20` | `FUN_180010ba0` | `FUN_18001a840` |
+| `+0x50` | `FUN_180010ba0` | `FUN_18001a840` |
+| `+0x70` | `FUN_180010ba0` | `FUN_18001a840` |
+
+The two copy paths establish independent backing storage rather than
+reference sharing:
+
+- `FUN_180010ba0` initializes a fresh three-pointer array descriptor,
+  obtains a new allocation sized from the source begin/end distance
+  (divided by four), and copies the source bytes into that allocation.
+- `FUN_18001a840` is the corresponding copy-assignment path. It compares
+  source element count with destination capacity, allocates or reuses
+  destination storage, then copies `count * 4` bytes from the source.
+- The record copy constructor and assignment copy the remaining scalar
+  fields directly: `+0x18`, `+0x1C`, `+0x38`, `+0x3C`,
+  `+0x40`, `+0x44`, `+0x48` and `+0x68`.
+- `FUN_1800be930` destroys the state record and releases all four
+  dynamically allocated arrays, confirming that the record owns those
+  buffers independently.
+
+Therefore the `+0x2F8` vector is a **deep copy at both levels**: it has
+a separately managed `0x88)-stride record array, and every record's four
+inner 4-byte-element buffers are separately allocated/copied. This differs
+from the `+0x2E0` residual block-data records, whose eleven managed
+pointer-pair members retain/share their referenced allocations.
+
+The machine code confirms copying in four-byte units; this note deliberately
+does not assign a higher-level semantic type (such as float versus integer)
+to each inner buffer until its consumers are mapped.
+
+### Evidence boundary
+
+The static disassembly evidence is from the `S5API.dll` in
+[renderer-core analysis workflow run 48001830996](https://github.com/Kmj130830/VEA/actions/runs/48001830996):
+`FUN_1800af720` at `0x1800AF720`, element constructor at
+`0x1800BBCC0`, element assignment at `0x1800C05E0`, array-copy
+constructor at `0x180010BA0`, array-copy assignment at
+`0x18001A840`, and element destructor at `0x1800BE930`.
+The DLL was not executed; this is static code-path evidence, not a
+runtime mutation or aliasing test.
