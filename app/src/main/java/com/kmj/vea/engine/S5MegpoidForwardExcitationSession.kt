@@ -100,6 +100,7 @@ class S5MegpoidForwardExcitationSession internal constructor(
      * AI Megpoid render path: root +0x614 (0.01) and callsite constant 0.1.
      * F0 remains a per-frame renderer input.
      */
+    @Synchronized
     fun processNativeFrame(targetF0: Float): FloatArray {
         check(nativeHistoryAlignment) {
             "Native excitation defaults require native history alignment."
