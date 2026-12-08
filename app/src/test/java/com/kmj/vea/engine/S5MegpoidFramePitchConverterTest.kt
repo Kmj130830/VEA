@@ -26,10 +26,10 @@ class S5MegpoidFramePitchConverterTest {
     fun explicitPitchRangeOverridesNativeFallbackBounds() {
         // Keep the custom-range path available for model pitch_range overrides.
         assertEquals(
-            100f,
+            120f,
             S5MegpoidFramePitchConverter.fromPitchCents(
                 pitchCents = -2400f,
-                minimumFrequencyHz = 100f,
+                minimumFrequencyHz = 120f,
                 maximumFrequencyHz = 700f
             ),
             1e-4f
@@ -38,7 +38,7 @@ class S5MegpoidFramePitchConverterTest {
             700f,
             S5MegpoidFramePitchConverter.fromPitchCents(
                 pitchCents = 2400f,
-                minimumFrequencyHz = 100f,
+                minimumFrequencyHz = 120f,
                 maximumFrequencyHz = 700f
             ),
             1e-3f
