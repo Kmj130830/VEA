@@ -1131,3 +1131,20 @@ The exact module is S5API.dll from renderer-core workflow run 48034553337, SHA-2
 - FUN_1800b0b30 at 0x1800B0B30: calls FUN_1800be930 for each record and increments by 0x88.
 
 Static disassembly only; the DLL was not executed.
+
+## Verified zero-fill register provenance in FUN_1800d5a00 — 2026-12-08
+
+A fresh instruction-level pass over the function entry through the `+0x70` resize loop resolves the fill-value register rather than inferring it from the helper shape. `xmm8` is explicitly cleared by `xorps xmm8, xmm8` at `0x1800D5BB1`. The only other `xmm8` occurrence in the function before the `+0x70` fill site is its callee-save spill at `0x1800D5A2E`; there is no intervening instruction that writes `xmm8` before it is consumed at `0x1800D7489`.
+
+At `0x1800D7489`, the zero float is stored to the local fill scalar. In the capacity-growth branch, `0x1800D74B5` / `0x1800D74BA` transfer the same zero bit pattern to integer registers; the byte-fill helper is called with zero and `4 * elementCount` bytes. In the in-capacity growth branch, the code passes the zero scalar to the resize helper and, where it uses `rep stosd`, the repeated dword value is zero. Therefore the earlier conclusion that newly exposed `+0x70` elements are zero-initialized is now supported by register provenance, not merely by a presumed default value.
+
+The `+0x70` vector count remains `C * (N + 2*P)`, with `C = record[+0x18]`, `N = record[+0x1C]`, and `P` the local half-boundary padding term described above. This still does not establish what later operation reads the buffer or what semantic quantity it represents.
+
+### Exact instruction evidence
+
+- `0x1800D5BB1`: `xorps xmm8, xmm8` — establishes the zero fill scalar.
+- `0x1800D7489`: `movss [rsp+0x68], xmm8` — transfers the scalar to the resize helper argument.
+- `0x1800D74B5`–`0x1800D74DE`: zero-valued fill path for newly allocated storage.
+- `0x1800D7521`–`0x1800D754C`: compares the resize fill scalar with zero and uses zero `rep stosd` for the newly exposed range.
+
+Evidence is the exact `S5API.dll` from renderer-core workflow run 48034553337, SHA-256 `9ec85e74cedb09a858170b321cfaeabc450644ef9269ea42398bf3290ce82908`. Static disassembly only; the DLL was not executed.
