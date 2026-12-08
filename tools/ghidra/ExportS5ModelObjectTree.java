@@ -62,6 +62,7 @@ public class ExportS5ModelObjectTree extends GhidraScript {
         "180130fa0", // caller of cached S5_SIMD_TIER; contains a second feature gate
         "180011a30", // AVX/CPUID caller of the cached tier parser
         "18012e0d0", // depthwise-convolution kernel dispatcher using the cached tier
+        "1801311d7"  // lazy initializer that caches the MRW_CONDPROJ_Q capability result
         "18003cbe0", // cached S5_SIMD_TIER override initializer
         "180045130", // model-configured 16-bit scalar conversion callback provider
         "180054b50", // typed tensor destination allocation/setup
@@ -156,6 +157,10 @@ public class ExportS5ModelObjectTree extends GhidraScript {
             dumpBytes(out, "1801a0920", 8);  // MRW_CONDPROJ_Q value token 2
             dumpBytes(out, "1801a0928", 8);  // MRW_CONDPROJ_Q value token 3
             out.println();
+            out.println("## Conditional projection capability cache references");
+            out.println();
+            dumpDataReferences(out, "1801d5cf8");
+            out.println();
             out.println("## Exact x64 call-site windows");
             out.println();
             out.println("### Dispatch function body: FUN_18004f2d0");
@@ -203,6 +208,21 @@ public class ExportS5ModelObjectTree extends GhidraScript {
         } catch (Exception e) {
             out.println("  - read failed: " + e.getMessage());
         }
+    }
+
+    private void dumpDataReferences(PrintWriter out, String hexAddress) {
+        Address target = toAddr(hexAddress);
+        ReferenceIterator refs = currentProgram.getReferenceManager().getReferencesTo(target);
+        int count = 0;
+        while (refs.hasNext() && count < MAX_CALLERS) {
+            Reference ref = refs.next();
+            Function source = currentProgram.getFunctionManager().getFunctionContaining(ref.getFromAddress());
+            out.println("- Reference from " + (source == null ? "<unknown>" : source.getName()) +
+                " at " + ref.getFromAddress() + " [" + ref.getReferenceType() + "]");
+            dumpWindow(out, ref.getFromAddress(), WINDOW_BEFORE, WINDOW_AFTER);
+            count++;
+        }
+        if (count == 0) out.println("- No direct data references recovered for " + target + ".");
     }
 
     private String prototype(Function f) {
