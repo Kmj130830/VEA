@@ -762,3 +762,54 @@ by themselves prove global absence of another consumer.
 Instruction bytes and callsite are from the static render hot-path export
 for [renderer-core analysis workflow run 48008282355](https://github.com/Kmj130830/VEA/actions/runs/48008282355),
 at instruction address `0x1800CAE7B`. The DLL was not executed.
+## Lifecycle detail for the residual-state +0x70 descriptor — 2026-12-08
+
+A direct instruction-level check of the packaged `S5API.dll` refines the
+`+0x70` ownership behavior:
+
+1. **Copy construction — `FUN_1800bbcc0` at `0x1800BBCC0`.**
+   The record constructor calls `FUN_180010ba0` with destination
+   `record + 0x70` and source `record + 0x70`. The helper first initializes
+   the destination begin/end/capacity words to null, computes the source
+   element count as `(end - begin) / 4`, and returns immediately when that
+   count is zero. A non-empty source receives a separate allocation and
+   copied four-byte elements.
+
+2. **Copy assignment — `FUN_1800c05e0` at `0x1800C05E0`.**
+   The record assignment calls `FUN_18001a840` for the `+0x70` descriptor.
+   The helper reuses destination capacity when it is sufficient, and grows
+   storage only when the source element count exceeds that capacity.
+   It then copies the source element count and sets the destination end
+   pointer to `begin + sourceCount * 4`. Thus assigning an empty source
+   makes the destination logically empty, but does not itself release an
+   existing destination allocation; its capacity may remain available for
+   later reuse. If source and destination descriptors are identical, the
+   helper returns without changing them.
+
+3. **Destruction — `FUN_1800be930` at `0x1800BE930`.**
+   The record destructor calls `FUN_1800be9f0` for the subobject at
+   `record + 0x40`. That helper checks the descriptor at subobject `+0x30`
+   (record `+0x70`), releases its backing allocation when non-null, and
+   zeros its begin/end/capacity words. It then performs the corresponding
+   cleanup for the `record + 0x50` history descriptor.
+
+This distinguishes three states that should not be conflated:
+
+- Fresh construction from the native zero template: `+0x70` is null/empty.
+- Copy assignment from an empty source into a previously used record:
+  `+0x70` becomes size-zero, but may retain its old allocation/capacity.
+- Final destruction: any retained non-null allocation is released.
+
+No semantic role for the elements is established. The operations treat
+them as four-byte elements and manage their storage; they do not identify
+them as activations, gradients, or audio samples.
+
+### Binary provenance
+
+Instruction-level inspection used the `S5API.dll` contained in the
+[renderer-core analysis artifact, workflow run 48008282355](https://github.com/Kmj130830/VEA/actions/runs/48008282355).
+The extracted module SHA-256 is
+`9ec85e74cedb09a858170b321cfaeabc450644ef9269ea42398bf3290ce82908`.
+The relevant function addresses are `0x1800BBCC0`, `0x180010BA0`,
+`0x1800C05E0`, `0x18001A840`, `0x1800BE930` and `0x1800BE9F0`.
+The DLL was disassembled, not executed.
