@@ -169,6 +169,12 @@ public class ExportS5ModelObjectTree extends GhidraScript {
             out.println("### Dispatch function body: FUN_18004f2d0");
             dumpWindow(out, toAddr("18004f2d0"), 0, 0x220);
             out.println();
+            out.println("### FP32-to-FP16 packer body: FUN_180131320");
+            dumpWindow(out, toAddr("180131320"), 0, 0xE0);
+            out.println();
+            out.println("### FP16 matrix-vector kernel body: FUN_180131220");
+            dumpWindow(out, toAddr("180131220"), 0, 0x110);
+            out.println();
             for (Map.Entry<Address, Function> item : selected.entrySet()) {
                 monitor.checkCancelled();
                 Function target = item.getValue();
