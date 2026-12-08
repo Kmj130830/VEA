@@ -500,7 +500,7 @@ or copy assignment depending on whether destination slots already exist:
 - Surplus destination records are destroyed through
   `FUN_1800be930`.
 
-The `0x88)-byte state record contains four separate 24-byte dynamic-array
+The `0x88`-byte state record contains four separate 24-byte dynamic-array
 descriptors at record-relative offsets:
 
 | Record offset | Copy helper used by constructor | Copy helper used by assignment |
@@ -527,7 +527,7 @@ reference sharing:
   buffers independently.
 
 Therefore the `+0x2F8` vector is a **deep copy at both levels**: it has
-a separately managed `0x88)-stride record array, and every record's four
+a separately managed `0x88`-stride record array, and every record's four
 inner 4-byte-element buffers are separately allocated/copied. This differs
 from the `+0x2E0` residual block-data records, whose eleven managed
 pointer-pair members retain/share their referenced allocations.
