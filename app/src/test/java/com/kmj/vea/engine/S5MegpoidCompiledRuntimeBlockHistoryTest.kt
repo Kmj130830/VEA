@@ -1,6 +1,7 @@
 package com.kmj.vea.engine
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -39,6 +40,28 @@ class S5MegpoidCompiledRuntimeBlockHistoryTest {
         // Oldest-to-newest: five zero rows, then the previous chunk, then the new chunk.
         assertEquals(List(7) { 22f }, secondAgain.toList().subList(5 * 7, 6 * 7))
         assertEquals(List(7) { 44f }, secondAgain.takeLast(7))
+    }
+
+    @Test
+    fun newSessionCopySharesModelParametersButStartsWithIndependentHistory() {
+        val source = block(2, 1)
+        source.buildHistoryWindow(FloatArray(7) { 11f })
+
+        val session = source.newSessionCopy()
+
+        assertSame(source.depthwiseWeightsChannelMajor, session.depthwiseWeightsChannelMajor)
+        assertSame(source.expansionWeights, session.expansionWeights)
+
+        val sessionFirst = session.buildHistoryWindow(FloatArray(7) { 22f })
+        assertTrue(sessionFirst.take(6 * 7).all { it == 0f })
+        assertEquals(List(7) { 22f }, sessionFirst.takeLast(7))
+
+        val sourceNext = source.buildHistoryWindow(FloatArray(7) { 33f })
+        assertEquals(
+            List(7) { 11f },
+            sourceNext.toList().subList(5 * 7, 6 * 7)
+        )
+        assertEquals(List(7) { 33f }, sourceNext.takeLast(7))
     }
 
     @Test
