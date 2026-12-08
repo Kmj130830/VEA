@@ -1452,3 +1452,32 @@ field writes.
 
 Static disassembly only; no runtime behavior was executed or inferred from
 live memory.
+
+## Inspection of FUN_1800CDBB0 — 2026-12-08
+
+The beginning of `FUN_1800CDBB0` uses `RCX` as destination
+(`RDI` after the prologue) and `RDX` as source
+(`RBX`). It first validates a nested pointer chain at source
+`+0x38` and `[source+0x38]+0x10`, then copies the
+source's leading scalar fields to the destination. In particular,
+`[source+0x0C]` is copied verbatim to `[destination+0x0C]`
+at `0x1800CDBE8`–`0x1800CDBEB`. This instruction does not
+derive or calculate that count.
+
+The routine continues through extensive nested-field copying and later
+processing loops. In the inspected disassembly range, there is no direct
+memory operand `[RDI+0xB8]` or `[RBX+0xB8]`; occurrences
+of stack-local `[RBP+0xB8]` are temporary loop variables and must
+not be confused with the provider object's `+0xB8` field. The
+only visible `[RSI+0x0C]` writes in this function occur in separate
+nested processing/control structures and cannot be assigned to the outer
+provider object without additional pointer provenance.
+
+Consequently, this inspection establishes that `FUN_1800CDBB0`
+copies the incoming `+0x0C` value, but does not yet identify the
+producer of the `+0xB8` payload pointer. It also does not prove
+that the `+0x0C` field being copied is necessarily the same
+subobject field read by `FUN_1800AEA60`; the pointer relationship
+must be followed through the `FUN_1800CCCE0` construction call.
+
+Static disassembly only. No runtime execution was performed.
