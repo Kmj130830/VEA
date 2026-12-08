@@ -84,10 +84,10 @@ data class PreparedMegpoidRuntime(
      * Creates the complete model-backed AI Megpoid V7 Alternate sequence
      * pipeline using this runtime's already compiled residual blocks.
      *
-     * The default native decoder reuses [residualBlocks] prepared by
-     * prepareMegpoidRuntime(), avoiding a second decode/compile pass. A
-     * caller-supplied decoder rebuilds the residual blocks with that decoder
-     * so all model tensors in the pipeline come from the same source.
+     * The default native decoder reuses the model parameter arrays prepared by
+     * prepareMegpoidRuntime(), avoiding a second decode/compile pass, but creates
+     * fresh block instances so every pipeline has independent mutable history.
+     * A caller-supplied decoder rebuilds the residual blocks with that decoder.
      *
      * The returned pipeline owns utterance-local residual history; keep one
      * instance for sequential processing and call resetHistory() at the
@@ -97,15 +97,17 @@ data class PreparedMegpoidRuntime(
         tensorDecoder: S5TypedTensorDecoder = NativeS5TypedTensorDecoder,
         firstInputWorkspace: S5MegpoidWorkspaceSlot = S5MegpoidWorkspaceSlot.FIRST
     ): S5MegpoidAlternateSequenceTransitionPipeline {
-        val reusableResidualBlocks = if (tensorDecoder === NativeS5TypedTensorDecoder) {
-            residualBlocks
+        val sessionResidualBlocks = if (tensorDecoder === NativeS5TypedTensorDecoder) {
+            // Keep the decoded model tensors shared, but never share the mutable
+            // per-block depthwise history between independently created pipelines.
+            residualBlocks.map(S5MegpoidCompiledRuntimeBlock::newSessionCopy)
         } else {
             modelPackage.prepareRuntimeBlocks(tensorDecoder)
         }
         return modelPackage.createMegpoidV7AlternateSequenceTransitionPipeline(
             tensorDecoder = tensorDecoder,
             firstInputWorkspace = firstInputWorkspace,
-            compiledResidualBlocks = reusableResidualBlocks
+            compiledResidualBlocks = sessionResidualBlocks
         )
     }
 
