@@ -200,7 +200,8 @@ data class PreparedMegpoidRuntime(
             fftSize = spectrumOutputShape.fftSize,
             hopSamples = runtimeOptions.param3,
             frameWindow = runtimeOptions.buildNativeMegpoidExcitationFrameWindow(),
-            nativeHistoryAlignment = true
+            nativeHistoryAlignment = true,
+            framePitchBounds = modelPackage.framePitchBounds
         )
 
     /**
