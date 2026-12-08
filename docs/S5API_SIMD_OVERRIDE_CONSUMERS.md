@@ -23,9 +23,10 @@ The callsite at `0x1800c6367` installs the returned function pointer for the sta
 - The raw constants are the strings `fp32`, `fp16`, and `int8` (five-byte comparisons include the terminating NUL in the stored data). Their behavior is:
   - `fp32`: returns false;
   - `fp16`: returns true only when the AVX2 gate and F16C bit are both satisfied;
-  - `int8`: returns the F16C capability flag. That flag is only populated after the AVX2 gate, so it also requires AVX2 in this function;
-  - unset or another nonzero-leading value: defaults to the detected F16C capability;
-  - a value beginning with `0`: returns false.
+  - `int8`: returns false (the exact five-byte string comparison completes and reaches the final false return);
+  - unset: returns the detected F16C capability, which is only populated after the AVX2 gate;
+  - a value beginning with `0`: returns false;
+  - another nonzero-leading value that does not match the three named tokens: returns the detected F16C capability.
 
 Its result is cached at `0x1801d5cf8` by the caller around `0x1801311fc`.
 
