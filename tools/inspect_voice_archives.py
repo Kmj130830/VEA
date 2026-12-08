@@ -206,6 +206,27 @@ def inspect_pitch_range_member(label: str, entry_name: str, encoded: bytes) -> N
             f"S5_RENDER_ROOT_MODE archive={label} member={entry_name} "
             f"selector={selector_value!r} mode={selected_mode}"
         )
+        selected_context = root.get("5be3f5d6495f68286523e230e2d0d9a4") if isinstance(root, dict) else None
+        selected_config = (
+            selected_context.get("154c806ba4d274fad9c7484acdc1779e")
+            if isinstance(selected_context, dict) else None
+        )
+        option_keys = {
+            "render_root_mode_value": "f4e011d914c8e2b43b6001d3b1b25d61",
+            "gate_flag_8b9": "cbd2fdc974d29ff082731867aaf987ef",
+            "gate_flag_8bb": "c66fd316423b92858a57f3d97e637544",
+        }
+        print(
+            f"S5_SELECTED_RENDER_CONFIG archive={label} "
+            f"found={isinstance(selected_config, dict)}"
+        )
+        if isinstance(selected_config, dict):
+            for option_name, option_key in option_keys.items():
+                option_value = selected_config.get(option_key, "<missing>")
+                print(
+                    f"S5_SELECTED_RENDER_OPTION name={option_name} "
+                    f"key={option_key} value={option_value!r}"
+                )
         value = root.get(lookup_key) if isinstance(root, dict) else None
         print(
             f"S5_PITCH_RANGE_LOOKUP archive={label} member={entry_name} "
