@@ -194,6 +194,18 @@ def inspect_pitch_range_member(label: str, entry_name: str, encoded: bytes) -> N
     try:
         decoded = decode_s5_model_payload(encoded)
         root = json.loads(decoded.decode("utf-8-sig"))
+        mode_selector_key = "0f457de4deea73b586c1096a67f5043d"
+        mode_values = {
+            "33b7e0362ddc29ee3680fb4ec0cd444e": 1,
+            "54b41d56a2014ccfcc0c39ad7c738d62": 2,
+            "2f9585e327df5df9eaffdbabc4b52d8b": 3,
+        }
+        selector_value = root.get(mode_selector_key) if isinstance(root, dict) else None
+        selected_mode = mode_values.get(selector_value, 0)
+        print(
+            f"S5_RENDER_ROOT_MODE archive={label} member={entry_name} "
+            f"selector={selector_value!r} mode={selected_mode}"
+        )
         value = root.get(lookup_key) if isinstance(root, dict) else None
         print(
             f"S5_PITCH_RANGE_LOOKUP archive={label} member={entry_name} "
