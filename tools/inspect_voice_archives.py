@@ -211,6 +211,10 @@ def inspect_pitch_range_member(label: str, entry_name: str, encoded: bytes) -> N
             selected_context.get("154c806ba4d274fad9c7484acdc1779e")
             if isinstance(selected_context, dict) else None
         )
+        runtime_options = (
+            selected_config.get("a4ba655a061e6151f80574e6088492a0")
+            if isinstance(selected_config, dict) else None
+        )
         option_keys = {
             "render_root_mode_value": "f4e011d914c8e2b43b6001d3b1b25d61",
             "gate_flag_8b9": "cbd2fdc974d29ff082731867aaf987ef",
@@ -220,9 +224,13 @@ def inspect_pitch_range_member(label: str, entry_name: str, encoded: bytes) -> N
             f"S5_SELECTED_RENDER_CONFIG archive={label} "
             f"found={isinstance(selected_config, dict)}"
         )
-        if isinstance(selected_config, dict):
+        print(
+            f"S5_RUNTIME_OPTIONS archive={label} "
+            f"found={isinstance(runtime_options, dict)}"
+        )
+        if isinstance(runtime_options, dict):
             for option_name, option_key in option_keys.items():
-                option_value = selected_config.get(option_key, "<missing>")
+                option_value = runtime_options.get(option_key, "<missing>")
                 print(
                     f"S5_SELECTED_RENDER_OPTION name={option_name} "
                     f"key={option_key} value={option_value!r}"
