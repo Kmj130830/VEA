@@ -61,6 +61,7 @@ public class ExportS5ModelObjectTree extends GhidraScript {
         "180130b70", // caller of cached S5_SIMD_TIER; selects a secondary backend path
         "180130fa0", // caller of cached S5_SIMD_TIER; contains a second feature gate
         "180011a30", // AVX/CPUID caller of the cached tier parser
+        "18012e0d0", // depthwise-convolution kernel dispatcher using the cached tier
         "18003cbe0", // cached S5_SIMD_TIER override initializer
         "180045130", // model-configured 16-bit scalar conversion callback provider
         "180054b50", // typed tensor destination allocation/setup
@@ -149,6 +150,11 @@ public class ExportS5ModelObjectTree extends GhidraScript {
             dumpBytes(out, "18019b778", 4);
             dumpBytes(out, "18019c178", 8);
             dumpBytes(out, "18019c180", 8);
+            dumpBytes(out, "1801a08f0", 24); // MRW_LNSTATS_SIMD key
+            dumpBytes(out, "1801a0908", 24); // MRW_CONDPROJ_Q key
+            dumpBytes(out, "1801a0918", 8);  // MRW_CONDPROJ_Q value token 1
+            dumpBytes(out, "1801a0920", 8);  // MRW_CONDPROJ_Q value token 2
+            dumpBytes(out, "1801a0928", 8);  // MRW_CONDPROJ_Q value token 3
             out.println();
             out.println("## Exact x64 call-site windows");
             out.println();
