@@ -1880,3 +1880,74 @@ optional initial-phase draw and the Gaussian sampler, with
 Tests cover both the normal zero-phase path and the flag-enabled stream
 ordering. The remaining parity check is against a live native render; no
 vendor runtime was executed during this static analysis.
+## Frame producer for provider +0xB8: excitation samples — 2026-12-08
+
+The `+0xB8` vector is not merely a zero-filled configuration array. Its
+per-frame producer is now identified in the render-state forward path
+`FUN_1800C7AD0`.
+
+The setup path first sizes the vector at root `+0xB8` to the root's
+`+0x0C` sample count in `FUN_1800D5A00`, with a zero fill value. During each
+forward call, `FUN_1800C7AD0` invokes the following sequence using the
+excitation-transform state pointer stored at root `+0x78`:
+
+1. `FUN_18012B150(state, input, frameValue)` generates the excitation frame.
+   It calls `FUN_18012AD70`, writes the generated `count` float-sized samples
+   into the transform state's internal buffer at state `+0x1480`, and updates
+   its history/FFT state.
+2. `FUN_18012B470(state, otherDestination)` copies the transform state's
+   other frame buffer for a separate output.
+3. `FUN_18012B450(state, destination)` copies `count * 4` bytes from
+   `*(state + 0x1480)` to `destination`.
+
+At the callsite in `FUN_1800C7AD0`, `destination` for step 3 is
+`*(root + 0xB8)`, i.e. the begin pointer of the root's three-pointer vector
+descriptor. `FUN_18012B450` obtains its copy length from the transform
+state's leading count field. The transform state is constructed in
+`FUN_1800AF230` using root `+0x0C` as that count, matching the vector length
+established by `FUN_1800D5A00`.
+
+The forward routine's optional diagnostic path subsequently calls
+`FUN_1800CCDB0(root, "excitation", *(root + 0xB8), root[3])`.
+This independently labels the exact same root vector as `excitation` and
+uses the root's `+0x0C` count. The provider accessor
+`FUN_1800AEA60` reads that count and copies the same vector's
+`count * 4` bytes to its caller.
+
+The resulting data path is:
+
+```text
+FUN_1800D5A00
+  -> size and zero-fill root +0xB8 for root +0x0C samples
+
+FUN_1800C7AD0
+  -> FUN_18012B150
+       -> FUN_18012AD70 generates excitation samples
+       -> transform-state +0x1480 receives count * 4 bytes
+  -> FUN_18012B450
+       -> copy transform-state +0x1480 to root +0xB8 begin pointer
+  -> optional diagnostic labels root +0xB8 as "excitation"
+
+FUN_1800AEA60
+  -> copy root +0xB8, root +0x0C * 4 bytes to caller
+```
+
+This closes the original producer question: the provider's `+0xB8` vector is
+the per-frame excitation-sample output. The actual copy into the provider
+vector is performed by `FUN_18012B450`; `FUN_18012B150` is its sample
+generator/internal-buffer writer.
+
+### Initial phase flag on the default Megpoid path
+
+The excitation transform constructor `FUN_180128C40` forwards its
+single-byte `param_6` to `FUN_180127A40` as the initial-phase enable flag.
+The default owner setup calls `FUN_180127630(handle, 0)`, which sets owner
+`+0x618` to false. When `FUN_1800AF230` refreshes the transform resource
+at owner `+0x78`, it passes that flag into `FUN_180129240` and onward to
+`FUN_180128C40`. Therefore the normal AI Megpoid path starts at phase zero
+and does not consume an extra MT19937 value before Gaussian excitation.
+The optional nonzero flag path does consume one value and stores
+`int(unitRandom * 2π)` as the initial phase.
+
+Static Ghidra decompilation only; no live S5API execution or PCM comparison
+was performed.
