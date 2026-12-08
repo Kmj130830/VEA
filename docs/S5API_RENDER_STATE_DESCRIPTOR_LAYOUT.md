@@ -308,9 +308,41 @@ Android now reproduces this parameter-folding step in
 `S5MegpoidCarrierFusionActiveParameters`, validating exact tensor lengths,
 finite values and [2][K] row order. The workspace consumes that model-backed
 object and keeps the separate `+0xD60` fallback Dense projection distinct.
-This does not supply the live scalar controls at `+0x16A/+0x16B`, the
-carrier history lag values at `+0x181/+0x182`, or the missing spectrum/audio
-callback.
+The two live carrier normalization scalars are not fixed voicebank
+controls. In `FUN_1800C7AD0`, the current feature matrix behind root
+descriptor `+0x380` is scanned across
+`count = descriptor(+0x20).count * descriptor(+0x60).count` values:
+
+```text
+mean = sum(x) / count
+variance = max(sum(x*x) / count - mean*mean, 0)
+invStd = 1 / sqrt(variance + root word 0x15C)
+root word 0x16A = int32(mean)
+root word 0x16B = int32(invStd)
+root byte 0x16C = 1
+```
+
+The carrier adapter's `scale` input is the integer value in root word
+`0x16B` (byte offset `+0x5AC`), and its `amplitude` input is root
+word `0x16A` (byte offset `+0x5A8`). The native carrier affine formula
+then uses `adjustment[r] = -scale * amplitude * control166[r] + control162[r]`
+and `output[r,n] = output[r,n] * scale + adjustment[r]`. These fields
+are calculated from the current frame's feature matrix, not loaded directly
+from VTB2. The epsilon source at root word `0x15C` (byte `+0x570`)
+is being checked separately before implementing this statistic in Kotlin.
+
+The history lag values are also derived in `FUN_1800CED10`, not arbitrary
+caller inputs:
+- word `0x181` is zero when byte `+0x5B` is true; otherwise it is
+  `max(word 0x14 / 2, word 0x15 / 2)` using integer division.
+- word `0x182` starts at zero; when byte `+0x5A` is false and word
+  `0x05` is positive, it accumulates
+  `sum_i((lagVector[i] / 2) * word 0x06)`, where the lag vector is
+  referenced through word `0x16E`.
+
+The remaining source options for words `0x14/0x15`, the flags at
+`+0x5A/+0x5B`, the lag vector at word `0x16E`, and the epsilon at word
+`0x15C` still need their exact VTB2/constructor mapping.
 
 
 ## AI Megpoid V7 actual reverse-transition tensor inventory — 2026-11-25
