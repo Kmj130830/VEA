@@ -40,7 +40,9 @@ public class ExportS5RootScalarTrace extends GhidraScript {
             "1800cd0f0", "1800c1a30", "1800ccdb0", "180013830", "180019630",
             "1800e2070", "1800e23f0", "1800e6670",
             "1800dc0a0", "1800b6a20", "1800b6d40",
-            "18009c9e0", "18009b7b0", "180035b70", "180059c90"
+            "18009c9e0", "18009b7b0", "180035b70", "180059c90",
+            "1800c7ad0", "18012b4a0", "18012b140", "18012b320",
+            "18012b470", "18012b450", "1800ced10"
         };
         LinkedHashMap<Address, Function> selected = new LinkedHashMap<>();
         for (String hex : seeds) {
@@ -67,7 +69,9 @@ public class ExportS5RootScalarTrace extends GhidraScript {
                 "1800bca40", "1800ced10", "1800d5a00", "1800af170",
                 "1800cd0f0", "1800c1a30", "1800ccdb0", "180013830", "180019630",
                 "1800dc0a0", "1800b6a20", "1800b6d40",
-                "18009c9e0", "18009b7b0", "180035b70", "180059c90"
+                "18009c9e0", "18009b7b0", "180035b70", "180059c90",
+                "1800c7ad0", "18012b4a0", "18012b140", "18012b320",
+                "18012b470", "18012b450", "1800ced10"
             };
             for (String hex : targets) {
                 Address target = toAddr(hex);
@@ -123,7 +127,9 @@ public class ExportS5RootScalarTrace extends GhidraScript {
             String[] gateOffsets = {
                 "0x3400", "0x8b0", "0x8b9", "0x8bb",
                 "0x36c8", "0x36c9", "0x3700", "0x3708",
-                "0x638", "0x640", "0x648", "0x64c"
+                "0x638", "0x640", "0x648", "0x64c",
+                "0x16a", "0x16b", "0x181", "0x182",
+                "0xd7c", "0xd7e", "0xd80", "0x3559"
             };
             LinkedHashMap<String, Integer> hitCounts = new LinkedHashMap<>();
             LinkedHashMap<String, ArrayList<String>> hitSamples = new LinkedHashMap<>();
