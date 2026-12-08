@@ -679,3 +679,48 @@ Static decompilation of `FUN_1800c5d50` and its caller
 The DLL was not executed. This conclusion is limited to the recovered
 residual forward call path and does not rule out a separate consumer outside
 that path.
+
+## Initial population of the residual-state +0x70 array — 2026-12-08
+
+The root initializer `FUN_1800d5a00` creates the `+0x2F8` state-record
+vector with stride `0x88`. Before constructing new records, it initializes
+a stack template for one complete state record. In that template, the
+three words of the fourth dynamic-array descriptor at record-relative
+`+0x70) are all set to zero:
+
+- begin pointer = null;
+- end pointer = null;
+- capacity pointer = null.
+
+The initializer then copy-constructs each new `0x88)-byte record from that
+template through `FUN_1800bbcc0`. The corresponding constructor uses
+`FUN_180010ba0` for each of the four 24-byte array descriptors, so an
+empty source descriptor remains empty; no backing allocation is created
+for `+0x70) during this initial record construction.
+
+The subsequent recovered residual forward consumer
+`FUN_1800c5d50` resizes the arrays at `+0x00` and `+0x20), and its
+history worker `FUN_1800c67e0` uses the separate history descriptor at
+`+0x50). Neither function reads or populates the descriptor at `+0x70`.
+
+### Current conclusion
+
+For the fresh render-state initialization and the recovered AI Megpoid
+residual forward path, the state-record `+0x70) descriptor remains empty.
+Its copy constructor and destructor still support owning a real allocation
+if some other path populates it, but no such producer or consumer has been
+identified in the current trace. Keep it represented as an optional,
+independently owned dynamic array in any native-layout model; do not assign
+it a semantic tensor role or allocate an Android workspace for it without
+new evidence.
+
+### Evidence boundary
+
+The initialization sequence is from the static decompilation of
+`FUN_1800d5a00` in
+[renderer-core analysis workflow run 48011496735](https://github.com/Kmj130830/VEA/actions/runs/48011496735).
+The `+0x70) deep-copy and destruction behavior for non-empty descriptors
+is established separately by the copy helpers and destructor in the
+[renderer-core analysis workflow run 48001830996](https://github.com/Kmj130830/VEA/actions/runs/48001830996).
+The DLL was not executed. This conclusion is restricted to the recovered
+initialization and residual forward path.
