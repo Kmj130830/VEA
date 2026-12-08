@@ -93,6 +93,27 @@ jobs:
             -analysisTimeoutPerFile 600 -deleteProject
           test -s build/renderer-core-analysis/ghidra/S5API_MODEL_RUNTIME.md
 
+      - name: Emit provider parsed-value helper decompilation
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+          root = Path("build/renderer-core-analysis/ghidra")
+          needle = "1800b8f60"
+          found = False
+          for path in sorted(root.glob("*.md")):
+              lines = path.read_text(encoding="utf-8", errors="replace").splitlines()
+              for i, line in enumerate(lines):
+                  if not (line.startswith("### ") and needle in line.lower()):
+                      continue
+                  end = next((j for j in range(i + 1, len(lines)) if lines[j].startswith("### ")), len(lines))
+                  print(f"===== {path.name}: {line} =====")
+                  print("\\n".join(lines[i:end]))
+                  found = True
+          if not found:
+              print("FUN_1800B8F60 was not included in the bounded reports; targeted Ghidra extraction is still needed.")
+          PY
       - name: Preserve exact renderer binaries and PE metadata
         shell: bash
         run: |
