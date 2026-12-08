@@ -88,10 +88,36 @@ class S5MegpoidExcitationGeneratorTest {
             periodScale = 16_000f,
             sineDenominatorThreshold = 1e-6f,
             wrapPhase = true,
-            randomSeed = 42
+            randomSeed = 42,
+            randomizeInitialPhase = true
         )
 
         assertEquals(expectedInitialPhase, generator.phaseForTesting, 0f)
+        val output = generator.generate(
+            sampleCount = 2,
+            targetF0 = 0f,
+            targetNoiseGain = 1f,
+            targetHarmonicGain = 0f
+        )
+        assertEquals(expectedSecondGaussian * 0.5f, output[1], 1e-6f)
+    }
+
+    @Test
+    fun normalNativeSetupKeepsZeroInitialPhaseWithoutSkippingTheFirstMtValue() {
+        val referenceRandom = S5MegpoidNativeMersenneTwister(42)
+        val referenceNoise = S5MegpoidGaussianNoise(referenceRandom::nextUniformMinusOneToOne)
+        referenceNoise.nextSample()
+        val expectedSecondGaussian = referenceNoise.nextSample()
+
+        val generator = S5MegpoidExcitationGenerator.withRecoveredRandomSource(
+            phaseScale = 32_000f,
+            periodScale = 16_000f,
+            sineDenominatorThreshold = 1e-6f,
+            wrapPhase = true,
+            randomSeed = 42
+        )
+
+        assertEquals(0f, generator.phaseForTesting, 0f)
         val output = generator.generate(
             sampleCount = 2,
             targetF0 = 0f,
