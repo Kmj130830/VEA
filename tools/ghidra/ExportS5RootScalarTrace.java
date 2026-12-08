@@ -120,7 +120,8 @@ public class ExportS5RootScalarTrace extends GhidraScript {
             out.println();
             String[] gateOffsets = {
                 "0x3400", "0x8b0", "0x8b9", "0x8bb",
-                "0x36c8", "0x36c9", "0x3700", "0x3708"
+                "0x36c8", "0x36c9", "0x3700", "0x3708",
+                "0x638", "0x640", "0x648", "0x64c"
             };
             LinkedHashMap<String, Integer> hitCounts = new LinkedHashMap<>();
             LinkedHashMap<String, ArrayList<String>> hitSamples = new LinkedHashMap<>();
