@@ -124,6 +124,23 @@ data class PreparedMegpoidRuntime(
      * their constructor provenance is known, but their physical units and
      * active values are not yet mapped to the VTB2 options.
      */
+    /**
+     * Creates the excitation source with the native AI Megpoid transform
+     * constants decoded from this runtime's VTB2 options.
+     */
+    internal fun createNativeMegpoidExcitationGenerator(
+        randomSeed: Int = S5MegpoidNativeMersenneTwister.DEFAULT_SEED
+    ): S5MegpoidExcitationGenerator {
+        val config = runtimeOptions.buildNativeMegpoidExcitationConfiguration()
+        return S5MegpoidExcitationGenerator.withRecoveredRandomSource(
+            phaseScale = config.phaseScale,
+            periodScale = config.periodScale,
+            sineDenominatorThreshold = config.sineDenominatorThreshold,
+            wrapPhase = config.wrapPhase,
+            randomSeed = randomSeed
+        )
+    }
+
     internal fun createExcitationGenerator(
         phaseScale: Float,
         periodScale: Float,
