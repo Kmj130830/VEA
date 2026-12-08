@@ -635,3 +635,47 @@ The DLL was not executed. The function directly establishes the behavior of
 the `+0x50) history array and its control fields. It does not reference the
 separate state-record array descriptor at `+0x70); that descriptor's
 consumer and semantics remain unresolved.
+
+## FUN_1800c5d50 consumer boundary for the +0x70 state array — 2026-12-08
+
+The focused decompilation of `FUN_1800c5d50` was added to the renderer-core
+Ghidra export. It confirms that the residual-state record's active working
+members used by this function are:
+
+- `+0x00`: first dynamically sized float workspace, sized as
+  `blockData[0] * positions`;
+- `+0x20`: second dynamically sized float workspace, sized as
+  `blockData[0] * blockData[1] * positions`;
+- `+0x40` onward: history control subobject, including the history storage
+  descriptor at `+0x50).
+
+`FUN_1800c5d50` calls `FUN_1800c67e0` with the control subobject at
+`stateRecord + 0x40), then consumes the generated history ring and the two
+workspace arrays during its statistics, projection and residual-update path.
+There is no access to the state-record descriptor at `+0x70` in the
+decompiled body.
+
+The recovered forward orchestrator `FUN_1800c7ad0` has one callsite for
+`FUN_1800c5d50` in its residual-block loop. It passes the base address of
+the matching `0x88)-byte state record, not an adjusted pointer to `+0x70`.
+The corresponding callsite is at `0x1800CAE94`. The report's recovered
+direct-call references show no other caller of `FUN_1800c5d50`.
+
+### Current conclusion
+
+The `+0x70` descriptor is initialized/copied with the rest of each
+`0x88)-byte state record and released by its destructor, but it is not
+consumed by the presently recovered `FUN_1800c7ad0 -> FUN_1800c5d50 ->
+FUN_1800c67e0` residual forward path. Its purpose may belong to a different
+path or to a dormant/optional part of the state record; neither is established
+by the current evidence. Do not map it to an activation, gradient, or
+history buffer, and do not add a speculative Android buffer for it.
+
+### Evidence boundary
+
+Static decompilation of `FUN_1800c5d50` and its caller
+`FUN_1800c7ad0` is from
+[renderer-core analysis workflow run 48011496735](https://github.com/Kmj130830/VEA/actions/runs/48011496735).
+The DLL was not executed. This conclusion is limited to the recovered
+residual forward call path and does not rule out a separate consumer outside
+that path.
