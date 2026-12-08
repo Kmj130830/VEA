@@ -1174,3 +1174,27 @@ The residual forward operation still uses the other record members: the first wo
 - `FUN_1800c67e0` decompilation at `0x1800C67E0` uses the ring-buffer fields from the shifted record pointer.
 
 Source: `S5API_RENDER_HOT_PATH.md` from renderer-core workflow run 48034553337, artifact ID 16155972909. Static analysis only; the DLL was not executed.
+
+## Copy-assignment caller chain for the residual-state vector — 2026-12-08
+
+The previously identified `FUN_1800c47a0` caller at `0x1800AEE49` was inspected together with the full `FUN_1800af720` body.
+
+`FUN_1800c47a0` is an object copy-assignment routine: its entry uses `RCX` as destination object and `RDX` as source object. At offsets `+0x2F8`, it forms the address of the destination vector triple and the source vector triple, computes the source record count from `(end - begin) / 0x88`, and calls `FUN_1800af720(destinationVector, sourceBegin, count)`. The caller at `FUN_1800aee20` conditionally invokes this assignment after resolving two nested object pointers; the exact higher-level C++ type/name of those pointer owners is not established by this callsite alone.
+
+`FUN_1800af720` implements vector copy assignment with three cases:
+
+- If the destination has insufficient capacity, it grows the vector and copy-constructs the requested records with `FUN_1800bbcc0`.
+- If existing destination records can be reused, it copy-assigns each record with `FUN_1800c05e0`.
+- If the source is shorter than the destination's existing size, it destroys the excess destination records with `FUN_1800be930` and updates the logical end pointer.
+
+For an existing record, `FUN_1800c05e0` passes its `record + 0x70` descriptor to the generic dynamic-array assignment helper. For a newly constructed record, `FUN_1800bbcc0` invokes the deep-copy constructor for that descriptor. Thus this caller chain preserves the `+0x70` vector contents when cloning/copying the state records, but it still performs generic element copying rather than interpreting the float values.
+
+This confirms another lifecycle route by which a populated `+0x70` array can persist into a copied state object. It does not identify a numerical consumer. Also, although the `+0x2F8` layout and `0x88` stride match the render-state residual vector, the caller's nested pointer-owner type has not been recovered here; do not infer a specific public API object name from `FUN_1800aee20` alone.
+
+### Instruction evidence
+
+- `FUN_1800aee20` calls `FUN_1800c47a0` at `0x1800AEE49` after two pointer-validity checks.
+- `FUN_1800c47a0` handles the vector at `+0x2F8` at `0x1800C4987`–`0x1800C49C2`; the source record stride is `0x88`.
+- `FUN_1800af720` dispatches to `FUN_1800bbcc0` for newly constructed records, `FUN_1800c05e0` for reused records, and `FUN_1800be930` for excess records being destroyed.
+
+Binary provenance: `S5API.dll` from renderer-core workflow run 48034553337, SHA-256 `9ec85e74cedb09a858170b321cfaeabc450644ef9269ea42398bf3290ce82908`. Static disassembly only; the DLL was not executed.
