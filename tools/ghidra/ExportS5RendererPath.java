@@ -491,6 +491,61 @@ public class ExportS5RendererPath extends GhidraScript {
             }
             out.println();
 
+            out.println("## Candidate stores to residual-state array descriptor offsets");
+            out.println();
+            out.println("This whole-program scan reports instructions whose first operand is a memory destination containing displacement +0x70, +0x78 or +0x80. These are candidates only: the base register must still be traced to a 0x88-byte residual-state record before assigning a field meaning.");
+            out.println();
+            out.println("| Address | Function | Entry | Displacement | Instruction |");
+            out.println("|---:|---|---:|---:|---|");
+            Map<String, Integer> residualFieldStoreCounts = new LinkedHashMap<>();
+            int residualFieldStoreCount = 0;
+            InstructionIterator allProgramInstructions =
+                currentProgram.getListing().getInstructions(true);
+            while (allProgramInstructions.hasNext()) {
+                monitor.checkCancelled();
+                Instruction ins = allProgramInstructions.next();
+                String assembly = ins.toString();
+                int comma = assembly.indexOf(',');
+                String destination = comma >= 0
+                    ? assembly.substring(0, comma).toLowerCase()
+                    : assembly.toLowerCase();
+                if (!destination.contains("[")) continue;
+                String displacement = null;
+                if (destination.contains("0x70") || destination.contains("70h")) {
+                    displacement = "+0x70";
+                } else if (destination.contains("0x78") || destination.contains("78h")) {
+                    displacement = "+0x78";
+                } else if (destination.contains("0x80") || destination.contains("80h")) {
+                    displacement = "+0x80";
+                }
+                if (displacement == null) continue;
+                Function containing = currentProgram.getFunctionManager()
+                    .getFunctionContaining(ins.getAddress());
+                if (containing == null) continue;
+                String functionKey = containing.getName() + "@" + containing.getEntryPoint();
+                residualFieldStoreCounts.put(
+                    functionKey, residualFieldStoreCounts.getOrDefault(functionKey, 0) + 1);
+                residualFieldStoreCount++;
+                if (residualFieldStoreCount <= 500) {
+                    out.printf("| %s | %s | %s | %s | %s |%n",
+                        ins.getAddress(), containing.getName(), containing.getEntryPoint(),
+                        displacement, assembly.replace("|", "\\|"));
+                }
+            }
+            out.println();
+            out.println("- Total candidate memory-destination instructions: " + residualFieldStoreCount);
+            out.println();
+            out.println("| Function | Candidate stores |");
+            out.println("|---|---:|");
+            for (Map.Entry<String, Integer> entry : residualFieldStoreCounts.entrySet()) {
+                out.printf("| %s | %d |%n", entry.getKey(), entry.getValue());
+            }
+            if (residualFieldStoreCount > 500) {
+                out.println();
+                out.println("Only the first 500 candidate instructions are listed above; per-function counts include all matches.");
+            }
+            out.println();
+
             out.println("## Render-context and sequence-to-frame owner callsite windows");
             out.println();
             out.println("The following callers surround the native render-context entry and S5API forward path. These instruction windows preserve Win64 register/stack argument setup and buffer-pointer arithmetic so the phone-sequence position grid can be distinguished from the 513-bin spectral grid.");
