@@ -1951,3 +1951,44 @@ The optional nonzero flag path does consume one value and stores
 
 Static Ghidra decompilation only; no live S5API execution or PCM comparison
 was performed.
+
+## Native excitation constructor dimensions and frame window — 2026-12-08
+
+The normal AI Megpoid setup supplies enough information to construct the
+excitation-to-FFT frame session without guessing the hop or window:
+
+- `FUN_1800AF230` calls `FUN_180129240` with the render-root
+  `+0x0C) sample count, `+0x04) geometry/FFT length twice, and
+  `+0x10) as a float scale.
+- `FUN_180128C40` forwards the sample count and the integer-converted
+  `+0x10) scale to `FUN_180127A40`. Its `-1.0f) period argument
+  selects the fallback `periodScale = phaseScale * 0.5f). For the
+  supplied Megpoid model, these are 320 samples, 32,000 and 16,000.
+- The same constructor calls `FUN_18012A9A0(window, root+0x04,
+  root+0x61C, root+0x3418)`. The normal blank-root defaults for
+  `+0x61C) and `+0x3418) are both zero, selecting the full-length
+  Hann branch over 1,024 samples:
+  `0.5 - 0.5 * cos(i * 2π / 1023)`.
+- `FUN_18012B150` generates exactly the sample count stored in the
+  excitation state, appends those 320 values to its zero-initialized
+  circular history, multiplies the latest 1,024-sample history frame by
+  the Hann window, and calls the 1,024-point forward FFT.
+
+Thus the normal native excitation session uses hop `param[3] = 320),
+FFT/window length `param[1] = 1024), zero initial history, and the
+full-length Hann window. The Android runtime now derives all of these from
+its checked runtime-options descriptor rather than asking the caller to
+supply unrelated transform constants. Alternate window-core/shape modes
+remain separate paths and are not enabled by the observed normal defaults.
+
+### Initial-phase machine-code clarification
+
+The decompiler represents the phase field as an integer because the owning
+state was typed as an `int *`. The instruction sequence at
+`0x180127C5B)–`0x180127C7A), however, shifts the MT output,
+converts it to single precision, multiplies by the two float constants
+(`2^-24` and `2π`), and stores it with `movss` at state offset
+`+0x20`. Therefore the optional initial phase is the continuous float
+`uniform * 2π`, not an integer-truncated angle. The normal setup flag
+remains false, so its default initial phase is zero and no phase-only MT
+draw precedes Gaussian sampling.
