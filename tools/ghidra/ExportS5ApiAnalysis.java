@@ -53,6 +53,27 @@ public class ExportS5ApiAnalysis extends GhidraScript {
             out.println("| Export | Address | Return / parameters |");
             out.println("|---|---:|---|");
 
+            String[] explicitTargets = {
+                "1800af170", "1800b8f60", "1800ced10", "1800c4730", "1800aea60"
+            };
+            out.println("## Explicit provider-path targets");
+            out.println();
+            for (String hex : explicitTargets) {
+                monitor.checkCancelled();
+                Address address = toAddr(hex);
+                Function target = currentProgram.getFunctionManager().getFunctionAt(address);
+                if (target == null) target = currentProgram.getFunctionManager().getFunctionContaining(address);
+                if (target == null) {
+                    out.println("- `0x" + hex + "`: function not recovered");
+                    continue;
+                }
+                if (!selected.containsKey(target.getEntryPoint())) {
+                    selected.put(target.getEntryPoint(), target);
+                    queue.add(new Work(target, 0));
+                }
+                out.println("- `" + target.getName() + "` at `" + target.getEntryPoint() + "`");
+            }
+            out.println();
             SymbolIterator symbols = currentProgram.getSymbolTable().getAllSymbols(true);
             int exportCount = 0;
             while (symbols.hasNext()) {
