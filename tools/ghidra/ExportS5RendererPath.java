@@ -448,6 +448,49 @@ public class ExportS5RendererPath extends GhidraScript {
                 }
             }
 
+            out.println("## Residual state-record lifecycle direct callers");
+            out.println();
+            out.println("This cross-reference table scans direct call references throughout the imported S5API program, not only the bounded render hot-path closure.");
+            out.println();
+            out.println("| Target address | Lifecycle helper | Direct caller | Caller entry | Call site |");
+            out.println("|---:|---|---|---:|---:|");
+            String[][] residualLifecycleTargets = {
+                {"1800bbcc0", "0x88-byte state-record copy constructor"},
+                {"1800c05e0", "0x88-byte state-record copy assignment"},
+                {"1800be930", "0x88-byte state-record destructor"},
+                {"1800be9f0", "state-record nested-array cleanup"}
+            };
+            for (String[] target : residualLifecycleTargets) {
+                Address targetAddress = toAddr(target[0]);
+                Function targetFunction =
+                    currentProgram.getFunctionManager().getFunctionAt(targetAddress);
+                if (targetFunction == null) {
+                    targetFunction = currentProgram.getFunctionManager()
+                        .getFunctionContaining(targetAddress);
+                }
+                ReferenceIterator refs =
+                    currentProgram.getReferenceManager().getReferencesTo(targetAddress);
+                int count = 0;
+                while (refs.hasNext()) {
+                    monitor.checkCancelled();
+                    Reference ref = refs.next();
+                    if (!ref.getReferenceType().isCall()) continue;
+                    Function caller = currentProgram.getFunctionManager()
+                        .getFunctionContaining(ref.getFromAddress());
+                    if (caller == null) continue;
+                    count++;
+                    out.printf("| %s (%s) | %s | %s | %s | %s |%n",
+                        targetAddress,
+                        targetFunction == null ? "not recovered" : targetFunction.getName(),
+                        target[1], caller.getName(), caller.getEntryPoint(), ref.getFromAddress());
+                }
+                if (count == 0) {
+                    out.printf("| %s | %s | no direct callers recovered | - | - |%n",
+                        targetAddress, target[1]);
+                }
+            }
+            out.println();
+
             out.println("## Render-context and sequence-to-frame owner callsite windows");
             out.println();
             out.println("The following callers surround the native render-context entry and S5API forward path. These instruction windows preserve Win64 register/stack argument setup and buffer-pointer arithmetic so the phone-sequence position grid can be distinguished from the 513-bin spectral grid.");
