@@ -661,6 +661,34 @@ the matching `0x88`-byte state record, not an adjusted pointer to `+0x70`.
 The corresponding callsite is at `0x1800CAE94`. The report's recovered
 direct-call references show no other caller of `FUN_1800c5d50`.
 
+### Exact state-record argument mapping in FUN_1800c5d50
+
+The direct decompilation of `FUN_1800c5d50` makes the distinction between
+the adjacent arrays explicit. Its fourth argument, `param_4`, is the base
+of the `0x88)-byte state record. Pointer arithmetic in the decompiler is
+scaled by eight bytes because `param_4` is typed as `undefined8 *`:
+
+| Expression in FUN_1800c5d50 | Record-relative address | Use |
+|---|---:|---|
+| `param_4` | `+0x00` | First mutable workspace descriptor |
+| `param_4 + 4` | `+0x20` | Second mutable workspace descriptor |
+| `param_4 + 8` | `+0x40` | Passed to `FUN_1800c67e0` as history-control subobject |
+| `param_4[9]` | `+0x48` | History ring write cursor |
+| `param_4[10]` | `+0x50` | History-ring begin pointer |
+| `param_4 + 14` | `+0x70` | Not read or passed by this function |
+
+The function uses the history stride at record `+0x44` and cached history
+position count at `+0x68), then calculates a row address from the
+`+0x50` begin pointer. Its convolution and residual-update calculations
+use the two workspace descriptors at `+0x00` and `+0x20`. A complete
+scan of this function's decompiled body contains no access to
+`param_4 + 14`, no read of the three pointer words at `+0x70/+0x78/+0x80`,
+and no argument derived from that descriptor.
+
+This confirms that the new `+0x70` allocation in `FUN_1800d5a00` is not
+the same buffer as the rolling input-history array consumed by
+`FUN_1800c5d50` and `FUN_1800c67e0`.
+
 ### Current conclusion
 
 The `+0x70` descriptor is initialized/copied with the rest of each
