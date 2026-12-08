@@ -491,59 +491,79 @@ public class ExportS5RendererPath extends GhidraScript {
             }
             out.println();
 
-            out.println("## Candidate stores to residual-state array descriptor offsets");
+            out.println("## Candidate reads and writes to residual-state array descriptor offsets");
             out.println();
-            out.println("This whole-program scan reports instructions whose first operand is a memory destination containing displacement +0x70, +0x78 or +0x80. These are candidates only: the base register must still be traced to a 0x88-byte residual-state record before assigning a field meaning.");
+            out.println("This whole-program scan reports all non-stack memory operands containing exact positive displacement +0x70, +0x78 or +0x80. Destination-operand matches are write/RMW candidates; source-operand matches are read candidates; LEA matches only form addresses. Each base register still needs to be traced to a 0x88-byte residual-state record before assigning a field meaning.");
             out.println();
-            out.println("| Address | Function | Entry | Displacement | Instruction |");
-            out.println("|---:|---|---:|---:|---|");
-            Map<String, Integer> residualFieldStoreCounts = new LinkedHashMap<>();
-            int residualFieldStoreCount = 0;
+            out.println("| Address | Function | Entry | Access | Displacement | Operand | Instruction |");
+            out.println("|---:|---|---:|---|---:|---|---|");
+            Map<String, Integer> residualFieldAccessCounts = new LinkedHashMap<>();
+            int residualFieldAccessCount = 0;
             InstructionIterator allProgramInstructions =
                 currentProgram.getListing().getInstructions(true);
             while (allProgramInstructions.hasNext()) {
                 monitor.checkCancelled();
                 Instruction ins = allProgramInstructions.next();
                 String assembly = ins.toString();
-                int comma = assembly.indexOf(',');
-                String destination = comma >= 0
-                    ? assembly.substring(0, comma).toLowerCase()
-                    : assembly.toLowerCase();
-                if (!destination.contains("[")) continue;
-                if (destination.contains("[rsp") || destination.contains("[rbp")) continue;
-                String displacement = null;
-                if (destination.matches(".*\\+\\s*0x70(?![0-9a-f]).*")) {
-                    displacement = "+0x70";
-                } else if (destination.matches(".*\\+\\s*0x78(?![0-9a-f]).*")) {
-                    displacement = "+0x78";
-                } else if (destination.matches(".*\\+\\s*0x80(?![0-9a-f]).*")) {
-                    displacement = "+0x80";
-                }
-                if (displacement == null) continue;
+                String lowerAssembly = assembly.toLowerCase();
+                int firstSpace = lowerAssembly.indexOf(' ');
+                String mnemonic = firstSpace >= 0
+                    ? lowerAssembly.substring(0, firstSpace)
+                    : lowerAssembly;
+                String[] operands = assembly.split(",");
                 Function containing = currentProgram.getFunctionManager()
                     .getFunctionContaining(ins.getAddress());
                 if (containing == null) continue;
-                String functionKey = containing.getName() + "@" + containing.getEntryPoint();
-                residualFieldStoreCounts.put(
-                    functionKey, residualFieldStoreCounts.getOrDefault(functionKey, 0) + 1);
-                residualFieldStoreCount++;
-                if (residualFieldStoreCount <= 500) {
-                    out.printf("| %s | %s | %s | %s | %s |%n",
-                        ins.getAddress(), containing.getName(), containing.getEntryPoint(),
-                        displacement, assembly.replace("|", "\\|"));
+                for (int operandIndex = 0; operandIndex < operands.length; operandIndex++) {
+                    String operand = operands[operandIndex].toLowerCase();
+                    if (!operand.contains("[") ||
+                        operand.contains("[rsp") || operand.contains("[rbp")) continue;
+                    String displacement = null;
+                    if (operand.matches(".*\\\\+\\\\s*0x70(?![0-9a-f]).*")) {
+                        displacement = "+0x70";
+                    } else if (operand.matches(".*\\\\+\\\\s*0x78(?![0-9a-f]).*")) {
+                        displacement = "+0x78";
+                    } else if (operand.matches(".*\\\\+\\\\s*0x80(?![0-9a-f]).*")) {
+                        displacement = "+0x80";
+                    }
+                    if (displacement == null) continue;
+                    String access;
+                    if ("lea".equals(mnemonic)) {
+                        access = "ADDRESS";
+                    } else if (operandIndex > 0) {
+                        access = "READ";
+                    } else if (mnemonic.startsWith("cmp") || mnemonic.startsWith("test") ||
+                        mnemonic.startsWith("bt")) {
+                        access = "READ";
+                    } else if (mnemonic.startsWith("mov") || mnemonic.startsWith("stos") ||
+                        mnemonic.startsWith("xchg")) {
+                        access = "WRITE";
+                    } else {
+                        access = "READ/WRITE?";
+                    }
+                    String functionKey = containing.getName() + "@" + containing.getEntryPoint();
+                    residualFieldAccessCounts.put(functionKey,
+                        residualFieldAccessCounts.getOrDefault(functionKey, 0) + 1);
+                    residualFieldAccessCount++;
+                    if (residualFieldAccessCount <= 1000) {
+                        out.printf("| %s | %s | %s | %s | %s | %s | %s |%n",
+                            ins.getAddress(), containing.getName(), containing.getEntryPoint(),
+                            access, displacement, operands[operandIndex].replace("|", "\\\\|"),
+                            assembly.replace("|", "\\\\|"));
+                    }
                 }
             }
             out.println();
-            out.println("- Total candidate memory-destination instructions: " + residualFieldStoreCount);
+            out.println("- Total candidate memory accesses: " + residualFieldAccessCount);
             out.println();
-            out.println("| Function | Candidate stores |");
+            out.println("| Function | Candidate accesses |");
             out.println("|---|---:|");
-            for (Map.Entry<String, Integer> entry : residualFieldStoreCounts.entrySet()) {
+            for (Map.Entry<String, Integer> entry : residualFieldAccessCounts.entrySet()) {
                 out.printf("| %s | %d |%n", entry.getKey(), entry.getValue());
             }
-            if (residualFieldStoreCount > 500) {
+            if (residualFieldAccessCount > 1000) {
                 out.println();
-                out.println("Only the first 500 candidate instructions are listed above; per-function counts include all matches.");
+                out.println("Only the first 1000 candidate operands are listed above; per-function counts include all matches.");
             }
             out.println();
 
