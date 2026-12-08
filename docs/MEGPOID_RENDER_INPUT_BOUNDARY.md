@@ -66,6 +66,59 @@ It does not assign a vendor class name to the 8-byte handle or to the
 nested object at `object + 0x38), and it does not establish that this
 first handle contains note/phoneme features.
 
+## Second argument identity at FUN_180126C20 — 2026-12-08
+
+The high-level render routine does not reuse the original per-sequence
+render-state handle as the mutable working state. It creates a separate
+copy handle before dispatch:
+
+```text
+SequenceManager owner +0x20E8
+  -> original 8-byte render-state handle
+  -> FUN_1801269F0(original handle)
+       -> FUN_1800CCCE0
+            -> allocate and initialize a second 0x37A0 render-state root
+            -> FUN_1800C4730(original handle) to obtain source root
+            -> FUN_1800CDBB0(copyRoot, sourceRoot)
+       -> return a new 8-byte handle slot
+  -> store clone handle at render-request object +0x1A128
+
+FUN_180126C20(
+    original handle from owner +0x20E8,
+    clone handle from request +0x1A128,
+    output destination at request +0x1A130
+)
+```
+
+The callsite evidence in `Func_92864e29` is direct:
+
+- `FUN_1801269F0(*(owner + 0x20E8))` returns a handle stored at request
+  object `+0x1A128`.
+- The later call passes the owner-held handle as argument 1 and the
+  request-held clone handle as argument 2.
+- Argument 3 is the caller output area at request `+0x1A130`; it is not
+  part of either handle.
+
+The wrapper path `FUN_1801269F0 -> FUN_1800CCCE0` is the render-state copy
+path, not the blank-root constructor path `FUN_180126940 -> FUN_1800BCA40`.
+The copy routine `FUN_1800CDBB0` copies the root's model descriptors and
+owned vectors, so the second handle represents a separate working copy of
+the selected model/render configuration. The per-frame dispatcher then
+passes that working handle to the render wrapper while retaining the
+original owner handle as the source of selected scalar state.
+
+This gives VEA an important lifetime/ownership rule: do not alias the
+per-sequence original handle and a request's working render state to the
+same mutable object. Preserve a stable model/configuration source and a
+per-render copied working state. The output buffer remains a third,
+independent resource.
+
+The current static evidence establishes the copy relationship and call
+argument separation. It does not yet establish whether every nested pointer
+inside the copied root is deeply cloned or shared through reference-counted
+storage; the exact copy semantics of each nested resource remain governed
+by `FUN_1800CDBB0` and its helper calls.
+
 ## Important distinction
 
 The third argument passed by the high-level caller to `FUN_180126c20` points to the caller's output area at `this + 0x1a130`; the native render routine later writes the generated output through the output-copy helper. It is therefore not evidence that this address contains the neural input feature tensor.
