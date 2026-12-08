@@ -8,6 +8,18 @@ package com.kmj.vea.engine
  * labels for param[0..4] and the high-offset option fields are not inferred
  * merely from their numeric values.
  */
+/**
+ * Excitation transform constants recovered from FUN_180128C40 ->
+ * FUN_180127A40. The phase scale comes from native root +0x10 (VTB2 param[4]);
+ * the period scale is the native integer fallback of half that value.
+ */
+internal data class S5MegpoidExcitationConfiguration(
+    val phaseScale: Float,
+    val periodScale: Float,
+    val sineDenominatorThreshold: Float,
+    val wrapPhase: Boolean
+)
+
 data class S5MegpoidRuntimeOptionsDescriptor(
     val param0: Int,
     val param1: Int,
@@ -51,6 +63,29 @@ data class S5MegpoidRuntimeOptionsDescriptor(
                 "A modulation identifier must not be loaded when nearest-part masking is disabled."
             }
         }
+    }
+
+    /**
+     * Reconstructs the excitation transform constructor's fixed arguments.
+     *
+     * FUN_1800AF230 passes root +0x10 as a float to FUN_180129240;
+     * FUN_180128C40 converts it to int for phaseScale and calls
+     * FUN_180127A40 with periodScale=-1, which selects int(phaseScale/2).
+     * The remaining values are native constants: threshold 0x358637bd
+     * and wrapPhase=true.
+     */
+    fun buildNativeMegpoidExcitationConfiguration(): S5MegpoidExcitationConfiguration {
+        require(param4 > 0) {
+            "Megpoid param[4] must be positive for the native excitation transform."
+        }
+        val phaseScale = param4.toFloat()
+        val periodScale = (phaseScale * 0.5f).toInt().toFloat()
+        return S5MegpoidExcitationConfiguration(
+            phaseScale = phaseScale,
+            periodScale = periodScale,
+            sineDenominatorThreshold = Float.fromBits(0x358637bd),
+            wrapPhase = true
+        )
     }
 
     /**
