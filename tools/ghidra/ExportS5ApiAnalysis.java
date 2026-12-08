@@ -55,7 +55,7 @@ public class ExportS5ApiAnalysis extends GhidraScript {
 
             String[] explicitTargets = {
                 "1800af170", "1800b8f60", "1800ced10", "1800c4730", "1800aea60",
-                "1800d5a00", "18007b870", "18000d410", "180012b40"
+                "1800d5a00", "18007b870", "18000d410", "180012b40", "1800697f0"
             };
             out.println("## Explicit provider-path targets");
             out.println();
