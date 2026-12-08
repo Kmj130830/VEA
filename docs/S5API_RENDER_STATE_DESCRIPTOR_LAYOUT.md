@@ -1992,3 +1992,29 @@ converts it to single precision, multiplies by the two float constants
 `uniform * 2π`, not an integer-truncated angle. The normal setup flag
 remains false, so its default initial phase is zero and no phase-only MT
 draw precedes Gaussian sampling.
+
+## Native excitation circular-history alignment — 2026-12-08
+
+The sample history in `FUN_180128C40` has independent write and FFT-read
+cursors. With `fftSize = 1024` and `hopSamples = 320`:
+
+- `blocks = ceil(1024 / 320) = 4`;
+- the native mask bound is
+  `1024/2 - 1 + (blocks + 1) * 320 = 2111`;
+- rounding that bound to an all-ones mask gives `4095`, so ring
+  capacity is `4096`;
+- write cursor starts at `0`;
+- FFT-read cursor starts at
+  `-(blocks * 320 + 1024/2) = -1792`.
+
+`FUN_18012B150` writes the current 320-sample excitation block at the
+write cursor, reads 1,024 values starting at the independent FFT-read cursor,
+multiplies by the native Hann window, runs the forward FFT, and advances the
+read cursor by 320. This is not equivalent to simply taking the latest 1,024
+samples after each append.
+
+The Android `S5MegpoidForwardExcitationSession` retains its generic
+latest-window mode for standalone use and exposes `nativeHistoryAlignment`
+for the recovered S5API cursor/ring behavior. The prepared AI Megpoid runtime
+selects native alignment. Tests verify both the generic behavior and the
+native 4096-element ring / `-1792) starting cursor.
