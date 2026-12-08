@@ -47,7 +47,7 @@ The capability result is cached by `FUN_1801311b0` at `DAT_1801d5cf8`. Its only 
 - It allocates the buffer, then calls `FUN_180131320(**(param_1 + 0x44), param_1[0x13] * param_1[2], param_1[0], **(param_1 + 0x5a))`.
 - Afterward it updates `param_1[0x58] = 1`.
 
-This proves the capability gate changes model-initialization data preparation and is not merely diagnostic. The internal operation and tensor layout of `FUN_180131320` are still being examined; the arguments above are transcribed from the decompiler and should not yet be assigned higher-level semantic names.
+This proves the capability gate changes model-initialization data preparation and is not merely diagnostic. `FUN_180131320` is now identified as an FP32-to-FP16 row packer: input rows are contiguous, output rows are padded to an eight-half boundary, and the padded area is zero-filled. See [`docs/S5API_CONDPROJ_Q_FP16_PACKING.md`](S5API_CONDPROJ_Q_FP16_PACKING.md) for the recovered buffer contract and rounding detail.
 
 ## Separate operation-specific overrides found on other analysis branches
 
