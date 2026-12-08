@@ -2179,10 +2179,23 @@ key-helper decompilations:
 These keys are direct properties of the nested runtime-options object
 selected by `FUN_1800CED10`. Its complete VTB2 path is
 `$/5be3f5d6495f68286523e230e2d0d9a4/154c806ba4d274fad9c7484acdc1779e/a4ba655a061e6151f80574e6088492a0`.
-The Android package already exposes this node as `runtimeOptionsTree`;
-the gate parser is attached to that object, not the parent render-config.
-The actual values still need the corrected archive check before the Android
-session can infer whether the native FFT skip is active for Megpoid.
+The Android package exposes this node as `runtimeOptionsTree`, and
+`S5MegpoidNativeFftGateModelOptions` parses these three fields from that
+object. The corrected archive inspection of the supplied AI Megpoid V7
+`AI_Megpoid.vtb2` reports:
+
+| Render-root field | Actual AI Megpoid value |
+|---|---:|
+| `+0x3400` | `4` |
+| `+0x8B9` | `false` |
+| `+0x8BB` | `false` |
+
+Therefore the model-only part of the native skip predicate
+(`+0x3400 >= 2 && !+0x8B9 && !+0x8BB`) is **true** for this voicebank.
+This is not yet a complete skip decision: root `+0x8B0` must be null and
+the mutable golden-injection/dump state must also satisfy its separate
+predicate. Android currently parses the model-owned portion only and does
+not suppress the FFT based on this partial result.
 
 Evidence: `FUN_1800CED10` decompilation stores the integer/boolean model
 properties; `FUN_1800BCA40` zero-initializes the root pointer/flag fields;
