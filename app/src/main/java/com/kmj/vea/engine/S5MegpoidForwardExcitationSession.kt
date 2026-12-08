@@ -2,15 +2,19 @@ package com.kmj.vea.engine
 
 /**
  * Stateful bridge from periodic/noise excitation chunks to one-sided complex
- * spectra. Native AI Megpoid uses the independent write/read cursors recovered
- * from FUN_18012B150; generic callers may retain the simpler trailing-window
- * alignment.
+ * spectra. Generic mode reads the latest FFT-sized history window; native
+ * alignment mode reproduces the independent sample-write and delayed frame-
+ * read cursors used by S5API FUN_18012B150.
  *
- * In native mode the circular capacity and initial frame-read offset are
- * derived from FUN_180128C40. initialHistory is chronological [oldest..newest]
- * and is placed before sample position zero. The native default is zero
- * prehistory. The native Megpoid factory supplies hop from root +0x0C and
- * FFT/window size from root +0x04.
+ * For native mode, the constructor derives a power-of-two circular history
+ * capacity from fftSize and hopSamples. Its frameReadCursor starts at
+ * -(ceil(fftSize / hopSamples) * hopSamples + fftSize / 2), as initialized by
+ * FUN_180128C40. Native history begins zero-filled.
+ *
+ * initialHistory is chronological [oldest..newest]. In generic mode it
+ * seeds the history immediately before the first write. Native mode rejects
+ * non-zero initial history because the observed native constructor zeroes
+ * its ring before frame processing.
  */
 class S5MegpoidForwardExcitationSession internal constructor(
     private val excitationGenerator: S5MegpoidExcitationGenerator,
@@ -27,16 +31,14 @@ class S5MegpoidForwardExcitationSession internal constructor(
     } else {
         fftSize
     }
-    private val historyMask = historyCapacity.toLong() - 1L
+    private val historyMask = historyCapacity - 1
     private val history = FloatArray(historyCapacity)
-    private val initialFrameReadCursor = if (nativeHistoryAlignment) {
-        nativeInitialFrameReadCursor(fftSize, hopSamples)
+    private var writeCursor = 0L
+    private var nativeReadCursor = if (nativeHistoryAlignment) {
+        nativeInitialReadCursor(fftSize, hopSamples)
     } else {
         0L
     }
-
-    private var writeCursor = 0L
-    private var frameReadCursor = initialFrameReadCursor
     private var processedFrameCountValue = 0L
 
     internal val historyCapacityForTesting: Int
@@ -46,7 +48,7 @@ class S5MegpoidForwardExcitationSession internal constructor(
         @Synchronized get() = writeCursor
 
     internal val readCursorForTesting: Long
-        @Synchronized get() = if (nativeHistoryAlignment) frameReadCursor else writeCursor
+        @Synchronized get() = if (nativeHistoryAlignment) nativeReadCursor else writeCursor
 
     init {
         require(hopSamples in 1..fftSize) {
@@ -61,9 +63,10 @@ class S5MegpoidForwardExcitationSession internal constructor(
         require(window.all { it.isFinite() } && initialHistory.all { it.isFinite() }) {
             "Excitation window or initial history contains a non-finite value."
         }
-
         if (nativeHistoryAlignment) {
-            seedNativePrehistory(initialHistory)
+            require(initialHistory.all { it == 0f }) {
+                "The native excitation ring starts zero-filled; non-zero initial history is unsupported."
+            }
         } else {
             initialHistory.copyInto(history)
         }
@@ -73,12 +76,12 @@ class S5MegpoidForwardExcitationSession internal constructor(
         @Synchronized get() = processedFrameCountValue
 
     /**
-     * Generates one hop, writes at the sample cursor, reads the selected
-     * fftSize frame, applies the window and runs the real forward FFT. Native
-     * mode deliberately starts the frame cursor in negative prehistory, so
-     * early frames can be silent while the generated ring fills.
+     * Generates one hop, appends it to the circular history and transforms
+     * the selected FFT window. Native mode reads at its independent delayed
+     * frameReadCursor; generic mode reads the latest fftSize samples.
      *
-     * The result is an excitation spectrum, not the model's final spectrum.
+     * The returned spectrum is excitation-only, not the neural model's final
+     * complex spectrum or its active neural output.
      */
     @Synchronized
     fun processFrame(
@@ -97,7 +100,7 @@ class S5MegpoidForwardExcitationSession internal constructor(
         }
         check(writeCursor <= Long.MAX_VALUE - hopSamples.toLong())
         if (nativeHistoryAlignment) {
-            check(frameReadCursor <= Long.MAX_VALUE - hopSamples.toLong())
+            check(nativeReadCursor <= Long.MAX_VALUE - hopSamples.toLong())
         }
 
         val chunk = excitationGenerator.generate(
@@ -107,32 +110,38 @@ class S5MegpoidForwardExcitationSession internal constructor(
             targetHarmonicGain = targetHarmonicGain
         )
         for (sample in chunk) {
-            history[ringIndex(writeCursor)] = sample
+            history[writeCursor.toInt() and historyMask] = sample
             writeCursor++
         }
 
-        val frameStart = if (nativeHistoryAlignment) frameReadCursor else writeCursor
+        val frameStart = if (nativeHistoryAlignment) {
+            nativeReadCursor
+        } else {
+            writeCursor - fftSize.toLong()
+        }
         val windowedFrame = FloatArray(fftSize) { index ->
-            history[ringIndex(frameStart + index.toLong())] * window[index]
+            history[(frameStart + index.toLong()).toInt() and historyMask] * window[index]
         }
         require(windowedFrame.all { it.isFinite() }) {
             "Windowed excitation frame contains a non-finite sample."
         }
 
         val spectrum = fft.transform(windowedFrame)
-        if (nativeHistoryAlignment) frameReadCursor += hopSamples.toLong()
+        if (nativeHistoryAlignment) nativeReadCursor += hopSamples.toLong()
         processedFrameCountValue++
         return spectrum
     }
 
     /** Returns the latest fftSize samples in chronological order. */
     @Synchronized
-    fun copyHistoryOldestToNewest(): FloatArray =
-        FloatArray(fftSize) { index ->
-            history[ringIndex(writeCursor - fftSize.toLong() + index.toLong())]
+    fun copyHistoryOldestToNewest(): FloatArray {
+        val start = writeCursor - fftSize.toLong()
+        return FloatArray(fftSize) { index ->
+            history[(start + index.toLong()).toInt() and historyMask]
         }
+    }
 
-    /** Resets the generator, ring storage, cursors and selected prehistory. */
+    /** Resets excitation dynamics, history storage, and the native read cursor. */
     @Synchronized
     fun reset(
         initialPhase: Float = 0f,
@@ -141,38 +150,41 @@ class S5MegpoidForwardExcitationSession internal constructor(
         require(initialPhase.isFinite())
         require(initialHistory.size == fftSize)
         require(initialHistory.all { it.isFinite() })
+        if (nativeHistoryAlignment) {
+            require(initialHistory.all { it == 0f }) {
+                "The native excitation ring resets to zero-filled history."
+            }
+        }
+
         excitationGenerator.reset(initialPhase)
         history.fill(0f)
-        if (nativeHistoryAlignment) {
-            seedNativePrehistory(initialHistory)
-        } else {
-            initialHistory.copyInto(history)
-        }
+        if (!nativeHistoryAlignment) initialHistory.copyInto(history)
         writeCursor = 0L
-        frameReadCursor = initialFrameReadCursor
+        nativeReadCursor = if (nativeHistoryAlignment) {
+            nativeInitialReadCursor(fftSize, hopSamples)
+        } else {
+            0L
+        }
         processedFrameCountValue = 0L
     }
 
-    private fun seedNativePrehistory(values: FloatArray) {
-        for (index in values.indices) {
-            val samplePosition = index.toLong() - fftSize.toLong()
-            history[ringIndex(samplePosition)] = values[index]
-        }
-    }
-
-    private fun ringIndex(samplePosition: Long): Int =
-        (samplePosition and historyMask).toInt()
-
     private companion object {
+        /** Initial read offset stored by FUN_180128C40 at resource +0x20. */
+        fun nativeInitialReadCursor(fftSize: Int, hopSamples: Int): Long {
+            val blocks = (fftSize.toLong() + hopSamples.toLong() - 1L) /
+                hopSamples.toLong()
+            return -(blocks * hopSamples.toLong() + fftSize.toLong() / 2L)
+        }
+
         /**
-         * Mirrors FUN_180128C40's mask calculation:
-         * mask >= fftSize/2 - 1 + (ceil(fftSize/hopSamples) + 1) * hopSamples.
+         * Mirrors FUN_180128C40's bit-mask calculation:
+         * mask >= fftSize/2 - 1 + (ceil(fftSize/hopSamples) + 1)*hopSamples.
          */
         fun nativeHistoryCapacity(fftSize: Int, hopSamples: Int): Int {
-            val framesToCover = (fftSize.toLong() + hopSamples.toLong() - 1L) /
+            val blocks = (fftSize.toLong() + hopSamples.toLong() - 1L) /
                 hopSamples.toLong()
             val largestMaskIndex = fftSize.toLong() / 2L - 1L +
-                (framesToCover + 1L) * hopSamples.toLong()
+                (blocks + 1L) * hopSamples.toLong()
             val requiredCapacity = largestMaskIndex + 1L
             var capacity = 1L
             while (capacity < requiredCapacity) {
@@ -182,13 +194,6 @@ class S5MegpoidForwardExcitationSession internal constructor(
                 }
             }
             return capacity.toInt()
-        }
-
-        /** Mirrors the negative startup read offset stored at resource +0x20. */
-        fun nativeInitialFrameReadCursor(fftSize: Int, hopSamples: Int): Long {
-            val framesToCover = (fftSize.toLong() + hopSamples.toLong() - 1L) /
-                hopSamples.toLong()
-            return -(framesToCover * hopSamples.toLong() + fftSize.toLong() / 2L)
         }
     }
 }
