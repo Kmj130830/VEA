@@ -367,4 +367,50 @@ class S5MegpoidForwardExcitationSessionTest {
         assertArrayEquals(expected.interleavedSpectrum, actual.interleavedSpectrum, 0f)
     }
 
+    @Test
+    fun nativePitchCentsOverloadsUseRecovered150To880HzFallback() {
+        val lowPitchSession = S5MegpoidForwardExcitationSession(
+            excitationGenerator = generator(),
+            fftSize = 8,
+            hopSamples = 3,
+            frameWindow = FloatArray(8) { 1f },
+            nativeHistoryAlignment = true
+        )
+        val lowReferenceSession = S5MegpoidForwardExcitationSession(
+            excitationGenerator = generator(),
+            fftSize = 8,
+            hopSamples = 3,
+            frameWindow = FloatArray(8) { 1f },
+            nativeHistoryAlignment = true
+        )
+        assertArrayEquals(
+            lowReferenceSession.processNativeFrame(150f),
+            lowPitchSession.processNativeFrameFromPitchCents(-2400f),
+            0f
+        )
+
+        val highPitchSession = S5MegpoidForwardExcitationSession(
+            excitationGenerator = generator(),
+            fftSize = 8,
+            hopSamples = 3,
+            frameWindow = FloatArray(8) { 1f },
+            nativeHistoryAlignment = true
+        )
+        val highReferenceSession = S5MegpoidForwardExcitationSession(
+            excitationGenerator = generator(),
+            fftSize = 8,
+            hopSamples = 3,
+            frameWindow = FloatArray(8) { 1f },
+            nativeHistoryAlignment = true
+        )
+        val highPitchOutput = highPitchSession.processNativeProviderFrameFromPitchCents(2400f)
+        val highReferenceOutput = highReferenceSession.processNativeProviderFrame(880f)
+        assertArrayEquals(highReferenceOutput.interleavedSpectrum, highPitchOutput.interleavedSpectrum, 0f)
+        assertArrayEquals(
+            highReferenceOutput.providerExcitationSamples,
+            highPitchOutput.providerExcitationSamples,
+            0f
+        )
+    }
+
 }
