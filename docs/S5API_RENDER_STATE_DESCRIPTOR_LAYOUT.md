@@ -1251,3 +1251,58 @@ Binary provenance: `S5API.dll` from renderer-core workflow run
 `9ec85e74cedb09a858170b321cfaeabc450644ef9269ea42398bf3290ce82908`.
 Static disassembly only; the DLL was not executed. The C++ type and public
 API name of the parent object remain unidentified.
+
+## Public render wrapper to per-frame forward orchestration — 2026-12-08
+
+The render request wrapper chain exposes a concrete route into the model's
+per-frame forward worker. The public wrapper `FUN_180126c20` packages its
+arguments and calls `FUN_1800aec40`. The latter resolves the render-context
+and state pointers from its wrapper structure, then calls
+`FUN_1800c4730(renderContext)` to obtain a companion state object.
+It reads that object's integer field at `+0x624`, requires it to be at
+least one, copies the value into the target state object's `+0x624`, and
+then calls `FUN_1800c7ad0` with the resolved model-state pointer and the
+three frame arguments.
+
+The instruction-level call setup at `0x1800AEC95`–`0x1800AECBA` confirms
+that `FUN_1800c7ad0` is the actual per-frame render-state forward operation
+reached through this wrapper. The decompilation of `FUN_1800aec40` also
+shows the failure path raising `E100D` when the nested state pointer is
+missing and `E1004` when the companion state's `+0x624` value is below one.
+
+This is a render orchestration entry, not evidence that the residual-state
+record's `+0x70` float vector is consumed. The known forward worker still
+passes each selected record to `FUN_1800c5d50`, whose recovered body does
+not access that descriptor. The wrapper trace instead gives a reliable
+starting point for mapping the provider-facing render callback and its
+frame arguments.
+
+### Related request wrappers
+
+- `FUN_180126c20` forwards to `FUN_1800aec40` (per-frame render orchestration).
+- `FUN_180127330` forwards to `FUN_1800aeea0` (copies a scalar into nested
+  state field `+0x3678`).
+- `FUN_180126e30` forwards to `FUN_1800aed70` (copies a float array from
+  nested state offset `+0xA0`).
+- `FUN_180126d40` forwards to `FUN_1800aea60`; its inner operation has
+  not yet been inspected in this step.
+
+The four wrappers validate the context pointer and nested state pointer
+before dispatch. The exact public C++ names and ABI-level semantic names
+remain unresolved; the function roles above are based on observed argument
+flow and field accesses, not guessed API labels.
+
+### Instruction evidence
+
+- `FUN_180126c20` calls `FUN_1800aec40` after validating its first two
+  arguments and building the wrapper argument array.
+- `FUN_1800aec40` at `0x1800AEC40`: resolves arguments from the wrapper,
+  validates the nested state, calls `FUN_1800c4730`, checks/copies
+  `+0x624`, and calls `FUN_1800c7ad0` at `0x1800AECBA`.
+- `FUN_180127330`, `FUN_180126e30`, and `FUN_180126d40` dispatch to
+  `FUN_1800aeea0`, `FUN_1800aed70`, and `FUN_1800aea60`, respectively.
+
+Binary provenance: `S5API.dll` from renderer-core workflow run
+48034553337, SHA-256
+`9ec85e74cedb09a858170b321cfaeabc450644ef9269ea42398bf3290ce82908`.
+Static disassembly only; the DLL was not executed.
