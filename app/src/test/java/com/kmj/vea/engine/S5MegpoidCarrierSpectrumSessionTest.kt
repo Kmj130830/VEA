@@ -188,4 +188,36 @@ class S5MegpoidCarrierSpectrumSessionTest {
             session().processFrame(floatArrayOf(1f, 2f, Float.NaN, 4f))
         }
     }
+    @Test
+    fun suppliedMegpoidPrimaryCarrierDefaultsUse1024By320FullHannSeed12345() {
+        val first = S5MegpoidCarrierSpectrumSession(
+            fftSize = 1024,
+            hopSamples = 320,
+            windowCoreLength = 0,
+            windowShapeMode = 0,
+            invertOddComplexBins = false,
+            randomSeed = 12_345
+        )
+        val second = S5MegpoidCarrierSpectrumSession(
+            fftSize = 1024,
+            hopSamples = 320,
+            windowCoreLength = 0,
+            windowShapeMode = 0,
+            invertOddComplexBins = false,
+            randomSeed = S5MegpoidCarrierSpectrumSession.NATIVE_RANDOM_SEED
+        )
+
+        // Native geometry: ceil(1024/320)+1 lag blocks, 352 left padding,
+        // then a 4096-element power-of-two circular sample ring.
+        assertEquals(5, first.nativeLagBlockCount)
+        assertEquals(352, first.nativeLeftPadding)
+        assertEquals(4096, first.ringCapacity)
+
+        val a = first.processFrame()
+        val b = second.processFrame()
+        assertArrayEquals(b, a, 0f)
+        assertEquals(513 * 2, a.size)
+        assertEquals(320L, first.logicalSampleCursor)
+    }
+
 }
