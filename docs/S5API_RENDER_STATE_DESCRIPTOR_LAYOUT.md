@@ -566,12 +566,12 @@ along with the two position/lane workspace slices, to
 Inside `FUN_1800c5d50`, the state record is actively updated:
 
 - It compares cached dimension words at state-relative `+0x18` and
-  `+0x1C) with dimensions from the block-data and workspace inputs.
+  `+0x1C` with dimensions from the block-data and workspace inputs.
 - When the dimensions differ, it writes the new dimension values back to
   the state record.
-- It ensures the dynamic array at state-relative `+0x00) has room for
+- It ensures the dynamic array at state-relative `+0x00` has room for
   `blockData[0] * workspaceA[0x1C]` 4-byte elements.
-- It ensures the dynamic array at state-relative `+0x20) has room for
+- It ensures the dynamic array at state-relative `+0x20` has room for
   `blockData[0] * blockData[1] * workspaceA[0x1C]` 4-byte elements.
 - It then calls `FUN_1800c67e0` with the block-data subobject,
   workspace input, the state record, and the state subobject at
@@ -579,7 +579,7 @@ Inside `FUN_1800c5d50`, the state record is actively updated:
 
 This gives the first two internal arrays a confirmed role as shape-sized
 working storage owned by each residual state record. Their precise tensor
-layout and the roles of the remaining two arrays at `+0x50` and `+0x70)
+layout and the roles of the remaining two arrays at `+0x50` and `+0x70`
 are still unresolved; the current evidence does not justify naming them
 as activations, gradients, or caches more specifically.
 
