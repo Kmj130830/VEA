@@ -143,6 +143,8 @@ public class ExportS5ModelObjectTree extends GhidraScript {
             out.println();
             dumpBytes(out, "18019b770", 4);
             dumpBytes(out, "18019b778", 4);
+            dumpBytes(out, "18019c178", 8);
+            dumpBytes(out, "18019c180", 8);
             out.println();
             out.println("## Exact x64 call-site windows");
             out.println();
