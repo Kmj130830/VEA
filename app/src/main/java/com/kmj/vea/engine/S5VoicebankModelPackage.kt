@@ -69,6 +69,16 @@ data class S5VoicebankModelPackage(
     }
 
     /**
+     * Model-owned inputs to the native conditional excitation-FFT gate.
+     * Mutable file/debug flags are intentionally not included here.
+     */
+    internal val nativeFftGateModelOptions: S5MegpoidNativeFftGateModelOptions by lazy(
+        LazyThreadSafetyMode.PUBLICATION
+    ) {
+        S5MegpoidNativeFftGateModelOptions.fromSelectedRenderConfig(runtimeOptionsTree)
+    }
+
+    /**
      * Native frame-pitch clamp reconstructed from the top-level VTB2
      * pitch_range object. For the supplied AI Megpoid package this resolves
      * to approximately 240.05..880 Hz; absent overrides use the 150..880 Hz
