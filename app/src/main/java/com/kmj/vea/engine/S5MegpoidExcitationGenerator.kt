@@ -122,7 +122,7 @@ internal class S5MegpoidExcitationGenerator(
             // FUN_180127630(handle, 0); callers may enable the alternate path.
             val random = S5MegpoidNativeMersenneTwister(randomSeed)
             val initialPhase = if (randomizeInitialPhase) {
-                random.nextUniformUnitInterval() * TWO_PI
+                (random.nextUniformUnitInterval() * TWO_PI).toInt().toFloat()
             } else {
                 0f
             }
