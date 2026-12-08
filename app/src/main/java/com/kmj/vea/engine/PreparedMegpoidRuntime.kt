@@ -146,14 +146,16 @@ data class PreparedMegpoidRuntime(
         periodScale: Float,
         sineDenominatorThreshold: Float,
         wrapPhase: Boolean,
-        randomSeed: Int = S5MegpoidNativeMersenneTwister.DEFAULT_SEED
+        randomSeed: Int = S5MegpoidNativeMersenneTwister.DEFAULT_SEED,
+        randomizeInitialPhase: Boolean = false
     ): S5MegpoidExcitationGenerator =
         S5MegpoidExcitationGenerator.withRecoveredRandomSource(
             phaseScale = phaseScale,
             periodScale = periodScale,
             sineDenominatorThreshold = sineDenominatorThreshold,
             wrapPhase = wrapPhase,
-            randomSeed = randomSeed
+            randomSeed = randomSeed,
+            randomizeInitialPhase = randomizeInitialPhase
         )
 
     /**
@@ -170,7 +172,8 @@ data class PreparedMegpoidRuntime(
         hopSamples: Int,
         frameWindow: FloatArray,
         initialHistory: FloatArray = FloatArray(spectrumOutputShape.fftSize),
-        randomSeed: Int = S5MegpoidNativeMersenneTwister.DEFAULT_SEED
+        randomSeed: Int = S5MegpoidNativeMersenneTwister.DEFAULT_SEED,
+        randomizeInitialPhase: Boolean = false
     ): S5MegpoidForwardExcitationSession =
         S5MegpoidForwardExcitationSession(
             excitationGenerator = createExcitationGenerator(
@@ -178,7 +181,8 @@ data class PreparedMegpoidRuntime(
                 periodScale = periodScale,
                 sineDenominatorThreshold = sineDenominatorThreshold,
                 wrapPhase = wrapPhase,
-                randomSeed = randomSeed
+                randomSeed = randomSeed,
+                randomizeInitialPhase = randomizeInitialPhase
             ),
             fftSize = spectrumOutputShape.fftSize,
             hopSamples = hopSamples,
