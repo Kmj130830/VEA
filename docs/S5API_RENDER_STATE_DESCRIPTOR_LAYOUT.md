@@ -1692,3 +1692,19 @@ Important separation: the `+0xB8` field under investigation belongs to the provi
 - `FUN_180128C40` at `0x180128D5D`–`0x180128EAF`: call buffer/array preparation helpers and compute internal count/capacity fields.
 
 Static disassembly only; no runtime execution was performed.
+
+## Companion-link field remains unset in fresh handle constructor — 2026-12-08
+
+A focused re-check of `FUN_1800BCA40`, the initializer for the `0x37A0`-byte handle-owner object, shows that its `+0x38` pointer field is explicitly initialized to null (`mov qword ptr [rcx+0x38], rsi`, with `RSI` cleared). This matters because `FUN_1800C4730` later dereferences the handle to obtain this owner object and validates the chain through owner `+0x38` and then nested `+0x10` before returning the owner pointer.
+
+Therefore, a freshly constructed handle owner does not yet satisfy the companion-validity condition checked by `FUN_1800C4730`. The companion chain must be established later by another initialization/configuration step, or by an external provider-side operation. The two setup wrappers already inspected (`FUN_180127220` and `FUN_180127630`) do not show a write to this owner `+0x38` field. No writer is attributed yet; displacement-only matches in unrelated functions were excluded.
+
+This is a useful lifecycle constraint: the `+0xB8` vector accessor can only succeed after the owner `+0x38 -> +0x10` chain becomes valid. The next step is to trace the remaining handle setup/update wrappers and identify the first operation that installs owner `+0x38`, rather than continuing to analyze the separate `+0x78` transform-resource factory.
+
+### Instruction evidence
+
+- `FUN_1800BCA40` at `0x1800BCA73`: writes the cleared `RSI` value to owner `+0x38`.
+- `FUN_1800C4730` checks owner `+0x38`, then the nested object's `+0x10`, before returning the owner pointer.
+- Setup calls `FUN_180127220` and `FUN_180127630` were inspected in the preceding entry; neither was found to install owner `+0x38`.
+
+Static disassembly only; no runtime execution was performed.
