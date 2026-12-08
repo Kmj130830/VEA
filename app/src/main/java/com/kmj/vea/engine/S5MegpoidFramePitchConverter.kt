@@ -98,6 +98,10 @@ internal data class S5MegpoidFramePitchBounds(
     }
 
     companion object {
+        private const val RENDER_ROOT_MODE_KEY = "0f457de4deea73b586c1096a67f5043d"
+        private const val RENDER_ROOT_MODE_1 = "33b7e0362ddc29ee3680fb4ec0cd444e"
+        private const val RENDER_ROOT_MODE_2 = "54b41d56a2014ccfcc0c39ad7c738d62"
+        private const val RENDER_ROOT_MODE_3 = "2f9585e327df5df9eaffdbabc4b52d8b"
         private const val PITCH_RANGE_KEY = "6b78ce9af1743762545fa180158733ea"
         private const val READER_VERSION_KEY = "151173e29449dcc9406d5b1a36650050"
         private const val RANGE_VALUES_KEY = "1982036396871edbf206dbde09710e55"
@@ -124,6 +128,12 @@ internal data class S5MegpoidFramePitchBounds(
          * the constructor defaults unchanged.
          */
         fun fromModelTree(tree: S5ModelObjectTree): S5MegpoidFramePitchBounds {
+            // Func_47a12a73 sets root +0x20 from this selector. Only the third
+            // native model type enters FUN_1800697F0's pitch_range reader.
+            val selectedMode = (tree.findByLookupKey(RENDER_ROOT_MODE_KEY)
+                as? S5ModelValue.StringValue)?.value
+            if (selectedMode != RENDER_ROOT_MODE_3) return DEFAULT
+
             val pitchRange = tree.findByLookupKey(PITCH_RANGE_KEY)
                 as? S5ModelValue.ObjectValue ?: return DEFAULT
 
