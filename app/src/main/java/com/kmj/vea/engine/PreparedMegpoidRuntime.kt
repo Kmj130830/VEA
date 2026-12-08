@@ -185,25 +185,21 @@ data class PreparedMegpoidRuntime(
         )
 
     /**
-     * Creates the forward excitation session with transform scales and MT
-     * initialization taken from the loaded AI Megpoid runtime options.
+     * Creates a normal AI Megpoid forward excitation session.
      *
-     * Hop length and frame window remain explicit until their exact native
-     * initialization path is mapped; outputSamples=320 is not assumed to be
-     * the excitation hop size.
+     * The sample hop comes from native root +0x0C (VTB2 param[3]); the
+     * FFT/window length comes from root +0x04 (param[1]); and the frame
+     * coefficients use the verified full-length Hann constructor defaults.
+     * Native initial history is zero-filled by the resource constructor.
      */
     fun createNativeMegpoidForwardExcitationSession(
-        hopSamples: Int,
-        frameWindow: FloatArray,
-        initialHistory: FloatArray = FloatArray(spectrumOutputShape.fftSize),
         randomSeed: Int = S5MegpoidNativeMersenneTwister.DEFAULT_SEED
     ): S5MegpoidForwardExcitationSession =
         S5MegpoidForwardExcitationSession(
             excitationGenerator = createNativeMegpoidExcitationGenerator(randomSeed),
             fftSize = spectrumOutputShape.fftSize,
-            hopSamples = hopSamples,
-            frameWindow = frameWindow,
-            initialHistory = initialHistory
+            hopSamples = runtimeOptions.param3,
+            frameWindow = runtimeOptions.buildNativeMegpoidExcitationFrameWindow()
         )
 
     /**
