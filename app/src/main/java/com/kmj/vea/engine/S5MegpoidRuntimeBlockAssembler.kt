@@ -42,6 +42,31 @@ class S5MegpoidCompiledRuntimeBlock internal constructor(
         return depthwiseHistory.appendAndBuildWindow(residualInput)
     }
 
+    /**
+     * Creates a new render-session instance for the same immutable model parameters.
+     *
+     * Native render-state cloning keeps the model-backed managed payloads shared
+     * but deep-copies the mutable residual state record. Mirror that ownership
+     * boundary here: parameter arrays are reused, while the constructor creates
+     * a fresh depthwise history ring for this session.
+     */
+    internal fun newSessionCopy(): S5MegpoidCompiledRuntimeBlock =
+        S5MegpoidCompiledRuntimeBlock(
+            row = row,
+            column = column,
+            channels = channels,
+            expansionMultiplier = expansionMultiplier,
+            expandedFeatures = expandedFeatures,
+            depthwiseWeightsChannelMajor = depthwiseWeightsChannelMajor,
+            nativeRecordDepthwiseFilter = nativeRecordDepthwiseFilter,
+            expansionWeights = expansionWeights,
+            expansionGamma = expansionGamma,
+            expansionBeta = expansionBeta,
+            projectionWeights = projectionWeights,
+            projectionBias = projectionBias,
+            residualScale = residualScale
+        )
+
     /** Reset temporal state at the beginning of a new utterance. */
     fun resetHistory() = depthwiseHistory.reset()
 
