@@ -20,14 +20,18 @@ package com.kmj.vea.engine
  * The two outputs produced by one native excitation frame.
  *
  * [providerExcitationSamples] is the exact hop copied into the provider's
- * companion +0xB8 vector. [interleavedSpectrum] is the corresponding
- * one-sided complex FFT frame written to the native transform output buffer.
- * Neither field is the final neural model spectrum or rendered PCM.
+ * companion +0xB8 vector. [interleavedSpectrum] is the one-sided complex
+ * excitation FFT when the native gate allows it; null means the native
+ * excitation hop was generated but the FFT stage was skipped. This is never
+ * the final neural model spectrum or rendered PCM.
  */
 data class S5MegpoidNativeExcitationFrameOutput(
     val providerExcitationSamples: FloatArray,
-    val interleavedSpectrum: FloatArray
-)
+    val interleavedSpectrum: FloatArray?
+) {
+    val excitationFftSkipped: Boolean
+        get() = interleavedSpectrum == null
+}
 
 class S5MegpoidForwardExcitationSession internal constructor(
     private val excitationGenerator: S5MegpoidExcitationGenerator,
@@ -36,7 +40,8 @@ class S5MegpoidForwardExcitationSession internal constructor(
     frameWindow: FloatArray,
     initialHistory: FloatArray = FloatArray(fftSize),
     private val nativeHistoryAlignment: Boolean = false,
-    private val framePitchBounds: S5MegpoidFramePitchBounds = S5MegpoidFramePitchBounds.DEFAULT
+    private val framePitchBounds: S5MegpoidFramePitchBounds = S5MegpoidFramePitchBounds.DEFAULT,
+    private val nativeFftGateState: S5MegpoidNativeFftGateState? = null
 ) {
     private val fft = S5MegpoidForwardRealFft(fftSize)
     private val window = frameWindow.copyOf()
@@ -99,19 +104,34 @@ class S5MegpoidForwardExcitationSession internal constructor(
         check(nativeHistoryAlignment) {
             "Native excitation defaults require native history alignment."
         }
-        return processFrame(
+        check(nativeFftGateState?.skipsExcitationFft != true) {
+            "The native gate skips the excitation FFT for this frame. " +
+                "Use processNativeProviderFrame() to retrieve the generated +0xB8 samples."
+        }
+        return processFrameInternal(
             targetF0 = targetF0,
             targetNoiseGain = NATIVE_DEFAULT_NOISE_GAIN,
-            targetHarmonicGain = NATIVE_DEFAULT_HARMONIC_GAIN
-        )
+            targetHarmonicGain = NATIVE_DEFAULT_HARMONIC_GAIN,
+            computeSpectrum = true
+        )!!
     }
 
     /**
-     * Processes one native excitation frame and returns both native output
-     * buffers: the exact sample hop for provider +0xB8 and its one-sided FFT.
+     * Processes one native excitation frame. The provider sample hop is always
+     * returned; its FFT spectrum is null when the recovered native gate skips
+     * the window/FFT stage.
      */
+    @Synchronized
     fun processNativeProviderFrame(targetF0: Float): S5MegpoidNativeExcitationFrameOutput {
-        val spectrum = processNativeFrame(targetF0)
+        check(nativeHistoryAlignment) {
+            "Native provider output requires native history alignment."
+        }
+        val spectrum = processFrameInternal(
+            targetF0 = targetF0,
+            targetNoiseGain = NATIVE_DEFAULT_NOISE_GAIN,
+            targetHarmonicGain = NATIVE_DEFAULT_HARMONIC_GAIN,
+            computeSpectrum = nativeFftGateState?.skipsExcitationFft != true
+        )
         return S5MegpoidNativeExcitationFrameOutput(
             providerExcitationSamples = copyLastExcitationSamples(),
             interleavedSpectrum = spectrum
@@ -189,7 +209,24 @@ class S5MegpoidForwardExcitationSession internal constructor(
         targetF0: Float,
         targetNoiseGain: Float,
         targetHarmonicGain: Float
-    ): FloatArray {
+    ): FloatArray = processFrameInternal(
+        targetF0 = targetF0,
+        targetNoiseGain = targetNoiseGain,
+        targetHarmonicGain = targetHarmonicGain,
+        computeSpectrum = true
+    )!!
+
+    /**
+     * Shared frame implementation. The no-FFT branch mirrors
+     * FUN_18012B150: it still generates/caches the hop and advances the native
+     * sample/read cursors, but returns before windowing and FFT.
+     */
+    private fun processFrameInternal(
+        targetF0: Float,
+        targetNoiseGain: Float,
+        targetHarmonicGain: Float,
+        computeSpectrum: Boolean
+    ): FloatArray? {
         require(targetF0.isFinite() && targetF0 >= 0f) {
             "Target F0 must be a finite non-negative value."
         }
@@ -210,16 +247,21 @@ class S5MegpoidForwardExcitationSession internal constructor(
             targetNoiseGain = targetNoiseGain,
             targetHarmonicGain = targetHarmonicGain
         )
-        // This exact hop is copied by native FUN_18012B450 into provider +0xB8.
-        // Keep the fresh generator buffer private and expose only defensive copies.
+        // Native FUN_18012B450 copies this exact hop into provider +0xB8.
         lastExcitationSamples = chunk
         for (sample in chunk) {
             history[writeCursor.toInt() and historyMask] = sample
             writeCursor++
         }
 
+        // Both branches advance the native read cursor after generating a hop.
+        // The skip branch returns before windowing and forward FFT.
+        if (nativeHistoryAlignment) nativeReadCursor += hopSamples.toLong()
+        processedFrameCountValue++
+        if (!computeSpectrum) return null
+
         val frameStart = if (nativeHistoryAlignment) {
-            nativeReadCursor
+            nativeReadCursor - hopSamples.toLong()
         } else {
             writeCursor - fftSize.toLong()
         }
@@ -229,11 +271,7 @@ class S5MegpoidForwardExcitationSession internal constructor(
         require(windowedFrame.all { it.isFinite() }) {
             "Windowed excitation frame contains a non-finite sample."
         }
-
-        val spectrum = fft.transform(windowedFrame)
-        if (nativeHistoryAlignment) nativeReadCursor += hopSamples.toLong()
-        processedFrameCountValue++
-        return spectrum
+        return fft.transform(windowedFrame)
     }
 
     /**
