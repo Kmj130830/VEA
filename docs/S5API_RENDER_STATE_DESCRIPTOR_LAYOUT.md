@@ -439,3 +439,49 @@ ownership policy for the sequence descriptor arrays at `+0x250`,
 state vectors at `+0x2e0` and `+0x2f8`. Those use different helper paths
 and require separate inspection before classifying them as deep-copied,
 shared, or moved.
+
+## Residual block-data vector copy semantics — 2026-12-08
+
+The render-root block-data vector at `+0x2E0` is copied by
+`FUN_1800afc30` with an element stride of `0x100`. The function body at
+`S5API.dll!0x1800AFC30` treats the vector as a begin/end/capacity triple:
+it derives the current size and capacity by dividing pointer differences by
+`0x100`, grows/reuses storage as needed, copy-constructs or copy-assigns
+the required records, and destroys surplus/old records with
+`FUN_1800beb30`. The growth path routes through `FUN_1800d90b0` before
+constructing the new records.
+
+The element copy constructor is `FUN_1800bc340`; the element copy
+assignment routine is `FUN_1800c0710`. Both show a mixed ownership policy:
+
+- Scalar and flag fields within the `0x100` record are copied into the
+  destination record.
+- Eleven two-word managed descriptors are retained/shared rather than
+  deep-cloned. Their descriptor starts are
+  `+0x20`, `+0x38`, `+0x48`, `+0x68`, `+0x78`, `+0x98`,
+  `+0xA8`, `+0xB8`, `+0xC8`, `+0xD8` and `+0xE8`.
+- In the copy constructor, each non-null control block has its strong
+  counter at `control+0x08` incremented with a locked instruction before
+  the two descriptor words are copied.
+- In the copy-assignment routine, the same descriptor members are assigned
+  through `FUN_1800c0290`, which retains the new control block and releases
+  the previous one.
+
+This means the copied render root owns a separate `0x100)-stride block
+record buffer and separate record objects, while the model/workspace
+allocations referenced by those eleven managed members remain shared under
+reference-counted lifetime. The operation is therefore **deep at the
+outer record-array level but shallow for the record's managed payloads**.
+It does not establish that the payload bytes behind those managed pointers
+are immutable; it establishes only that these copy helpers do not duplicate
+them.
+
+### Evidence boundary
+
+The disassembly was checked from the `S5API.dll` carried in the
+[renderer-core analysis artifact, workflow run 48001830996](https://github.com/Kmj130830/VEA/actions/runs/48001830996).
+This is static binary evidence; the DLL was not executed. The classification
+applies to the `+0x2E0` block-data vector and its `0x100)-byte record
+type only. It must not be extrapolated to the `+0x2F8` residual block-state
+vector, whose `0x88)-byte elements use the separate
+`FUN_1800af720` path.
