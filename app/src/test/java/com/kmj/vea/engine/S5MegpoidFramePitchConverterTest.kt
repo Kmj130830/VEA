@@ -120,4 +120,24 @@ class S5MegpoidFramePitchConverterTest {
         assertEquals(880f, bounds.maximumFrequencyHz, 1e-3f)
     }
 
+    @Test
+    fun pitchRangeIsIgnoredOutsideNativeModelModeThree() {
+        val tree = S5ModelObjectTree.parseUtf8(
+            """{
+              "0f457de4deea73b586c1096a67f5043d": "33b7e0362ddc29ee3680fb4ec0cd444e",
+              "6b78ce9af1743762545fa180158733ea": {
+                "151173e29449dcc9406d5b1a36650050": 1,
+                "1982036396871edbf206dbde09710e55": {
+                  "c141aee69982d610c6c43015916db111": -1049
+                }
+              }
+            }"""
+        )
+
+        val bounds = S5MegpoidFramePitchBounds.fromModelTree(tree)
+
+        assertEquals(150f, bounds.minimumFrequencyHz, 2e-3f)
+        assertEquals(880f, bounds.maximumFrequencyHz, 1e-3f)
+    }
+
 }
