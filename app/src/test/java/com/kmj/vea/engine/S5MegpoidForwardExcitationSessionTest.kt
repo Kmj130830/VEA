@@ -313,4 +313,58 @@ class S5MegpoidForwardExcitationSessionTest {
         )
     }
 
+    @Test
+    fun nativeProviderFrameReturnsExactHopAndOneSidedComplexSpectrumTogether() {
+        val session = S5MegpoidForwardExcitationSession(
+            excitationGenerator = generator { 0.25f },
+            fftSize = 8,
+            hopSamples = 3,
+            frameWindow = FloatArray(8) { 1f },
+            nativeHistoryAlignment = true
+        )
+
+        val frame = session.processNativeProviderFrame(targetF0 = 220f)
+
+        assertEquals(3, frame.providerExcitationSamples.size)
+        assertEquals(10, frame.interleavedSpectrum.size)
+        assertArrayEquals(
+            floatArrayOf(0f, 0.0025f, 0.005f),
+            frame.providerExcitationSamples,
+            1e-6f
+        )
+        assertArrayEquals(
+            session.copyLastExcitationSamples(),
+            frame.providerExcitationSamples,
+            0f
+        )
+    }
+
+    @Test
+    fun nativeProviderFrameCanStartFromTheVsmPitchCentsValue() {
+        val fromCents = S5MegpoidForwardExcitationSession(
+            excitationGenerator = generator { 0.5f },
+            fftSize = 8,
+            hopSamples = 3,
+            frameWindow = FloatArray(8) { 1f },
+            nativeHistoryAlignment = true
+        )
+        val fromHz = S5MegpoidForwardExcitationSession(
+            excitationGenerator = generator { 0.5f },
+            fftSize = 8,
+            hopSamples = 3,
+            frameWindow = FloatArray(8) { 1f },
+            nativeHistoryAlignment = true
+        )
+
+        val actual = fromCents.processNativeProviderFrameFromPitchCents(
+            pitchCents = 1200f,
+            minimumFrequencyHz = 80f,
+            maximumFrequencyHz = 1000f
+        )
+        val expected = fromHz.processNativeProviderFrame(targetF0 = 880f)
+
+        assertArrayEquals(expected.providerExcitationSamples, actual.providerExcitationSamples, 0f)
+        assertArrayEquals(expected.interleavedSpectrum, actual.interleavedSpectrum, 0f)
+    }
+
 }
