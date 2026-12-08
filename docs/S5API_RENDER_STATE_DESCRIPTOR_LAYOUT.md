@@ -703,16 +703,14 @@ The subsequent recovered residual forward consumer
 history worker `FUN_1800c67e0` uses the separate history descriptor at
 `+0x50`. Neither function reads or populates the descriptor at `+0x70`.
 
-### Current conclusion
+### Correction to the initial-empty conclusion
 
-For the fresh render-state initialization and the recovered AI Megpoid
-residual forward path, the state-record `+0x70` descriptor remains empty.
-Its copy constructor and destructor still support owning a real allocation
-if some other path populates it, but no such producer or consumer has been
-identified in the current trace. Keep it represented as an optional,
-independently owned dynamic array in any native-layout model; do not assign
-it a semantic tensor role or allocate an Android workspace for it without
-new evidence.
+The statement above that `+0x70` remains empty is superseded by the
+subsequent population loop later in the same `FUN_1800d5a00` function.
+The template is empty only at record construction time. After the
+`0x88)-stride records have been created, the function revisits each record
+and may allocate and zero-fill its `+0x70` array. The exact later
+population path is recorded in the following section.
 
 ### Evidence boundary
 
@@ -913,3 +911,95 @@ candidates rather than claiming that each match belongs to the target type.
 
 The root-field writes are visible in the disassembly of
 `S5API.dll!FUN_1800bca40` at `0x1800BCA40`. The DLL was not executed.
+
+## Confirmed +0x70 producer in FUN_1800d5a00 — 2026-12-08
+
+The later configuration loop in `FUN_1800d5a00` is a direct producer for
+the residual-state record's fourth dynamic-array descriptor. This is not
+an offset collision: the function first derives the record address from the
+root's actual `+0x2F8` vector and the record's `0x88)-byte stride, then
+takes `record + 0x70`.
+
+At the inner loop, the index and record base are computed as:
+
+```asm
+; recordIndex = outerIndex * root[+0x18] + innerIndex
+imul eax, dword ptr [rbx + 0x18]
+add  eax, edx
+imul rsi, rax, 0x88
+add  rsi, qword ptr [rbx + 0x2f8] ; selected 0x88-byte state record
+...
+lea  r14, [rsi + 0x70]            ; fourth dynamic-array descriptor
+```
+
+The function refreshes the record's cached dimensions at `+0x18` and
+`+0x1C` from the current model/workspace dimensions. Let:
+
+- `C = record[+0x18]` (the first cached dimension, loaded from `r13d`);
+- `N = record[+0x1C]` (the second cached dimension, loaded from `r12d`);
+- `P` = the local padding term computed at `rbp - 0x48`. It is zero
+  when the two root boundary pointers at `+0x5D0` and `+0x5D8` compare
+  equal; otherwise it is the signed boundary difference divided by two.
+
+When the matching block-data value at its third word is positive, the
+function ensures that the `+0x70` descriptor can hold:
+
+```text
+elementCount = C * (N + 2 * P)
+byteCount    = elementCount * 4
+```
+
+The implementation is a dynamic `float32)-sized vector operation:
+
+- `FUN_18007a800(record + 0x70, elementCount)` grows the vector capacity
+  when required.
+- The fill scalar is explicitly zeroed by `xorps xmm8, xmm8` at
+  `0x1800D5BB1`.
+- The reserve/resize branches clear the active range using zero-fill
+  operations (including the zero-valued fill path through
+  `FUN_18000fa00` / `FUN_180185196`).
+- The vector's end pointer at descriptor-relative `+0x08` is updated to
+  the new logical end.
+
+Thus, for the positive block-data gate, `+0x70` is not left empty: it is
+materialized as an independently owned, zero-initialized four-byte-element
+buffer with the count above. The code establishes its element width and
+allocation shape, but not the semantic name of the stored values.
+
+When that block-data gate is non-positive, control branches to the empty
+temporary-descriptor path. `FUN_18001a940` is called with destination
+`record + 0x70` and the empty temporary descriptor as source. The helper
+releases the destination's old allocation, transfers the three descriptor
+words, and clears the source descriptor. In that branch the logical array
+is empty.
+
+### What remains unresolved
+
+`FUN_1800c5d50` and `FUN_1800c67e0` still do not directly read the
+`+0x70` descriptor in the recovered residual forward path. The producer
+is now confirmed, but the downstream consumer and the semantic meaning of
+the zero-filled channel/padded-position buffer are not yet identified.
+Do not label it an activation, gradient, or audio buffer until its reader
+is traced. The Android layout must, however, preserve its conditional
+allocation, four-byte element width, independent ownership, and exact
+shape rule rather than always leaving it empty.
+
+### Instruction-level evidence
+
+The key instructions in `S5API.dll!FUN_1800d5a00` are:
+
+| Address | Observed operation |
+|---:|---|
+| `0x1800D739B`–`0x1800D73A2` | Derive `root[+0x2F8] + recordIndex * 0x88` |
+| `0x1800D7485` | Form `record + 0x70` |
+| `0x1800D74AD` | Call vector-capacity growth helper |
+| `0x1800D74DE` | Zero-fill allocated storage |
+| `0x1800D7509` / `0x1800D7564` | Zero-fill/reinitialize existing storage |
+| `0x1800D75C5`–`0x1800D75CD` | Move an empty temporary descriptor into `record + 0x70` in the non-positive branch |
+
+The exact module was taken from
+[renderer-core analysis workflow run 48029180816](https://github.com/Kmj130830/VEA/actions/runs/48029180816).
+Its SHA-256 is
+`9ec85e74cedb09a858170b321cfaeabc450644ef9269ea42398bf3290ce82908`.
+The DLL was disassembled, not executed.
+
