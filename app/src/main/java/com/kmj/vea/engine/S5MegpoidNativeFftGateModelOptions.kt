@@ -32,7 +32,7 @@ internal data class S5MegpoidNativeFftGateModelOptions(
          * FUN_1800CED10. Missing values use its observed defaults; wrong JSON
          * types fail rather than silently choosing a render branch.
          */
-        fun fromSelectedRenderConfig(tree: S5ModelObjectTree): S5MegpoidNativeFftGateModelOptions {
+        fun fromRuntimeOptionsTree(tree: S5ModelObjectTree): S5MegpoidNativeFftGateModelOptions {
             val mode = when (val value = tree.findByLookupKey(RENDER_MODE_KEY)) {
                 null -> DEFAULT.renderMode3400
                 is S5ModelValue.NumberValue -> {
