@@ -1356,3 +1356,59 @@ Binary provenance: `S5API.dll` from renderer-core workflow run
 48034553337, SHA-256
 `9ec85e74cedb09a858170b321cfaeabc450644ef9269ea42398bf3290ce82908`.
 Static disassembly only; the DLL was not executed.
+
+## Per-frame caller of the provider array-transfer wrappers — 2026-12-08
+
+The callsite of `FUN_180126d40` is inside the large frame-processing
+routine beginning at `S5API.dll!0x1800925F0` (Ghidra/LLVM symbol label
+`Func_92864e29`). This identifies the array transfer as part of the
+per-frame processing loop, rather than an isolated setup or copy operation.
+
+At callsite `0x1800957C5`, the routine passes:
+
+- the provider/render context's nested object at `context + 0x1A128`;
+- the provider handle at `*(context + 0x10) + 0x20E8`;
+- a destination address computed as `context + 0x59A4C + slot * 4`.
+
+The adjacent call at `0x18009579B` invokes `FUN_180126e30` with the same
+provider handle and nested object, but writes to a separate per-slot region
+at `context + 0x1CB40 + slot * 4`. The slot index is derived from the
+low six bits of the context's rolling counter at `+0x30B40`, with the
+code applying the corresponding ring-slot mask before computing the
+per-slot stride.
+
+Combining this caller with the inner `FUN_1800aea60` body establishes that
+the `FUN_180126d40` path copies a count-sized, four-byte-element payload
+from the nested provider object (count at nested `+0x0C`, data pointer at
+nested `+0xB8`) into the current frame-history slot beginning at context
+`+0x59A4C + slot*4`. The adjacent `FUN_180126e30` path supplies another
+provider array to a different frame-history region. These are frame-loop
+outputs and are likely part of the provider's per-frame analysis/result
+interface; the exact semantic names of the two arrays are not yet proven.
+
+The same frame routine then computes and stores additional per-slot timing
+and scalar values, and advances the rolling counter at context `+0x30B40`.
+This provides a useful boundary for the next trace: identify the nested
+provider object's producer/populator and determine how its `+0x0C` count
+and `+0xB8` data pointer are assigned before this callback is invoked.
+
+This remains separate from the render-state residual record vector at
+root `+0x2F8`. No pointer provenance in this call chain ties the nested
+provider payload to residual record `+0x70`.
+
+### Instruction evidence
+
+- `0x18009579B`: call `FUN_180126e30` with destination based on
+  `context + 0x1CB40 + slot*4`.
+- `0x1800957C5`: call `FUN_180126d40` with destination based on
+  `context + 0x59A4C + slot*4`.
+- `0x1800957A0`–`0x1800957C5`: derive the current context, nested provider
+  object and provider handle for the second transfer.
+- `FUN_1800aea60`: obtains count from nested object `+0x0C`, source data
+  pointer from nested object `+0xB8`, and copies `count*4` bytes to the
+  caller-supplied destination.
+
+Binary provenance: `S5API.dll` from renderer-core workflow run
+48034553337, SHA-256
+`9ec85e74cedb09a858170b321cfaeabc450644ef9269ea42398bf3290ce82908`.
+Static disassembly only; the DLL was not executed.
