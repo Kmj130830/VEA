@@ -56,6 +56,7 @@ public class ExportS5ModelObjectTree extends GhidraScript {
         "180081e20", // ostream numeric-base manipulator used by the digest formatter
         "1800812a0", // MD5 block/final digest output helper
         "18007b700", // streambuf-to-string copy used by digest formatting
+        "1800262e0", // cached CPU capability initializer called by FUN_18003cbe0
         "18003cbe0", // CPU feature/OS vector-state predicate used by dispatch
         "180045130", // model-configured 16-bit scalar conversion callback provider
         "180054b50", // typed tensor destination allocation/setup
