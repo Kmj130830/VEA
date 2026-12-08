@@ -2164,13 +2164,39 @@ string's data is passed to `fopen(path, "wb")` and the returned handle is
 stored at `+0x8B0`. Thus the FFT predicate's `+0x8B0 == null` condition
 means this optional per-render file output is not active.
 
-The blank root is allocated zero-filled before `FUN_1800BCA40`, and the
-recovered high-level model setup calls `FUN_1800CED10` /
-`FUN_1800D5A00` without an observed assignment to the `+0x638` path. A
-whole-module scan of the `+0x638/+0x648` members is still checking whether
-another public setter can populate it; until that scan is complete, treat
-null as the normal blank-root default, not an unconditional guarantee for
-every host application.
+The blank root is allocated zero-filled before `FUN_1800BCA40`, which
+initializes the `+0x638` string as empty. The whole-module operand scan for
+`+0x638/+0x640/+0x648/+0x64c` found no independent writer for this
+render-root string: after base correlation, the only root-owned operations
+are initialization in `FUN_1800BCA40`, string copy in
+`FUN_1800CDBB0`, and read/open in `FUN_1800D5A00`. Apparent stores in
+`FUN_18009C9E0`, `FUN_18009B7B0`, `FUN_180035B70`, and
+`FUN_180059C90` use different frame/DSP object bases and are not setters
+for the render-root string.
+
+The recovered high-level AI Megpoid setup creates a blank root, populates
+the selected VTB2 options, and refreshes it through `FUN_1800D5A00`; no
+path setter is called in that chain. Consequently the path remains empty,
+and `FUN_1800D5A00` does not open `+0x8B0`. A copied render root can
+preserve a non-empty path from its source, so this conclusion is for the
+normal newly initialized AI Megpoid path, not every possible host-created
+or externally configured render root.
+
+### Default AI Megpoid gate result
+
+For the supplied AI Megpoid V7 model, the model-owned terms evaluate true:
+`+0x3400=4`, `+0x8B9=false`, and `+0x8BB=false`. In the ordinary
+initialization path described above, `+0x8B0=null`. When neither
+`MRW_GOLDEN_INJECT` nor `MRW_GOLDEN_DUMP` is set,
+`+0x36C8=false`, `+0x36C9=false`, and the injection range is empty.
+Therefore the complete native predicate selects the no-FFT branch for
+the excitation transform. The excitation hop is still generated and
+copied to provider `+0xB8`; only the excitation window/FFT stage is skipped.
+
+This is a static default-path conclusion. A non-empty root output path,
+golden-dump mode, or a non-empty golden-injection range changes the gate
+and must be represented explicitly rather than silently treated as the
+default.
 
 These are diagnostic/golden-data controls, not the model's learned
 voice parameters. The remaining unresolved part of the skip predicate is
