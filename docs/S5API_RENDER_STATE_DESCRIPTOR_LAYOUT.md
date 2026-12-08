@@ -1607,3 +1607,50 @@ provider implementation/module behind it.
   population evidence.
 
 Static disassembly only. No runtime execution was performed.
+
+## Provider-handle owner initialization — 2026-12-08
+
+The provider handle used by the frame callback is assigned during setup
+routine `Func_47a12a73`. At `0x18008ABE1` it calls
+`FUN_180126940` and stores the returned pointer at
+`[r14+0x20E8]`. The same field is subsequently passed as the
+provider-handle argument to `FUN_1801269F0`, `FUN_1801270A0`,
+and `FUN_1801272B0`.
+
+`FUN_180126940` allocates an 8-byte holder and a separate
+`0x37A0`-byte object, zeroes the object, invokes
+`FUN_1800BCA40` as its initializer, and stores the initialized
+object pointer in the holder. It returns the holder pointer. This establishes
+the construction of the handle owner object; it does not by itself identify
+the companion object returned later by `FUN_1800C4730`.
+
+`FUN_1800BCA40` initializes a large object field-by-field. Among
+the initial writes, it sets many pointer-sized fields to null, including
+the field at `+0xB8` of this `0x37A0` object. Do not
+conflate that `+0xB8` with the four-byte vector descriptor at
+`+0xB8` in the separate companion object read by
+`FUN_1800AEA60`: the two offsets belong to different base objects
+and have not been shown to alias.
+
+After the handle is stored, setup code calls `FUN_180127220(handle, text)`
+and `FUN_180127630(handle, 0)`. These appear to be subsequent
+configuration calls on the newly created handle. Their internal effects
+remain to be traced; the next narrow target is the handle's initialization
+and configuration path, especially `FUN_180127220` and
+`FUN_180127630`, to determine how it acquires or creates the
+companion object.
+
+### Instruction evidence
+
+- `0x18008ABE1`–`0x18008ABED`: call
+  `FUN_180126940` and store returned handle at
+  `[r14+0x20E8]`.
+- `0x18012694A`–`0x180126996`: allocate holder and
+  `0x37A0` object, zero object memory, call constructor
+  `FUN_1800BCA40`, store object pointer in holder.
+- `0x1800BCA40` at `0x1800BCAD6`: initialize this
+  object's `+0xB8` pointer-sized field to null.
+- `0x18008ACF9` and `0x18008AD07`: invoke configuration
+  wrappers on the stored handle.
+
+Static disassembly only; no runtime execution was performed.
