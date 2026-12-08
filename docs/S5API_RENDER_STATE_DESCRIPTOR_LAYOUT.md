@@ -1306,3 +1306,53 @@ Binary provenance: `S5API.dll` from renderer-core workflow run
 48034553337, SHA-256
 `9ec85e74cedb09a858170b321cfaeabc450644ef9269ea42398bf3290ce82908`.
 Static disassembly only; the DLL was not executed.
+
+## Three-argument wrapper FUN_180126d40: float-array transfer — 2026-12-08
+
+The previously uninspected wrapper `FUN_180126d40` has one direct inner
+operation: it validates its first two pointer arguments, builds a three-slot
+wrapper from stack addresses, and calls `FUN_1800aea60` at
+`0x180126ddb`. The third argument is retained in the wrapper as the
+third slot; the inner routine uses it as the destination pointer.
+
+In `FUN_1800aea60`, the nested source object is resolved through the first
+and second wrapper slots. The inner routine then reads:
+
+- element count from source-object offset `+0x0C` (signed 32-bit);
+- source data pointer from source-object offset `+0xB8`;
+- destination pointer from the third wrapper slot.
+
+It sign-extends the count, multiplies it by four, and calls the imported
+copy helper with destination, source data and byte count. Thus the observed
+transfer width is four bytes per element. The function does not perform
+floating-point arithmetic on those elements; it copies an opaque 4-byte
+array. Although the width is compatible with float32, the element type and
+semantic role are not established by this function alone.
+
+This route is distinct from the per-frame render call through
+`FUN_1800aec40 -> FUN_1800c7ad0`. It is a provider-facing data-transfer
+wrapper, but the source object's public meaning and the relationship of
+its `+0xB8` payload to the render-state residual record remain unknown.
+In particular, this is not evidence that it reads the residual-state
+record's `+0x70` vector: the source base is reached through a different
+nested object pointer chain, and no such record-base provenance appears
+in this function.
+
+### Instruction evidence
+
+- `FUN_180126d40` validates `RCX` and `RDX`, creates wrapper slots at
+  `[rsp+0x50]`, `[rsp+0x58]`, and `[rsp+0x60]`, then calls
+  `FUN_1800aea60` at `0x180126ddb`.
+- `FUN_1800aea60` at `0x1800AEA84`–`0x1800AEA96` loads the count from
+  source `+0x0C`, multiplies by four, loads the source pointer from
+  `+0xB8`, and prepares the copy call.
+- `0x1800AEA96`: `RCX` is the third-slot destination, `RDX` the source
+  data pointer, and `R8` the byte count. The call at `0x1800AEA96` targets
+  the module's imported copy-helper thunk at `0x18018518A`.
+- The whole-module direct-call scan found this wrapper as the direct caller
+  of `FUN_1800aea60`.
+
+Binary provenance: `S5API.dll` from renderer-core workflow run
+48034553337, SHA-256
+`9ec85e74cedb09a858170b321cfaeabc450644ef9269ea42398bf3290ce82908`.
+Static disassembly only; the DLL was not executed.
