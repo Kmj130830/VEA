@@ -13,6 +13,59 @@ This note records the verified boundary between the high-level S5API render path
 - `FUN_1800c7ad0` is the actual native model/render execution routine. Its second argument is retained as the destination buffer and is passed to `FUN_18012c740` near the end of the function, confirming that this argument is the final output area rather than the neural input feature tensor.
 - At entry, `FUN_1800c7ad0` also calls `FUN_18012b150`, `FUN_18012b470` and `FUN_18012b450` using pointers stored in the render context. Their exact roles and the provenance of those context buffers are the next data-flow targets.
 
+## First argument identity at FUN_180126C20 — 2026-12-08
+
+The first argument at the render callsite is a pointer-slot handle, not a
+raw pointer to the model feature tensor or the output array.
+
+The creation path is:
+
+```text
+Func_47a12a73
+  -> FUN_180126940()
+       -> allocate 8-byte slot
+       -> allocate 0x37A0-byte render-state object
+       -> FUN_1800BCA40(object)
+       -> slot[0] = returned object pointer
+       -> return slot
+  -> store returned slot at owner + 0x20E8
+```
+
+Instruction-level evidence from the inspected S5API PE:
+
+- `FUN_180126940` allocates 8 bytes at `0x18012694A`, then allocates
+  `0x37A0` bytes at `0x180126966`. It calls `FUN_1800BCA40` at
+  `0x180126990`, stores the returned pointer through the 8-byte slot at
+  `0x180126996`, and returns the slot at `0x1801269D9`.
+- `Func_47a12a73` stores that returned slot at its owner-relative
+  `+0x20E8` field before populating the selected render configuration.
+- `FUN_180126C20` saves its incoming RCX value and rejects a null first
+  argument. It packages pointers to its saved arguments and calls
+  `FUN_1800AEC40`; it does not pass the first argument as an unwrapped
+  `0x37A0` object.
+- In `FUN_1800AEC40`, the first packed argument is dereferenced once to
+  recover the original RCX handle. That handle is passed to
+  `FUN_1800C4730`.
+- `FUN_1800C4730` loads the qword stored in the handle slot, validates the
+  returned object's member at `+0x38` and the nested pointer at
+  `+0x10`, then returns the unwrapped object pointer. Null/invalid states
+  take its error path.
+- `FUN_1800AEC40` reads the 32-bit value at unwrapped-object
+  `+0x624`. It copies that value into the separate working object's
+  `+0x624` field before calling `FUN_1800C7AD0`.
+
+At the `Func_92864e29` callsite, the first argument to
+`FUN_180126C20` is loaded from the owner subobject's `+0x20E8` slot.
+The second argument is a separate handle created through
+`FUN_1801269F0`, while the third argument points to the caller's output
+area at `local + 0x1A130`. These are three distinct roles.
+
+This establishes the first argument's representation and its observed
+use as the source of the `+0x624` scalar copied to the working object.
+It does not assign a vendor class name to the 8-byte handle or to the
+nested object at `object + 0x38), and it does not establish that this
+first handle contains note/phoneme features.
+
 ## Important distinction
 
 The third argument passed by the high-level caller to `FUN_180126c20` points to the caller's output area at `this + 0x1a130`; the native render routine later writes the generated output through the output-copy helper. It is therefore not evidence that this address contains the neural input feature tensor.
