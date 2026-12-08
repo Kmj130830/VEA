@@ -9,7 +9,7 @@ import org.junit.Test
 class S5MegpoidNativeFftGateModelOptionsTest {
     @Test
     fun missingValuesUseNativeRenderRootDefaults() {
-        val parsed = S5MegpoidNativeFftGateModelOptions.fromSelectedRenderConfig(
+        val parsed = S5MegpoidNativeFftGateModelOptions.fromRuntimeOptionsTree(
             S5ModelObjectTree.parseUtf8("""{}""")
         )
 
@@ -29,7 +29,7 @@ class S5MegpoidNativeFftGateModelOptionsTest {
             }"""
         )
 
-        val parsed = S5MegpoidNativeFftGateModelOptions.fromSelectedRenderConfig(tree)
+        val parsed = S5MegpoidNativeFftGateModelOptions.fromRuntimeOptionsTree(tree)
 
         assertEquals(2, parsed.renderMode3400)
         assertFalse(parsed.flag8B9)
@@ -53,11 +53,11 @@ class S5MegpoidNativeFftGateModelOptionsTest {
         )
 
         assertFalse(
-            S5MegpoidNativeFftGateModelOptions.fromSelectedRenderConfig(firstFlag)
+            S5MegpoidNativeFftGateModelOptions.fromRuntimeOptionsTree(firstFlag)
                 .modelFieldsAllowFftSkip
         )
         assertFalse(
-            S5MegpoidNativeFftGateModelOptions.fromSelectedRenderConfig(secondFlag)
+            S5MegpoidNativeFftGateModelOptions.fromRuntimeOptionsTree(secondFlag)
                 .modelFieldsAllowFftSkip
         )
     }
@@ -72,7 +72,7 @@ class S5MegpoidNativeFftGateModelOptionsTest {
             }"""
         )
 
-        val parsed = S5MegpoidNativeFftGateModelOptions.fromSelectedRenderConfig(tree)
+        val parsed = S5MegpoidNativeFftGateModelOptions.fromRuntimeOptionsTree(tree)
         assertFalse(parsed.modelFieldsAllowFftSkip)
     }
 
@@ -89,13 +89,13 @@ class S5MegpoidNativeFftGateModelOptionsTest {
         )
 
         assertThrows(IllegalArgumentException::class.java) {
-            S5MegpoidNativeFftGateModelOptions.fromSelectedRenderConfig(wrongModeType)
+            S5MegpoidNativeFftGateModelOptions.fromRuntimeOptionsTree(wrongModeType)
         }
         assertThrows(IllegalArgumentException::class.java) {
-            S5MegpoidNativeFftGateModelOptions.fromSelectedRenderConfig(fractionalMode)
+            S5MegpoidNativeFftGateModelOptions.fromRuntimeOptionsTree(fractionalMode)
         }
         assertThrows(IllegalArgumentException::class.java) {
-            S5MegpoidNativeFftGateModelOptions.fromSelectedRenderConfig(wrongFlagType)
+            S5MegpoidNativeFftGateModelOptions.fromRuntimeOptionsTree(wrongFlagType)
         }
     }
 }
