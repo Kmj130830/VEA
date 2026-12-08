@@ -63,6 +63,10 @@ The packed matrix's zero-filled tail is included in the padded loop stride; thos
 
 This completes the static link from the `MRW_CONDPROJ_Q=fp16` capability gate, through FP32-to-FP16 matrix packing, to runtime FP16-matrix / FP32-vector projection output.
 
+
+
+The runtime caller in `FUN_1800c7ad0` chooses this kernel when the model's cached FP16-path flag `param_1[0x58]` is set. Its other branch calls `FUN_1800c3840` using the FP32 matrix pointer at `param_1 + 0x44`. This confirms that the cached flag switches between the packed-FP16 vector kernel and a separate FP32 processing path. The exact arithmetic equivalence of `FUN_1800c3840` has not yet been established.
+
 ## Environment selection
 
 The recovered `MRW_CONDPROJ_Q` string branches are:
