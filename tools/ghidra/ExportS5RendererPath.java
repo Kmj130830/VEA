@@ -95,6 +95,9 @@ public class ExportS5RendererPath extends GhidraScript {
                 "1801361f0", "180131fa0", "1801269f0", "1801270a0",
                 "1801272b0", "180127120", "180127330", "180126c20",
                 "180126e30", "180126d40", "1801271a0",
+                // Trace the first render argument's pointer-slot clone and
+                // the getter that unwraps its underlying render-context root.
+                "1800ccce0", "1800c4730",
                 "18006c720", "180074a50", "180076080", "180077520",
                 "180028cf0", "180039ae0", "18003ab70", "18003e920",
                 // Preserve both known owners of the timed-phone frame builder.
