@@ -2156,11 +2156,21 @@ range `+0x3700/+0x3708` remains empty. This explains why the
 `+0x36C8 == false || +0x3700 == +0x3708` sub-condition is normally
 true without requiring an app-specific special case.
 
-The independent root `+0x8B0` value is also a `FILE*`:
-`FUN_1800D5A00` closes and clears an existing handle at entry, and later
-opens a writable file when the associated configured path/enable fields
-are present. The exact user-facing option name for that separate file
-output is not assigned here.
+The root `+0x8B0` member is a `FILE*` output handle. At the start of
+`FUN_1800D5A00`, any existing handle is closed with `fclose` and the field
+is cleared. At the end of that function, if the `std::string` at root
+`+0x638` has nonzero length (its size is checked at `+0x648`), the
+string's data is passed to `fopen(path, "wb")` and the returned handle is
+stored at `+0x8B0`. Thus the FFT predicate's `+0x8B0 == null` condition
+means this optional per-render file output is not active.
+
+The blank root is allocated zero-filled before `FUN_1800BCA40`, and the
+recovered high-level model setup calls `FUN_1800CED10` /
+`FUN_1800D5A00` without an observed assignment to the `+0x638` path. A
+whole-module scan of the `+0x638/+0x648` members is still checking whether
+another public setter can populate it; until that scan is complete, treat
+null as the normal blank-root default, not an unconditional guarantee for
+every host application.
 
 These are diagnostic/golden-data controls, not the model's learned
 voice parameters. The remaining unresolved part of the skip predicate is
