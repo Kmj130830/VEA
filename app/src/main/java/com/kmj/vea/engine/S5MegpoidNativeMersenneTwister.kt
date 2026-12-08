@@ -41,8 +41,16 @@ internal class S5MegpoidNativeMersenneTwister(seed: Int = DEFAULT_SEED) {
      * Matches FUN_180127720's conversion: discard the low eight bits, map the
      * remaining 24 bits to [0,1), then map that value to [-1,1).
      */
+    /** Matches FUN_180127a40's optional initial-phase draw in [0,1). */
+    fun nextUniformUnitInterval(): Float =
+        (nextUInt32() ushr 8).toFloat() * UINT24_SCALE
+
+    /**
+     * Matches FUN_180127720's conversion: discard the low eight bits, map the
+     * remaining 24 bits to [0,1), then map that value to [-1,1).
+     */
     fun nextUniformMinusOneToOne(): Float {
-        val unit = (nextUInt32() ushr 8).toFloat() * UINT24_SCALE
+        val unit = nextUniformUnitInterval()
         return (unit + unit) - 1.0f
     }
 
