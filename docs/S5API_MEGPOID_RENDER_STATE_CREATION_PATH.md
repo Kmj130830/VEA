@@ -181,3 +181,34 @@ outputSamples=320, geometry=fftSize=1024 and floatParameter=32000.0, with
 a full symmetric Hann frame window and both output-window mode flags off.
 The Android runtime-options descriptor now creates the output-transform
 input carrier from these model fields and verified constructor defaults.
+
+## Provider setup: parsed-string ownership versus the +0xB8 vector
+
+A closer read of `FUN_1800ced10` separates an initialization detail from the
+companion-vector investigation.
+
+At entry, the routine obtains a string-like value from `param_2` through
+`FUN_1800dc9a0(param_2, ..., 0xffffffff, 0x20)`. It then allocates a
+`0x30`-byte `_Ref_count_obj2<basic_string<...> const>` control block,
+copies the string object into that allocation, and installs two pointers
+relative to the root argument:
+
+- root `+0x38` receives the address of the managed `std::string` object
+  inside the control-block allocation;
+- root `+0x40` receives the control-block base, replacing and releasing the
+  previous control block when present.
+
+This interpretation is consistent with `FUN_1800c4730`, which checks the
+root's `+0x38` pointer and then checks a member at `(+0x38) + 0x10`
+before permitting the provider-dependent operation to continue.
+
+The `0x30` allocation is therefore shared-string ownership state, not the
+`+0xB8` vector storage. In the decompilation of `FUN_1800ced10`, the
+root-relative byte offset `+0xB8` (word offset `param_1 + 0x2e` in this
+function's `int *` view) is not directly accessed. This rules out
+`FUN_1800ced10` as the direct writer of the investigated `+0xB8` vector;
+the original population site remains unresolved.
+
+The routine is still responsible for the broad residual-block/configuration
+population described above. The shared-string installation is only its
+early ownership setup and must not be mistaken for its full purpose.
