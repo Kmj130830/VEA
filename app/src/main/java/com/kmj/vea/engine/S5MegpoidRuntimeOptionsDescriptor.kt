@@ -89,6 +89,25 @@ data class S5MegpoidRuntimeOptionsDescriptor(
     }
 
     /**
+     * Builds the normal AI Megpoid excitation window recovered from
+     * FUN_180128C40 -> FUN_18012A9A0.
+     *
+     * The blank-root defaults passed by the normal setup path are window
+     * core length 0 and shape mode 0. FUN_18012A9A0 therefore creates a
+     * full-length Hann window of param[1] samples.
+     */
+    internal fun buildNativeMegpoidExcitationFrameWindow(): FloatArray {
+        require(param1 > 1) {
+            "Megpoid FFT size must exceed one sample for its native Hann window."
+        }
+        return FloatArray(param1) { index ->
+            0.5f - 0.5f * kotlin.math.cos(
+                index.toFloat() * 6.2831855f / (param1 - 1).toFloat()
+            )
+        }
+    }
+
+    /**
      * Builds the S5API output-transform input from values loaded by
      * FUN_1800ced10 plus constructor defaults recovered from FUN_1800bca40.
      *
