@@ -23,13 +23,13 @@ public class ExportS5ModelObjectTree extends GhidraScript {
     private static final int MAX_CALLERS = 80;
     private static final String[] SEEDS = {
         "18013a600", // RD_BLAS_AUTO_ISA parser and ISA selector
-        "18013a2a0", // selected backend worker tier 0
-        "18013a3c0", // selected backend worker tier 1
-        "18013a420", // selected backend worker tier 2
-        "18013a5a0", // selected backend worker tier 3
-        "180139b10", // selected backend worker tier 4
-        "18013a850", // thread-local backend object factory
+        "18013aa00", // generic backend callback dispatcher
         "1800c3840", // FP32 conditional-projection adapter
+        "180163a60", // AVX-512 backend worker
+        "180170d40", // AVX2 backend worker
+        "180177690", // SSE2 backend worker
+        "1801832e0", // NEON-labelled backend worker
+        "180143460", // scalar backend worker
         "180131220"  // specialized FP16 matrix-vector kernel
     };
 
