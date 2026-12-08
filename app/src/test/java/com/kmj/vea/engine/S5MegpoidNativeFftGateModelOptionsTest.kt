@@ -77,12 +77,26 @@ class S5MegpoidNativeFftGateModelOptionsTest {
     }
 
     @Test
-    fun rejectsWrongTypesAndNonIntegralRenderMode() {
-        val wrongModeType = S5ModelObjectTree.parseUtf8(
-            """{"f4e011d914c8e2b43b6001d3b1b25d61": true}"""
+    fun nativeIntegerReaderCoercesBooleanAndFractionalNumber() {
+        val trueMode = S5MegpoidNativeFftGateModelOptions.fromRuntimeOptionsTree(
+            S5ModelObjectTree.parseUtf8(
+                """{"f4e011d914c8e2b43b6001d3b1b25d61": true}"""
+            )
         )
-        val fractionalMode = S5ModelObjectTree.parseUtf8(
-            """{"f4e011d914c8e2b43b6001d3b1b25d61": 2.5}"""
+        val fractionalMode = S5MegpoidNativeFftGateModelOptions.fromRuntimeOptionsTree(
+            S5ModelObjectTree.parseUtf8(
+                """{"f4e011d914c8e2b43b6001d3b1b25d61": 2.5}"""
+            )
+        )
+
+        assertEquals(1, trueMode.renderMode3400)
+        assertEquals(2, fractionalMode.renderMode3400)
+    }
+
+    @Test
+    fun rejectsNonNumericModeAndNonBooleanGateFlags() {
+        val wrongModeType = S5ModelObjectTree.parseUtf8(
+            """{"f4e011d914c8e2b43b6001d3b1b25d61": "4"}"""
         )
         val wrongFlagType = S5ModelObjectTree.parseUtf8(
             """{"cbd2fdc974d29ff082731867aaf987ef": 0}"""
@@ -90,9 +104,6 @@ class S5MegpoidNativeFftGateModelOptionsTest {
 
         assertThrows(IllegalArgumentException::class.java) {
             S5MegpoidNativeFftGateModelOptions.fromRuntimeOptionsTree(wrongModeType)
-        }
-        assertThrows(IllegalArgumentException::class.java) {
-            S5MegpoidNativeFftGateModelOptions.fromRuntimeOptionsTree(fractionalMode)
         }
         assertThrows(IllegalArgumentException::class.java) {
             S5MegpoidNativeFftGateModelOptions.fromRuntimeOptionsTree(wrongFlagType)
