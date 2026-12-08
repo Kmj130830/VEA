@@ -39,6 +39,30 @@ The vector loop converts eight FP32 values per operation to eight FP16 values. I
 
 This establishes a concrete FP32-to-FP16 row-packing path for the conditional-projection Q model initialization stage. It is not the earlier `*F16` tensor-reader callback: this is a separate producer-side conversion routine that creates a padded FP16 buffer.
 
+## Runtime consumer: FUN_180131220
+
+The packed buffer is consumed by `FUN_180131220` from the model's runtime processing path. Its recovered prototype is:
+
+`void FUN_180131220(int16_matrix, int rows, int width, float_vector, float_output)`
+
+(The decompiler uses pointer-sized integer types for the matrix and vector pointers.)
+
+For each matrix row, it:
+
+- derives the padded half-row stride as `align8(width)`;
+- converts packed FP16 blocks back to FP32 with F16C `vcvtph2ps`;
+- multiplies each converted matrix value by the corresponding FP32 vector element;
+- accumulates the products and reduces the vector accumulators to one scalar;
+- writes one FP32 result to the output row slot.
+
+The resulting operation is a row-wise matrix-vector product:
+
+`output[row] = dot(FP16_matrix[row, 0..width-1], FP32_vector[0..width-1])`
+
+The packed matrix's zero-filled tail is included in the padded loop stride; those lanes contribute zero. The kernel writes one FP32 output per matrix row. Its vector path uses two sets of eight-lane FP32 accumulators for the main loop, followed by an eight-lane tail path and horizontal reduction. Exact summation order and numerical equivalence to the fallback are not claimed from the decompiler alone.
+
+This completes the static link from the `MRW_CONDPROJ_Q=fp16` capability gate, through FP32-to-FP16 matrix packing, to runtime FP16-matrix / FP32-vector projection output.
+
 ## Environment selection
 
 The recovered `MRW_CONDPROJ_Q` string branches are:
