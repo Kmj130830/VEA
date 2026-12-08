@@ -79,6 +79,18 @@ data class S5VoicebankModelPackage(
     }
 
     /**
+     * Complete gate state for the ordinary Android Megpoid setup path.
+     * The app does not expose golden-data environment overrides or a root
+     * output-file path; callers that add those controls must supply an
+     * explicit S5MegpoidNativeFftGateState instead.
+     */
+    internal val nativeFftGateState: S5MegpoidNativeFftGateState by lazy(
+        LazyThreadSafetyMode.PUBLICATION
+    ) {
+        S5MegpoidNativeFftGateState.normalMegpoidDefault(nativeFftGateModelOptions)
+    }
+
+    /**
      * Native frame-pitch clamp reconstructed from the top-level VTB2
      * pitch_range object. For the supplied AI Megpoid package this resolves
      * to approximately 240.05..880 Hz; absent overrides use the 150..880 Hz
