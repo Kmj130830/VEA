@@ -1708,3 +1708,24 @@ This is a useful lifecycle constraint: the `+0xB8` vector accessor can only succ
 - Setup calls `FUN_180127220` and `FUN_180127630` were inspected in the preceding entry; neither was found to install owner `+0x38`.
 
 Static disassembly only; no runtime execution was performed.
+
+## Provider owner `+0x38` installation traced through the name/config setter — 2026-12-08
+
+The previously missing write to the handle-owner object's `+0x38` field is in `FUN_1800CED10`, reached from the public wrapper `FUN_180127220` through `FUN_1800AF170`.
+
+Argument provenance is explicit:
+
+1. `FUN_180127220(handle, text)` builds a two-slot wrapper whose first slot points to its saved `handle` argument and whose second slot points to its saved `text` argument (`0x180127284`–`0x180127298`).
+2. `FUN_1800AF170` dereferences the first slot twice: `rax = [wrapper+0x00]`, `rdx = [rax]`, then `rbx = [rdx]` (`0x1800AF17F`–`0x1800AF18C`). Since the wrapper slot points to the saved handle argument and the handle is the 8-byte holder, `RBX` is the initialized `0x37A0` handle-owner object.
+3. After preparing a temporary parsed value via `FUN_1800B8F60`, `FUN_1800AF170` passes `RCX=RBX` (the owner object) and `RDX=&stack_temp` to `FUN_1800CED10` (`0x1800AF1B8`–`0x1800AF1C0`).
+4. `FUN_1800CED10` allocates a `0x30`-byte subobject, initializes its vtable and fields, copies the prepared 32-byte value into its `+0x10` and `+0x20` regions, then installs `owner+0x38 = subobject+0x10` and `owner+0x40 = subobject` (`0x1800CED8B`–`0x1800CEDF9`). The old `owner+0x40` object is released through `FUN_1800D9E60` when non-null (`0x1800CEDF9`–`0x1800CEE09`).
+
+This closes the earlier lifecycle gap: the initial constructor `FUN_1800BCA40` zeros owner `+0x38`, and the setup-time call `FUN_180127220` subsequently installs the nested subobject through `FUN_1800CED10`. `FUN_1800C4730` later loads `owner+0x38` and tests the qword at `(owner+0x38)+0x10`, which corresponds to the first qword in the subobject's `+0x20` region. The copy into that region comes from the parsed temporary value, so the validity check depends on the parsed content, not merely on the pointer being allocated.
+
+The field is therefore a shared subobject view: `owner+0x38` points 0x10 bytes into the allocation, while `owner+0x40` retains the allocation base for ownership/release. This also explains why the clone routine `FUN_1800CDBB0` copies both `+0x38` and `+0x40` and increments the shared control block at `+0x40`.
+
+### Evidence boundary
+
+This proves the setter and pointer relationship. It does not yet establish the semantic meaning of the parsed 32-byte payload, nor does it prove that this `+0x38` subobject itself produces or owns the separate `+0xB8` 4-byte-element vector. The vector's writer remains a distinct unresolved question.
+
+Static disassembly only; no runtime execution was performed.
