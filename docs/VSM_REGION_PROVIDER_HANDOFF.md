@@ -279,10 +279,12 @@ f0Hz = 440 * 2^(pitchCents / 1200)
 ```
 
 If the converted value is below 40 Hz, it is passed through without the
-renderer clamp. Otherwise it is clamped using the renderer-context float
-bounds at `+0x17c) (lower) and `+0x180) (upper). The clamp values are
-not the VTB2 `param[4]` excitation phase scale; they belong to a separate
-renderer-context object and must be supplied independently.
+clamp. Otherwise it is clamped using the original S5API render-state root
+bounds at `+0x17c` (lower) and `+0x180` (upper). The callback reaches
+that root through the returned handle's `+0x10` pointer. These are not
+VTB2 `param[4]` excitation phase-scale values. When the optional
+`pitch_range` model property is absent, `FUN_1800697F0` initializes
+the bounds to 150 Hz and 880 Hz; explicit custom bounds remain supported.
 
 The final F0 is placed in `XMM3) at the callsite
 `0x18009572F) and passed as argument 4 to `FUN_180126C20). That wrapper
