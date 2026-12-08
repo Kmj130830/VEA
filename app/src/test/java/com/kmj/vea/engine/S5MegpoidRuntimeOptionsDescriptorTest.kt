@@ -348,4 +348,25 @@ class S5MegpoidRuntimeOptionsDescriptorTest {
             threeColumns.requireMegpoidV7BlockGrid()
         }
     }
+    @Test
+    fun buildsNativeMegpoidExcitationConfigurationFromParam4AndFixedConstants() {
+        val config = S5MegpoidRuntimeOptionsDescriptor.from(tree())
+            .buildNativeMegpoidExcitationConfiguration()
+
+        assertEquals(32_000f, config.phaseScale, 0f)
+        assertEquals(16_000f, config.periodScale, 0f)
+        assertEquals(Float.fromBits(0x358637bd), config.sineDenominatorThreshold, 0f)
+        assertTrue(config.wrapPhase)
+    }
+
+    @Test
+    fun excitationConfigurationRejectsNonPositiveParam4() {
+        val invalid = S5MegpoidRuntimeOptionsDescriptor.from(
+            tree(mapOf(S5MegpoidRuntimeOptionKeys.PARAM_4 to S5ModelValue.NumberValue(0.0)))
+        )
+        assertThrows(IllegalArgumentException::class.java) {
+            invalid.buildNativeMegpoidExcitationConfiguration()
+        }
+    }
+
 }
