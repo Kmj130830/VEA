@@ -813,3 +813,62 @@ The extracted module SHA-256 is
 The relevant function addresses are `0x1800BBCC0`, `0x180010BA0`,
 `0x1800C05E0`, `0x18001A840`, `0x1800BE930` and `0x1800BE9F0`.
 The DLL was disassembled, not executed.
+## Whole-module direct CALL sweep for residual-state lifecycle helpers — 2026-12-08
+
+A separate byte-level sweep of the entire `.text` section of the exact S5API
+module used in renderer-core workflow run 48029180816 was performed with
+LLVM's x86-64 disassembler. This is a direct `CALL rel32` scan, not a
+claim that every indirect reference or all possible data accesses have
+been enumerated.
+
+The recovered direct callsites are:
+
+| Target helper | Direct callsite(s) | Containing function(s) |
+|---|---|---|
+| `FUN_1800bbcc0` (copy constructor) | `0x1800AF796`, `0x1800AF836` | `FUN_1800af720` |
+| `FUN_1800bbcc0` (copy constructor) | `0x1800B44C6` | function entry `0x1800B4490` |
+| `FUN_1800bbcc0` (copy constructor) | `0x1800D60AB` | `FUN_1800d5a00` |
+| `FUN_1800c05e0` (copy assignment) | `0x1800AF7F6` | `FUN_1800af720` |
+| `FUN_1800be930` (record destructor) | `0x1800AF90B` | `FUN_1800af720` |
+| `FUN_1800be930` (record destructor) | `0x1800B0B48` | function entry `0x1800B0B30` |
+| `FUN_1800be930` (record destructor) | `0x1800B3933` | function entry `0x1800B36D0` |
+| `FUN_1800be930` (record destructor) | `0x1800BDF29` | function entry `0x1800BDF10` |
+| `FUN_1800be930` (record destructor) | `0x1800D978B` | function entry `0x1800D977A` |
+| `FUN_1800be930` (record destructor) | `0x1800DAA4A` | function entry `0x1800DAA39` |
+| `FUN_1800be9f0` (nested-array cleanup) | `0x1800BE941` | `FUN_1800be930` |
+
+The record-vector copy helper `FUN_1800af720` has one direct `CALL rel32`
+caller in this module: `FUN_1800c47a0`, at callsite `0x1800C49C2`.
+That caller passes the source and destination vector triples at root offset
+`+0x2F8` to `FUN_1800af720`. The `FUN_1800c47a0` function itself is called
+directly from function entry `0x1800AEE20` at `0x1800AEE49`.
+
+The root initializer `FUN_1800d5a00` is called directly from
+`FUN_1800ced10` at `0x1800D3F6D`. Its `+0x2F8` state-vector growth path
+constructs records from the zero-initialized local template described
+above.
+
+### What this narrows down
+
+The direct-call graph is consistent with two explicit sources of state-record
+contents in the recovered path: fresh records copied from the empty template
+during `FUN_1800d5a00`, and existing records copied when the `+0x2F8` vector
+is cloned through `FUN_1800c47a0 -> FUN_1800af720`. The copy constructor
+and assignment helpers preserve a non-empty `+0x70` allocation if their
+source record contains one, but this sweep did not reveal a separate direct
+producer that populates `+0x70` before those copies.
+
+This is not proof that no producer exists: a producer may write the descriptor
+fields directly, use an indirect call, or reside outside the recovered code
+range. The next useful check is the new Ghidra-generated whole-program
+call-reference table together with a focused search for writes to the
+record-relative descriptor triple at offsets `+0x70`, `+0x78` and `+0x80`.
+
+### Binary provenance
+
+The scanned module is `modules/S5API.dll` from
+[renderer-core analysis workflow run 48029180816](https://github.com/Kmj130830/VEA/actions/runs/48029180816),
+SHA-256 `9ec85e74cedb09a858170b321cfaeabc450644ef9269ea42398bf3290ce82908`.
+The scan covers the executable `.text` section (`VA 0x180001000`,
+size `0x19999B`). Function entry ranges were mapped from the PE `.pdata`
+runtime-function table. The DLL was disassembled, not executed.
