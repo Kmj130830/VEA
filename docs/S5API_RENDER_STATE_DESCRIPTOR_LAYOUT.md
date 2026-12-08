@@ -2167,12 +2167,20 @@ voice parameters. The remaining unresolved part of the skip predicate is
 the actual AI Megpoid values behind model properties for root `+0x3400`,
 `+0x8B9`, and `+0x8BB`.
 
-The exact model-tree property names and actual AI Megpoid values for
-`+0x3400`, `+0x8B9`, and `+0x8BB` remain to be decoded from their
-hashed-key helper functions. The precise API argument contract and caller
-for `FUN_1800CD0F0` also remain under investigation. Until those are
-resolved, the Android session must not infer that a particular frame should
-skip the FFT from voicebank type alone.
+The exact hashed VTB2 property keys are now recovered from the three
+key-helper decompilations:
+
+| Render-root field | Key helper | VTB2 property key | Missing-property default |
+|---|---|---|---:|
+| `+0x3400` | `FUN_1800E2070` | `f4e011d914c8e2b43b6001d3b1b25d61` | integer 0 |
+| `+0x8B9` | `FUN_1800E23F0` | `cbd2fdc974d29ff082731867aaf987ef` | false |
+| `+0x8BB` | `FUN_1800E6670` | `c66fd316423b92858a57f3d97e637544` | false |
+
+These keys are direct properties of the selected render-config object built
+from the VTB2 path `$/5be3f5d6495f68286523e230e2d0d9a4/154c806ba4d274fad9c7484acdc1779e`.
+The actual AI Megpoid values are being read from that exact subtree; until
+that archive check is complete, the Android session must not infer whether a
+particular frame should skip the FFT from voicebank type alone.
 
 Evidence: `FUN_1800CED10` decompilation stores the integer/boolean model
 properties; `FUN_1800BCA40` zero-initializes the root pointer/flag fields;
