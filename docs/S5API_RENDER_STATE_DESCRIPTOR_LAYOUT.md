@@ -876,3 +876,40 @@ SHA-256 `9ec85e74cedb09a858170b321cfaeabc450644ef9269ea42398bf3290ce82908`.
 The scan covers the executable `.text` section (`VA 0x180001000`,
 size `0x19999B`). Function entry ranges were mapped from the PE `.pdata`
 runtime-function table. The DLL was disassembled, not executed.
+## Offset-collision example: root +0x70 is not state-record +0x70 — 2026-12-08
+
+The raw `.text` scan produces false positives when it searches only for
+stores at displacements `+0x70`, `+0x78` and `+0x80`. One confirmed example
+is the blank render-root initializer `FUN_1800bca40`:
+
+```asm
+1800BCA40: ; RCX = render-root object being initialized
+mov qword ptr [rcx + 0x70], rsi
+mov qword ptr [rcx + 0x78], rsi
+mov qword ptr [rcx + 0x80], rsi
+```
+
+These three writes initialize fields of the render-root object itself.
+They are not writes to a residual state record selected from the separate
+root-relative vector at `+0x2F8`. The fact that the displacement values
+match the record-relative descriptor offsets does not establish object
+identity or field identity.
+
+A second nearby pattern occurs in code around `0x1800BC165` and
+`0x1800BC3F7`: those routines copy multiple pointer/control-block pairs
+and increment strong reference counters. That is a different object layout
+from the `0x88`-byte residual state record's four dynamic-array descriptors;
+it is not evidence that the residual record's `+0x70` array is populated.
+
+Therefore the whole-module candidate-store table is a triage aid only.
+Every candidate must be tied back to the `0x88`-byte record base before
+being called a producer for the residual-state `+0x70` descriptor.
+The corrected Ghidra candidate scan now requires the exact positive
+displacement (`+0x70`, `+0x78` or `+0x80`), rejects larger displacements
+such as `+0x700`, and excludes RSP/RBP stack-local stores. It still reports
+candidates rather than claiming that each match belongs to the target type.
+
+### Evidence boundary
+
+The root-field writes are visible in the disassembly of
+`S5API.dll!FUN_1800bca40` at `0x1800BCA40`. The DLL was not executed.
