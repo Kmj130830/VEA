@@ -594,9 +594,9 @@ The focused decompilation of `FUN_1800c67e0` confirms that the dynamic
 array at residual state-record offset `+0x50` is the depthwise input-history
 ring. The function receives:
 
-- `param_1`: the matching `0x100)-byte residual block-data record;
+- `param_1`: the matching `0x100`-byte residual block-data record;
 - `param_2`: the current input workspace descriptor; its position count is
-  read at workspace-relative `+0x1C), and its data pointer is the first
+  read at workspace-relative `+0x1C`, and its data pointer is the first
   word of the descriptor;
 - `param_3`: the residual state record, whose first dynamic-array buffer is
   used as the convolution result workspace;
@@ -614,7 +614,7 @@ Within the control subobject, the helper uses these fields:
 
 When the current position count differs from the cached value at `+0x68`,
 the routine updates the row count and chunk stride, resets the write index,
-and resizes the `+0x50) storage to
+and resizes the `+0x50` storage to
 `channels × positions × historyRows` float32 elements. It then copies the
 current `channels × positions` input chunk into the active ring slot,
 advances the cursor modulo `historyRows`, and constructs the history-row
@@ -632,8 +632,8 @@ slot and returns the slots in oldest-to-newest order.
 This is a static decompilation of `S5API.dll!0x1800C67E0` from
 [renderer-core analysis workflow run 48008282355](https://github.com/Kmj130830/VEA/actions/runs/48008282355).
 The DLL was not executed. The function directly establishes the behavior of
-the `+0x50) history array and its control fields. It does not reference the
-separate state-record array descriptor at `+0x70); that descriptor's
+the `+0x50` history array and its control fields. It does not reference the
+separate state-record array descriptor at `+0x70`; that descriptor's
 consumer and semantics remain unresolved.
 
 ## FUN_1800c5d50 consumer boundary for the +0x70 state array — 2026-12-08
@@ -647,24 +647,24 @@ members used by this function are:
 - `+0x20`: second dynamically sized float workspace, sized as
   `blockData[0] * blockData[1] * positions`;
 - `+0x40` onward: history control subobject, including the history storage
-  descriptor at `+0x50).
+  descriptor at `+0x50`.
 
 `FUN_1800c5d50` calls `FUN_1800c67e0` with the control subobject at
-`stateRecord + 0x40), then consumes the generated history ring and the two
+`stateRecord + 0x40`, then consumes the generated history ring and the two
 workspace arrays during its statistics, projection and residual-update path.
 There is no access to the state-record descriptor at `+0x70` in the
 decompiled body.
 
 The recovered forward orchestrator `FUN_1800c7ad0` has one callsite for
 `FUN_1800c5d50` in its residual-block loop. It passes the base address of
-the matching `0x88)-byte state record, not an adjusted pointer to `+0x70`.
+the matching `0x88`-byte state record, not an adjusted pointer to `+0x70`.
 The corresponding callsite is at `0x1800CAE94`. The report's recovered
 direct-call references show no other caller of `FUN_1800c5d50`.
 
 ### Current conclusion
 
 The `+0x70` descriptor is initialized/copied with the rest of each
-`0x88)-byte state record and released by its destructor, but it is not
+`0x88`-byte state record and released by its destructor, but it is not
 consumed by the presently recovered `FUN_1800c7ad0 -> FUN_1800c5d50 ->
 FUN_1800c67e0` residual forward path. Its purpose may belong to a different
 path or to a dormant/optional part of the state record; neither is established
@@ -686,27 +686,27 @@ The root initializer `FUN_1800d5a00` creates the `+0x2F8` state-record
 vector with stride `0x88`. Before constructing new records, it initializes
 a stack template for one complete state record. In that template, the
 three words of the fourth dynamic-array descriptor at record-relative
-`+0x70) are all set to zero:
+`+0x70` are all set to zero:
 
 - begin pointer = null;
 - end pointer = null;
 - capacity pointer = null.
 
-The initializer then copy-constructs each new `0x88)-byte record from that
+The initializer then copy-constructs each new `0x88`-byte record from that
 template through `FUN_1800bbcc0`. The corresponding constructor uses
 `FUN_180010ba0` for each of the four 24-byte array descriptors, so an
 empty source descriptor remains empty; no backing allocation is created
-for `+0x70) during this initial record construction.
+for `+0x70` during this initial record construction.
 
 The subsequent recovered residual forward consumer
-`FUN_1800c5d50` resizes the arrays at `+0x00` and `+0x20), and its
+`FUN_1800c5d50` resizes the arrays at `+0x00` and `+0x20`, and its
 history worker `FUN_1800c67e0` uses the separate history descriptor at
-`+0x50). Neither function reads or populates the descriptor at `+0x70`.
+`+0x50`. Neither function reads or populates the descriptor at `+0x70`.
 
 ### Current conclusion
 
 For the fresh render-state initialization and the recovered AI Megpoid
-residual forward path, the state-record `+0x70) descriptor remains empty.
+residual forward path, the state-record `+0x70` descriptor remains empty.
 Its copy constructor and destructor still support owning a real allocation
 if some other path populates it, but no such producer or consumer has been
 identified in the current trace. Keep it represented as an optional,
@@ -719,7 +719,7 @@ new evidence.
 The initialization sequence is from the static decompilation of
 `FUN_1800d5a00` in
 [renderer-core analysis workflow run 48011496735](https://github.com/Kmj130830/VEA/actions/runs/48011496735).
-The `+0x70) deep-copy and destruction behavior for non-empty descriptors
+The `+0x70` deep-copy and destruction behavior for non-empty descriptors
 is established separately by the copy helpers and destructor in the
 [renderer-core analysis workflow run 48001830996](https://github.com/Kmj130830/VEA/actions/runs/48001830996).
 The DLL was not executed. This conclusion is restricted to the recovered
