@@ -447,3 +447,20 @@ The second direct caller family was checked at both call sites in FUN_180162da0:
 Thus both calls pass the same sixth/seventh stack values (`R11D`, `R10D`); the fifth stack value differs, and the `R9B` mode differs. This is useful separation: the 1–7 residual switch input is not being changed between these two calls. The snippets establish the call-site register/stack state, but do not yet establish what `R11D` and `R10D` mean in terms of M/N/K. Their definitions must be traced backward through the full FUN_180162da0 body before assigning row/column semantics. Do not infer that they are a conventional remainder pair from the call sites alone.
 
 Together with the earlier FUN_180163390 call-site analysis, this means the two callers use different argument-generation schemes: FUN_180163390 computes its own rounded group/complement values, while FUN_180162da0 forwards pre-existing R11D/R10D values across both mode calls. The next required evidence is the complete FUN_180162da0 instruction body and the origin of those two registers.
+
+
+### FUN_180162da0 fully resolves the R11D/R10D row-group encoding
+
+The newly exported complete raw body of `FUN_180162da0` resolves the two registers passed as dispatcher arguments 6 and 7. At `0x180162f77–0x180162fa9`:
+
+- `R15D` was copied from incoming `ECX` at `0x180162e3b`; in this worker's GEMM ABI this is M (row count).
+- `EDX` is formed as `M & 7` (`CDQ` followed by `AND EDX,7`).
+- `R11D = (M + (M & 7)) >> 3` using arithmetic shift (`SAR 3`).
+- `R10D = M - 8 * R11D`.
+- The values are saved at `[RSP+0x84]` and `[RSP+0x80]`, then forwarded at the AVX-512 dispatcher calls as `[RSP+0x28]=R11D` (argument 6) and `[RSP+0x30]=R10D` (argument 7).
+
+This is not ordinary ceil-division plus a nonnegative modulo. Let `r=M mod 8` for positive M. The group count rounds to the nearest 8-row group boundary: `q=floor(M/8)`, then it adds one group only when `r>=4`. The signed correction is therefore `r` for `r=0..3`, and `r-8` for `r=4..7`; its range is -4..+3. The dispatcher's `JLE` before the residual switch means only corrections +1..+3 take the positive residual path. Corrections 0 and -4..-1 skip that switch, with the rounded group count already adjusted upward when the remainder is 4..7.
+
+This explains the apparently unusual positive-only residual branch: it is paired with nearest-8 grouping, not conventional `M % 8` tail handling. It also corrects the prior description that called the group count rounded-up ceil(M/8): it is nearest-integer grouping with a signed correction. `FUN_180163390` has a separate call-site formula and should be evaluated independently rather than assumed to share this encoding.
+
+The separate `R9B` flag still selects between two helper families, but this derivation does not identify its semantic purpose. Static instruction evidence only; no DLL execution.
