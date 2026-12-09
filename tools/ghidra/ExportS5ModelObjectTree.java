@@ -24,6 +24,7 @@ public class ExportS5ModelObjectTree extends GhidraScript {
     private static final String[] SEEDS = {
         "180169810", // AVX2 general column dispatcher and output-flag preparation
         "1801689f0", // AVX2 16-column helper
+        "18016bae0", // AVX2 16-column helper four-row inner kernel
         "18016bf50", // inner worker called by AVX2 24-column kernel
         "18016c500", // AVX2 narrow tail kernel
         "180168dd0", // AVX2 24-column helper
