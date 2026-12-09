@@ -72,7 +72,7 @@ The exact override map is:
 
 When unset or unrecognized, the selector auto-detects AVX-512F + OSXSAVE + XCR0/XINUSE mask `0xe6`, then AVX2 + OSXSAVE + XCR0/XINUSE mask `0x06`, and otherwise selects tier 2. Explicit values directly select their tier without rechecking CPU/OS support. These controls are independent of the `S5_SIMD_TIER`, `MRW_LNSTATS_SIMD`, `MRW_DWCONV_SIMD`, and `MRW_CONDPROJ_Q` controls.
 
-The underlying worker bodies are the next target; do not assume that the label or tier alone establishes numerical behavior.
+The recovered worker ABI, M/N/K shape contract, and ISA-specific column blocking are documented in [`docs/S5API_FP32_GEMM_ISA_DISPATCH.md`](S5API_FP32_GEMM_ISA_DISPATCH.md). The inner ISA helper arithmetic and exact numerical behavior remain under investigation.
 
 ## Additional sighting not yet fully mapped
 
