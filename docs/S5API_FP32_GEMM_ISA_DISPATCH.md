@@ -133,6 +133,17 @@ This resolves the earlier register-level uncertainty. The `TEST R8B` / `TEST R12
 
 The reduction-slice interpretation is supported by the dispatcher advancing the A pointer by one FP32 element per slice offset and the B pointer by its row stride (`param_8`) per offset. Its direct caller, `FUN_18016d010`, calls it at `0x18016d314` and places `0x100` in the twelfth stack argument (`[RSP+0x58])); this is the slice increment passed as `param_12`, so this call path processes K in 256-element chunks. This aligns with the independent 256-element K blocking recovered in the scalar worker, though it does not establish that every AVX2 callsite uses the same chunk size. This is static decompiler and instruction evidence; it is not a live DLL execution.
 
+## AVX2 16-column helper flag propagation
+
+`FUN_1801689f0` is the 16-column remainder helper selected after the 24-column blocks. Its recovered prototype identifies argument 4 as a byte-sized output-update flag. For each four-row group it calls `FUN_18016bae0` and passes `param_4` unchanged as the child helper's corresponding flag argument.
+
+The remaining-row path makes the store semantics explicit across all 16 output columns:
+
+- `param_4 == 0`: multiply the accumulated result by `param_3` and add the existing C values;
+- `param_4 != 0`: multiply the accumulated result by `param_3` and overwrite C without reading the previous values.
+
+The dispatcher callsite at `0x180169ab6` prepares the fourth argument from the same local byte (`BPL`) used for the 24-column call at `0x180169a25`. Thus the 24-column and 16-column AVX2 routes share the same beta/K-slice store-mode decision. The four-row inner function `FUN_18016bae0` is the next lower-level target for confirming its arithmetic instructions; this result establishes flag propagation and output semantics, not its exact SIMD instruction mix.
+
 ## Output-update flag in the AVX2 partial-width helper
 
 The recovered C prototype for `FUN_18016c500` exposes `param_5` as a byte-sized flag. Its scalar result store is explicit:
