@@ -370,6 +370,18 @@ class S5ApiFrameModelFrameSessionTest {
             maximumFrequencyHz = 500f
         )
 
+        val pitchInputs = S5ApiFramePitchInputs(
+            preparedEvents = listOf(
+                VsmPhoneEvent(0.0, 0.01, "a", 0, 200f),
+                VsmPhoneEvent(0.01, 0.02, "i", 0, 400f),
+                VsmPhoneEvent(0.02, 0.03, "u", 0, 600f)
+            ),
+            fundamentalFrequencyHzByFrame = floatArrayOf(200f, 400f, 600f),
+            gateByFrame = floatArrayOf(0.25f, 0.75f, 1f),
+            gaussianDistributionByFrame = pitchRows,
+            distributionWidth = 4
+        )
+
         val first = session.processProjectedFrameFromPitchMatrix(
             baseFrameFeatures = floatArrayOf(0.25f, -0.75f),
             preProjectionChain = chain,
