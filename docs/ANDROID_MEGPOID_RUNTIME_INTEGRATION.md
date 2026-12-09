@@ -762,3 +762,64 @@ prime tick and one output-latency tick, checks that exactly two output frames
 are retained, and verifies that the persistent input/stage history cursors
 advance for all four native ticks. This validates Android-side orchestration
 and dimensions, not numeric equivalence to an executed Yamaha DLL.
+
+
+## Render descriptor optional submodels and always-initialized frame state — 2026-12-10
+
+The alternate `analysis/rnn-callsite-contract` trace was compared with the
+model-object-tree trace and the timed-frame caller disassembly. It resolves
+the descriptor initializer `FUN_180056d60` beyond the earlier flag-offset
+observation.
+
+`FUN_180056d60` stores its two Boolean arguments at descriptor bytes
+`+0x34` and `+0x35`. Their initialization branches are separate:
+
+| Descriptor field | Native initialization | Role inside `FUN_18003ab70` |
+|---|---|---|
+| `+0x34` | When true, initialize the optional child at `+0x38` through `FUN_180060270`. | Runs the optional `+0x38` pre-pass. If `+0x35` is false, that pre-pass output becomes the selected phone-feature matrix. |
+| `+0x35` | When true, initialize the optional child at `+0x260` through `FUN_180056f40`. | Selects the alternate feature-preparation branch, which calls `FUN_18003e540` with the `+0x260` child. |
+| Always initialized | `FUN_180060270` is also called unconditionally for the child at `+0x3E8`, after the two optional branches. | This is a separate frame-model state; it is not the `+0x38` or `+0x260` optional child. |
+
+The two flags are not established as mutually exclusive. When `+0x34`
+is true, its pre-pass is executed before the later `+0x35` selection.
+Consequently, the `+0x35` branch can select the `+0x260` path even when
+the earlier `+0x38` pre-pass has run. The Android implementation must keep
+these as two explicit descriptor flags rather than collapse them into one
+enum or infer one from the other.
+
+The two constructor callers derive the flags from configuration-object
+lookups, not from hard-coded constants:
+
+- `Func_47a12a73` stores the results of `FUN_18004e3b0` and
+  `FUN_18004e1e0` at parent offsets `+0xF10` and `+0xF11`, then passes
+  those bytes to `FUN_180056d60` for the descriptor at `+0x288`.
+- `Func_5fd62874` obtains the same two Boolean lookup results at
+  `+0xCE0` and `+0xCE1`, then passes them to `FUN_180056d60` for
+  the descriptor at `+0xD0` when its `+0xCE4` mode is zero.
+
+The lookup helpers use opaque 128-bit property identifiers. The native
+trace records the constants in their four-word order:
+`FUN_18004e3b0` uses
+`69d61aca / 6f87b961 / 8d4c65b9 / 560cb5be`, and
+`FUN_18004e1e0` uses
+`9f174dc2 / b1ab89f9 / 6f4577e1 / 7d5e568a`.
+Their human-readable property names and the actual Boolean results for the
+installed AI Megpoid descriptor have not yet been recovered. Therefore this
+trace identifies which optional children exist and how they are selected,
+but does not assign product-level meanings to the two properties.
+
+The timed-phone frame loop uses the separate `+0x3E8` state. In the
+outer frame caller, the pointer formed from the descriptor base plus
+`0x3E8` is passed as the `FUN_180076080` state argument at the recovered
+call sites; `FUN_180077520` follows on the output-producing loop. The
+four-value timing/control suffix described above belongs to this main
+frame-input loop. It must not be redirected to the optional `+0x38` or
+`+0x260` child simply because those children are initialized by the same
+descriptor constructor.
+
+This resolves the static roles of the three child states and narrows the
+remaining question: the Android path still needs the selected AI Megpoid
+descriptor's two Boolean lookup results and a proven mapping between the
+`+0x3E8` generic frame-model weights and the active VTB2/VTMG runtime
+weights. Static disassembly and successful Android CI do not prove that
+weight mapping or a rendered waveform. G2P remains out of scope.
