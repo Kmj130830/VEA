@@ -18,6 +18,30 @@ import kotlin.math.ceil
  * S5ApiFramePitchDistributionBuilder builds the Gaussian rows separately.
  */
 object S5ApiFramePitchTrackBuilder {
+    /**
+     * Builds the complete frame-major Gaussian pitch matrix from timed phone
+     * events. The F0 expansion and Gaussian row generation remain separate
+     * implementations, matching the two native helpers.
+     */
+    fun buildDistributionMatrix(
+        events: List<VsmPhoneEvent>,
+        framePeriodSeconds: Float,
+        distributionWidth: Int,
+        minimumFrequencyHz: Float,
+        maximumFrequencyHz: Float
+    ): FloatArray {
+        val f0ByFrame = build(
+            events = events,
+            framePeriodSeconds = framePeriodSeconds
+        )
+        return S5ApiFramePitchDistributionBuilder.buildFrameMajor(
+            fundamentalFrequencyHzByFrame = f0ByFrame,
+            distributionWidth = distributionWidth,
+            minimumFrequencyHz = minimumFrequencyHz,
+            maximumFrequencyHz = maximumFrequencyHz
+        )
+    }
+
     fun build(
         events: List<VsmPhoneEvent>,
         framePeriodSeconds: Float
