@@ -80,7 +80,7 @@ field semantics and ownership of the copied qwords are not assigned.
 |---:|---|
 | +0x00 | 8 bytes copied unchanged to both internal record forms |
 | +0x08 | 8 bytes copied unchanged to both internal record forms |
-| +0x10 | float32 read and converted to float64 in the 0x58-byte form |
+| +0x10 | F0 in Hz; float32 read and widened to float64 in the 0x58-byte form, then expanded per frame |
 | +0x14 | byte copied to destination +0x48 in the 0x58-byte form |
 | +0x15 | byte copied to destination +0x49 in the 0x58-byte form |
 | +0x16 | NUL-terminated byte string, deep-copied into owned string storage |
@@ -259,3 +259,10 @@ against the context map passed in its `param_2` argument. The returned
 map's value string. Thus neither the 43-row alias list nor its string
 order supplies numeric category IDs. The context map's construction and
 its encoded value strings remain the next reverse-engineering target.
+
+The source `+0x10` float is now semantically resolved as F0 in Hz. In
+`Func_417eec3e`, it is widened into the working row, expanded by
+`FUN_1800782e0` with a piecewise-constant `ceil(end / frameStep)` rule,
+and consumed as the centre frequency of the Gaussian pitch distribution.
+This resolves the float's meaning at the S5API export boundary; the upstream
+VSM construction of this value for pitch-expression automation is still open.
