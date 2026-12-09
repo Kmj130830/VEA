@@ -19,60 +19,66 @@ class S5MegpoidFrameModelTreeSourceTest {
     """.trimIndent()
 
     @Test
-    fun extractsOnlyTheNativeDirectRootObjectAndIgnoresNestedDecoy() {
+    fun extractsOnlyTheDirectChildFromTheAlreadySelectedContext() {
         val root = S5ModelObjectTree.parseUtf8(
             """
             {
-              "${S5MegpoidFrameModelTreeSource.ROOT_OBJECT_KEY}":
-                ${frameModelObject().replace("\n", "")},
-              "nested": {
-                "${S5MegpoidFrameModelTreeSource.ROOT_OBJECT_KEY}": {
-                  "probe": 999
+              "modeSelectedContext": {
+                "${S5MegpoidFrameModelTreeSource.SELECTED_CONTEXT_OBJECT_KEY}":
+                  ${frameModelObject().replace("\n", "")},
+                "nested": {
+                  "${S5MegpoidFrameModelTreeSource.SELECTED_CONTEXT_OBJECT_KEY}": {
+                    "probe": 999
+                  }
                 }
               }
             }
             """.trimIndent().toByteArray()
         )
+        val selectedContext = checkNotNull(root.subtreeAtPath("modeSelectedContext"))
 
-        val selected = S5MegpoidFrameModelTreeSource.extractFromVtb2Root(root)
+        val selected = S5MegpoidFrameModelTreeSource
+            .extractFromSelectedModelContext(selectedContext)
         val index = S5ApiFrameModelTreeIndex.from(selected)
 
         assertEquals(32, index.finalOutputVectorWidth)
-        assertEquals(
-            null,
-            selected.findByLookupKey("probe")
-        )
+        assertEquals(null, selected.findByLookupKey("probe"))
     }
 
     @Test
-    fun buildsTheGenericFrameTreeIndexFromTheVtb2Root() {
+    fun buildsTheGenericFrameTreeIndexFromTheSelectedContext() {
         val root = S5ModelObjectTree.parseUtf8(
             """
             {
-              "${S5MegpoidFrameModelTreeSource.ROOT_OBJECT_KEY}":
-                ${frameModelObject().replace("\n", "")}
+              "selected": {
+                "${S5MegpoidFrameModelTreeSource.SELECTED_CONTEXT_OBJECT_KEY}":
+                  ${frameModelObject().replace("\n", "")}
+              }
             }
             """.trimIndent().toByteArray()
         )
+        val selectedContext = checkNotNull(root.subtreeAtPath("selected"))
 
-        val index = S5MegpoidFrameModelTreeSource.buildIndexFromVtb2Root(root)
+        val index = S5MegpoidFrameModelTreeSource
+            .buildIndexFromSelectedModelContext(selectedContext)
 
         assertEquals(32, index.finalOutputVectorWidth)
         assertEquals(0, index.stages.size)
     }
 
     @Test
-    fun rejectsMissingOrNonObjectNativeFrameProperties() {
+    fun rejectsMissingOrNonObjectFramePropertiesInTheSelectedContext() {
         val missing = S5ModelObjectTree.parseUtf8("""{"other":{}}""".toByteArray())
         assertThrows(IllegalArgumentException::class.java) {
-            S5MegpoidFrameModelTreeSource.extractFromVtb2Root(missing)
+            S5MegpoidFrameModelTreeSource.extractFromSelectedModelContext(missing)
         }
 
         val wrongType = S5ModelObjectTree.parseUtf8(
-            """{"${S5MegpoidFrameModelTreeSource.ROOT_OBJECT_KEY}":[]}""".toByteArray()
+            """{"${S5MegpoidFrameModelTreeSource.SELECTED_CONTEXT_OBJECT_KEY}":[]}"""
+                .toByteArray()
         )
         assertThrows(IllegalArgumentException::class.java) {
-            S5MegpoidFrameModelTreeSource.extractFromVtb2Root(wrongType)
+            S5MegpoidFrameModelTreeSource.extractFromSelectedModelContext(wrongType)
         }
     }
 }
