@@ -22,26 +22,14 @@ public class ExportS5ModelObjectTree extends GhidraScript {
     private static final int WINDOW_AFTER = 0x30;
     private static final int MAX_CALLERS = 80;
     private static final String[] SEEDS = {
-        "180162920", // AVX-512 main 12-column helper
-        "1801623d0", // AVX-512 main 8-column/tail helper
+        "180162920", // AVX-512 main column kernel
+        "1801623d0", // AVX-512 secondary column/tail kernel
         "180169810", // AVX2 general GEMM kernel
         "1801684d0", // AVX2 short-K helper
         "1801734a0", // SSE2 12-column kernel
         "180174280", // SSE2 8-column kernel
         "180173c10", // SSE2 4-column kernel
-        "180176e30", // SSE2 scalar-tail kernel
-        "180163390", // AVX-512 large-width dispatcher
-        "180162da0", // AVX-512 medium-width dispatcher
-        "18016d010", // AVX2 general dispatcher
-        "1801746d0", // SSE2 general dispatcher
-        "18015a9e0", // AVX-512 N=1 kernel
-        "180169bf0", // AVX2 N=1 kernel
-        "180174ac0", // SSE2 N=1 kernel
-        "180163a60", // AVX-512 backend worker
-        "180170d40", // AVX2 backend worker
-        "180177690", // SSE2 backend worker
-        "1801832e0", // NEON-labelled backend worker
-        "180143460"  // scalar backend worker
+        "180176e30"  // SSE2 scalar-tail kernel
     };
 
     @Override
