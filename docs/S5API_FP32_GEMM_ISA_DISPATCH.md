@@ -298,3 +298,13 @@ The raw body of `FUN_1801623d0` resolves the direct call condition:
 - The zero-`R9B` path instead reaches the `FUN_180159730` call loop at `0x1801626d9`.
 
 Thus, the fixed 32-column helper is selected by the dispatcher's nonzero `R9B` mode branch, while the masked variable-width helper is selected by the zero-`R9B` branch. The exact semantic meaning of this mode byte is not established by these instructions alone.
+
+## AVX-512 alternate 8-row helper: FUN_180157ba0
+
+The complete 220-instruction body confirms another ZMM/FMA arithmetic helper associated with the AVX-512 8-column dispatch family.
+
+- It loads two adjacent 64-byte vectors from the row-side input when the active width is greater than 16; for widths up to 16, the second vector is zeroed.
+- The first vector is loaded with a width-derived K1 mask. The optional second vector uses a separate mask derived from width - 16.
+- The reduction loop broadcasts scalar values from the other input and updates 16 ZMM accumulators with VFMADD231PS. These form eight paired output accumulators: one 16-lane vector for columns 0–15 and, when needed, a second for columns 16–31.
+- The output flag selects overwrite versus accumulation. Overwrite scales the accumulators with VMULPS and stores them; accumulation loads old C and uses VFMADD213PS.
+- This is instruction-level evidence for a distinct AVX-512 arithmetic implementation with eight paired output vectors. Its exact relationship to FUN_180159730 should be described through the caller's branch conditions, not assumed from the shared vector width alone.
