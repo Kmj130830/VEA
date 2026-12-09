@@ -101,6 +101,15 @@ The AVX2 tail branch at `0x18016cf61` corresponds to `param_5 == 0` in `FUN_1801
 
 Consequently, the earlier shorthand “AVX2 FMA still pending” is superseded: FMA is confirmed in the main AVX2 row helper and in the accumulation branch of its partial-width helper. This does not imply every AVX2 microkernel uses FMA.
 
+## AVX2 24-column worker flag propagation
+
+`FUN_180168dd0` is the AVX2 24-column helper. It iterates the row dimension in groups of four and calls `FUN_18016bf50` with the same output-update byte (`FUN_180168dd0` argument `param_4` becomes `FUN_18016bf50` argument `param_9`). The child worker's store branch is:
+
+- `param_9 == 0`: scale each accumulated result by its alpha argument and add the existing C value;
+- `param_9 != 0`: scale the accumulated result and overwrite C.
+
+This matches the `param_5` contract recovered independently in `FUN_18016c500`. The AVX2 24-column path therefore propagates one consistent add-versus-overwrite flag through its 4-row microkernel calls.
+
 ## Output-update flag in the AVX2 partial-width helper
 
 The recovered C prototype for `FUN_18016c500` exposes `param_5` as a byte-sized flag. Its scalar result store is explicit:
