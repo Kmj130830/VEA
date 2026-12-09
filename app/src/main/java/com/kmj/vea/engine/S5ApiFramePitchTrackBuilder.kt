@@ -14,8 +14,13 @@ import kotlin.math.ceil
  * - any remaining tail reuses the final event's F0.
  *
  * The native function does not interpolate between event F0 values. It
- * performs piecewise-constant expansion. This class only builds the F0 track;
- * S5ApiFramePitchDistributionBuilder builds the Gaussian rows separately.
+ * performs piecewise-constant expansion. Its output count uses CEIL; the
+ * separate FUN_18003ab70 phone-feature alignment uses a truncating integer
+ * conversion. Do not force these independently produced arrays to equal
+ * lengths without following the native consumer's own frame-index bounds.
+ *
+ * This class only builds the F0 track; S5ApiFramePitchDistributionBuilder
+ * builds the Gaussian rows separately.
  */
 object S5ApiFramePitchTrackBuilder {
     /**
