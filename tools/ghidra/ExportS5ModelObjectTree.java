@@ -125,6 +125,11 @@ public class ExportS5ModelObjectTree extends GhidraScript {
             dumpBytes(out, "1801a0920", 8);  // MRW_CONDPROJ_Q value token 2
             dumpBytes(out, "1801a0928", 8);  // MRW_CONDPROJ_Q value token 3
             out.println();
+            out.println("## AVX-512 dispatcher DATA-reference slot inspection");
+            out.println();
+            dumpBytes(out, "180a5e62c", 0x40);
+            dumpDataReferences(out, "180a5e62c");
+            out.println();
             out.println("## Conditional projection capability cache references");
             out.println();
             dumpDataReferences(out, "1801d5cf8");
