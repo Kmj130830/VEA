@@ -386,6 +386,54 @@ class S5ApiFrameModelFrameSession private constructor(
      * must already match this session's initial-ring feature width; this method
      * does not build the VTB2/VTMG model input or infer a pitch track.
      */
+    /**
+     * Prepares the native timed-phone input:
+     * event-owned phone row + four timing/control scalars, then executes the
+     * recovered FUN_18003ab70 history-prime, latency-flush and output loop.
+     *
+     * This entry point is separate from processProjectedFrame*(), whose
+     * FUN_18003e920 path applies two Dense/residual/tanh projections and a
+     * Gaussian pitch tail instead of this four-value suffix.
+     */
+    @Synchronized
+    fun processAlignedPhoneFrameBatchWithNativeTimingControls(
+        eventFeatures: S5ApiDefaultPhoneFeatureMatrix,
+        frameAlignment: S5ApiTimedPhoneFrameAlignment,
+        historyPrimeFrameCount: Int,
+        outputLatencyFrameCount: Int,
+        nativeMode: Int,
+        finalActivationSelector: Int,
+        initialTerminalOutput: FloatArray,
+        preStagePrefixFeatures: FloatArray? = null,
+        parameterHistoryFrameIndex: Int = 0,
+        parameterHistoryParam8: Float = -1f,
+        parameterHistoryParam9: Float = 0f,
+        sideInputRowIndicesByStage: List<IntArray> = emptyList(),
+        initialResidual: FloatArray? = null,
+        capLeakyReluAtFour: Boolean = false
+    ): S5ApiFrameModelFrameBatchResult {
+        val preparedFrameInputs =
+            S5ApiFrameAlignedPhoneFeatureMatrixBuilder.buildWithNativeTimingControlSuffix(
+                eventFeatures = eventFeatures,
+                frameAlignment = frameAlignment
+            )
+        return processAlignedFrameBatch(
+            preparedFrameInputs = preparedFrameInputs,
+            historyPrimeFrameCount = historyPrimeFrameCount,
+            outputLatencyFrameCount = outputLatencyFrameCount,
+            nativeMode = nativeMode,
+            finalActivationSelector = finalActivationSelector,
+            initialTerminalOutput = initialTerminalOutput,
+            preStagePrefixFeatures = preStagePrefixFeatures,
+            parameterHistoryFrameIndex = parameterHistoryFrameIndex,
+            parameterHistoryParam8 = parameterHistoryParam8,
+            parameterHistoryParam9 = parameterHistoryParam9,
+            sideInputRowIndicesByStage = sideInputRowIndicesByStage,
+            initialResidual = initialResidual,
+            capLeakyReluAtFour = capLeakyReluAtFour
+        )
+    }
+
     @Synchronized
     fun processAlignedFrameBatch(
         preparedFrameInputs: S5ApiFrameAlignedPhoneFeatureMatrix,
