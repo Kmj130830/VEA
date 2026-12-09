@@ -34,7 +34,7 @@ a working-row array with `0x58`-byte elements.
 |---:|---|---|---|
 | `+0x00` | Copies 8 bytes unchanged | `+0x00` in both internal rows | Interval endpoint field A; treated by downstream feature builder as a double-valued time |
 | `+0x08` | Copies 8 bytes unchanged | `+0x08` in both internal rows | Interval endpoint field B; treated by downstream feature builder as a double-valued time |
-| `+0x10` | Reads float32 and widens to double | working row `+0x50` | Opaque float; semantic role unresolved |
+| `+0x10` | Reads float32 and widens to double | working row `+0x50`, then frame F0 array | Fundamental-frequency value in Hz; used as the centre frequency of the Gaussian pitch grid |
 | `+0x14` | Copies one byte | working row `+0x48` | Opaque byte; semantic role unresolved |
 | `+0x15` | Copies one byte | working row `+0x49` | Opaque byte; semantic role unresolved |
 | `+0x16` | Scans a NUL-terminated label and constructs an owned string | `std::string` at `+0x10` in both internal rows | Phone/phoneme label |
@@ -90,7 +90,7 @@ neural forward graph.
 - the two interval endpoints as doubles;
 - the owned phone label string;
 - the opaque uint32 from source `+0x20`;
-- the opaque float32 from source `+0x10`;
+- the fundamental frequency in Hz from source `+0x10`;
 - the two opaque byte values from source `+0x14` and `+0x15`.
 
 The float is required to be finite. Each byte is range-checked to 0..255.
@@ -103,7 +103,7 @@ verified upstream source supplies these native fields.
 
 1. This trace establishes an S5API internal export-to-feature-builder call,
    not the VSM object's actual handoff into the S5API resolved export table.
-2. The precise meaning of the float, two bytes, and uint32 remains unresolved.
+2. The float at +0x10 is now identified as F0 in Hz from its downstream use as the Gaussian frequency-grid centre. The two bytes and uint32 remain unresolved.
 3. The full public/native creation path for these 0x28-byte records is not yet
    proven.
 4. The event rows are only one part of the acoustic input. The context-owned
@@ -115,3 +115,23 @@ verified upstream source supplies these native fields.
 Source: `ghidra/S5API_RENDER_HOT_PATH.md`, `Func_417eec3e` decompilation and
 callsite `0x180086187`; corroborating call chain documented in
 `docs/MEGPOID_RENDER_INPUT_BOUNDARY.md`.
+
+
+## Resolved F0 consumer path
+
+The later Func_417eec3e callsites resolve the previously opaque source
+float without relying on its field position alone:
+
+1. Source `+0x10` is widened into the 0x58-byte working record at `+0x50`.
+2. `FUN_1800782e0` expands that value over frame intervals. The output is
+   read as `fVar3` by the Gaussian pitch-row loop.
+3. The loop constructs each grid coordinate from the render context's lower
+   and upper frequency bounds, then evaluates
+   `exp(-((gridFrequency - fVar3)^2) / 20000)`.
+
+Thus the source float is the Gaussian centre frequency in Hz. The frame
+expansion is piecewise constant: event end boundaries use
+`ceil(endSeconds / framePeriod)`, and no interpolation occurs in this
+helper. This resolves the source field's semantic role and the per-frame
+expansion rule, but it does not establish how upstream VSM constructs the
+source F0 value for arbitrary pitch-expression curves.
