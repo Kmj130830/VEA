@@ -260,3 +260,16 @@ Thus, the generic branch is not simply an FP32 version of the same single-vector
 - Output flag `param_5`: zero adds the scaled partial sum to existing C; nonzero overwrites C without reading its old value.
 
 This completes the inspected SSE2 column-tail family: 12 columns (`FUN_1801734a0`), 8 (`FUN_180174280`), 4 (`FUN_180173c10`), and 1–3 (`FUN_180176e30`). All four inspected helpers use separate multiply/add arithmetic rather than FMA. This conclusion applies to these named functions, not automatically to every function in the DLL.
+
+
+## AVX-512 8-row inner helper: FUN_180159730
+
+The complete 221-instruction body of `FUN_180159730` confirms this is an arithmetic kernel, not merely a row-block dispatcher. It is reached from the AVX-512 8-row path in `FUN_1801623d0`.
+
+- The kernel maintains eight output-row accumulators, each represented by one ZMM register for the first 16 FP32 columns. When the active width exceeds 16, it maintains a second ZMM accumulator for columns 16–31. The register pairs are `ZMM28/ZMM21`, `ZMM29/ZMM5`, `ZMM22/ZMM16`, `ZMM23/ZMM17`, `ZMM24/ZMM18`, `ZMM25/ZMM19`, `ZMM26/ZMM20`, and `ZMM27/ZMM4`.
+- Each ZMM register carries 16 FP32 lanes. The width masks are formed from the active width and applied with `KMOVW` plus masked `VMOVUPS`; the second vector is used only when the width is greater than 16.
+- The reduction loop broadcasts each scalar row input with `VBROADCASTSS` and updates the row accumulators using `VFMADD231PS`. Both first- and second-vector accumulators use the same FMA pattern.
+- Final output uses the saved byte flag: nonzero scales each accumulator with `VMULPS` and masked-stores it without reading old C; zero masked-loads old C and uses `VFMADD231PS` to accumulate the scaled result.
+- The function ends with `VZEROUPPER`.
+
+This establishes a 512-bit ZMM/FMA implementation for the 8-row inner tile, with masked support for partial column widths and a second 16-lane vector when the width exceeds 16. This is instruction-level static evidence; the DLL has not been executed to observe runtime dispatch.
