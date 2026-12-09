@@ -20,9 +20,13 @@ data class VsmPhoneEvent(
     val phoneLabel: String,
     val opaqueSourceU32: Int,
     /**
-     * Raw value copied from offset +0x10 of Func_417eec3e's 0x28-byte
-     * caller record. The native adapter widens it to double in its separate
-     * 0x58-byte working row; its semantic role is not yet established.
+     * Raw float32 field copied from +0x10 of the 0x28-byte caller record.
+     * It is widened in the 0x58-byte working row, expanded by
+     * FUN_1800782e0, and consumed as the Gaussian pitch-grid centre frequency.
+     * The value therefore represents fundamental frequency in Hz.
+     *
+     * The original source-oriented name is retained for compatibility with
+     * existing event construction sites.
      */
     val opaqueSourceF32: Float = 0f,
     /** Raw byte copied from source record offset +0x14; meaning unresolved. */
@@ -42,6 +46,10 @@ data class VsmPhoneEvent(
             "Preserved source bytes at +0x14 and +0x15 must fit in unsigned bytes."
         }
     }
+
+    /** Resolved semantic view of the source +0x10 field, in hertz. */
+    val fundamentalFrequencyHz: Float
+        get() = opaqueSourceF32
 
     val durationSeconds: Double
         get() = endSeconds - startSeconds
