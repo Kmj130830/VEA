@@ -359,3 +359,12 @@ descriptor, synthesize G2P labels, infer native per-phone timing, populate
 the live VSM G2P Note adapter, or generate the final model spectrum. The
 active multi-part spectrum and carrier stages remain separate calls with
 their own render-context inputs. No WAV/PCM output is claimed.
+
+
+## Current integration boundary (model-first continuation)
+
+The explicit-phone path is currently verified only through the VTB2 Dense/Temporal/Alternate/Residual sequence tensor. `PreparedMegpoidExplicitPhoneSequenceSession.process()` returns the event-level sequence output; its optional `frameAlignment` and `frameAlignedPhoneFeatureMatrix` are separate metadata/input views and are not the output of the VTMG frame-state graph.
+
+The VTMG frame graph already has independent reusable pieces: `S5ApiFrameModelFrameSession`, `S5ApiFrameModelFrameExecutor`, `S5ApiFrameStageRuntimePlanLoader`, the initial/stage/terminal operators, and the optional `FUN_180077520` projection stack. However, the frame session requires additional native render-state inputs (frame feature vector, pitch distribution, caller prefix, parameter-history selection, side-input row selectors, native mode and terminal initialization). The existing explicit-phone sequence output is not sufficient to populate those inputs by itself. Therefore these two implemented graph segments must not yet be described as one connected end-to-end model forward pass.
+
+Next model-only milestone: trace and implement the deterministic bridge from the explicit-phone sequence output plus the recovered frame-alignment/render-state inputs into `S5ApiFrameModelFrameSession.processProjectedFrame*()`, then feed its terminal/post-projection result into the active 32-to-8 multipart output head. G2P remains deliberately out of scope until the model forward path is complete; tests can continue using explicit phone labels.
