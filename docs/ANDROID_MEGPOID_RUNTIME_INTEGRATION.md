@@ -743,3 +743,22 @@ need to be proven. The new builder therefore remains an explicit entry point;
 no suffix is silently injected into the separate projected-frame API. Native
 `tanhf` and Android libm results still require differential numeric testing.
 G2P remains out of scope.
+
+
+### Native timed-phone batch entry point
+
+The explicit native timing-suffix preparation is now connected to the
+prepared generic frame session through
+`S5ApiFrameModelFrameSession.processAlignedPhoneFrameBatchWithNativeTimingControls()`.
+It gathers the `FUN_18006c720` event row selected by
+`eventIndexByFrame`, appends the four recovered timing/control values, and
+passes the resulting frame-major matrix to the existing
+`processAlignedFrameBatch()` history-prime, output-latency and tail-flush
+loop. The API remains explicit; callers must select this path only when their
+active native descriptor/route requires the timed-phone suffix.
+
+The regression test exercises a two-event/two-frame matrix with one history
+prime tick and one output-latency tick, checks that exactly two output frames
+are retained, and verifies that the persistent input/stage history cursors
+advance for all four native ticks. This validates Android-side orchestration
+and dimensions, not numeric equivalence to an executed Yamaha DLL.
