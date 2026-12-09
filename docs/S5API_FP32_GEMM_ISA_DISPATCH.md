@@ -621,3 +621,15 @@ The completed Ghidra export confirms the same fixed-width / width-aware split fo
 Across the complete residual family, the fixed-width helpers use 2, 4, 6, 8, 10, 12, and 14 ZMM accumulators for 1–7 rows respectively. Their paired width-aware helpers preserve the same accumulator counts while restricting active columns to a maximum of 32 FP32 lanes. The width-aware input mechanism is scalar lane assembly/selection for rows 1–5 and 7, and AVX-512 masked zeroing loads for row 6. All fourteen helpers use AVX-512 FP32 FMA in their reduction loops; output-update mode selects accumulation versus overwrite.
 
 Static Ghidra analysis only; no live DLL execution. Source export: workflow run 48293178364, artifact 16279792819.
+
+
+### FUN_1801623d0 residual case-7 argument mapping
+
+The complete decompilation of FUN_1801623d0 confirms how the seven-row pair is reached and how its output-update flag is preserved:
+
+- The dispatcher first handles full 8-row groups. For a positive residual row count (param_7), it advances the A and C pointers past those full groups, then switches on the residual count 1–7.
+- When the family selector (param_4, corresponding to the dispatcher's R9B input) is zero, case 7 calls FUN_180159340. The call argument order places the dispatcher's output-update byte (param_3, corresponding to R8B) in the child's param_4 position.
+- When the family selector is nonzero, case 7 calls FUN_180157790. Its call argument order places the same output-update byte in the child's param_3 position.
+- The same argument-position shift is used for the other residual widths in the two helper families. It reflects their different function signatures, not a change in flag meaning.
+
+Thus the seven-row helper comparison is connected to the actual dispatcher switch: residual row count selects the helper size, the independent family selector chooses fixed-width versus width-aware implementation, and the output-update byte is forwarded independently to either child. Static Ghidra decompilation only; no live DLL execution.
