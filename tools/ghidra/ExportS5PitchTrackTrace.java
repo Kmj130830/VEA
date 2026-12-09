@@ -147,17 +147,31 @@ public class ExportS5PitchTrackTrace extends GhidraScript {
             if (orchestration == null) {
                 out.println("- Render orchestration function was not recovered.");
             } else {
+                out.println("- Entry: " + orchestration.getEntryPoint());
+                out.println("- Primary symbol: " +
+                    currentProgram.getSymbolTable().getPrimarySymbol(
+                        orchestration.getEntryPoint()));
+                out.println();
+                out.println("| Reference type | From address | Containing function |");
+                out.println("|---|---:|---|");
                 ReferenceIterator callerRefs = currentProgram.getReferenceManager()
                     .getReferencesTo(orchestration.getEntryPoint());
-                boolean foundCaller = false;
+                boolean foundReference = false;
+                boolean foundDirectCaller = false;
                 while (callerRefs.hasNext()) {
                     monitor.checkCancelled();
                     Reference reference = callerRefs.next();
-                    if (!reference.getReferenceType().isCall()) continue;
+                    foundReference = true;
                     Function caller = currentProgram.getFunctionManager()
                         .getFunctionContaining(reference.getFromAddress());
-                    if (caller == null) continue;
-                    foundCaller = true;
+                    out.printf("| %s | %s | %s |%n",
+                        reference.getReferenceType().getName(),
+                        reference.getFromAddress(),
+                        caller == null ? "no containing function" :
+                            caller.getName() + " at " + caller.getEntryPoint());
+                    if (!reference.getReferenceType().isCall() || caller == null) continue;
+                    foundDirectCaller = true;
+                    out.println();
                     out.println("### " + caller.getName() + " at " +
                         caller.getEntryPoint() + ", call " + reference.getFromAddress());
                     out.println();
@@ -181,7 +195,11 @@ public class ExportS5PitchTrackTrace extends GhidraScript {
                     printWindow(out, callerInstructions, callerIndex, 48, 16);
                     out.println();
                 }
-                if (!foundCaller) out.println("- No direct callers recovered.");
+                if (!foundReference) out.println("| - | - | no references recovered |");
+                if (foundReference && !foundDirectCaller) {
+                    out.println();
+                    out.println("- No direct call references recovered; inspect data references and callback registration.");
+                }
             }
             out.println();
 
