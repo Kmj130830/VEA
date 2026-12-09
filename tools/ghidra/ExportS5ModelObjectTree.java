@@ -22,6 +22,9 @@ public class ExportS5ModelObjectTree extends GhidraScript {
     private static final int WINDOW_AFTER = 0x30;
     private static final int MAX_CALLERS = 80;
     private static final String[] SEEDS = {
+        "18013a600", // RD_BLAS_AUTO_ISA dispatcher and tier selection
+        "18013a2a0", // AVX-512 wrapper forwarding arguments to the AVX-512 worker
+        "180163a60", // AVX-512 worker: dimension routing and GEMM backend selection
         "180169810", // AVX2 general column dispatcher and output-flag preparation
         "1801689f0", // AVX2 16-column helper
         "180169220", // AVX2 8-column remainder kernel
