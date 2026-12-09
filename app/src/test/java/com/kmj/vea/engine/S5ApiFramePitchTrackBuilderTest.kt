@@ -1,0 +1,79 @@
+package com.kmj.vea.engine
+
+import org.junit.Assert.assertArrayEquals
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertThrows
+import org.junit.Test
+
+class S5ApiFramePitchTrackBuilderTest {
+    @Test
+    fun expandsPhoneF0ByCeilEndFrameWithoutInterpolation() {
+        val actual = S5ApiFramePitchTrackBuilder.build(
+            events = listOf(
+                event(0.0, 0.006, "a", 220f),
+                event(0.006, 0.010, "i", 330f)
+            ),
+            framePeriodSeconds = 0.004f
+        )
+
+        assertArrayEquals(floatArrayOf(220f, 220f, 330f), actual, 0f)
+    }
+
+    @Test
+    fun exactBoundaryDoesNotCreateAnExtraFrame() {
+        val actual = S5ApiFramePitchTrackBuilder.build(
+            events = listOf(event(0.0, 0.008, "a", 440f)),
+            framePeriodSeconds = 0.004f
+        )
+
+        assertArrayEquals(floatArrayOf(440f, 440f), actual, 0f)
+    }
+
+    @Test
+    fun keepsZeroF0ValuesAndDoesNotApplyAnUnvoicedGuess() {
+        val actual = S5ApiFramePitchTrackBuilder.build(
+            events = listOf(
+                event(0.0, 0.004, "sil", 0f),
+                event(0.004, 0.008, "a", 220f)
+            ),
+            framePeriodSeconds = 0.004f
+        )
+
+        assertArrayEquals(floatArrayOf(0f, 220f), actual, 0f)
+    }
+
+    @Test
+    fun rejectsEmptyOrUnorderedEventsAndInvalidFramePeriods() {
+        assertThrows(IllegalArgumentException::class.java) {
+            S5ApiFramePitchTrackBuilder.build(emptyList(), 0.004f)
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            S5ApiFramePitchTrackBuilder.build(
+                listOf(event(0.0, 0.004, "a", 220f)),
+                0f
+            )
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            S5ApiFramePitchTrackBuilder.build(
+                listOf(
+                    event(0.0, 0.008, "a", 220f),
+                    event(0.004, 0.006, "i", 330f)
+                ),
+                0.004f
+            )
+        }
+    }
+
+    private fun event(
+        start: Double,
+        end: Double,
+        label: String,
+        f0Hz: Float
+    ) = VsmPhoneEvent(
+        startSeconds = start,
+        endSeconds = end,
+        phoneLabel = label,
+        opaqueSourceU32 = 0,
+        opaqueSourceF32 = f0Hz
+    )
+}
