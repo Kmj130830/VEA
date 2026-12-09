@@ -493,3 +493,26 @@ The function applies the scalar to the matrix addressed by argument 10, for `M` 
 This resolves the earlier uncertainty about `XMM2`: the zero comparison at `0x180162e36` is a beta-zero test, and the comparison at `0x180162edc` is against the multiplicative identity (1.0f). Accordingly, the local mode predicate includes `beta == 0`, and the true mode sent to `FUN_1801623d0` selects the overwrite-style helper family for the first row block when the additional `K <= [entry+0x60]` condition also holds. The extra incoming argument at `[entry+0x60]` is not yet semantically named; do not remove that condition from the description.
 
 The arithmetic role of beta is now established from direct output-matrix scaling/clearing, not inferred solely from a register name. Static analysis only; no live DLL execution.
+
+
+
+### ABI ordinal correction: separate tile-family selector from beta/K-slice update flag
+
+A re-check of the actual call setup at FUN_180162da0 callsite 0x18016309f corrects the register interpretation in the preceding subsection. Under the Windows x64 positional ABI, the call prepares:
+
+- RCX = row-block width/count argument (EDI)
+- RDX = the pointer argument
+- R8D = BPL, the beta/K-slice update boolean
+- R9B = 1, the dispatcher helper-family selector
+- XMM1 = alpha
+- stack arguments at +0x20/+0x28/+0x30 = additional dimensions/strides
+
+Therefore BPL is **not** the R9B mode. R9B is explicitly set to 1 for this call; the beta-derived BPL flag is passed in R8D. At the second callsite 0x18016337b, R9D is cleared for the alternate helper-family path, while the beta/update flag is prepared separately.
+
+The callee FUN_1801623d0 tests R9B to select between two distinct helper families. Its child helpers preserve the R8B update flag: nonzero means overwrite the output tile; zero means accumulate into existing C. The earlier wording that attributed the beta-derived predicate to R9B is withdrawn.
+
+The additional bound loaded from [entry RSP+0x60] is the twelfth worker argument. FUN_180163a60 sets this argument to 0x100 immediately before calling FUN_180162da0/FUN_180163390 (0x180163b6a–0x180163bb9). Thus the predicate R8D <= R9D in FUN_180162da0 is K <= 256 for this AVX-512 worker entry. Combined with beta==0 and the first row-block offset, it determines whether the first reduction slice can overwrite C; it is independent of the R9B helper-family selector.
+
+Cross-branch comparison: `analysis/model-object-tree` and `analysis/rnn-callsite-contract` retain the same baseline `v0_naive` row-major SGEMM contract and the same `vea_s5_gemm_row_major_f32` implementation; neither contains the later AVX-512 dispatch clarification. The newer `analysis/f16-cpuid-helper-step1` branch contains the ISA-dispatch investigation and is the branch updated here. No changes were made to `main` or `work/megpoid-runtime-integration`.
+
+Static Ghidra evidence only; no live DLL execution.
