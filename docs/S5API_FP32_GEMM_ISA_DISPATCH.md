@@ -110,6 +110,29 @@ Consequently, the earlier shorthand “AVX2 FMA still pending” is superseded: 
 
 This matches the `param_5` contract recovered independently in `FUN_18016c500`. The AVX2 24-column path therefore propagates one consistent add-versus-overwrite flag through its 4-row microkernel calls.
 
+## Origin of the AVX2 output-update flag
+
+The flag is prepared by the AVX2 general dispatcher `FUN_180169810`; it is not a direct copy of the floating-point GEMM beta argument.
+
+The decompiled function shows this sequence:
+
+1. If `beta == 0`, it sets two internal booleans that mark the first reduction slice for overwrite.
+2. If `beta != 0` and `beta != 1`, it scales the existing output C buffer by beta before entering the reduction-slice loop.
+3. For each reduction slice, it sets the helper flag to nonzero only when both conditions hold: beta was zero and the slice offset is zero.
+4. It passes that byte to `FUN_180168dd0` as `param_4`. The helper forwards it unchanged to each four-row `FUN_18016bf50` call.
+
+The resulting behavior is the standard GEMM beta contract expressed through a per-slice store mode:
+
+| beta | Initial C handling | First reduction slice | Later reduction slices |
+|---|---|---|---|
+| `0` | No prior-C scaling | Overwrite C | Accumulate into C |
+| `1` | Leave C unchanged | Accumulate into C | Accumulate into C |
+| Other | Scale C by beta once | Accumulate into C | Accumulate into C |
+
+This resolves the earlier register-level uncertainty. The `TEST R8B` / `TEST R12D` sequence at `0x18016997e–0x180169986` tests the dispatcher’s local “beta-is-zero” state and the current reduction-slice offset, respectively; it does not test the original third function argument or compare beta directly at the callsite. A nonzero output flag means overwrite in the child helper, while zero means add to the current C value.
+
+The reduction-slice interpretation is supported by the dispatcher advancing the A pointer by one FP32 element per slice offset and the B pointer by its row stride (`param_8`) per offset. This is static decompiler and instruction evidence; it is not a live DLL execution.
+
 ## Output-update flag in the AVX2 partial-width helper
 
 The recovered C prototype for `FUN_18016c500` exposes `param_5` as a byte-sized flag. Its scalar result store is explicit:
