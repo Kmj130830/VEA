@@ -94,10 +94,11 @@ class S5ApiPhoneCategoryMapTest {
         assertEquals(1, S5ApiPhoneCategoryMap.resolveRawNativeGroup("Br"))
         assertEquals(1, S5ApiPhoneCategoryMap.resolveRawNativeGroup("br"))
 
-        // These map to a category only after the editor-side alias pass.
+        // The raw lookup leaves aliases untouched; ia+0 is also an explicit
+        // member of native group 7, whereas x and s` have no raw entry.
         assertEquals(13, S5ApiPhoneCategoryMap.resolveRawNativeGroup("x"))
         assertEquals(13, S5ApiPhoneCategoryMap.resolveRawNativeGroup("s`"))
-        assertEquals(13, S5ApiPhoneCategoryMap.resolveRawNativeGroup("ia+0"))
+        assertEquals(7, S5ApiPhoneCategoryMap.resolveRawNativeGroup("ia+0"))
         assertEquals(7, S5ApiPhoneCategoryMap.resolveRawNativeGroup("y"))
     }
 
