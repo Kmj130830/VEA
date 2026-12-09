@@ -59,6 +59,17 @@ Recovered callees:
 
 The AVX-512/AVX2/SSE2 wrapper bodies establish these branch conditions and callee addresses. The AVX2 general dispatcher contains its own short-K (<9) path before delegating the general case to `FUN_180169810`. The SSE2 general dispatcher breaks N into 12-column groups, then optional 8-column, 4-column, and scalar-tail handlers. The inner-kernel bodies are being inspected separately; do not infer their exact vector width, instruction mix, alignment requirements, or rounding behavior from wrapper names alone.
 
+## Output-column blocking and tail handling
+
+The general-width workers split N into architecture-specific column tiles:
+
+- AVX-512 `FUN_180163390`: processes 12-column blocks through `FUN_180162920`, then 8-column blocks through `FUN_1801623d0`, then a narrow tail. For a tail narrower than five columns it reuses the N=1 kernel `FUN_18015a9e0`; wider tails are sent through the 8-column helper with a partial-width descriptor.
+- AVX2 `FUN_180169810`: processes 24-column blocks through `FUN_180168dd0`, then a 16-column remainder through `FUN_1801689f0`, then an 8-column remainder through `FUN_180169220`, and finally a tail through `FUN_18016c500`.
+- AVX2 short-K path `FUN_18016d010`: when `K < 9` and `beta == 0`, it uses `FUN_1801684d0` for 24-column chunks and a scalar loop for remaining columns. Other beta cases fall through to the general worker.
+- SSE2 `FUN_1801746d0`: processes 12-column blocks through `FUN_1801734a0`, then an 8-column remainder through `FUN_180174280`, a 4-column remainder through `FUN_180173c10`, and the last 1–3 columns through `FUN_180176e30`.
+
+These block widths are directly visible in pointer increments (`0x30`, `0x20`, `0x60`, `0x40`, `0x20`, `0x10` bytes) and loop divisors. They describe output-column blocking, not vector register width. Exact inner helper instruction mixes and alignment constraints remain separate questions.
+
 ## Relationship to conditional-projection FP16 path
 
 The conditional-projection Q FP16 branch uses a separate routine, `FUN_180131220`, over a padded FP16 matrix and an FP32 vector, yielding one FP32 output per matrix row. The disabled-FP16 branch routes into the generic FP32 backend, whose worker ABI is full GEMM.
