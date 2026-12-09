@@ -607,3 +607,17 @@ The six-row export confirms the fixed-width / width-aware split, but also expose
 The six-row pair therefore preserves the broad pattern (twelve ZMM accumulators; fixed full-width versus explicit width handling), but the width-aware input mechanism is not identical across row counts: FUN_180158fb0 uses hardware masked loads, whereas the previously examined 1–5-row alternate helpers assembled masked input vectors lane-by-lane. Do not generalize the earlier scalar lane-assembly mechanism to all residual widths.
 
 Static Ghidra analysis only; no live DLL execution. Source export: workflow run 48292675791, artifact 16278981526.
+
+
+
+### Residual seven-row helper comparison: FUN_180157790 vs FUN_180159340
+
+The completed Ghidra export confirms the same fixed-width / width-aware split for seven output rows, completing the 1–7-row residual-helper matrix:
+
+- FUN_180157790 maintains fourteen ZMM accumulators (two 512-bit vectors for each of seven output rows). Its K loop reads two full 64-byte input vectors, broadcasts seven row scalars, and updates all fourteen accumulators with VFMADD231PS. It has no logical-width argument and writes the full 32 FP32 lanes for each row. The output flag is param_3: zero uses VFMADD213PS with existing C (accumulate); nonzero uses VMULPS and full-width stores (overwrite).
+- FUN_180159340 also maintains fourteen ZMM accumulators (seven rows × one or two 16-lane segments) and accepts logical width in param_2. It constructs a low-16-bit mask and a second mask only when width > 16. During K accumulation it assembles the active input lanes lane-by-lane using 0/1 mask multiplication, then applies VFMADD231PS. No AVX-512 masked-load instruction appears in its decompilation. At output, active lanes are updated and inactive lanes retain their prior C values; the upper segment is skipped for widths <= 16. Its output flag is param_4: zero accumulates with FMA against C; nonzero multiplies and overwrites active lanes.
+- The seven-row width-aware helper therefore follows the 1–5-row masking implementation, not the six-row helper's hardware masked-zeroing loads. The distinction is per helper body; do not generalize one width-aware load strategy across all row counts.
+
+Across the complete residual family, the fixed-width helpers use 2, 4, 6, 8, 10, 12, and 14 ZMM accumulators for 1–7 rows respectively. Their paired width-aware helpers preserve the same accumulator counts while restricting active columns to a maximum of 32 FP32 lanes. The width-aware input mechanism is scalar lane assembly/selection for rows 1–5 and 7, and AVX-512 masked zeroing loads for row 6. All fourteen helpers use AVX-512 FP32 FMA in their reduction loops; output-update mode selects accumulation versus overwrite.
+
+Static Ghidra analysis only; no live DLL execution. Source export: workflow run 48293178364, artifact 16279792819.
