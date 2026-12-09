@@ -590,3 +590,60 @@ phone frame index, and forwards that frame's native 0/1 gate value as the
 pitch-tail scale. A session test covers two phone frames with three
 ceil-generated F0/Gaussian rows and distinct gate values, verifying that
 both the extra F0 tail and per-frame gate survive the bridge.
+
+
+## VTMG frame-input boundaries and ordering — 2026-12-09
+
+The current VTMG caller inputs are separate native channels; they must not
+be flattened into one guessed feature vector.
+
+1. **Phone-event feature row.** The mode-0 row builder writes the normalized
+   duration scalar at the descriptor-selected duration index, an optional
+   two-value leading-bang flag pair, then one-hot phone categories in this
+   order: centre event, preceding events oldest-to-nearest, following events
+   nearest-to-farthest. The preceding/following counts and segment offsets
+   come from the active phone descriptor (+0x20 and +0x1c); category width
+   must accommodate the 14 native groups. This is the event row later
+   selected by the independent phone-to-frame ownership map.
+
+2. **Frame ownership metadata.** The timed-frame aligner keeps relative event
+   start, normalized event duration and event-control values in separate
+   frame-indexed arrays. They are not appended to the phone-event feature row.
+   The total phone-frame count uses truncation of last-end/frame-step, while
+   event ownership ends use the ceiling boundary. Category groups 0 and 1
+   receive control -1; groups 2..13 receive the caller-supplied control value.
+   Any remaining native tail uses relative start 0, duration 1 and control
+   -1. The caller-side consumer wiring for these arrays is still incomplete.
+
+3. **Main frame input.** The prepared phone-feature row is passed through two
+   Dense + residual + tanh projections. The Gaussian pitch-distribution row is
+   appended after the second projection, each bin multiplied by that frame's
+   separate gate scalar. If the caller flag is enabled, the unscaled gate
+   scalar is appended as one final sentinel. This complete vector is the input
+   to history ring 0 and must match its active native feature width.
+
+4. **Optional pre-stage contribution.** This is not part of the ring-0 input.
+   The caller-owned prefix is concatenated with one selected auxiliary
+   parameter-history row. A negative param8 selects the frame-index row
+   directly; non-negative param8 selects its integer row and blends it with
+   the frame-index row using param9 clamped to [0,1]. The optional pre-stage
+   matrix projects this concatenated vector, and its output is added at the
+   terminal-output boundary.
+
+5. **Nested-stage conditioning.** Per-stage side-input row ranges are sliced
+   from the source timeline matrix. Rows outside those ranges form the
+   complementary +0x20 matrix input. For each frame, the stage runs inner
+   history operators, then any enabled residual, then the +0x20 intermediate
+   operator, then accumulates the selected side-input rows in descriptor
+   order. The stage activation is applied only to the first C entries of its
+   2*C scratch vector; those first C values advance to the next history ring.
+   Side-input row selectors and the +0x20 frame-local input are separate
+   caller values, not derivable from tensor dimensions alone.
+
+These boundaries describe the generic S5API/VTMG implementation already
+represented by the Android classes; they do **not** establish that the
+explicit-phone Megpoid VTB2 sequence output has been mapped to every active
+VTMG runtime field. In particular, the timed metadata arrays, prefix source,
+parameter-history controls, per-stage side-input selectors and +0x20 inputs
+still require native caller-side binding evidence. No fields are synthesized
+or padded to force the two model graphs together. G2P remains out of scope.
