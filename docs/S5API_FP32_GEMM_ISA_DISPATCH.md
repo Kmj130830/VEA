@@ -1,0 +1,74 @@
+# S5API FP32 GEMM backend contract and ISA dispatch
+
+> Reconstructed from static Ghidra decompilation of the S5API Windows x64 DLL. The DLL was not executed. This documents the recovered function ABI/control flow, not runtime selection or numerical equivalence tests.
+
+## Common worker ABI
+
+The generic backend workers have the same 11-argument shape:
+
+`worker(M, N, K, alpha, A, lda, B, ldb, beta, C, ldc)`
+
+This mapping is supported by the worker bodies, not just their argument positions:
+
+- `param_1` is M: the scalar worker advances output rows in blocks of 64 until `param_1` is consumed.
+- `param_2` is N: the scalar worker advances output columns in blocks of 1024 until `param_2` is consumed.
+- `param_3` is K: the scalar worker advances the reduction dimension in blocks of 256 until `param_3` is consumed.
+- `param_4` is alpha: each accumulation multiplies an A value by alpha before multiplying by B.
+- `param_5` / `param_6` are A and its row stride (`lda`).
+- `param_7` / `param_8` are B and its row stride (`ldb`).
+- `param_9` is beta: zero clears C, one leaves C unchanged, and another value scales C before accumulation.
+- `param_10` / `param_11` are C and its row stride (`ldc`).
+
+The scalar implementation therefore computes the standard row-major accumulation:
+
+`C[i,j] = alpha * sum(k = 0..K-1, A[i,k] * B[k,j]) + beta * C[i,j]`
+
+The loops are blocked by M=64, K=256, and N=1024. Within blocks it includes 8-wide and 4-wide unrolled sections plus scalar tails. The NEON-labelled worker has the same ABI and beta/alpha handling, but its decompiled body is a row-wise accumulation with four-element unrolling rather than the scalar worker's larger three-dimensional blocking.
+
+## ISA selection and dispatch
+
+`FUN_18013a600` selects the worker wrapper according to `RD_BLAS_AUTO_ISA`:
+
+| Override | Worker wrapper | Worker body |
+|---|---|---|
+| `avx512` | `FUN_18013a2a0` | `FUN_180163a60` |
+| `avx2` | `FUN_18013a3c0` | `FUN_180170d40` |
+| `sse2` | `FUN_18013a420` | `FUN_180177690` |
+| `neon` | `FUN_18013a5a0` | `FUN_1801832e0` |
+| `scalar` | `FUN_180139b10` | `FUN_180143460` |
+
+The AVX-512, AVX2, and SSE2 worker wrappers share the same matrix-shape dispatch pattern:
+
+- `N == 1`: dedicated narrow-output kernel.
+- `N == 2`: dedicated two-column kernel.
+- `M < 5`: dedicated small-row-count kernel.
+- Otherwise: an architecture-specific main path.
+
+The AVX-512 wrapper adds two K-dependent splits after the small-M check:
+
+- `K < 9`: short-reduction kernel.
+- `K < 0xc0` (192): medium-reduction kernel.
+- Otherwise: large-reduction kernel.
+
+Recovered callees:
+
+| ISA | N=1 | N=2 | M<5 | K<9 / main small-K | Main |
+|---|---|---|---|---|---|
+| AVX-512 | `FUN_18015a9e0` | `FUN_18015b560` | `FUN_180159b60` | `FUN_180161630` | `FUN_180162da0` for K<192; `FUN_180163390` otherwise |
+| AVX2 | `FUN_180169bf0` | `FUN_18016a710` | `FUN_180170ab0` | wrapper has no separate K<9 branch | `FUN_18016d010` |
+| SSE2 | `FUN_180174ac0` | `FUN_180175600` | `FUN_180172860` | wrapper has no separate K<9 branch | `FUN_1801746d0` |
+
+The AVX-512/AVX2/SSE2 wrapper bodies establish these branch conditions and callee addresses. The inner-kernel bodies are being inspected separately; do not infer their exact vector width, instruction mix, alignment requirements, or rounding behavior from the wrapper names alone.
+
+## Relationship to conditional-projection FP16 path
+
+The conditional-projection Q FP16 branch uses a separate routine, `FUN_180131220`, over a padded FP16 matrix and an FP32 vector, yielding one FP32 output per matrix row. The disabled-FP16 branch routes into the generic FP32 backend, whose worker ABI is full GEMM.
+
+Thus, the generic branch is not simply an FP32 version of the same single-vector call. It is exposed through a more general matrix operation interface. The callsite adapters determine the actual M/N/K and leading dimensions; those arguments must be compared before claiming the two branches are mathematically equivalent for a particular shape.
+
+## Verification boundary
+
+- Static worker ABI and tiling/branch structure: recovered by Ghidra decompilation.
+- Exact inner-kernel instruction mix and alignment contract: pending.
+- Numerical equivalence between FP16 projection and generic FP32 GEMM: not established.
+- Actual CPU path selected by a live S5API process: not observed.
