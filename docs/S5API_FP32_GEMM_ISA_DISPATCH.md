@@ -395,3 +395,16 @@ The first mask gates columns 0–15. If the width is greater than 16, the second
 
 Correction/qualification: the earlier summary described FUN_180159730 as the variable-width tail helper for widths below 32. That remains true for its use in the dispatcher, but its own mask-generation code supports any positive width through 32, including 1–4; those narrow widths are ordinarily routed around it by the enclosing dispatcher. Do not infer the caller's width threshold solely from the helper's mask capability.
 
+
+
+### Dispatcher structure correction: do not equate R9B mode with column full-tile versus tail
+
+A closer read of the complete FUN_1801623d0 body shows that the earlier interpretation of R9B as a full-32-column versus sub-32-column selector was too strong and is withdrawn. The dispatcher has a separate decomposition controlled by its stack arguments:
+
+- `param_6` is multiplied by eight, and the resulting positive count is processed in an 8-unit loop. Each iteration calls one of the 8-row helper functions and advances the A/C pointers by `8 * lda * sizeof(float)` and `8 * ldc * sizeof(float)` respectively.
+- `param_7` is independently tested for positivity and dispatched through a seven-way switch (values 1–7) to the corresponding residual helper. In the nonzero-R9B branch the residual family is `FUN_180161c60`, `FUN_180156840`, `FUN_180156c90`, `FUN_180156e90`, `FUN_180157100`, `FUN_180157400`, `FUN_180157790`; in the zero-R9B branch it is `FUN_180158030`, `FUN_180158170`, `FUN_1801586f0`, `FUN_180158990`, `FUN_180158c70`, `FUN_180158fb0`, `FUN_180159340`.
+- Therefore, the 1–7 switch is an explicit residual dimension handled by dedicated helpers, while the 8-unit loop handles full groups. The raw body alone does not establish that this is a column-width decomposition; pointer increments are consistent with advancing rows by eight using the supplied leading dimensions.
+
+The earlier statement that R9B universally means “full 32-column block” (1) versus “final sub-32-column tail” (0) is not established by this dispatcher and should not be used as a semantic label. The confirmed fact remains: R9B selects between two distinct 8-unit and residual helper families. The separate mask logic inside FUN_180159730 describes that helper's own vector-lane behavior, not by itself the meaning of R9B. Caller-side argument mapping is required before assigning a higher-level semantic name to the mode.
+
+This correction supersedes the prior prose that described the R9B mode as the full-column/tail selector. Static Ghidra evidence only; no live DLL execution.
