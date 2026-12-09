@@ -20,6 +20,28 @@ class S5ApiFramePitchTrackBuilderTest {
     }
 
     @Test
+    fun composesF0TrackWithExistingGaussianFrameRows() {
+        val actual = S5ApiFramePitchTrackBuilder.buildDistributionMatrix(
+            events = listOf(
+                event(0.0, 0.004, "a", 200f),
+                event(0.004, 0.008, "i", 400f)
+            ),
+            framePeriodSeconds = 0.004f,
+            distributionWidth = 2,
+            minimumFrequencyHz = 100f,
+            maximumFrequencyHz = 500f
+        )
+
+        val expected = S5ApiFramePitchDistributionBuilder.buildFrameMajor(
+            fundamentalFrequencyHzByFrame = floatArrayOf(200f, 400f),
+            distributionWidth = 2,
+            minimumFrequencyHz = 100f,
+            maximumFrequencyHz = 500f
+        )
+        assertArrayEquals(expected, actual, 0f)
+    }
+
+    @Test
     fun exactBoundaryDoesNotCreateAnExtraFrame() {
         val actual = S5ApiFramePitchTrackBuilder.build(
             events = listOf(event(0.0, 0.008, "a", 440f)),
