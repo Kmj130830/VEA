@@ -47,6 +47,84 @@ class S5ApiFrameAlignedPhoneFeatureMatrixBuilderTest {
     }
 
     @Test
+    fun appendsNativeTimingControlSuffixAfterEachPhoneFeatureRow() {
+        val phoneRows = S5ApiFrameAlignedPhoneFeatureMatrix(
+            frameCount = 2,
+            featureWidth = 2,
+            values = floatArrayOf(11f, 12f, 21f, 22f)
+        )
+        val timing = S5ApiTimedPhoneFrameAlignment(
+            framePeriodSeconds = 0.01f,
+            frameCount = 2,
+            eventIndexByFrame = intArrayOf(0, 1),
+            relativeStartSecondsByFrame = floatArrayOf(0f, 0.3f),
+            eventDurationSecondsByFrame = floatArrayOf(0.3f, 0.5f),
+            eventControlByFrame = floatArrayOf(-1f, 1f)
+        )
+
+        val combined = S5ApiFrameTimingControlFeatureBuilder.appendSuffix(
+            phoneRows = phoneRows,
+            frameAlignment = timing
+        )
+
+        assertEquals(2, combined.frameCount)
+        assertEquals(6, combined.featureWidth)
+        assertArrayEquals(
+            floatArrayOf(
+                11f, 12f,
+                0f, 1f, 1f, S5ApiFrameMath.standardTanh(-3f) + 1f,
+                21f, 22f,
+                0.5f, 0.5f,
+                1f - S5ApiFrameMath.standardTanh(3f),
+                S5ApiFrameMath.standardTanh(-2f) + 1f
+            ),
+            combined.values,
+            0.000001f
+        )
+    }
+
+    @Test
+    fun usesNativeInterpolatedStartAdjustmentForPositiveControls() {
+        val phoneRows = S5ApiFrameAlignedPhoneFeatureMatrix(
+            frameCount = 1,
+            featureWidth = 1,
+            values = floatArrayOf(7f)
+        )
+        val timing = S5ApiTimedPhoneFrameAlignment(
+            framePeriodSeconds = 0.01f,
+            frameCount = 1,
+            eventIndexByFrame = intArrayOf(0),
+            relativeStartSecondsByFrame = floatArrayOf(0.15f),
+            eventDurationSecondsByFrame = floatArrayOf(0.5f),
+            eventControlByFrame = floatArrayOf(1f)
+        )
+
+        val combined = S5ApiFrameTimingControlFeatureBuilder.appendSuffix(
+            phoneRows = phoneRows,
+            frameAlignment = timing
+        )
+
+        // Native interpolation gives adjustedStart ~= 0.10588235 and
+        // divides it by min(duration, 0.4f).
+        assertEquals(7f, combined.values[0], 0f)
+        assertEquals(0.2647059f, combined.values[1], 0.00001f)
+        assertEquals(1f - 0.2647059f, combined.values[2], 0.00001f)
+    }
+
+    @Test
+    fun rejectsTimingRowsThatDoNotMatchThePhoneFrameCount() {
+        val phoneRows = S5ApiFrameAlignedPhoneFeatureMatrix(
+            frameCount = 1,
+            featureWidth = 1,
+            values = floatArrayOf(1f)
+        )
+        val timing = alignment(intArrayOf(0, 0))
+        assertThrows(IllegalArgumentException::class.java) {
+            S5ApiFrameTimingControlFeatureBuilder.appendSuffix(phoneRows, timing)
+        }
+    }
+
+    @Test
     fun returnsCorrectFrameAndFeatureMajorViews() {
         val events = S5ApiDefaultPhoneFeatureMatrix(
             rowCount = 2,
