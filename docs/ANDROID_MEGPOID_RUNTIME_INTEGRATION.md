@@ -375,3 +375,42 @@ Next model-only milestone: trace and implement the deterministic bridge from the
 `VeaNote.pitchPoints` is note-relative: the piano-roll editor stores each point at `absoluteTick - note.startTick`, with pitch deviation in cents. The render scheduler previously copied only the note's MIDI pitch and dropped this curve. It now carries each point as `VsmScheduledPitchPoint(tick, absoluteSample, cents)` on `VsmScheduledNote`; the absolute sample is computed from the absolute tick using the same tempo conversion and nearest-sample rounding as note boundaries. Points are sorted by relative tick, while out-of-note and duplicate-tick points are rejected.
 
 This closes only the editor-to-scheduler data-loss boundary. It does not yet interpolate the curve into a per-frame pitch-cent/F0 track, call `S5MegpoidFramePitchConverter` for every frame, or build the Gaussian pitch-distribution matrix consumed by the VTMG pre-projection chain. The next step is to establish the frame-time lookup/interpolation contract and then construct that per-frame track without assuming an unverified interpolation rule.
+
+
+## S5API pitch-track trace findings — 2026-12-09
+
+The focused Ghidra 12.2 static-analysis workflow completed successfully
+(run [48300042459](https://github.com/Kmj130830/VEA/actions/runs/48300042459)).
+Its artifact was inspected; this is decompilation evidence only, not native
+runtime execution.
+
+The recovered functions show two distinct frame-indexed arrays being
+prepared from a timed-record sequence:
+
+- `FUN_1800782e0` allocates a float array whose frame count is
+  `ceil(lastRecord[+0x08] / frameStep)`. For each 0x58-byte record it
+  fills the frame interval ending at `ceil(record[+0x08] / frameStep)`
+  with `record[+0x50] + param_5`; the caller currently passes zero for
+  `param_5`. Any remaining tail is filled from the final record's
+  `+0x50` value. This is piecewise-constant expansion, not interpolation.
+- `FUN_180078590` uses the same end-boundary calculation, but obtains a
+  per-record 32-bit value by calling `FUN_180025850(recordSequence, index)`
+  and fills each record's frame interval with that value. Its semantic
+  meaning is not yet established; it must not yet be named a phone ID,
+  pitch class, or F0 value.
+- Their caller, `FUN_180085d10`, derives the shared frame step from an
+  integer field at context `+0x50` converted to float and divided by the
+  float at `+0x54`, then passes that step to both builders.
+- Separately, `FUN_18003ab70` constructs frame ownership and per-frame
+  event-relative timing from 7-field records. Its frame loop feeds a
+  four-value side-input vector into `FUN_180076080`; this path is not
+  interchangeable with either of the two arrays above.
+
+The trace script is now being extended to decompile the orchestration caller,
+the record resolver, the timed-record preparer, and the scalar/category
+helpers. The exact roles and units of the two arrays remain open until those
+additional functions are recovered and cross-checked against the caller's
+subsequent reads.
+
+No Android renderer behavior or F0 interpolation rule is changed by this
+analysis step. G2P remains out of scope.
