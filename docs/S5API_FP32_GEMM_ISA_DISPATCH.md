@@ -158,6 +158,17 @@ The complete 342-instruction body confirms:
 
 Both the 24-column and 16-column callers prepare this helper's fourth argument from the same dispatcher-local byte (`BPL`); the 8-column call at `0x180169b1e` uses `MOVZX R9D, BPL` immediately before setup. The repeated callsite is visible in the AVX2 worker reached from `FUN_18016d010` as well. Thus the 8-column remainder uses the same beta/K-slice overwrite-versus-accumulate mode as the wider AVX2 tiles.
 
+## SSE2 12-column main helper
+
+`FUN_1801734a0` is the 12-column SSE2 helper. The complete 1,892-byte function body was exported and inspected.
+
+- Main path: four output rows are processed together. Each row's 12 FP32 columns are held in three 128-bit XMM accumulators (four lanes each).
+- Reduction: three XMM vectors are loaded for the 12 B values; each A scalar is broadcast with `SHUFPS`. The products are accumulated with separate `MULPS` and `ADDPS` instructions. No FMA instruction appears in the function body.
+- Remaining rows: the tail path uses three XMM accumulators and the same separate `MULPS` + `ADDPS` sequence.
+- Output flag: `param_4 == 0` loads existing C, scales the partial result, then adds it using separate multiply and add instructions; `param_4 != 0` scales the result and stores it without reading previous C.
+
+This extends the previously confirmed SSE2 behavior in `FUN_180176910`: these inspected SSE2 helpers use separate multiply/add operations, unlike the FMA-based AVX2/AVX-512 helpers examined so far. This is limited to the named functions; it does not yet prove every SSE2 kernel has the same instruction mix.
+
 ## AVX2 16-column four-row inner helper
 
 `FUN_18016bae0` is the four-row inner helper called by the AVX2 16-column path `FUN_1801689f0`. Its recovered prototype places the output-update byte in `param_9`; the caller copies its own `param_4` into that argument unchanged.
