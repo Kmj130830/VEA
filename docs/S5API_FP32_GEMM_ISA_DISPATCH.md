@@ -532,3 +532,16 @@ The child-call register differs because the two helper families have different a
 Cross-branch review was also repeated against analysis/model-object-tree, analysis/rnn-callsite-contract, and analysis/megpoid-vsm-input-contract-step6. Their recent commit histories show ongoing model-object, RNN-callsite, and VSM event-boundary investigations, but none supersedes this newer AVX-512 dispatcher evidence. The row-major SGEMM contract remains consistent with the current branch. No files on those branches were modified.
 
 Evidence source: successful Ghidra export artifact VEA-S5API-model-object-tree, raw FUN_1801623d0 body around 0x1801623f6–0x18016278a and decompilation at the function entry. Static analysis only; no live DLL execution.
+
+
+### Residual one-row helper comparison: FUN_180161c60 vs FUN_180158030
+
+A new Ghidra export includes the complete raw instruction body and decompilation of FUN_180158030. This permits a direct comparison with FUN_180161c60:
+
+- FUN_180161c60 has no explicit logical-width argument. Its loop accumulates two ZMM vectors from two consecutive 64-byte input vectors, advances the input pointer by the supplied row stride, and writes two complete 64-byte output vectors. The update flag is saved from R8B; nonzero uses VMULPS plus full stores (overwrite), while zero uses VFMADD213PS with the old C vectors (accumulate).
+- FUN_180158030 has an explicit width argument (param_2) and constructs two 16-lane masks. The first mask covers up to 16 FP32 elements; a second mask is formed only when width exceeds 16. Its K loop uses masked ZMM loads for the input vectors, broadcasts one scalar per K step, and accumulates with VFMADD231PS. Output stores are masked, so inactive lanes are not overwritten. The second output vector is touched only for width > 16.
+- Its update flag is param_4: nonzero takes the VMULPS overwrite path; zero takes the old-C/FMA accumulation path. This matches the overwrite-versus-accumulate meaning already established for FUN_180161c60, despite the different positional register/argument layout.
+
+The concrete difference established here is width handling: FUN_180161c60 is a fixed two-vector (32-FP32) path, whereas FUN_180158030 handles a variable width up to 32 with lane masks and preserves inactive output elements. Both are one-row residual helpers and both use AVX-512 FP32 FMA. This distinction is stronger and safer than assigning an unproven semantic name to the R9B helper-family selector. The new artifact's raw bodies are at FUN_180161c60 instructions near 0x180161c60 and FUN_180158030 instructions near 0x180158030; the latter decompilation also shows the two width masks and lane-preserving output updates.
+
+Static Ghidra analysis only; no live DLL execution. The comparison documents these two 1-row residual helpers only and does not yet establish the full semantic reason for the two helper families.
