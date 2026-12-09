@@ -878,3 +878,33 @@ the available static evidence does not yet prove that their tensor payloads
 populate the generic frame-tree operator banks or stages. No cross-graph
 tensor binding is added until object-path and tensor-identity evidence is
 available.
+
+
+### Active Megpoid package wiring audit
+
+A source audit of `S5VoicebankModelPackage` and
+`VocaloidAiEngineAdapter.prepareMegpoidRuntime()` confirms the present
+integration boundary:
+
+- The installed Megpoid package exposes the VTB2 singer tree, the selected
+  residual-runtime configuration subtree, runtime options, VTB2 residual
+  block tensors, and the nine named VTMG layer tensors.
+- `prepareMegpoidRuntime()` compiles the nine named layer parameters and
+  eight residual blocks and returns the explicit-phone sequence runtime.
+  It does not currently resolve the object-valued
+  `f614fc20c688ac0e-946c958004874245` field, construct an
+  `S5ApiFrameModelTreeIndex`, or create an `S5ApiFrameModelFrameSession`.
+- `SynthesisEngine.render()` still stops after model preparation and throws
+  `UnsupportedOperationException`; it does not write a WAV or placeholder
+  audio.
+
+Therefore the native `+0x3E8` object handoff and the Android generic
+frame-tree parser now have a matched schema contract, but they are not yet
+bound into the active AI Megpoid sequence pipeline. The remaining source
+identity question is whether the property lookup's `plVar29` is the same
+archive/tree exposed as `S5VoicebankModelPackage.singerModel.tree`, and
+whether its resolved object contains the VTMG tensors, separate generic
+frame operators, or both. That identity must be checked against the actual
+installed model tree before adding a package accessor or connecting the
+frame session. This prevents treating an available generic executor as if
+it were already part of Megpoid's render path.
