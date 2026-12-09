@@ -44,21 +44,20 @@ The AVX-512, AVX2, and SSE2 worker wrappers share the same matrix-shape dispatch
 - `M < 5`: dedicated small-row-count kernel.
 - Otherwise: an architecture-specific main path.
 
-The AVX-512 wrapper adds two K-dependent splits after the small-M check:
+The AVX-512 wrapper adds two further shape splits after the small-M check:
 
 - `K < 9`: short-reduction kernel.
-- `K < 0xc0` (192): medium-reduction kernel.
-- Otherwise: large-reduction kernel.
+- For the remaining shapes, `N < 0xc0` (192) selects the medium-width path; `N >= 192` selects the large-width path.
 
 Recovered callees:
 
 | ISA | N=1 | N=2 | M<5 | K<9 / main small-K | Main |
 |---|---|---|---|---|---|
-| AVX-512 | `FUN_18015a9e0` | `FUN_18015b560` | `FUN_180159b60` | `FUN_180161630` | `FUN_180162da0` for K<192; `FUN_180163390` otherwise |
-| AVX2 | `FUN_180169bf0` | `FUN_18016a710` | `FUN_180170ab0` | wrapper has no separate K<9 branch | `FUN_18016d010` |
-| SSE2 | `FUN_180174ac0` | `FUN_180175600` | `FUN_180172860` | wrapper has no separate K<9 branch | `FUN_1801746d0` |
+| AVX-512 | `FUN_18015a9e0` | `FUN_18015b560` | `FUN_180159b60` | `FUN_180161630` | `FUN_180162da0` for N<192; `FUN_180163390` for N>=192 |
+| AVX2 | `FUN_180169bf0` | `FUN_18016a710` | `FUN_180170ab0` | `FUN_18016d010` contains a K<9 path | `FUN_18016d010` then `FUN_180169810` for the general case |
+| SSE2 | `FUN_180174ac0` | `FUN_180175600` | `FUN_180172860` | `FUN_1801746d0` dispatches N-blocks/tails | `FUN_1801746d0` delegates to `FUN_1801734a0`, `FUN_180174280`, `FUN_180173c10`, and `FUN_180176e30` |
 
-The AVX-512/AVX2/SSE2 wrapper bodies establish these branch conditions and callee addresses. The inner-kernel bodies are being inspected separately; do not infer their exact vector width, instruction mix, alignment requirements, or rounding behavior from the wrapper names alone.
+The AVX-512/AVX2/SSE2 wrapper bodies establish these branch conditions and callee addresses. The AVX2 general dispatcher contains its own short-K (<9) path before delegating the general case to `FUN_180169810`. The SSE2 general dispatcher breaks N into 12-column groups, then optional 8-column, 4-column, and scalar-tail handlers. The inner-kernel bodies are being inspected separately; do not infer their exact vector width, instruction mix, alignment requirements, or rounding behavior from wrapper names alone.
 
 ## Relationship to conditional-projection FP16 path
 
