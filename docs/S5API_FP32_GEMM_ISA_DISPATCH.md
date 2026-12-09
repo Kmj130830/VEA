@@ -478,3 +478,18 @@ The complete instruction body shows the producer of the `R9B` value passed at ca
 Therefore, at this callsite the mode flag is true only for the first row-block iteration and only when the compared scalar is zero and the initial row-block offset does not exceed the bound in `R9D`. It is false for later row-block iterations. The code also has a separate path that calls `FUN_1801623d0` at `0x18016337b` with `R9D=0`.
 
 The scalar at `[RSP+0x5b0]` and bound in `[RSP+0x5c8]` have not yet been mapped confidently to named GEMM ABI parameters. Consequently, do not yet label this as beta-zero, alpha-zero, overwrite, or accumulation mode. The derivation above is an instruction-level fact; its higher-level numerical meaning remains open.
+
+
+### FUN_180162da0 identifies the compared scalar as the C scaling factor (beta)
+
+The stack layout at the function entry resolves the scalar/pointer trio used before GEMM dispatch. After the prologue's 8 pushes and `SUB RSP,0x528`, the original incoming stack arguments are shifted by `0x568`:
+
+- `[RSP+0x5b0]` is incoming argument 9, a scalar float loaded into `XMM2` at `0x180162de5`.
+- `[RSP+0x5b8]` is incoming argument 10, the pointer copied to `RSI` at `0x180162def`.
+- `[RSP+0x5c0]` is incoming argument 11, the row stride copied to `R13D` at `0x180162df7`.
+
+The function applies the scalar to the matrix addressed by argument 10, for `M` rows (`R15D` from `ECX`) and `N` elements per row (`R14D` from `EDX`), advancing rows by argument 11. If the scalar is zero, it clears the output rows with `FUN_180185196` (memset-like call). If the scalar equals the constant loaded from `0x18019d728`, it skips scaling; otherwise it multiplies each output element by the scalar (`VMULPS` / `VMULSS`) before the GEMM kernels run. This is the characteristic `beta * C` preconditioning step in `C = alpha*A*B + beta*C`, so incoming argument 9 is beta and argument 10 is C.
+
+This resolves the earlier uncertainty about `XMM2`: the zero comparison at `0x180162e36` is a beta-zero test, and the comparison at `0x180162edc` is against the multiplicative identity (1.0f). Accordingly, the local mode predicate includes `beta == 0`, and the true mode sent to `FUN_1801623d0` selects the overwrite-style helper family for the first row block when the additional `K <= [entry+0x60]` condition also holds. The extra incoming argument at `[entry+0x60]` is not yet semantically named; do not remove that condition from the description.
+
+The arithmetic role of beta is now established from direct output-matrix scaling/clearing, not inferred solely from a register name. Static analysis only; no live DLL execution.
