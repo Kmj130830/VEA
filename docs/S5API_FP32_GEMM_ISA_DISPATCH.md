@@ -150,12 +150,19 @@ The dispatcher callsite at `0x180169ab6` prepares the fourth argument from the s
 
 The decompiled body maintains eight 32-byte accumulators, representing two 8-FP32 vectors for each of four rows. It processes the main row body in groups of four and handles fewer than four remaining rows through a separate tail path. Each row accumulates 16 output columns.
 
+The complete raw instruction listing confirms the arithmetic directly:
+
+- `0x18016bc00` / `0x18016bc06`: load two 256-bit YMM vectors containing 16 FP32 output values.
+- `0x18016bc0c`: broadcast one scalar input with `VBROADCASTSS`.
+- `0x18016bc13` through `0x18016bc51`: update the eight YMM accumulators with repeated `VFMADD231PS` operations.
+- The same broadcast-plus-FMA pattern repeats across the four input rows and the reduction loop. The fewer-than-four-row remainder path at `0x18016bda1` also uses YMM FMA instructions, rather than switching to scalar arithmetic.
+
 Its final output branch is explicit:
 
-- `param_9 == 0`: each of the 16 results per row is multiplied by `param_8` and added to the corresponding existing C value;
-- `param_9 != 0`: each result is multiplied by `param_8` and written without reading the previous C value.
+- `param_9 != 0`, branch beginning at `0x18016be42`: `VMULPS` scales each accumulator and `VMOVUPS` writes it to C without loading the previous C values.
+- `param_9 == 0`, branch beginning at `0x18016beac`: `VFMADD213PS` combines the scaled accumulator with each existing C vector, then `VMOVUPS` stores the result.
 
-This independently confirms that the 16-column helper obeys the same add-versus-overwrite contract as the 24-column worker and partial-width helper. The decompiler's 32-byte vector types are consistent with eight FP32 lanes, but the exact arithmetic instruction sequence in `FUN_18016bae0` is not yet established by a full raw-instruction listing. Its SIMD/FMA classification remains pending until the instruction body is exported.
+This independently confirms that the 16-column helper obeys the same add-versus-overwrite contract as the 24-column worker and partial-width helper. The 16-column inner kernel is therefore confirmed as an AVX2 256-bit YMM FMA kernel in both its four-row main path and its remaining-row path. The output update itself uses FMA when adding existing C; the overwrite path uses a separate vector multiply followed by a store.
 
 ## Output-update flag in the AVX2 partial-width helper
 
