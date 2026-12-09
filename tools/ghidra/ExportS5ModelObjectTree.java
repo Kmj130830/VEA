@@ -30,6 +30,7 @@ public class ExportS5ModelObjectTree extends GhidraScript {
         "18016c500", // AVX2 narrow tail kernel
         "180168dd0", // AVX2 24-column helper
         "180176910", // SSE2 grouped-column helper
+        "1801734a0", // SSE2 12-column main helper
         "180161d30", // AVX-512 8-row inner kernel
         "180161c60"  // AVX-512 short row-tail kernel
     };
@@ -169,6 +170,11 @@ public class ExportS5ModelObjectTree extends GhidraScript {
             out.println();
             Function avx2EightKernel = currentProgram.getFunctionManager().getFunctionAt(toAddr("180169220"));
             dumpFunctionInstructions(out, avx2EightKernel);
+            out.println();
+            out.println("## Complete raw instruction body: FUN_1801734a0");
+            out.println();
+            Function sseTwelveKernel = currentProgram.getFunctionManager().getFunctionAt(toAddr("1801734a0"));
+            dumpFunctionInstructions(out, sseTwelveKernel);
             out.println();
             for (Map.Entry<Address, Function> item : selected.entrySet()) {
                 monitor.checkCancelled();
