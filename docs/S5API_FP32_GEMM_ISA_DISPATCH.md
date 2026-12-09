@@ -169,6 +169,17 @@ Both the 24-column and 16-column callers prepare this helper's fourth argument f
 
 This extends the previously confirmed SSE2 behavior in `FUN_180176910`: these inspected SSE2 helpers use separate multiply/add operations, unlike the FMA-based AVX2/AVX-512 helpers examined so far. This is limited to the named functions; it does not yet prove every SSE2 kernel has the same instruction mix.
 
+## SSE2 8-column remainder helper
+
+`FUN_180174280` is the 8-column remainder helper selected by the SSE2 dispatcher after its 12-column blocks. Its complete 259-instruction body confirms:
+
+- Four-row main path: two 128-bit XMM accumulators (`XMM2`, `XMM3`) each hold four FP32 lanes, covering eight output columns per row group.
+- Reduction: B vectors are loaded with `MOVUPS`; A scalars are broadcast with `SHUFPS`; accumulation uses separate `MULPS` and `ADDPS` instructions.
+- Remaining rows use the same two-XMM approach with separate multiply and add.
+- Output mode is read from the saved byte flag at `[RSP+0x108]): nonzero scales and stores the partial result without loading old C; zero loads old C, performs separate multiply and add, then stores.
+
+This confirms the SSE2 8-column route matches the add-versus-overwrite contract seen in its 12-column parent helper. No FMA instruction appears in this function body.
+
 ## AVX2 16-column four-row inner helper
 
 `FUN_18016bae0` is the four-row inner helper called by the AVX2 16-column path `FUN_1801689f0`. Its recovered prototype places the output-update byte in `param_9`; the caller copies its own `param_4` into that argument unchanged.
