@@ -70,6 +70,12 @@ The general-width workers split N into architecture-specific column tiles:
 
 These block widths are directly visible in pointer increments (`0x30`, `0x20`, `0x60`, `0x40`, `0x20`, `0x10` bytes) and loop divisors. They describe output-column blocking, not vector register width. Exact inner helper instruction mixes and alignment constraints remain separate questions.
 
+## Nested tile helpers
+
+The AVX-512 column helpers are themselves row-tiled. `FUN_180162920` advances the A and C row pointers by eight leading-dimension strides per iteration and calls `FUN_180161d30`; its remaining 1–7 rows are dispatched through size-specific helpers (`FUN_180161c60`, `FUN_180156840`, `FUN_180156c90`, `FUN_180156e90`, `FUN_180157100`, `FUN_180157400`, `FUN_180157790`) and paired store/update helpers. `FUN_1801623d0` has a similar 8-row iteration and a 1–7-row switch, using `FUN_180159730` or `FUN_180157ba0` depending on its mode flag.
+
+The AVX2 24/16/8-column helpers and SSE2 12/8/4-column helpers also delegate to lower-level row kernels. Their concrete instruction bodies are being isolated separately; the wrapper structure alone is not enough to conclude exact vector lanes, FMA use, or alignment.
+
 ## Relationship to conditional-projection FP16 path
 
 The conditional-projection Q FP16 branch uses a separate routine, `FUN_180131220`, over a padded FP16 matrix and an FP32 vector, yielding one FP32 output per matrix row. The disabled-FP16 branch routes into the generic FP32 backend, whose worker ABI is full GEMM.
