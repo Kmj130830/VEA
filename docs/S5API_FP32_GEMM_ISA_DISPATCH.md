@@ -381,3 +381,17 @@ The complete raw instruction bodies distinguish the two helpers selected by the 
 Both helpers use ZMM arithmetic and VFMADD231PS in their reduction loops. Their output update modes are also structurally parallel: one path multiplies the accumulated result by the scalar and overwrites C (VMULPS + store); the other loads existing C and applies FMA before storing (VFMADD213PS in FUN_180157ba0; masked load/FMA/store in FUN_180159730). This distinction is separate from the R9B dispatch mode: R9B selects full-tile versus tail helper, while the helper's own saved byte controls overwrite versus accumulate behavior.
 
 This instruction-level comparison supports the caller observations above: mode 1 is used for full 32-column tiles, and mode 0 for the final sub-32-column tail. Evidence is the Ghidra raw instruction export from successful workflow run 48283799866, artifact VEA-S5API-model-object-tree; static analysis only, no DLL execution.
+
+
+### Exact lane-mask construction in FUN_180159730
+
+The raw instructions at 0x1801597a5–0x1801597d8 construct two independent 16-bit lane masks from the helper's width argument R10D:
+
+- For `R10D < 16`: `EBX = (1u << R10D) - 1`; `R11D = 0`.
+- For `R10D == 16`: `EBX = 0xffff`; `R11D = 0`.
+- For `R10D > 16`: `EBX = 0xffff`; `R11D = (1u << (R10D - 16)) - 1`.
+
+The first mask gates columns 0–15. If the width is greater than 16, the second mask gates columns 16 onward. The same masks are used for input-vector loads and output C loads/stores, so inactive lanes are zeroed on masked loads and are not written on masked stores. This establishes the helper's lane-level behavior for widths up to 32; the dispatcher/caller decides which widths reach this helper versus the separate narrow-width helper family.
+
+Correction/qualification: the earlier summary described FUN_180159730 as the variable-width tail helper for widths below 32. That remains true for its use in the dispatcher, but its own mask-generation code supports any positive width through 32, including 1–4; those narrow widths are ordinarily routed around it by the enclosing dispatcher. Do not infer the caller's width threshold solely from the helper's mask capability.
+
