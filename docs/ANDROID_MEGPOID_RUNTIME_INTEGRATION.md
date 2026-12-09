@@ -685,3 +685,61 @@ that outer function.
 
 No metadata is appended to the frame feature vector in this step, and no
 placeholder defaults are introduced. G2P remains out of scope.
+
+
+## Native timed-phone frame-input suffix — 2026-12-09
+
+The focused Ghidra report from frame-stage workflow
+[48312502113](https://github.com/Kmj130830/VEA/actions/runs/48312502113)
+recovers an additional frame-input construction step inside
+`FUN_18003ab70`. In the timed-phone path that prepares a row for
+`FUN_180076080`, the caller:
+
+1. Selects the event-level phone-feature row using the frame's event-owner
+   index.
+2. Copies that complete phone-feature row to the beginning of the frame input.
+3. Appends four float32 timing/control scalars in this exact order:
+   - adjusted relative-start divided by the selected duration;
+   - one minus that ratio;
+   - one minus `tanhf(relativeStart * 10)`;
+   - `tanhf((relativeStart - eventDuration) * 10) + 1`.
+
+The adjustment is driven by the frame's relative start `u`, event duration
+`d`, and event-control scalar `c`. The recovered scalar branch is:
+
+```text
+adjustedStart =
+    u                                      if c <= 0 or d <= 0.4 or u <= 0.09230769
+    (u - 0.09230769) *
+      (0.030769259 / (d - 0.27692306 - 0.09230769))
+      + 0.09230769                         if u < d - 0.27692306
+    0.4 - (d - u)                          otherwise
+
+selectedDuration = d if c <= 0 else min(d, 0.4)
+ratio = adjustedStart / selectedDuration
+```
+
+The event-owner index, relative-start and duration arrays, and event-control
+array are separate native intermediates. Their roles are now distinguished:
+the owner index selects the phone row, while the latter three arrays generate
+the four-value suffix. The suffix is appended after the phone row; it is not
+a replacement for the phone feature vector and must not be confused with the
+Gaussian pitch tail used by the separate `FUN_18003e920` projection wrapper.
+
+Android now provides
+`S5ApiFrameTimingControlFeatureBuilder.appendSuffix()` and
+`S5ApiFrameAlignedPhoneFeatureMatrixBuilder.buildWithNativeTimingControlSuffix()`.
+The original `build()` API is unchanged and continues to return phone rows
+without the suffix. Tests cover the exact suffix order, non-positive-control
+branch, positive-control clamp branch, positive-control interpolation branch,
+and frame-count mismatch rejection.
+
+This is a recovered generic `FUN_18003ab70` frame-input path. It is not yet
+automatically selected by `S5ApiFrameModelFrameSession`: the two context
+flags at descriptor offsets `+0x34/+0x35`, the pointer identity between the
+timed-phone export descriptor and its writer, and the relationship of this
+generic frame graph to the installed AI Megpoid VTB2/VTMG execution path still
+need to be proven. The new builder therefore remains an explicit entry point;
+no suffix is silently injected into the separate projected-frame API. Native
+`tanhf` and Android libm results still require differential numeric testing.
+G2P remains out of scope.
