@@ -912,34 +912,41 @@ it were already part of Megpoid's render path.
 
 ## Native +0x3E8 frame-object extraction bridge — 2026-12-10
 
-The direct object-valued lookup recovered at the two
-`FUN_180056d60` constructor call sites is now represented in Android by
-`S5MegpoidFrameModelTreeSource`.
+A focused re-read of `Func_47a12a73` corrects the original source-object
+assumption. The value passed to `FUN_18004c950` is not unconditionally the
+initial VTB2 root:
 
-- The selector uses the exact root property
-  `f614fc20c688ac0e946c958004874245`.
-- It calls `S5ModelObjectTree.findByLookupKey()`, which is a direct
-  root-child lookup, then requires an object value. It does not fall back to
-  recursive search or accept a non-object node.
-- `buildIndexFromVtb2Root()` passes the extracted object to the existing
-  `S5ApiFrameModelTreeIndex.from()` parser.
-- `S5VoicebankModelPackage.nativeFrameModelTree` and
-  `nativeFrameModelTreeIndex` expose these as lazy package properties. This
-  avoids changing ordinary bank loading until a caller explicitly requests
-  the generic frame model.
+1. The initializer first obtains its model-tree root in `plVar29`.
+2. It derives the render/model mode at owner offset `+0x20`.
+3. When that mode is 2 or 3, it selects a child object through a separate
+   property lookup and stores the unwrapped child in `local_df0`. For other
+   modes, `local_df0` is the original tree root.
+4. The initializer later assigns `plVar29 = local_df0` in its context
+   traversal loop. It then calls `FUN_18004c950(local_c90, plVar29)`.
+5. `FUN_18004c950` performs the direct object-valued lookup for
+   `f614fc20c688ac0e946c958004874245`; that object is forwarded as argument
+   7 to `FUN_180056d60`, then to the unconditional `+0x3E8`
+   `FUN_180060270` child.
 
-The new selector tests cover a valid direct-root object alongside a nested
-same-key decoy, schema-index construction, missing-key rejection and
-non-object rejection. These tests validate the Android selection contract;
-the supplied binary model asset is not present in this repository snapshot,
-so the actual installed Megpoid object's payload has not been inspected in
-this step.
+Therefore the lookup key belongs to the **already selected model context**.
+Which context is selected depends on the model/render mode; the available
+binary evidence does not yet establish the AI Megpoid mode value in this
+session. The same lookup helper appears in the second descriptor constructor,
+but that does not make the initial root a valid universal source.
 
-This is only the data-tree handoff. No
-`S5ApiFrameModelFrameSession` is automatically created or invoked by
-`prepareMegpoidRuntime()`, and no mapping from this frame tree's operator
-tensors to the VTMG named layers or the active VTB2 sequence graph is
-asserted. The next step is to inspect the extracted generic frame-tree
-operators and their dimensions against native initialization/callsite
-evidence before preparing any runtime session. No waveform or WAV is
-claimed. G2P remains out of scope.
+Android now has a deliberately narrow selector,
+`S5MegpoidFrameModelTreeSource.extractFromSelectedModelContext()`. It
+performs the same direct-child lookup and object-type validation without
+recursive fallback. `buildIndexFromSelectedModelContext()` passes the
+extracted object to the existing `S5ApiFrameModelTreeIndex.from()` parser.
+Tests use a nested selected-context fixture and a nested same-key decoy to
+verify direct lookup semantics, plus missing-key and wrong-type rejection.
+
+The selector is not wired to `S5VoicebankModelPackage` or
+`prepareMegpoidRuntime()`: the mode-dependent context selection must be
+recovered and validated first. This avoids incorrectly treating the VTB2
+root as the source in modes that select a child context. The extracted
+generic frame-tree schema is still distinct from the nine named VTMG layers
+and the VTB2 sequence graph until tensor identity and execution mapping are
+proven. No frame session is automatically run and no audio/WAV is claimed.
+G2P remains out of scope.
