@@ -246,3 +246,17 @@ Thus, the generic branch is not simply an FP32 version of the same single-vector
 - Full alignment requirements and every AVX2 helper's instruction mix: pending.
 - Numerical equivalence between FP16 projection and generic FP32 GEMM: not established.
 - Actual CPU path selected by a live S5API process: not observed.
+
+
+## SSE2 1–3-column narrow-tail helper
+
+`FUN_180176e30` is the narrow-tail helper reached after the SSE2 12-, 8-, and 4-column blocks. Its complete raw instruction body (2,131 bytes) confirms:
+
+- The helper first packs/transposes the narrow B-side data into a stack buffer with a four-element padded K stride. The padding is zero-filled.
+- The main output-row path processes four rows together, maintaining four XMM accumulators (`XMM2`, `XMM3`, `XMM7`, `XMM8`); each accumulator represents four FP32 reduction lanes for one output row.
+- The K loop advances by four: `MOVUPS` loads, `MULPS`, then `ADDPS`. The four lanes are horizontally reduced using `SHUFPS`, `ADDPS`, `MOVHLPS`, and `ADDSS`.
+- K remainder elements use scalar `MULSS` + `ADDSS`; remaining output rows also use scalar accumulation.
+- No FMA instruction appears in this function body.
+- Output flag `param_5`: zero adds the scaled partial sum to existing C; nonzero overwrites C without reading its old value.
+
+This completes the inspected SSE2 column-tail family: 12 columns (`FUN_1801734a0`), 8 (`FUN_180174280`), 4 (`FUN_180173c10`), and 1–3 (`FUN_180176e30`). All four inspected helpers use separate multiply/add arithmetic rather than FMA. This conclusion applies to these named functions, not automatically to every function in the DLL.
