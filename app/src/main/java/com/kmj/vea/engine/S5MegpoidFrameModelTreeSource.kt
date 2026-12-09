@@ -4,20 +4,38 @@ package com.kmj.vea.engine
  * Selects the generic S5API frame-model object used by the always-initialized
  * descriptor child at +0x3E8.
  *
- * The high-level native initializer first selects a model context according
- * to its render mode. FUN_18004c950 then performs a direct child lookup on
- * that selected context, requires an object-valued property, and passes the
- * object to FUN_180060270. This is deliberately not a recursive lookup.
+ * Func_47a12a73 first chooses a model context from the input root. For render
+ * modes 2 and 3 it unwraps the child at MODEL_MODE_CONTEXT_KEY; for other
+ * modes the root itself remains selected. FUN_18004c950 then performs a
+ * direct child lookup on that selected context and requires an object value.
  */
 object S5MegpoidFrameModelTreeSource {
+    /** Child selected by FUN_180023760 when Func_47a12a73 sees mode 2 or 3. */
+    const val MODEL_MODE_CONTEXT_KEY = "6dbe9f75292d82b3cc6c57bd65089b20"
+
+    /** Object passed through FUN_18004c950 into FUN_180060270. */
     const val SELECTED_CONTEXT_OBJECT_KEY = "f614fc20c688ac0e946c958004874245"
 
     /**
+     * Mirrors Func_47a12a73's local_df0 selection for the +0x288 descriptor.
+     * The render mode is an observed runtime value; this function does not
+     * infer it from the voicebank ID or from tensor dimensions.
+     */
+    fun selectPrimaryDescriptorContext(
+        modelTreeRoot: S5ModelObjectTree,
+        renderMode: Int
+    ): S5ModelObjectTree {
+        if (renderMode != 2 && renderMode != 3) return modelTreeRoot
+
+        return modelTreeRoot.subtreeAtPath(MODEL_MODE_CONTEXT_KEY)
+            ?: throw IllegalArgumentException(
+                "Render mode $renderMode requires model-context child '$MODEL_MODE_CONTEXT_KEY'."
+            )
+    }
+
+    /**
      * Returns the exact object-valued child from an already selected model
-     * context. The caller is responsible for reproducing the native
-     * mode-dependent selection that yields the context passed to
-     * FUN_18004c950; this method does not assume that the context is the
-     * VTB2 root.
+     * context. This is a direct lookup, not a recursive search.
      *
      * The returned generic frame tree is not claimed to be the VTMG named
      * layer graph or a fully mapped inference graph.
@@ -38,7 +56,25 @@ object S5MegpoidFrameModelTreeSource {
             )
     }
 
-    /** Resolves the proven generic schema from an already selected model context. */
+    /** Full model-root selection and frame-tree extraction for the primary descriptor. */
+    fun extractForPrimaryDescriptor(
+        modelTreeRoot: S5ModelObjectTree,
+        renderMode: Int
+    ): S5ModelObjectTree =
+        extractFromSelectedModelContext(
+            selectPrimaryDescriptorContext(modelTreeRoot, renderMode)
+        )
+
+    /** Resolves the generic frame-tree schema through the native primary-descriptor path. */
+    fun buildIndexForPrimaryDescriptor(
+        modelTreeRoot: S5ModelObjectTree,
+        renderMode: Int
+    ): S5ApiFrameModelTreeIndex =
+        S5ApiFrameModelTreeIndex.from(
+            extractForPrimaryDescriptor(modelTreeRoot, renderMode)
+        )
+
+    /** Resolves the schema when the caller already owns the selected context. */
     fun buildIndexFromSelectedModelContext(
         selectedModelContext: S5ModelObjectTree
     ): S5ApiFrameModelTreeIndex =
