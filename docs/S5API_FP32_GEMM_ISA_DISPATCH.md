@@ -633,3 +633,15 @@ The complete decompilation of FUN_1801623d0 confirms how the seven-row pair is r
 - The same argument-position shift is used for the other residual widths in the two helper families. It reflects their different function signatures, not a change in flag meaning.
 
 Thus the seven-row helper comparison is connected to the actual dispatcher switch: residual row count selects the helper size, the independent family selector chooses fixed-width versus width-aware implementation, and the output-update byte is forwarded independently to either child. Static Ghidra decompilation only; no live DLL execution.
+
+
+### AVX-512 full eight-row kernel comparison: FUN_180157ba0 vs FUN_180159730
+
+The complete raw instruction bodies from Ghidra establish the full eight-row pair:
+
+- FUN_180157ba0 is the fixed-width kernel. It maintains sixteen ZMM accumulators (eight rows × two 16-lane vectors). Each K iteration loads two full 512-bit input vectors, broadcasts one scalar per output row, and applies sixteen VFMADD231PS operations. It has no logical-width argument; the two vector segments cover all 32 FP32 columns. Its output flag is saved from R8B. A zero flag takes the VFMADD213PS path against existing C; a nonzero flag takes VMULPS followed by full-width stores.
+- FUN_180159730 is the width-aware kernel. It also maintains sixteen ZMM accumulators, but stages them in aligned stack storage. Its width comes from EDX/R10D. It builds a first 16-lane mask (all lanes when width >= 16, otherwise (1 << width) - 1) and, only when width > 16, a second mask for width - 16. Each K iteration uses KMOVW plus VMOVUPS {K1}{z} to load the active part of the first input vector; it loads the second vector with a second mask only when width > 16, otherwise the second vector is zero. Eight row broadcasts feed the first-segment accumulators, and feed the second-segment accumulators only when width > 16.
+- FUN_180159730 uses the low mask and optional high mask on output stores as well. With a nonzero update flag (R9B), it scales each accumulator by alpha and uses masked stores, preserving inactive C lanes. With a zero update flag, it masked-zero-loads the active C lanes, performs VFMADD231PS with the corresponding accumulator and alpha, then masked-stores the active lanes. The upper segment is skipped when width <= 16. This is lane-preserving accumulation/overwrite without reading or writing inactive output lanes.
+- The width-aware function's stack staging and repeated accumulator spill/reload traffic are visible in the raw body; this is a material implementation difference from FUN_180157ba0's register-resident accumulator path. Do not infer a performance conclusion without benchmarking.
+
+The dispatcher FUN_1801623d0 invokes FUN_180157ba0 for the nonzero R9B family and FUN_180159730 for the zero R9B family in the full eight-row loop. The same R8B output-update flag is forwarded to both. The pair is therefore the full-eight-row counterpart to the fixed-width and width-aware 1–7-row residual families. Static Ghidra analysis only; no live DLL execution. Source: workflow run 48293178364, artifact 16279792819.
