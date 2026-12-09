@@ -22,9 +22,22 @@ public class ExportS5ModelObjectTree extends GhidraScript {
     private static final int WINDOW_AFTER = 0x30;
     private static final int MAX_CALLERS = 80;
     private static final String[] SEEDS = {
+        "18015a9e0", // AVX-512 N=1 kernel
+        "18015b560", // AVX-512 N=2 kernel
+        "180159b60", // AVX-512 small-M kernel
+        "180161630", // AVX-512 small-K kernel
+        "180162da0", // AVX-512 medium/large-K kernel
+        "180163390", // AVX-512 large-K kernel
+        "180169bf0", // AVX2 N=1 kernel
+        "18016a710", // AVX2 N=2 kernel
+        "180170ab0", // AVX2 small-M kernel
+        "18016d010", // AVX2 main kernel
+        "180174ac0", // SSE2 N=1 kernel
+        "180175600", // SSE2 N=2 kernel
+        "180172860", // SSE2 small-M kernel
+        "1801746d0", // SSE2 main kernel
         "18013a600", // RD_BLAS_AUTO_ISA parser and ISA selector
         "18013aa00", // generic backend callback dispatcher
-        "1800c3840", // FP32 conditional-projection adapter
         "180163a60", // AVX-512 backend worker
         "180170d40", // AVX2 backend worker
         "180177690", // SSE2 backend worker
