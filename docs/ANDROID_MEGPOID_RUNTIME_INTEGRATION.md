@@ -581,3 +581,12 @@ frame. The session test now supplies three pitch rows for two phone frames
 and exercises both phone frames. This changes only the count compatibility
 check; it does not assert that the full native orchestration loop or final
 audio render is complete.
+
+
+The frame session now also exposes
+`processAlignedPhoneFrameWithPitchInputs()`. It accepts the coupled
+`S5ApiFramePitchInputs` result directly, selects the Gaussian row using the
+phone frame index, and forwards that frame's native 0/1 gate value as the
+pitch-tail scale. A session test covers two phone frames with three
+ceil-generated F0/Gaussian rows and distinct gate values, verifying that
+both the extra F0 tail and per-frame gate survive the bridge.
