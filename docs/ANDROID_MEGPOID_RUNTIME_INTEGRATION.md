@@ -561,3 +561,23 @@ construction.
 The previous note describing a one-past-end sentinel dependency was
 incorrect and is superseded by this indexed current-event interpretation.
 G2P remains out of scope.
+
+
+## Independent F0 and phone-frame counts — 2026-12-09
+
+The native F0 expander uses `ceil(lastEnd / framePeriod)`, while the
+phone-feature aligner uses a truncating conversion. These are independently
+produced arrays; the F0 matrix can therefore contain a trailing frame that
+has no phone-feature row. The prior
+`processAlignedPhoneFrame()` guard incorrectly required exact equality
+between the pitch-row count and phone alignment count, rejecting this valid
+native boundary case.
+
+The guard now verifies that the pitch matrix contains complete rows and
+covers at least every phone-aligned frame. The frame loop continues to use
+the phone-alignment frame index for both arrays; any extra F0 tail row is
+retained but is not consumed unless the native caller advances to that
+frame. The session test now supplies three pitch rows for two phone frames
+and exercises both phone frames. This changes only the count compatibility
+check; it does not assert that the full native orchestration loop or final
+audio render is complete.
