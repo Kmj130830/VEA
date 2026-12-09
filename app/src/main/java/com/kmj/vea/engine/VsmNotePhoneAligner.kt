@@ -104,6 +104,12 @@ object VsmNotePhoneAligner {
             }
 
             val phones = parseExplicitPhones(note.phoneme, note.noteId)
+            // The base MIDI note pitch is converted to the S5API F0 input in Hz.
+            // Note-relative pitch automation remains preserved by the scheduler;
+            // its native frame interpolation contract is a separate follow-up.
+            val basePitchCents = (note.pitch - 69) * 100f
+            val baseFundamentalFrequencyHz =
+                S5MegpoidFramePitchConverter.fromPitchCents(basePitchCents)
             require(note.durationSamples >= phones.size.toLong()) {
                 "Note '${note.noteId}' is too short to assign at least one sample to each of its ${phones.size} phone labels."
             }
@@ -119,7 +125,8 @@ object VsmNotePhoneAligner {
                     startSample = phoneStartSample,
                     endSample = phoneEndSample,
                     sampleRate = schedule.sampleRate,
-                    label = phone
+                    label = phone,
+                    fundamentalFrequencyHz = baseFundamentalFrequencyHz
                 )
                 phoneStartSample = phoneEndSample
                 explicitPhoneCount++
@@ -180,14 +187,16 @@ object VsmNotePhoneAligner {
         startSample: Long,
         endSample: Long,
         sampleRate: Int,
-        label: String
+        label: String,
+        fundamentalFrequencyHz: Float = 0f
     ): VsmPhoneEvent {
         require(startSample >= 0L && endSample > startSample)
         return VsmPhoneEvent(
             startSeconds = startSample.toDouble() / sampleRate.toDouble(),
             endSeconds = endSample.toDouble() / sampleRate.toDouble(),
             phoneLabel = label,
-            opaqueSourceU32 = 0
+            opaqueSourceU32 = 0,
+            opaqueSourceF32 = fundamentalFrequencyHz
         )
     }
 }
