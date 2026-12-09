@@ -44,6 +44,22 @@ data class VsmEventInterval(
 }
 
 /**
+ * A note-relative pitch control point mapped onto the absolute render-sample
+ * timeline. [tick] remains relative to its owning note; [absoluteSample] is
+ * calculated with the same tempo/sample rounding used for note boundaries.
+ */
+data class VsmScheduledPitchPoint(
+    val tick: Int,
+    val absoluteSample: Long,
+    val cents: Int
+) {
+    init {
+        require(tick >= 0)
+        require(absoluteSample >= 0L)
+    }
+}
+
+/**
  * A note-start event in VEA's portable event model.
  *
  * This is not the VSM native staging-record layout. Lyric and phoneme strings
@@ -61,7 +77,9 @@ data class VsmScheduledNote(
     val durationSamples: Long,
     val sampleRate: Int,
     val lyric: String,
-    val phoneme: String
+    val phoneme: String,
+    /** Note-relative pitch curve, preserved on the absolute render timeline. */
+    val pitchPoints: List<VsmScheduledPitchPoint> = emptyList()
 ) {
     /**
      * Ordered lyric units using the VSM-observed ASCII-space delimiter.
@@ -87,6 +105,18 @@ data class VsmScheduledNote(
         require(durationSamples > 0L)
         require(sampleRate in 8_000..192_000)
         require(absoluteStartSample <= Long.MAX_VALUE - durationSamples)
+        val noteEndSample = absoluteStartSample + durationSamples
+        require(pitchPoints.all {
+            it.tick.toLong() <= durationTicks &&
+                it.absoluteSample in absoluteStartSample..noteEndSample
+        }) {
+            "Scheduled pitch points must remain inside their owning note interval."
+        }
+        require(pitchPoints.zipWithNext().all { (left, right) ->
+            left.tick < right.tick && left.absoluteSample <= right.absoluteSample
+        }) {
+            "Scheduled pitch points must be ordered by note-relative tick and render sample."
+        }
     }
 }
 
@@ -189,6 +219,28 @@ object VsmMidiInputScheduler {
                 require(durationSamples > 0L) {
                     "Note '${note.id}' is shorter than one sample at the selected tempo."
                 }
+                val sourcePitchPoints = note.pitchPoints.sortedBy { it.tick }
+                require(sourcePitchPoints.all { it.tick in 0..note.lengthTick }) {
+                    "Note '${note.id}' has a pitch point outside its note-relative tick range."
+                }
+                require(sourcePitchPoints.map { it.tick }.distinct().size == sourcePitchPoints.size) {
+                    "Note '${note.id}' has multiple pitch points at the same note-relative tick."
+                }
+                val scheduledPitchPoints = sourcePitchPoints.map { point ->
+                    val absolutePointTick = Math.addExact(
+                        absoluteStartTick,
+                        point.tick.toLong()
+                    )
+                    VsmScheduledPitchPoint(
+                        tick = point.tick,
+                        absoluteSample = ticksToSamples(
+                            absolutePointTick,
+                            project.bpm,
+                            format
+                        ),
+                        cents = point.cents
+                    )
+                }
 
                 val chunkIndexLong = startSample / format.chunkSamples.toLong()
                 require(chunkIndexLong <= Int.MAX_VALUE.toLong()) {
@@ -211,7 +263,8 @@ object VsmMidiInputScheduler {
                         durationSamples = durationSamples,
                         sampleRate = format.sampleRate,
                         lyric = note.lyric,
-                        phoneme = note.phoneme
+                        phoneme = note.phoneme,
+                        pitchPoints = scheduledPitchPoints
                     ),
                     sourceOrder = sourceOrder++
                 )
