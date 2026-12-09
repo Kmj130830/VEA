@@ -318,3 +318,20 @@ The AVX-512 worker body adds the surrounding dispatch condition. FUN_180163a60 c
 In FUN_180163390, the 8-column/remainder dispatcher calls FUN_1801623d0 at 0x180163754. Immediately before the call it executes MOV R9B, 0x1. Since R9B is the fourth integer argument register under the Windows x64 ABI, this call unambiguously supplies a nonzero fourth-argument flag. FUN_1801623d0 tests that flag and takes its nonzero branch, which invokes FUN_180157ba0 for the main row blocks. Thus the normal N >= 192 AVX-512 worker route shown here selects FUN_180157ba0, not FUN_180159730.
 
 The zero-flag route to FUN_180159730 remains a valid branch inside FUN_1801623d0, but this particular call site does not exercise it. The flag's higher-level semantic name (for example, transpose/layout mode) is not proven by the instructions examined so far.
+
+### Direct-call inventory for FUN_1801623d0 (Ghidra caller-reference pass)
+
+The caller-reference pass seeded with FUN_1801623d0 recovered two in-image code callers and four direct call sites. It also reports one DATA reference at 0x180a5e62c with no decoded instruction window; that data reference is not evidence of another executed call.
+
+| Caller | Call site | R9B immediately before call | Selected dispatcher branch |
+|---|---:|---|---|
+| FUN_180162da0 | 0x18016309f | 1 (MOV R9B, 1 at 0x18016306e) | FUN_180157ba0 |
+| FUN_180162da0 | 0x18016337b | 0 (XOR R9D, R9D at 0x18016335d) | FUN_180159730 |
+| FUN_180163390 | 0x180163754 | 1 (MOV R9B, 1 at 0x180163749) | FUN_180157ba0 |
+| FUN_180163390 | 0x1801639b9 | 0 (XOR R9D, R9D at 0x180163960 on this path) | FUN_180159730 |
+
+The zero-mode call in FUN_180163390 is reached from the residual-row handling block: after the main 8-row loop, the code tests the remaining row count and enters the 0x180163958 block when it is greater than four. That block explicitly clears R9D before calling FUN_1801623d0. The zero-mode call in FUN_180162da0 is likewise an explicit clear at 0x18016335d, not an inference from a missing register write.
+
+This corrects the earlier narrow conclusion that the observed FUN_180163390 route always uses the nonzero mode: its main-loop call at 0x180163754 uses mode 1, but its separate residual-row call at 0x1801639b9 uses mode 0. Both dispatcher branches are therefore exercised by direct code call sites in the analyzed image. The meaning of the mode byte remains unresolved; the established fact is only its control of the FUN_180157ba0 versus FUN_180159730 helper selection.
+
+Evidence boundary: this inventory covers Ghidra's recovered direct code references plus the reported data reference. It does not prove that no additional indirect/function-pointer route exists elsewhere in the DLL. All conclusions remain static; no live DLL execution has been performed.
