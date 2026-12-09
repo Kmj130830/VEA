@@ -85,6 +85,23 @@ class S5ApiPhoneCategoryMapTest {
     }
 
     @Test
+    fun rawNativeLookupPreservesExactGroupsWithoutAliasOverrides() {
+        assertEquals(0, S5ApiPhoneCategoryMap.resolveRawNativeGroup("SIL"))
+        assertEquals(0, S5ApiPhoneCategoryMap.resolveRawNativeGroup("Sil"))
+        assertEquals(0, S5ApiPhoneCategoryMap.resolveRawNativeGroup("sil"))
+
+        assertEquals(1, S5ApiPhoneCategoryMap.resolveRawNativeGroup("BR"))
+        assertEquals(1, S5ApiPhoneCategoryMap.resolveRawNativeGroup("Br"))
+        assertEquals(1, S5ApiPhoneCategoryMap.resolveRawNativeGroup("br"))
+
+        // These map to a category only after the editor-side alias pass.
+        assertEquals(13, S5ApiPhoneCategoryMap.resolveRawNativeGroup("x"))
+        assertEquals(13, S5ApiPhoneCategoryMap.resolveRawNativeGroup("s`"))
+        assertEquals(13, S5ApiPhoneCategoryMap.resolveRawNativeGroup("ia+0"))
+        assertEquals(7, S5ApiPhoneCategoryMap.resolveRawNativeGroup("y"))
+    }
+
+    @Test
     fun returnsDefensiveCategoryCopies() {
         assertEquals(setOf("sil", "Sil", "SIL"), S5ApiPhoneCategoryMap.labelsInCategory(0))
         assertEquals(setOf("junk"), S5ApiPhoneCategoryMap.labelsInCategory(13))
