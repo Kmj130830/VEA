@@ -22,14 +22,12 @@ public class ExportS5ModelObjectTree extends GhidraScript {
     private static final int WINDOW_AFTER = 0x30;
     private static final int MAX_CALLERS = 80;
     private static final String[] SEEDS = {
-        "180161d30", // AVX-512 8-row inner kernel
-        "180161c60", // AVX-512 narrow tail kernel
-        "180159730", // AVX-512 second tile helper
-        "180168dd0", // AVX2 24-column kernel
-        "1801689f0", // AVX2 16-column kernel
-        "180169220", // AVX2 8-column kernel
+        "18016bf50", // inner worker called by AVX2 24-column kernel
         "18016c500", // AVX2 narrow tail kernel
-        "180176910"  // SSE2 grouped-column helper
+        "180168dd0", // AVX2 24-column helper
+        "180176910", // SSE2 grouped-column helper
+        "180161d30", // AVX-512 8-row inner kernel
+        "180161c60"  // AVX-512 short row-tail kernel
     };
 
     @Override
@@ -137,13 +135,19 @@ public class ExportS5ModelObjectTree extends GhidraScript {
             out.println();
             String[] instructionSeeds = {
                 "180161d30", "180161c60", "180159730", "180168dd0",
-                "1801689f0", "180169220", "18016c500", "180176910"
+                "1801689f0", "180169220", "18016c500", "180176910",
+                "18016bf50"
             };
             for (String hex : instructionSeeds) {
                 out.println("### Instructions at " + hex);
                 dumpWindow(out, toAddr(hex), 0, 0x180);
                 out.println();
             }
+            out.println("## AVX2 tail FMA instruction sites");
+            out.println();
+            dumpWindow(out, toAddr("18016cf6b"), 0x40, 0x40);
+            dumpWindow(out, toAddr("18016cf7d"), 0x40, 0x40);
+            out.println();
             for (Map.Entry<Address, Function> item : selected.entrySet()) {
                 monitor.checkCancelled();
                 Function target = item.getValue();
