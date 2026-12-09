@@ -583,3 +583,15 @@ The completed Ghidra export confirms the same family split for four output rows:
 The four-row pair therefore follows the established pattern: eight ZMM accumulators in both families, but full-width fixed processing in FUN_180156e90 versus explicit width handling and inactive-lane preservation in FUN_180158990. Both are AVX-512 FP32 FMA helpers.
 
 Static Ghidra analysis only; no DLL runtime execution. Source export: workflow run 48291816287, artifact 16279800914.
+
+
+### Residual five-row helper comparison: FUN_180157100 vs FUN_180158c70
+
+The exported decompilation confirms the same pattern for five output rows:
+
+- FUN_180157100 is fixed-width and uses ten ZMM accumulators (two vectors for each of five rows). Its K loop reads two 64-byte vectors and broadcasts five row scalars, applying VFMADD231PS to all ten accumulators. It has no logical-width argument; the final stage scales and writes all 32 FP32 lanes for each row. `param_3 == 0` uses VFMADD213PS with the existing C vectors (accumulate); nonzero uses VMULPS and overwrites.
+- FUN_180158c70 is width-aware. It constructs a first 16-lane mask from `param_2` and a second mask only when `param_2 > 16`. It maintains ten ZMM accumulators (five rows × one or two 16-lane segments). During K accumulation, each input vector is assembled lane-by-lane by multiplying source lanes by mask bits, then accumulated with VFMADD231PS. No AVX-512 masked-load operation appears in the decompilation. The output stage iterates over exactly five rows; active lanes receive updated values and inactive lanes retain their old C values. When width <= 16 the upper segment is skipped. `param_4 == 0` performs FMA accumulation into C; nonzero performs overwrite on active lanes.
+
+The five-row pair therefore extends the established pattern to ten ZMM accumulators: full 32-wide output in FUN_180157100 versus explicit width masks and inactive-lane preservation in FUN_180158c70. Both are AVX-512 FP32 FMA helpers.
+
+Static Ghidra analysis only; no live DLL execution. Source export: workflow run 48292116487, artifact 16278851518.
