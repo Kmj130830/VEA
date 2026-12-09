@@ -169,6 +169,18 @@ Both the 24-column and 16-column callers prepare this helper's fourth argument f
 
 The helper therefore shares the SSE2 12-column path's separate multiply/add arithmetic and the same per-tile overwrite/accumulate flag contract. It confirms that the 8-column SSE2 remainder does not use FMA.
 
+## SSE2 4-column remainder helper
+
+`FUN_180173c10` is the 4-column SSE2 remainder helper. Its complete 412-instruction body shows:
+
+- Main path: four rows are accumulated together in `XMM2`–`XMM5`; each XMM register holds the four FP32 values for one output row.
+- Reduction: B is loaded with `MOVUPS`; scalar A values are broadcast using `SHUFPS`; the accumulation uses separate `MULPS` then `ADDPS`.
+- Remaining-row path: a single XMM accumulator (`XMM3`) is used with the same separate multiply/add sequence.
+- No FMA instruction appears in the complete body.
+- Output flag at `[RSP+0xe8]`: nonzero selects overwrite (`MULPS` + `MOVUPS`, without loading old C); zero loads old C and applies separate `MULPS` + `ADDPS`.
+
+This confirms the 4-column SSE2 remainder follows the same arithmetic and store-mode convention as the previously inspected 12- and 8-column SSE2 helpers. All three inspected SSE2 width handlers use non-fused multiply/add operations.
+
 ## SSE2 12-column main helper
 
 `FUN_1801734a0` is the 12-column SSE2 helper. The complete 1,892-byte function body was exported and inspected.
