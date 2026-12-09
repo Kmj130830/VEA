@@ -148,6 +148,10 @@ public class ExportS5ModelObjectTree extends GhidraScript {
             dumpWindow(out, toAddr("18016cf6b"), 0x40, 0x40);
             dumpWindow(out, toAddr("18016cf7d"), 0x40, 0x40);
             out.println();
+            out.println("## AVX2 four-row worker final output instructions");
+            out.println();
+            dumpWindow(out, toAddr("18016c324"), 0x10, 0x1a0);
+            out.println();
             for (Map.Entry<Address, Function> item : selected.entrySet()) {
                 monitor.checkCancelled();
                 Function target = item.getValue();
