@@ -1,0 +1,224 @@
+// Focused static trace for the S5API frame-indexed pitch/F0 source path.
+// No target code is executed.
+import ghidra.app.decompiler.DecompInterface;
+import ghidra.app.decompiler.DecompileOptions;
+import ghidra.app.decompiler.DecompileResults;
+import ghidra.app.script.GhidraScript;
+import ghidra.program.model.address.Address;
+import ghidra.program.model.listing.Function;
+import ghidra.program.model.listing.Instruction;
+import ghidra.program.model.listing.InstructionIterator;
+import ghidra.program.model.symbol.Reference;
+import ghidra.program.model.symbol.ReferenceIterator;
+import java.io.File;
+import java.io.PrintWriter;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.Map;
+
+public class ExportS5PitchTrackTrace extends GhidraScript {
+    private static final String[] TARGETS = {
+        "1800782e0", // frame-indexed F0 source helper named in the existing frame trace
+        "180078590", // paired frame-indexed F0 source helper named in the existing frame trace
+        "18003ab70", // phone-event/frame loop that consumes the F0 array
+        "18006c720", // phone-event feature matrix builder
+        "18003e920", // two pre-projections and Gaussian pitch-tail caller
+        "180076080", // stateful frame preparation
+        "180077520", // post-frame vector projection
+        "18003be50"  // fast-exp helper used by pitch-distribution construction
+    };
+
+    @Override
+    public void run() throws Exception {
+        String[] args = getScriptArgs();
+        if (args.length < 1) throw new IllegalArgumentException(
+            "Usage: ExportS5PitchTrackTrace.java <output.md>");
+        File output = new File(args[0]);
+        if (output.getParentFile() != null) output.getParentFile().mkdirs();
+
+        LinkedHashMap<Address, Function> functions = new LinkedHashMap<>();
+        for (String hex : TARGETS) {
+            monitor.checkCancelled();
+            Function function = findFunction(hex);
+            if (function != null) functions.put(function.getEntryPoint(), function);
+        }
+
+        try (PrintWriter out = new PrintWriter(Files.newBufferedWriter(
+                output.toPath(), StandardCharsets.UTF_8))) {
+            out.println("# S5API frame-indexed pitch/F0 source trace");
+            out.println();
+            out.println("> Static Ghidra decompilation only. S5API.dll is not executed.");
+            out.println();
+            out.println("- Program: " + currentProgram.getName());
+            out.println("- Architecture: " + currentProgram.getLanguage().getLanguageID().getIdAsString());
+            out.println("- Image base: " + currentProgram.getImageBase());
+            out.println();
+
+            out.println("## Target function resolution");
+            out.println();
+            out.println("| Requested address | Function entry | Function name | Body bytes |");
+            out.println("|---:|---:|---|---:|");
+            for (String hex : TARGETS) {
+                Address requested = toAddr(hex);
+                Function function = findFunction(hex);
+                if (function == null) {
+                    out.printf("| %s | - | not recovered | - |%n", requested);
+                } else {
+                    out.printf("| %s | %s | %s | %d |%n",
+                        requested, function.getEntryPoint(), function.getName(),
+                        function.getBody().getNumAddresses());
+                }
+            }
+            out.println();
+
+            out.println("## Direct call references to target functions");
+            out.println();
+            out.println("| Target entry | Caller | Callsite |");
+            out.println("|---:|---|---:|");
+            LinkedHashMap<Address, ArrayList<Address>> callsites =
+                new LinkedHashMap<>();
+            for (String hex : TARGETS) {
+                Function target = findFunction(hex);
+                if (target == null) continue;
+                ReferenceIterator refs = currentProgram.getReferenceManager()
+                    .getReferencesTo(target.getEntryPoint());
+                while (refs.hasNext()) {
+                    monitor.checkCancelled();
+                    Reference reference = refs.next();
+                    if (!reference.getReferenceType().isCall()) continue;
+                    Function caller = currentProgram.getFunctionManager()
+                        .getFunctionContaining(reference.getFromAddress());
+                    if (caller == null) continue;
+                    callsites.computeIfAbsent(caller.getEntryPoint(),
+                        ignored -> new ArrayList<>()).add(reference.getFromAddress());
+                    out.printf("| %s | %s at %s | %s |%n",
+                        target.getEntryPoint(), caller.getName(),
+                        caller.getEntryPoint(), reference.getFromAddress());
+                }
+            }
+            if (callsites.isEmpty()) out.println("| - | no direct call references recovered | - |");
+            out.println();
+
+            out.println("## Target decompilations");
+            out.println();
+            DecompInterface decompiler = new DecompInterface();
+            decompiler.setOptions(new DecompileOptions());
+            decompiler.openProgram(currentProgram);
+            try {
+                for (String hex : TARGETS) {
+                    monitor.checkCancelled();
+                    Function function = findFunction(hex);
+                    out.println("### Requested " + hex + " (" +
+                        (function == null ? "not recovered" :
+                        function.getName() + " at " + function.getEntryPoint()) + ")");
+                    out.println();
+                    if (function == null) {
+                        out.println("- No function contains this address.");
+                        out.println();
+                        continue;
+                    }
+                    DecompileResults result = decompiler.decompileFunction(
+                        function, 60, monitor);
+                    if (result != null && result.decompileCompleted() &&
+                        result.getDecompiledFunction() != null) {
+                        out.println("```c");
+                        out.println(result.getDecompiledFunction().getC());
+                        out.println("```");
+                    } else {
+                        out.println("- Decompilation unavailable: " +
+                            (result == null ? "no result" : result.getErrorMessage()));
+                    }
+                    out.println();
+                }
+            } finally {
+                decompiler.dispose();
+            }
+
+            out.println("## Direct-call instruction windows");
+            out.println();
+            out.println("Windows include 32 instructions before each call and 8 after it.");
+            out.println();
+            for (Map.Entry<Address, ArrayList<Address>> item : callsites.entrySet()) {
+                Function caller = currentProgram.getFunctionManager()
+                    .getFunctionAt(item.getKey());
+                if (caller == null) continue;
+                ArrayList<Instruction> instructions = instructionsOf(caller);
+                for (Address callAddress : item.getValue()) {
+                    monitor.checkCancelled();
+                    int index = instructionIndex(instructions, callAddress);
+                    out.println("### " + caller.getName() + " at " +
+                        caller.getEntryPoint() + ", call " + callAddress);
+                    out.println();
+                    printWindow(out, instructions, index, 32, 8);
+                    out.println();
+                }
+            }
+
+            out.println("## All calls inside the phone/frame loop");
+            out.println();
+            Function loop = findFunction("18003ab70");
+            if (loop == null) {
+                out.println("- FUN_18003ab70 was not recovered.");
+            } else {
+                ArrayList<Instruction> instructions = instructionsOf(loop);
+                int callNumber = 0;
+                for (int i = 0; i < instructions.size(); i++) {
+                    monitor.checkCancelled();
+                    Instruction instruction = instructions.get(i);
+                    if (!"CALL".equalsIgnoreCase(instruction.getMnemonicString())) continue;
+                    callNumber++;
+                    out.println("### Call " + callNumber + " at " + instruction.getAddress());
+                    out.println();
+                    printWindow(out, instructions, i, 24, 5);
+                    out.println();
+                }
+                if (callNumber == 0) out.println("- No call instructions recovered.");
+            }
+        }
+        println("S5API pitch-track trace written: " + output.getAbsolutePath());
+    }
+
+    private Function findFunction(String hex) {
+        Address address = toAddr(hex);
+        Function function = currentProgram.getFunctionManager().getFunctionAt(address);
+        if (function == null) {
+            function = currentProgram.getFunctionManager().getFunctionContaining(address);
+        }
+        return function;
+    }
+
+    private ArrayList<Instruction> instructionsOf(Function function) {
+        ArrayList<Instruction> result = new ArrayList<>();
+        InstructionIterator iterator = currentProgram.getListing()
+            .getInstructions(function.getBody(), true);
+        while (iterator.hasNext()) result.add(iterator.next());
+        return result;
+    }
+
+    private int instructionIndex(ArrayList<Instruction> instructions, Address address) {
+        for (int i = 0; i < instructions.size(); i++) {
+            if (instructions.get(i).getAddress().equals(address)) return i;
+        }
+        return -1;
+    }
+
+    private void printWindow(
+        PrintWriter out, ArrayList<Instruction> instructions,
+        int center, int before, int after) {
+        if (center < 0) {
+            out.println("- Call instruction was not found in the caller body.");
+            return;
+        }
+        out.println("| Address | Instruction |");
+        out.println("|---:|---|");
+        int begin = Math.max(0, center - before);
+        int end = Math.min(instructions.size(), center + after + 1);
+        for (int i = begin; i < end; i++) {
+            Instruction instruction = instructions.get(i);
+            out.printf("| %s | `%s` |%n",
+                instruction.getAddress(), instruction.toString());
+        }
+    }
+}
