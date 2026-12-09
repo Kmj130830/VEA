@@ -42,6 +42,24 @@ class S5ApiFramePitchTrackBuilderTest {
     }
 
     @Test
+    fun appliesNativeFrameEventPreprocessingBeforeExpandingF0() {
+        val actual = S5ApiFramePitchTrackBuilder.build(
+            events = listOf(
+                event(0.0, 0.010, "a", 220f),
+                event(0.010, 0.0105, "i", 330f),
+                event(0.020, 0.030, "u", 440f)
+            ),
+            framePeriodSeconds = 0.010f
+        )
+
+        assertArrayEquals(
+            floatArrayOf(220f, 220f, 440f),
+            actual,
+            0f
+        )
+    }
+
+    @Test
     fun exactBoundaryDoesNotCreateAnExtraFrame() {
         val actual = S5ApiFramePitchTrackBuilder.build(
             events = listOf(event(0.0, 0.008, "a", 440f)),
