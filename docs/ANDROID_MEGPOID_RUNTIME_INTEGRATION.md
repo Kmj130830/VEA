@@ -914,39 +914,45 @@ it were already part of Megpoid's render path.
 
 A focused re-read of `Func_47a12a73` corrects the original source-object
 assumption. The value passed to `FUN_18004c950` is not unconditionally the
-initial VTB2 root:
+initial model-tree root:
 
 1. The initializer first obtains its model-tree root in `plVar29`.
 2. It derives the render/model mode at owner offset `+0x20`.
-3. When that mode is 2 or 3, it selects a child object through a separate
-   property lookup and stores the unwrapped child in `local_df0`. For other
-   modes, `local_df0` is the original tree root.
-4. The initializer later assigns `plVar29 = local_df0` in its context
-   traversal loop. It then calls `FUN_18004c950(local_c90, plVar29)`.
+3. For modes 2 and 3, it selects and unwraps the direct child whose key is
+   `6dbe9f75292d82b3cc6c57bd65089b20`, storing it in `local_df0`.
+   For other modes, `local_df0` remains the original root.
+4. The context traversal later assigns `plVar29 = local_df0`, then calls
+   `FUN_18004c950(local_c90, plVar29)`.
 5. `FUN_18004c950` performs the direct object-valued lookup for
-   `f614fc20c688ac0e946c958004874245`; that object is forwarded as argument
+   `f614fc20c688ac0e946c958004874245`. That object is forwarded as argument
    7 to `FUN_180056d60`, then to the unconditional `+0x3E8`
-   `FUN_180060270` child.
+   `FUN_180060270` child of the `+0x288` descriptor.
 
-Therefore the lookup key belongs to the **already selected model context**.
-Which context is selected depends on the model/render mode; the available
-binary evidence does not yet establish the AI Megpoid mode value in this
-session. The same lookup helper appears in the second descriptor constructor,
-but that does not make the initial root a valid universal source.
+The mode-child key is recovered from `FUN_180023760`'s four uint32 lookup
+words. The second constructor `Func_5fd62874` also selects this same child
+on its separate `+0xCE4 == 0` branch before doing its frame-object lookup.
+That constructor has a different mode predicate and is not collapsed into
+the primary descriptor's integer mode rule.
 
-Android now has a deliberately narrow selector,
-`S5MegpoidFrameModelTreeSource.extractFromSelectedModelContext()`. It
-performs the same direct-child lookup and object-type validation without
-recursive fallback. `buildIndexFromSelectedModelContext()` passes the
-extracted object to the existing `S5ApiFrameModelTreeIndex.from()` parser.
-Tests use a nested selected-context fixture and a nested same-key decoy to
-verify direct lookup semantics, plus missing-key and wrong-type rejection.
+Android now represents the primary descriptor's mode selection in
+`S5MegpoidFrameModelTreeSource.selectPrimaryDescriptorContext()`:
+modes 2/3 select the exact child; other mode values retain the supplied root.
+`extractForPrimaryDescriptor()` then performs the direct lookup for
+`f614...` and checks that its value is an object.
+`buildIndexForPrimaryDescriptor()` passes the extracted object to the
+existing `S5ApiFrameModelTreeIndex.from()` parser. The lower-level
+`extractFromSelectedModelContext()` remains available when a caller already
+has the native-selected context.
+
+Tests cover root selection for modes 0/1 and an out-of-range non-2/3 mode,
+child selection for modes 2/3, a nested same-key decoy, and missing-key,
+wrong-type and missing-mode-child errors. They validate the selector logic,
+not the actual mode value stored by the installed AI Megpoid model.
 
 The selector is not wired to `S5VoicebankModelPackage` or
-`prepareMegpoidRuntime()`: the mode-dependent context selection must be
-recovered and validated first. This avoids incorrectly treating the VTB2
-root as the source in modes that select a child context. The extracted
-generic frame-tree schema is still distinct from the nine named VTMG layers
-and the VTB2 sequence graph until tensor identity and execution mapping are
-proven. No frame session is automatically run and no audio/WAV is claimed.
-G2P remains out of scope.
+`prepareMegpoidRuntime()` yet: the active descriptor route and its actual
+mode value must be obtained from the installed model/context before enabling
+this path. The extracted generic frame-tree schema is still distinct from
+the nine named VTMG layers and the VTB2 sequence graph until tensor identity
+and execution mapping are proven. No frame session is automatically run and
+no audio/WAV is claimed. G2P remains out of scope.
