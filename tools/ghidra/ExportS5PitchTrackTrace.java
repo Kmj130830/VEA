@@ -23,6 +23,7 @@ public class ExportS5PitchTrackTrace extends GhidraScript {
         "1800782e0", // expands a timed record field into a frame-indexed float track
         "180078590", // expands a per-record resolved value into a frame-indexed integer track
         "180025850", // per-record value resolver used by FUN_180078590
+        "180021c50", // phone-label category/value resolver used by the mask predicate
         "18006a860", // prepares the timed record buffer consumed by both track builders
         "180085d10", // orchestration caller for the two frame-indexed tracks
         "18006a470", // scalar helper called during the later frame/pitch loop
@@ -75,6 +76,18 @@ public class ExportS5PitchTrackTrace extends GhidraScript {
                         requested, function.getEntryPoint(), function.getName(),
                         function.getBody().getNumAddresses());
                 }
+            }
+            out.println();
+
+            out.println("## String constants used by the frame gate predicate");
+            out.println();
+            out.println("| Address | Bytes as C string |");
+            out.println("|---:|---|");
+            for (String address : new String[] {
+                    "18019b794", "18019b798", "18019b79c", "18019b7a0",
+                    "18019bac0" }) {
+                out.printf("| %s | `%s` |%n",
+                    address, readCString(address, 48));
             }
             out.println();
 
@@ -245,6 +258,28 @@ public class ExportS5PitchTrackTrace extends GhidraScript {
             }
         }
         println("S5API pitch-track trace written: " + output.getAbsolutePath());
+    }
+
+    private String readCString(String hex, int maximumBytes) {
+        StringBuilder result = new StringBuilder();
+        Address start = toAddr(hex);
+        for (int index = 0; index < maximumBytes; index++) {
+            monitor.checkCancelled();
+            int value;
+            try {
+                value = getByte(start.add(index)) & 0xff;
+            } catch (Exception exception) {
+                result.append("<unreadable>");
+                break;
+            }
+            if (value == 0) break;
+            if (value >= 0x20 && value <= 0x7e && value != '\\' && value != '`') {
+                result.append((char)value);
+            } else {
+                result.append(String.format("\\\\x%02x", value));
+            }
+        }
+        return result.toString();
     }
 
     private Function findFunction(String hex) {
