@@ -283,9 +283,14 @@ class S5ApiFrameModelFrameSession private constructor(
         require(frameIndex in 0 until frameAlignment.frameCount) {
             "Frame index is outside the aligned phone/timing matrices."
         }
-        require(frameMajorPitchDistribution.size.toLong() ==
-            frameAlignment.frameCount.toLong() * pitchDistributionWidth.toLong()) {
-            "Pitch-distribution matrix must have one complete row per native phone frame."
+        require(frameMajorPitchDistribution.size.toLong() %
+            pitchDistributionWidth.toLong() == 0L) {
+            "Pitch-distribution matrix must contain complete frame rows."
+        }
+        val pitchFrameCount =
+            frameMajorPitchDistribution.size / pitchDistributionWidth
+        require(pitchFrameCount >= frameAlignment.frameCount) {
+            "Pitch-distribution matrix must cover every native phone frame."
         }
         val baseFrameFeatures = alignedPhoneFeatures.frame(frameIndex)
         return processProjectedFrameFromPitchMatrix(
