@@ -495,3 +495,31 @@ the only supported input; no G2P work was done.
 Unit coverage added for MIDI-to-F0 conversion and native ceil-boundary
 piecewise-constant frame expansion. The Android CI run is the validation
 source for this commit; static Ghidra analysis alone is not runtime proof.
+
+
+## Native frame-gate predicate and tail-record dependency — 2026-12-09
+
+The latest Ghidra static trace resolved `FUN_180021c50`: it searches the
+same native 14-group phone-label map used by the Android
+`S5ApiPhoneCategoryMap` and returns the group ordinal 0..13, with 13 as the
+fallback. `FUN_180025850` uses this resolver for the preceding event label
+and for a trailing record located at `eventBase + eventCount * 0x58`.
+
+The predicate returns 1 immediately for the exact current labels `SIL`,
+`Sil`, `BR`, and `Br`. For other labels it combines the preceding event's
+category, the trailing record's category, the preceding event end time,
+and the trailing record's `+0x49` byte and label. If its intermediate
+condition is met, it returns 0 unless the trailing record has a nonzero
+`+0x49` flag and a label other than exact lowercase `sil`; otherwise it
+returns 1. `FUN_180078590` expands that per-event 0/1 value over frames with
+the same ceiling end-boundary rule used by the F0 track.
+
+This proves the gate is not a simple voiced/unvoiced label classifier. The
+trailing record is read immediately after the counted event rows, so its
+allocation, initialization and producer must be recovered before the gate
+can be ported. The current VEA `VsmPhoneEvent` list does not yet supply this
+verified tail record; no guessed gate implementation has been added.
+
+The trace now targets the upstream source-vector transformations
+`FUN_180007330` and `FUN_180007cb0`, the preceding event preprocessors, and
+the event-property helper to determine where the tail record is created.
