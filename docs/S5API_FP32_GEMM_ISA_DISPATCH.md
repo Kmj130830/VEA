@@ -669,3 +669,24 @@ The raw x64 body of FUN_180163390 confirms the M-dimension grouping arithmetic a
 - At callsite `0x1801639b9`, the worker sets `R9=0` and passes the computed width value in `param_5`, with the same G/R pair in argument slots 6 and 7. This selects the width-aware family. The dispatcher forwards the same independently prepared output-update byte through `param_3` in both paths.
 
 The evidence above establishes the row-group and family-selection contract. It does not by itself establish the semantic unit or user-facing origin of every other worker dimension/stride argument; those require tracing the upstream caller's argument preparation. Static disassembly only; no live DLL execution. Source: workflow run 48293178364, artifact 16279792819.
+
+
+### AVX-512 worker shape gate: FUN_180163a60
+
+The new Ghidra export includes the AVX-512 function-pointer wrapper and worker. FUN_18013a2a0 expands the incoming six-part wrapper call into the worker's eleven arguments. The first three 32-bit words in the descriptor become worker arguments 1–3, and the remaining pointer/scalar values are forwarded in their observed positions:
+
+- Worker arg1 (`param_1`, RCX) is the M dimension: FUN_180163390 receives the same value in ECX and uses it as the output-row count for its row-block calculation.
+- Worker arg2 (`param_2`, RDX) is the N dimension: FUN_180163390 receives it in EDX and uses it to derive its column/tile partition. The worker has special branches for N=1 and N=2.
+- Worker arg3 (`param_3`, R8D) is the K dimension: it is retained in R10D and gates the small-K path at K<9.
+
+The worker's branch order is explicit:
+
+1. N=1 -> FUN_18015a9e0; N=2 -> FUN_18015b560.
+2. Otherwise M<5 -> FUN_180159b60.
+3. Otherwise K<9 -> FUN_180161630.
+4. Otherwise N<192 -> FUN_180162da0, with the final worker argument set to 0x100.
+5. Otherwise N>=192 -> FUN_180163390, also with the final worker argument set to 0x100.
+
+This is the large-shape gate leading to the row-block dispatcher analyzed above. It distinguishes the worker's M/N/K dispatch thresholds from the later GEMM tile sizes. In FUN_180163390 the incoming arg9 is the beta scalar, arg10 is the C/output pointer, arg11 is its row stride, and arg12 is the 0x100 K threshold used when preparing the output-update condition. The raw body also confirms beta=0 clears C, beta=1 leaves C unscaled, and other beta values scale C before the tile calls. Exact meanings of the remaining pointer and leading-dimension arguments are intentionally left unmapped here until their upstream construction is traced.
+
+Source: Ghidra export from workflow run 48296798232, artifact 16279329956 (SHA-256 sha256:7b9cb3632e08e2d36745fa0404093347bdfb24def8510ae9bd4f0843e49749b3). Static analysis only; no live DLL execution.
