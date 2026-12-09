@@ -31,6 +31,19 @@ class VsmNotePhoneAlignerTest {
     }
 
     @Test
+    fun convertsBaseMidiPitchToS5ApiF0InHertzForEachPhoneEvent() {
+        val result = VsmNotePhoneAligner.alignExplicitPhonemes(
+            schedule(10, note(0, 10, "k a"))
+        )
+
+        val expectedF0 = S5MegpoidFramePitchConverter.fromPitchCents(-900f)
+        assertEquals(2, result.events.size)
+        result.events.forEach { event ->
+            assertEquals(expectedF0, event.fundamentalFrequencyHz, 1.0e-4f)
+        }
+    }
+
+    @Test
     fun preservesLeadingInternalAndTrailingSilenceGaps() {
         val result = VsmNotePhoneAligner.alignExplicitPhonemes(
             schedule(
