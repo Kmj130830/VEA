@@ -22,28 +22,26 @@ public class ExportS5ModelObjectTree extends GhidraScript {
     private static final int WINDOW_AFTER = 0x30;
     private static final int MAX_CALLERS = 80;
     private static final String[] SEEDS = {
+        "180162920", // AVX-512 main 12-column helper
+        "1801623d0", // AVX-512 main 8-column/tail helper
+        "180169810", // AVX2 general GEMM kernel
+        "1801684d0", // AVX2 short-K helper
+        "1801734a0", // SSE2 12-column kernel
+        "180174280", // SSE2 8-column kernel
+        "180173c10", // SSE2 4-column kernel
+        "180176e30", // SSE2 scalar-tail kernel
+        "180163390", // AVX-512 large-width dispatcher
+        "180162da0", // AVX-512 medium-width dispatcher
+        "18016d010", // AVX2 general dispatcher
+        "1801746d0", // SSE2 general dispatcher
         "18015a9e0", // AVX-512 N=1 kernel
-        "18015b560", // AVX-512 N=2 kernel
-        "180159b60", // AVX-512 small-M kernel
-        "180161630", // AVX-512 small-K kernel
-        "180162da0", // AVX-512 medium/large-K kernel
-        "180163390", // AVX-512 large-K kernel
         "180169bf0", // AVX2 N=1 kernel
-        "18016a710", // AVX2 N=2 kernel
-        "180170ab0", // AVX2 small-M kernel
-        "18016d010", // AVX2 main kernel
         "180174ac0", // SSE2 N=1 kernel
-        "180175600", // SSE2 N=2 kernel
-        "180172860", // SSE2 small-M kernel
-        "1801746d0", // SSE2 main kernel
-        "18013a600", // RD_BLAS_AUTO_ISA parser and ISA selector
-        "18013aa00", // generic backend callback dispatcher
         "180163a60", // AVX-512 backend worker
         "180170d40", // AVX2 backend worker
         "180177690", // SSE2 backend worker
         "1801832e0", // NEON-labelled backend worker
-        "180143460", // scalar backend worker
-        "180131220"  // specialized FP16 matrix-vector kernel
+        "180143460"  // scalar backend worker
     };
 
     @Override
@@ -147,6 +145,17 @@ public class ExportS5ModelObjectTree extends GhidraScript {
             out.println("### FP16 matrix-vector kernel body: FUN_180131220");
             dumpWindow(out, toAddr("180131220"), 0, 0x110);
             out.println();
+            out.println("## SIMD GEMM inner-kernel instruction windows");
+            out.println();
+            String[] instructionSeeds = {
+                "180162920", "1801623d0", "180169810", "1801684d0",
+                "1801734a0", "180174280", "180173c10", "180176e30"
+            };
+            for (String hex : instructionSeeds) {
+                out.println("### Instructions at " + hex);
+                dumpWindow(out, toAddr(hex), 0, 0x180);
+                out.println();
+            }
             for (Map.Entry<Address, Function> item : selected.entrySet()) {
                 monitor.checkCancelled();
                 Function target = item.getValue();
