@@ -831,8 +831,10 @@ A follow-up argument audit now resolves the object passed to the unconditional
 `+0x3E8` child initializer for both descriptor constructors.
 
 In `Func_47a12a73`, `FUN_18004c950(local_c90, plVar29)` performs an
-object-valued lookup using the 128-bit property identifier
-`f614fc20c688ac0e-946c958004874245`. The helper checks that the selected
+object-valued lookup using qword initializer constants
+`0xf614fc20c688ac0e` and `0x946c958004874245`. `FUN_18001acc0` formats
+four uint32 words in memory order, so the actual direct-property lookup key
+is `c688ac0ef614fc2004874245946c9580`. The helper checks that the selected
 value has native object type 5, extracts its object payload and writes the
 result to `local_c90`. The call-site stack setup at `180089133` passes
 `&local_c90` as argument 7 to `FUN_180056d60`. The callee forwards that
@@ -871,7 +873,7 @@ This provides a direct schema-level link between the native
 The link is intentionally limited to the generic frame-tree schema.
 `S5ApiFrameModelTreeIndex` can describe the frame graph loaded by this
 child, but the shared configuration property identifier
-`f614fc20c688ac0e-946c958004874245` has not been resolved to an asset
+`c688ac0ef614fc2004874245946c9580` has not been resolved to an asset
 filename or named VTMG layer set. The nine named layers
 (`pre1` through `linear`) remain a separately indexed tensor collection;
 the available static evidence does not yet prove that their tensor payloads
@@ -892,7 +894,7 @@ integration boundary:
 - `prepareMegpoidRuntime()` compiles the nine named layer parameters and
   eight residual blocks and returns the explicit-phone sequence runtime.
   It does not currently resolve the object-valued
-  `f614fc20c688ac0e-946c958004874245` field, construct an
+  `c688ac0ef614fc2004874245946c9580` field, construct an
   `S5ApiFrameModelTreeIndex`, or create an `S5ApiFrameModelFrameSession`.
 - `SynthesisEngine.render()` still stops after model preparation and throws
   `UnsupportedOperationException`; it does not write a WAV or placeholder
@@ -901,12 +903,11 @@ integration boundary:
 Therefore the native `+0x3E8` object handoff and the Android generic
 frame-tree parser now have a matched schema contract, but they are not yet
 bound into the active AI Megpoid sequence pipeline. The remaining source
-identity question is whether the property lookup's `plVar29` is the same
-archive/tree exposed as `S5VoicebankModelPackage.singerModel.tree`, and
-whether its resolved object contains the VTMG tensors, separate generic
-frame operators, or both. That identity must be checked against the actual
-installed model tree before adding a package accessor or connecting the
-frame session. This prevents treating an available generic executor as if
+identity question is which model context is selected from the initial tree for the installed
+Megpoid mode, and whether that context contains the VTMG tensors, separate
+generic frame operators, or both. The installed mode value and selected
+object path must be confirmed before adding a package accessor or connecting
+the frame session. This prevents treating an available generic executor as if
 it were already part of Megpoid's render path.
 
 
@@ -924,7 +925,7 @@ initial model-tree root:
 4. The context traversal later assigns `plVar29 = local_df0`, then calls
    `FUN_18004c950(local_c90, plVar29)`.
 5. `FUN_18004c950` performs the direct object-valued lookup for
-   `f614fc20c688ac0e946c958004874245`. That object is forwarded as argument
+   `c688ac0ef614fc2004874245946c9580`. That object is forwarded as argument
    7 to `FUN_180056d60`, then to the unconditional `+0x3E8`
    `FUN_180060270` child of the `+0x288` descriptor.
 
