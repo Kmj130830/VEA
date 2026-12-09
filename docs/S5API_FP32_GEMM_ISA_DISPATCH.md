@@ -435,3 +435,15 @@ A stricter ABI/data-flow check adds an important qualification to the previous r
 Consequently, the earlier wording that the FUN_180163390 caller supplies a conventional positive `M % 8` residual was incorrect. The dispatcher has a positive-only residual switch, but this caller passes a signed complement/padding value that does not enter it for ordinary positive M. The exact reason for this encoding, and whether another caller supplies a positive residual, must be determined from the separate FUN_180162da0 call path and the callee/helper argument contracts. Do not normalize this argument to `M % 8` without that evidence.
 
 The safe conclusion at this point is limited: argument 6 controls the repeated 8-unit path; argument 7 controls an optional positive residual path. The first inspected caller (`FUN_180163390`) uses a rounded-up group count and a non-positive complement. Static instruction evidence only.
+
+
+### FUN_180162da0 caller: exact dispatcher argument setup, semantics still unresolved
+
+The second direct caller family was checked at both call sites in FUN_180162da0:
+
+- At `0x18016309f`, `R9B=1`; stack arguments are `[RSP+0x20]=0`, `[RSP+0x28]=R11D`, `[RSP+0x30]=R10D`.
+- At `0x18016337b`, `R9D=0`; stack arguments are `[RSP+0x20]=R14D`, `[RSP+0x28]=R11D`, `[RSP+0x30]=R10D`.
+
+Thus both calls pass the same sixth/seventh stack values (`R11D`, `R10D`); the fifth stack value differs, and the `R9B` mode differs. This is useful separation: the 1–7 residual switch input is not being changed between these two calls. The snippets establish the call-site register/stack state, but do not yet establish what `R11D` and `R10D` mean in terms of M/N/K. Their definitions must be traced backward through the full FUN_180162da0 body before assigning row/column semantics. Do not infer that they are a conventional remainder pair from the call sites alone.
+
+Together with the earlier FUN_180163390 call-site analysis, this means the two callers use different argument-generation schemes: FUN_180163390 computes its own rounded group/complement values, while FUN_180162da0 forwards pre-existing R11D/R10D values across both mode calls. The next required evidence is the complete FUN_180162da0 instruction body and the origin of those two registers.
