@@ -131,7 +131,7 @@ The resulting behavior is the standard GEMM beta contract expressed through a pe
 
 This resolves the earlier register-level uncertainty. The `TEST R8B` / `TEST R12D` sequence at `0x18016997e–0x180169986` tests the dispatcher’s local “beta-is-zero” state and the current reduction-slice offset, respectively; it does not test the original third function argument or compare beta directly at the callsite. A nonzero output flag means overwrite in the child helper, while zero means add to the current C value.
 
-The reduction-slice interpretation is supported by the dispatcher advancing the A pointer by one FP32 element per slice offset and the B pointer by its row stride (`param_8`) per offset. This is static decompiler and instruction evidence; it is not a live DLL execution.
+The reduction-slice interpretation is supported by the dispatcher advancing the A pointer by one FP32 element per slice offset and the B pointer by its row stride (`param_8`) per offset. Its direct caller, `FUN_18016d010`, calls it at `0x18016d314` and places `0x100` in the twelfth stack argument (`[RSP+0x58])); this is the slice increment passed as `param_12`, so this call path processes K in 256-element chunks. This aligns with the independent 256-element K blocking recovered in the scalar worker, though it does not establish that every AVX2 callsite uses the same chunk size. This is static decompiler and instruction evidence; it is not a live DLL execution.
 
 ## Output-update flag in the AVX2 partial-width helper
 
