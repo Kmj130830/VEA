@@ -497,29 +497,38 @@ piecewise-constant frame expansion. The Android CI run is the validation
 source for this commit; static Ghidra analysis alone is not runtime proof.
 
 
-## Native frame-gate predicate and tail-record dependency — 2026-12-09
+## Native frame-gate predicate and current-event dependency — 2026-12-09
 
-The latest Ghidra static trace resolved `FUN_180021c50`: it searches the
-same native 14-group phone-label map used by the Android
-`S5ApiPhoneCategoryMap` and returns the group ordinal 0..13, with 13 as the
-fallback. `FUN_180025850` uses this resolver for the preceding event label
-and for a trailing record located at `eventBase + eventCount * 0x58`.
+The latest Ghidra static trace resolves `FUN_180021c50`: it performs an
+exact, case-sensitive lookup in the native 14-group phone-label map and
+returns the group ordinal 0..13, with 13 as the fallback. Unlike the editor
+category helper `S5ApiPhoneCategoryMap.resolve()`, this native helper does
+not canonicalize aliases or apply the separate `FUN_180074a50` overrides.
 
-The predicate returns 1 immediately for the exact current labels `SIL`,
-`Sil`, `BR`, and `Br`. For other labels it combines the preceding event's
-category, the trailing record's category, the preceding event end time,
-and the trailing record's `+0x49` byte and label. If its intermediate
-condition is met, it returns 0 unless the trailing record has a nonzero
-`+0x49` flag and a label other than exact lowercase `sil`; otherwise it
-returns 1. `FUN_180078590` expands that per-event 0/1 value over frames with
-the same ceiling end-boundary rule used by the F0 track.
+`FUN_180025850` receives a pair containing the 0x58-byte event-array base
+and the current event index. It looks up the current event label and the
+preceding event label (using category 0 when the current event is first).
+The record at `base + index * 0x58` is the current event, not a trailing
+sentinel. The predicate returns 1 immediately for current labels `SIL`,
+`Sil`, `BR`, and `Br`. For other labels, it combines the current and
+previous raw native category IDs, the previous event end time, current
+event F0 at `+0x50`, and current event byte `+0x49`. When its intermediate
+condition is met, it returns 0 unless the current event has a nonzero
+`+0x49` byte and its exact label is not lowercase `sil`; otherwise it
+returns 1. `FUN_180078590` expands that result over the current event's
+frame interval using the same ceiling boundary rule as the F0 track.
 
-This proves the gate is not a simple voiced/unvoiced label classifier. The
-trailing record is read immediately after the counted event rows, so its
-allocation, initialization and producer must be recovered before the gate
-can be ported. The current VEA `VsmPhoneEvent` list does not yet supply this
-verified tail record; no guessed gate implementation has been added.
+The 0x58-byte event vector is prepared by a separate path:
+`FUN_180007330` rewrites lowercase `br` labels to `sil`, extending a
+preceding silence row when applicable; `FUN_180007cb0` removes events
+shorter than 0.001 seconds and then copies each retained row's end boundary
+from the next retained row, leaving the last retained row's end at the
+source-final end. This path is distinct from the 0x38-byte phone-feature
+preprocessor that also removes `-` rest markers.
 
-The trace now targets the upstream source-vector transformations
-`FUN_180007330` and `FUN_180007cb0`, the preceding event preprocessors, and
-the event-property helper to determine where the tail record is created.
+The previous note describing a one-past-end sentinel dependency was
+incorrect and is superseded by this indexed current-event interpretation.
+The exact raw category lookup is now understood; the next implementation
+step is a separate frame-event preparation/mask builder that preserves this
+native preprocessing order and does not reuse alias-normalized feature
+category IDs. No G2P work was done.
