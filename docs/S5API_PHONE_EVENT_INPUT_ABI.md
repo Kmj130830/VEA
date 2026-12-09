@@ -53,11 +53,11 @@ The internal string object is process/compiler ABI state; it must not be
 serialized or copied as a raw struct into Android.
 
 The `0x58` working row retains the interval and string, carries the two
-source bytes at `+0x48/+0x49), and stores the widened source float at
-`+0x50). It also owns an auxiliary vector populated from the source uint32.
-This is why the portable phone event preserves all four opaque source values
-(the float, two bytes, and uint32), instead of reducing an event to interval
-and label only.
+source bytes at `+0x48/+0x49`, and stores the widened F0 value at
+`+0x50`. It also owns an auxiliary vector populated from the source uint32.
+The portable event therefore retains the F0 value plus the two opaque bytes
+and opaque uint32, rather than reducing an event to interval and label
+only.
 
 ## Default feature-builder path
 
