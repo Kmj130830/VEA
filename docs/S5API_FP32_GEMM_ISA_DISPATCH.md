@@ -422,3 +422,16 @@ More directly, the dispatcher itself multiplies its sixth parameter by eight and
 Important nuance: the arithmetic in FUN_180163390 uses a rounded-up group count and a complementary value; the precise meaning of the seventh argument's signed value should be verified against the dispatcher prologue/call ABI and the residual helper switch before assigning it a simple `M % 8` label. The established structural fact is that the dispatcher partitions the row dimension into 8-row groups plus a 1–7-row residual path, not column tiles.
 
 This supersedes any earlier interpretation of `param_6` / `param_7` as column counts. R9B remains an independent mode selecting one of two row-helper families; its semantic purpose is still not established. Static disassembly only.
+
+
+### Further caller check: FUN_180163390 does not prove a positive 1–7 row remainder
+
+A stricter ABI/data-flow check adds an important qualification to the previous row-partition description. At the FUN_180163390 call site 0x180163754, the dispatcher stack arguments are set as follows (Windows x64 caller stack slots, relative to RSP immediately before CALL):
+
+- `[RSP+0x28]` (dispatcher argument 6) receives `R9D`, computed from `M` as `(M + (M & 7)) >> 3` in the preceding sequence. For positive M this is the rounded-up count of 8-unit groups.
+- `[RSP+0x30]` (dispatcher argument 7) receives `R8D`, computed as `M - 8 * argument6`. This is zero when M is divisible by eight and otherwise non-positive, not a positive 1–7 remainder.
+- In FUN_1801623d0, argument 6 is multiplied by eight and drives the repeated 8-unit path. Argument 7 is tested with `JLE` before the residual switch; therefore this particular caller's non-positive value skips that switch.
+
+Consequently, the earlier wording that the FUN_180163390 caller supplies a conventional positive `M % 8` residual was incorrect. The dispatcher has a positive-only residual switch, but this caller passes a signed complement/padding value that does not enter it for ordinary positive M. The exact reason for this encoding, and whether another caller supplies a positive residual, must be determined from the separate FUN_180162da0 call path and the callee/helper argument contracts. Do not normalize this argument to `M % 8` without that evidence.
+
+The safe conclusion at this point is limited: argument 6 controls the repeated 8-unit path; argument 7 controls an optional positive residual path. The first inspected caller (`FUN_180163390`) uses a rounded-up group count and a non-positive complement. Static instruction evidence only.
