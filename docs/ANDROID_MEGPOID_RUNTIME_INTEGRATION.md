@@ -441,19 +441,22 @@ It distinguishes the two frame-indexed tracks by following their consumers:
   output as that scale. This confirms the gate's role in the pitch-tail
   path without assigning an unverified linguistic label to the predicate.
 
-Consequently, the Gaussian row generator is already implemented in Android;
-the missing part is construction of the native per-frame F0 centre track and
-the matching per-frame gate from the editor's scheduled event representation.
-The frame step is computed by the caller as integer render-context field
-`+0x50` divided by float field `+0x54`. The producer and units of the
-event `+0x50` F0 field still need to be traced one level above
-`Func_417eec3e` before translating note-relative pitch controls into it.
+Consequently, the Gaussian row generator remains implemented in Android,
+and the source F0 field is now resolved as Hz. The app now converts the
+explicit note's base MIDI pitch to the same F0 domain and expands phone-event
+F0 values into a frame track with the recovered piecewise-constant
+`ceil(eventEnd / framePeriod)` rule. The composed
+`S5ApiFramePitchTrackBuilder.buildDistributionMatrix()` path builds the
+matching frame-major Gaussian matrix for the existing projected-frame
+session API.
 
-The trace script was extended to decompile direct callers of
-`Func_417eec3e`, including call-site context, so the next run can recover
-how the 0x28-byte render event records and their F0 values are prepared.
-No interpolation or event-to-frame policy has been added to Android in this
-step. G2P remains out of scope.
+The remaining pitch-related input gaps are the separate 0/1 event gate and
+the application of note-relative pitch-expression points to F0. Those curves
+remain preserved in the scheduler but are not interpolated or applied until
+their native evaluation rule is established. The earlier producer trace
+found the export entry referenced as data and an external entry point, but no
+direct internal callers; further source-side handoff work must follow VSM's
+dynamic export table and callback path. G2P remains out of scope.
 
 
 ### Render callback ownership follow-up
@@ -479,10 +482,9 @@ Android now exposes `VsmPhoneEvent.fundamentalFrequencyHz` as the semantic
 view of the preserved source float. `VsmNotePhoneAligner` seeds explicit
 phone events with the note's base MIDI pitch converted through the existing
 `S5MegpoidFramePitchConverter`. The new
-`S5ApiFramePitchTrackBuilder` creates the matching frame-major F0 track;
-that track is compatible with the existing
-`S5ApiFramePitchDistributionBuilder.buildFrameMajor` and
-`S5ApiFrameModelFrameSession.processProjectedFrameFromPitchMatrix` path.
+`S5ApiFramePitchTrackBuilder` creates the matching frame-major F0 track and
+its `buildDistributionMatrix()` helper composes it with the existing Gaussian
+row builder for `S5ApiFrameModelFrameSession.processProjectedFrameFromPitchMatrix`.
 
 This does not yet apply `VeaNote.pitchPoints` to the F0 track. Their source
 points remain preserved in the schedule, but native curve evaluation and
