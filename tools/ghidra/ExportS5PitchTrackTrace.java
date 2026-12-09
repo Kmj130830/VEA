@@ -260,7 +260,7 @@ public class ExportS5PitchTrackTrace extends GhidraScript {
         println("S5API pitch-track trace written: " + output.getAbsolutePath());
     }
 
-    private String readCString(String hex, int maximumBytes) {
+    private String readCString(String hex, int maximumBytes) throws Exception {
         StringBuilder result = new StringBuilder();
         Address start = toAddr(hex);
         for (int index = 0; index < maximumBytes; index++) {
