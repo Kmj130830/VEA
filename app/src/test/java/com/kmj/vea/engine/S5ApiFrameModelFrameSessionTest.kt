@@ -325,6 +325,81 @@ class S5ApiFrameModelFrameSessionTest {
 
 
     @Test
+    fun processesNativeTimedPhoneInputsThroughWarmupLatencyAndOutputLoop() {
+        val keys = S5ApiFrameModelPropertyKeys
+        val payload = S5ApiFrameOperatorBankLoader.PAYLOAD_PROPERTY_KEY
+        val json = """{
+            "${keys.INITIAL_OPERATOR_BANK}":{"$payload":[1.0,1.0,1.0,1.0,1.0,1.0]},
+            "${keys.PRE_STAGE_ENABLED}":false,
+            "${keys.PRE_STAGE_BASE_INPUT_WIDTH}":0,
+            "${keys.AUXILIARY_HISTORY_MATRIX_ROW_COUNT}":0,
+            "${keys.FINAL_OUTPUT_VECTOR_WIDTH}":2,
+            "${keys.STAGE_OBJECT_ARRAY}":[{
+                "${keys.STAGE_INNER_OPERATOR_BANK}":{"$payload":[1.0,2.0]},
+                "${keys.STAGE_TERMINAL_OPERATOR}":{"$payload":[3.0,4.0]}
+            }]
+        }"""
+        val model = S5ApiFrameModelTreeIndex.from(S5ModelObjectTree.parseUtf8(json))
+        val layout = S5ApiFrameHistoryWorkspaceLayout.fromNativeFrameState(
+            initialInputFeatureCount = 6,
+            initialOperatorCount = 1,
+            stageChannels = 1,
+            stageInnerOperatorCount = 1,
+            stageDelaySteps = intArrayOf(0)
+        )
+        val projectionStack = S5ApiFrameProjectionStack(
+            preOutputLayers = emptyList(),
+            finalProjection = S5ApiFrameProjectionLayer(
+                operator = S5ApiFrameDenseVectorOperator(
+                    inputFeatures = 2,
+                    outputFeatures = 1,
+                    weights = floatArrayOf(1f, 1f),
+                    gemm = ReferenceS5MegpoidGemmKernel
+                )
+            ),
+            hiddenActivation = S5ApiFrameHiddenActivation.LEAKY_RELU
+        )
+        val session = S5ApiFrameModelFrameSession.create(
+            modelTree = model,
+            layout = layout,
+            stagePlans = listOf(plan(model, layout)),
+            storagePrecision = S5ApiBlockMatrixStoragePrecision.FLOAT32,
+            projectionStack = projectionStack
+        )
+        val eventFeatures = S5ApiDefaultPhoneFeatureMatrix(
+            rowCount = 2,
+            rowWidth = 2,
+            values = floatArrayOf(0.25f, -0.75f, 0.5f, -0.25f)
+        )
+        val alignment = S5ApiTimedPhoneFrameAlignment(
+            framePeriodSeconds = 0.01f,
+            frameCount = 2,
+            eventIndexByFrame = intArrayOf(0, 1),
+            relativeStartSecondsByFrame = floatArrayOf(0f, 0.3f),
+            eventDurationSecondsByFrame = floatArrayOf(0.3f, 0.5f),
+            eventControlByFrame = floatArrayOf(-1f, 1f)
+        )
+
+        val result = session.processAlignedPhoneFrameBatchWithNativeTimingControls(
+            eventFeatures = eventFeatures,
+            frameAlignment = alignment,
+            historyPrimeFrameCount = 1,
+            outputLatencyFrameCount = 1,
+            nativeMode = 1,
+            finalActivationSelector = 0,
+            initialTerminalOutput = floatArrayOf(0f, 0f)
+        )
+
+        assertEquals(1, result.historyPrimeFrameCount)
+        assertEquals(1, result.outputLatencyFrameCount)
+        assertEquals(2, result.frameCount)
+        assertEquals(1, result.outputFeatures)
+        // One warmup tick plus latency + two retained input ticks.
+        assertEquals(4L, session.workspace.cursor(0))
+        assertEquals(4L, session.workspace.cursor(1))
+    }
+
+    @Test
     fun streamsPrecomputedFrameMajorPitchRowsThroughOnePersistentSession() {
         val keys = S5ApiFrameModelPropertyKeys
         val payload = S5ApiFrameOperatorBankLoader.PAYLOAD_PROPERTY_KEY
