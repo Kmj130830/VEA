@@ -141,6 +141,50 @@ public class ExportS5PitchTrackTrace extends GhidraScript {
                 decompiler.dispose();
             }
 
+            out.println("## Direct callers of the render orchestration function");
+            out.println();
+            Function orchestration = findFunction("180085d10");
+            if (orchestration == null) {
+                out.println("- Render orchestration function was not recovered.");
+            } else {
+                ReferenceIterator callerRefs = currentProgram.getReferenceManager()
+                    .getReferencesTo(orchestration.getEntryPoint());
+                boolean foundCaller = false;
+                while (callerRefs.hasNext()) {
+                    monitor.checkCancelled();
+                    Reference reference = callerRefs.next();
+                    if (!reference.getReferenceType().isCall()) continue;
+                    Function caller = currentProgram.getFunctionManager()
+                        .getFunctionContaining(reference.getFromAddress());
+                    if (caller == null) continue;
+                    foundCaller = true;
+                    out.println("### " + caller.getName() + " at " +
+                        caller.getEntryPoint() + ", call " + reference.getFromAddress());
+                    out.println();
+                    DecompileResults callerResult = decompiler.decompileFunction(
+                        caller, 60, monitor);
+                    if (callerResult != null && callerResult.decompileCompleted() &&
+                        callerResult.getDecompiledFunction() != null) {
+                        out.println("```c");
+                        out.println(callerResult.getDecompiledFunction().getC());
+                        out.println("```");
+                    } else {
+                        out.println("- Caller decompilation unavailable: " +
+                            (callerResult == null ? "no result" : callerResult.getErrorMessage()));
+                    }
+                    out.println();
+                    out.println("Call-site instruction context:");
+                    out.println();
+                    ArrayList<Instruction> callerInstructions = instructionsOf(caller);
+                    int callerIndex = instructionIndex(callerInstructions,
+                        reference.getFromAddress());
+                    printWindow(out, callerInstructions, callerIndex, 48, 16);
+                    out.println();
+                }
+                if (!foundCaller) out.println("- No direct callers recovered.");
+            }
+            out.println();
+
             out.println("## Direct-call instruction windows");
             out.println();
             out.println("Windows include 32 instructions before each call and 8 after it.");
