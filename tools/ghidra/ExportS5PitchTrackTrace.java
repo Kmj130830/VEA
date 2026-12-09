@@ -24,6 +24,13 @@ public class ExportS5PitchTrackTrace extends GhidraScript {
         "180078590", // expands a per-record resolved value into a frame-indexed integer track
         "180025850", // per-record value resolver used by FUN_180078590
         "180021c50", // phone-label category/value resolver used by the mask predicate
+        "180025350", // event-label property resolver used during render-record preparation
+        "180010ed0", // vector constructor used for 0x58-byte event rows
+        "180007330", // first transformation of the source event vector
+        "180007cb0", // second transformation before frame-record preparation
+        "180007740", // break/silence event normalization
+        "180007a90", // rest-marker removal and event endpoint rewrite
+        "180007ec0", // minimum-duration event filtering
         "18006a860", // prepares the timed record buffer consumed by both track builders
         "180085d10", // orchestration caller for the two frame-indexed tracks
         "18006a470", // scalar helper called during the later frame/pitch loop
