@@ -273,3 +273,16 @@ The complete 221-instruction body of `FUN_180159730` confirms this is an arithme
 - The function ends with `VZEROUPPER`.
 
 This establishes a 512-bit ZMM/FMA implementation for the 8-row inner tile, with masked support for partial column widths and a second 16-lane vector when the width exceeds 16. This is instruction-level static evidence; the DLL has not been executed to observe runtime dispatch.
+
+
+## AVX-512 fixed 32-column helper: FUN_180157ba0
+
+The complete 220-instruction body confirms a second 8-row AVX-512 arithmetic helper with a fixed two-vector output layout:
+
+- It initializes 16 ZMM accumulators: two 512-bit vectors for each of eight output rows. Each vector contains 16 FP32 lanes, so the pair covers 32 columns per row.
+- The reduction loop loads two 64-byte input vectors from the left-hand matrix for each K position, broadcasts one scalar from each of the eight output rows, and updates the corresponding accumulator pair with `VFMADD231PS`.
+- The function does not form K1/K masks or branch on a partial column width. Both 16-lane vectors are loaded and stored unmasked; this is consistent with a full 32-column tile. The caller's selection/padding contract must be established before treating this as safe for arbitrary N.
+- A nonzero saved mode byte selects overwrite: each accumulator is multiplied by the broadcast scale using `VMULPS` and stored. Zero selects accumulation: old C is loaded and combined with the scaled accumulator using `VFMADD213PS`.
+- The function ends with `VZEROUPPER`.
+
+Compared with `FUN_180159730`, this helper keeps all 16 accumulators in ZMM registers rather than spilling accumulator state to a large stack frame. Its observed body is a fixed-width 8-row × 32-column kernel. The exact caller-side dispatch condition remains to be traced; do not infer that condition from the helper body alone.
