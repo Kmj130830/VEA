@@ -370,18 +370,6 @@ class S5ApiFrameModelFrameSessionTest {
             maximumFrequencyHz = 500f
         )
 
-        val pitchInputs = S5ApiFramePitchInputs(
-            preparedEvents = listOf(
-                VsmPhoneEvent(0.0, 0.01, "a", 0, 200f),
-                VsmPhoneEvent(0.01, 0.02, "i", 0, 400f),
-                VsmPhoneEvent(0.02, 0.03, "u", 0, 600f)
-            ),
-            fundamentalFrequencyHzByFrame = floatArrayOf(200f, 400f, 600f),
-            gateByFrame = floatArrayOf(0.25f, 0.75f, 1f),
-            gaussianDistributionByFrame = pitchRows,
-            distributionWidth = 4
-        )
-
         val first = session.processProjectedFrameFromPitchMatrix(
             baseFrameFeatures = floatArrayOf(0.25f, -0.75f),
             preProjectionChain = chain,
@@ -482,33 +470,41 @@ class S5ApiFrameModelFrameSessionTest {
             second = S5ApiFrameResidualProjection(denseIdentity(), floatArrayOf(0f, 0f))
         )
         val pitchRows = S5ApiFramePitchDistributionBuilder.buildFrameMajor(
-            fundamentalFrequencyHzByFrame = floatArrayOf(200f, 400f),
+            fundamentalFrequencyHzByFrame = floatArrayOf(200f, 400f, 600f),
             distributionWidth = 4,
             minimumFrequencyHz = 100f,
             maximumFrequencyHz = 500f
         )
 
-        val first = session.processAlignedPhoneFrame(
+        val pitchInputs = S5ApiFramePitchInputs(
+            preparedEvents = listOf(
+                VsmPhoneEvent(0.0, 0.01, "a", 0, 200f),
+                VsmPhoneEvent(0.01, 0.02, "i", 0, 400f),
+                VsmPhoneEvent(0.02, 0.03, "u", 0, 600f)
+            ),
+            fundamentalFrequencyHzByFrame = floatArrayOf(200f, 400f, 600f),
+            gateByFrame = floatArrayOf(0.25f, 0.75f, 1f),
+            gaussianDistributionByFrame = pitchRows,
+            distributionWidth = 4
+        )
+
+        val first = session.processAlignedPhoneFrameWithPitchInputs(
             alignedPhoneFeatures = alignedPhoneFeatures,
             frameAlignment = alignment,
             frameIndex = 0,
             preProjectionChain = chain,
-            frameMajorPitchDistribution = pitchRows,
-            pitchDistributionWidth = 4,
-            pitchTailScale = 0.5f,
+            pitchInputs = pitchInputs,
             appendPitchScaleSentinel = true,
             nativeMode = 1,
             finalActivationSelector = 0,
             initialTerminalOutput = floatArrayOf(0f, 0f)
         )
-        val second = session.processAlignedPhoneFrame(
+        val second = session.processAlignedPhoneFrameWithPitchInputs(
             alignedPhoneFeatures = alignedPhoneFeatures,
             frameAlignment = alignment,
             frameIndex = 1,
             preProjectionChain = chain,
-            frameMajorPitchDistribution = pitchRows,
-            pitchDistributionWidth = 4,
-            pitchTailScale = 0.5f,
+            pitchInputs = pitchInputs,
             appendPitchScaleSentinel = true,
             nativeMode = 1,
             finalActivationSelector = 0,
@@ -518,13 +514,13 @@ class S5ApiFrameModelFrameSessionTest {
         val expectedFirstInput = chain.buildFrameInput(
             input = alignedPhoneFeatures.frame(0),
             frameTail = pitchRows.copyOfRange(0, 4),
-            tailScale = 0.5f,
+            tailScale = 0.25f,
             appendScaleSentinel = true
         )
         val expectedSecondInput = chain.buildFrameInput(
             input = alignedPhoneFeatures.frame(1),
             frameTail = pitchRows.copyOfRange(4, 8),
-            tailScale = 0.5f,
+            tailScale = 0.75f,
             appendScaleSentinel = true
         )
         assertArrayEquals(floatArrayOf(expectedFirstInput.sum()), first.copyInitialStageFrame(), 1.0e-6f)
