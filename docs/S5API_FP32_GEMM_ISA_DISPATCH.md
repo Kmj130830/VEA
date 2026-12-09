@@ -76,6 +76,17 @@ The AVX-512 column helpers are themselves row-tiled. `FUN_180162920` advances th
 
 The AVX2 24/16/8-column helpers and SSE2 12/8/4-column helpers also delegate to lower-level row kernels. Their concrete instruction bodies are being isolated separately; the wrapper structure alone is not enough to conclude exact vector lanes, FMA use, or alignment.
 
+## Confirmed vector instruction evidence
+
+The latest low-level Ghidra export confirms architecture-specific arithmetic in representative inner helpers:
+
+- AVX-512 `FUN_180161d30` loads three 64-byte vectors per iteration and uses `VBROADCASTSS` plus repeated `VFMADD231PS` operations to accumulate. Its output-update branch uses `VFMADD213PS` to combine the scaled accumulation with existing output values; the alternate branch scales and stores with `VMULPS`. This is a 512-bit ZMM FMA kernel, not merely a ZMM load/store wrapper.
+- AVX-512 helper `FUN_180161c60` uses two ZMM accumulators (`ZMM3`, `ZMM4`) with `VFMADD231PS`; its output path uses `VFMADD213PS` when preserving/updating existing C, or `VMULPS` when writing the scaled result without the previous C contribution.
+- AVX2 tail helper `FUN_18016c500` is represented by 32-byte vector values and uses `vmaskmovps_avx` masked vector reads/writes for partial-width lanes. The exact FMA instruction at the deeper loop address is being separately exported; do not generalize FMA use to every AVX2 helper yet.
+- SSE2 helper `FUN_180176910` loads 128-bit XMM vectors (four FP32 lanes), broadcasts scalar values with `SHUFPS`, and performs separate `MULPS` followed by `ADDPS` into its accumulators. This helper's accumulation is not fused.
+
+These instructions imply different rounding behavior is possible between ISA variants: AVX-512's fused multiply-add rounds the product-plus-sum as one operation, whereas the shown SSE2 helper rounds the multiply and add separately. This is static instruction-level evidence for these specific helper functions only; it is not a proof that every kernel in an ISA family has identical behavior, nor a measured numerical comparison.
+
 ## Relationship to conditional-projection FP16 path
 
 The conditional-projection Q FP16 branch uses a separate routine, `FUN_180131220`, over a padded FP16 matrix and an FP32 vector, yielding one FP32 output per matrix row. The disabled-FP16 branch routes into the generic FP32 backend, whose worker ABI is full GEMM.
@@ -85,6 +96,7 @@ Thus, the generic branch is not simply an FP32 version of the same single-vector
 ## Verification boundary
 
 - Static worker ABI and tiling/branch structure: recovered by Ghidra decompilation.
-- Exact inner-kernel instruction mix and alignment contract: pending.
+- Representative AVX-512 ZMM/FMA and SSE2 XMM multiply-add instruction sequences: confirmed in the named helpers above.
+- Complete AVX2 inner-loop instruction sequence and alignment contract: pending.
 - Numerical equivalence between FP16 projection and generic FP32 GEMM: not established.
 - Actual CPU path selected by a live S5API process: not observed.
