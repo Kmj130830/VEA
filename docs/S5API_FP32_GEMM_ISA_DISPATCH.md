@@ -144,6 +144,20 @@ The remaining-row path makes the store semantics explicit across all 16 output c
 
 The dispatcher callsite at `0x180169ab6` prepares the fourth argument from the same local byte (`BPL`) used for the 24-column call at `0x180169a25`. Thus the 24-column and 16-column AVX2 routes share the same beta/K-slice store-mode decision. The four-row inner function `FUN_18016bae0` is the next lower-level target for confirming its arithmetic instructions; this result establishes flag propagation and output semantics, not its exact SIMD instruction mix.
 
+## AVX2 8-column remainder kernel
+
+`FUN_180169220` is selected for an 8-column remainder after the 24-column and 16-column blocks. Its recovered prototype exposes `param_4` as the byte-sized output-update flag, received in `R9B` and saved at function entry.
+
+The complete 342-instruction body confirms:
+
+- Main path: four YMM accumulators (`YMM2`–`YMM5`), each holding eight FP32 output lanes for one row, so the main tile covers four rows by eight columns.
+- Reduction: scalar A values are broadcast with `VBROADCASTSS`, B vectors are loaded with `VMOVUPS`, and all four accumulators are updated with repeated `VFMADD231PS`.
+- Row remainder path: a single YMM accumulator is used for each remaining row and also updated with `VFMADD231PS`.
+- Overwrite mode (`param_4 != 0), branch at `0x1801695a5`): `VMULPS` scales the accumulator and `VMOVUPS` stores it without reading old C.
+- Accumulate mode (`param_4 == 0), branch at `0x1801695d3`): `VFMADD213PS` combines the scaled accumulator with the existing C vector, followed by `VMOVUPS`.
+
+Both the 24-column and 16-column callers prepare this helper's fourth argument from the same dispatcher-local byte (`BPL`); the 8-column call at `0x180169b1e` uses `MOVZX R9D, BPL` immediately before setup. The repeated callsite is visible in the AVX2 worker reached from `FUN_18016d010` as well. Thus the 8-column remainder uses the same beta/K-slice overwrite-versus-accumulate mode as the wider AVX2 tiles.
+
 ## AVX2 16-column four-row inner helper
 
 `FUN_18016bae0` is the four-row inner helper called by the AVX2 16-column path `FUN_1801689f0`. Its recovered prototype places the output-update byte in `param_9`; the caller copies its own `param_4` into that argument unchanged.
