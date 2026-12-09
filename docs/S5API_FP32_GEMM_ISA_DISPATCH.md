@@ -408,3 +408,17 @@ A closer read of the complete FUN_1801623d0 body shows that the earlier interpre
 The earlier statement that R9B universally means “full 32-column block” (1) versus “final sub-32-column tail” (0) is not established by this dispatcher and should not be used as a semantic label. The confirmed fact remains: R9B selects between two distinct 8-unit and residual helper families. The separate mask logic inside FUN_180159730 describes that helper's own vector-lane behavior, not by itself the meaning of R9B. Caller-side argument mapping is required before assigning a higher-level semantic name to the mode.
 
 This correction supersedes the prior prose that described the R9B mode as the full-column/tail selector. Static Ghidra evidence only; no live DLL execution.
+
+
+### Caller argument mapping confirms FUN_1801623d0 decomposes M rows, not N columns
+
+The stack-argument setup at the FUN_180163390 call site resolves the two trailing dispatcher parameters. Under the Windows x64 ABI, arguments five onward are passed at caller `[RSP+0x20]`, `[RSP+0x28]`, `[RSP+0x30]`, etc. At the call to FUN_1801623d0 at 0x180163754:
+
+- `[RSP+0x28]` is populated from R9D, which was loaded from the caller's saved `[RSP+0x7c]` value. That value was computed at 0x18016356e–0x18016357a as `(M + 7) >> 3`, i.e. the number of 8-row groups.
+- `[RSP+0x30]` is populated from R8D, which was computed at 0x18016358a–0x180163595 as `M - 8 * ((M + 7) >> 3)`, i.e. the signed residual needed to complete the 8-row grouping (0 when M is divisible by 8; otherwise a negative value under this particular round-up representation). The dispatcher tests this parameter for positivity, so confirm signedness and the caller's surrounding normalization before interpreting negative values as a residual count.
+
+More directly, the dispatcher itself multiplies its sixth parameter by eight and iterates that many times, while its seventh parameter is tested and used to select one of seven residual helper cases. The first four register arguments include the GEMM dimensions/addresses; the stack parameters therefore describe the row partition supplied by this caller. This rules out treating these two parameters as N/column-width values.
+
+Important nuance: the arithmetic in FUN_180163390 uses a rounded-up group count and a complementary value; the precise meaning of the seventh argument's signed value should be verified against the dispatcher prologue/call ABI and the residual helper switch before assigning it a simple `M % 8` label. The established structural fact is that the dispatcher partitions the row dimension into 8-row groups plus a 1–7-row residual path, not column tiles.
+
+This supersedes any earlier interpretation of `param_6` / `param_7` as column counts. R9B remains an independent mode selecting one of two row-helper families; its semantic purpose is still not established. Static disassembly only.
