@@ -19,24 +19,6 @@ data class S5VoicebankModelPackage(
     val singerModel: S5ModelArchiveMember
         get() = models.singerModel
 
-    /**
-     * Generic S5API frame-model object selected directly from the VTB2 root.
-     * This is the object supplied to FUN_180060270 for descriptor child +0x3E8.
-     * It is parsed lazily and is not merged with the separate VTMG named layers.
-     */
-    val nativeFrameModelTree: S5ModelObjectTree by lazy(
-        LazyThreadSafetyMode.PUBLICATION
-    ) {
-        S5MegpoidFrameModelTreeSource.extractFromVtb2Root(singerModel.tree)
-    }
-
-    /** Proven generic frame-tree schema for the native +0x3E8 model child. */
-    val nativeFrameModelTreeIndex: S5ApiFrameModelTreeIndex by lazy(
-        LazyThreadSafetyMode.PUBLICATION
-    ) {
-        S5ApiFrameModelTreeIndex.from(nativeFrameModelTree)
-    }
-
     val modelMemberCount: Int
         get() = models.members.size
 
