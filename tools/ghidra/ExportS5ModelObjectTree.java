@@ -220,6 +220,11 @@ public class ExportS5ModelObjectTree extends GhidraScript {
             Function avx512EightKernel = currentProgram.getFunctionManager().getFunctionAt(toAddr("1801623d0"));
             dumpFunctionInstructions(out, avx512EightKernel);
             out.println();
+            out.println("## Complete raw instruction body: FUN_180162da0");
+            out.println();
+            Function avx512MidWorker = currentProgram.getFunctionManager().getFunctionAt(toAddr("180162da0"));
+            dumpFunctionInstructions(out, avx512MidWorker);
+            out.println();
             out.println("## Complete raw instruction body: FUN_180176e30");
             out.println();
             Function sseTailKernel = currentProgram.getFunctionManager().getFunctionAt(toAddr("180176e30"));
