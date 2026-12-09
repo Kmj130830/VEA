@@ -311,3 +311,10 @@ The complete 220-instruction body confirms another ZMM/FMA arithmetic helper ass
 ### Caller branch relation for the two AVX-512 8-row helpers
 
 The raw dispatcher body of FUN_1801623d0 resolves their immediate selection: it tests R9B at 0x18016242c. A zero value branches to the FUN_180159730 path (0x18016264f); a nonzero value enters the loop that calls FUN_180157ba0 at 0x1801624a4. The nonzero path iterates the helper over its computed block count, advancing the two input pointers by their respective strides. Therefore the two helpers are alternate layouts/modes selected by this flag, not simply consecutive width tiles. The semantic meaning of R9B is not established by this dispatcher alone.
+### Parent worker propagation: FUN_180163a60 -> FUN_180163390 -> FUN_1801623d0
+
+The AVX-512 worker body adds the surrounding dispatch condition. FUN_180163a60 compares the N argument in EDX with 0xC0 (192) after handling N=1, N=2, M<=4, and K<=8 special cases. For N >= 192 it calls FUN_180163390; for N < 192 it calls FUN_180162da0.
+
+In FUN_180163390, the 8-column/remainder dispatcher calls FUN_1801623d0 at 0x180163754. Immediately before the call it executes MOV R9B, 0x1. Since R9B is the fourth integer argument register under the Windows x64 ABI, this call unambiguously supplies a nonzero fourth-argument flag. FUN_1801623d0 tests that flag and takes its nonzero branch, which invokes FUN_180157ba0 for the main row blocks. Thus the normal N >= 192 AVX-512 worker route shown here selects FUN_180157ba0, not FUN_180159730.
+
+The zero-flag route to FUN_180159730 remains a valid branch inside FUN_1801623d0, but this particular call site does not exercise it. The flag's higher-level semantic name (for example, transpose/layout mode) is not proven by the instructions examined so far.
