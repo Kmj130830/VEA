@@ -855,3 +855,26 @@ opaque nested keys (including
 named VTMG tensors and to the active VTB2 sequence tensors is still
 unproven. No Android weight mapping is added on the basis of key proximity
 or equal dimensions. G2P remains out of scope.
+
+
+### Generic frame-tree schema handoff
+
+The object above is passed to `FUN_180060270`, whose root-property
+lookups include the same opaque identifiers represented by Android's
+`S5ApiFrameModelPropertyKeys`: the initial operator bank, stage-object
+array, pre-stage enable flag/operator, auxiliary-history dimensions and
+values, final output width, and per-stage inner/side/terminal objects.
+This provides a direct schema-level link between the native
+`+0x3E8 -> FUN_180060270` initialization path and the generic Android
+`S5ApiFrameModelTreeIndex` parser.
+
+The link is intentionally limited to the generic frame-tree schema.
+`S5ApiFrameModelTreeIndex` can describe the frame graph loaded by this
+child, but the shared configuration property identifier
+`f614fc20c688ac0e-946c958004874245` has not been resolved to an asset
+filename or named VTMG layer set. The nine named layers
+(`pre1` through `linear`) remain a separately indexed tensor collection;
+the available static evidence does not yet prove that their tensor payloads
+populate the generic frame-tree operator banks or stages. No cross-graph
+tensor binding is added until object-path and tensor-identity evidence is
+available.
