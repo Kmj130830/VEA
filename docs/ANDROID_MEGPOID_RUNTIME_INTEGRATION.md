@@ -454,3 +454,14 @@ The trace script was extended to decompile direct callers of
 how the 0x28-byte render event records and their F0 values are prepared.
 No interpolation or event-to-frame policy has been added to Android in this
 step. G2P remains out of scope.
+
+
+### Render callback ownership follow-up
+
+The producer-trace run completed, but Ghidra recovered no direct call
+references to `Func_417eec3e` at `0x180085d10`. This means the next
+investigation must follow callback registration, function-pointer storage,
+or cross-module dispatch rather than assuming a normal direct caller.
+The trace script now records non-call references to the orchestration
+entry and its primary symbol as well as direct callers. No event timing
+or F0 conversion policy is inferred from the absence of direct calls.
