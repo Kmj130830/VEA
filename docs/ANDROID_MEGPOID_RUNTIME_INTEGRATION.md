@@ -430,11 +430,11 @@ It distinguishes the two frame-indexed tracks by following their consumers:
   factor cancels against the same baseline factor. The existing
   `S5ApiFramePitchDistributionBuilder` follows this operation order.
 - The output of `FUN_180078590` comes from
-  `FUN_180025850`, whose recovered return values are exactly 0 or 1.
-  That predicate examines current/previous event phone strings, record
-  flags at `+0x48/+0x49`, and native string-category tables. Its full
-  phonetic meaning is not yet established. The array is therefore treated
-  as a per-frame gate/mask, not as F0 or a phone index.
+  `FUN_180025850`, whose exact per-event predicate is now ported in
+  `S5ApiFramePitchGateBuilder`. It uses the current and previous raw
+  category ordinals, previous event end, current F0, and current source
+  byte `+0x15` (working-row `+0x49`). Exact current labels
+  `SIL`, `Sil`, `BR`, and `Br` return 1 immediately.
 - `FUN_18003e920` appends the Gaussian distribution supplied by the caller
   and multiplies each appended bin by its separate scalar `param_5`.
   The caller supplies a frame-indexed value from the `FUN_180078590`
@@ -450,13 +450,17 @@ F0 values into a frame track with the recovered piecewise-constant
 matching frame-major Gaussian matrix for the existing projected-frame
 session API.
 
-The remaining pitch-related input gaps are the separate 0/1 event gate and
-the application of note-relative pitch-expression points to F0. Those curves
-remain preserved in the scheduler but are not interpolated or applied until
-their native evaluation rule is established. The earlier producer trace
-found the export entry referenced as data and an external entry point, but no
-direct internal callers; further source-side handoff work must follow VSM's
-dynamic export table and callback path. G2P remains out of scope.
+The remaining pitch-related input gap is applying note-relative
+`VeaNote.pitchPoints` to F0. Their source points remain preserved in the
+scheduler, but native curve evaluation and frame interpolation must be
+recovered before applying them. The exact 0/1 gate and Gaussian matrix are
+now prepared together by `S5ApiFramePitchInputsBuilder`. Its
+`gateByFrame[frameIndex]` is the scalar to pass as
+`pitchTailScale` to `S5ApiFrameModelFrameSession.processProjectedFrameFromPitchMatrix()`.
+The earlier producer trace found the export entry referenced as data and an
+external entry point, but no direct internal callers; further source-side
+handoff work must follow VSM's dynamic export table and callback path.
+G2P remains out of scope.
 
 
 ### Render callback ownership follow-up
@@ -520,15 +524,40 @@ frame interval using the same ceiling boundary rule as the F0 track.
 
 The 0x58-byte event vector is prepared by a separate path:
 `FUN_180007330` rewrites lowercase `br` labels to `sil`, extending a
-preceding silence row when applicable; `FUN_180007cb0` removes events
-shorter than 0.001 seconds and then copies each retained row's end boundary
-from the next retained row, leaving the last retained row's end at the
-source-final end. This path is distinct from the 0x38-byte phone-feature
-preprocessor that also removes `-` rest markers.
+preceding silence row when applicable. `FUN_180007cb0` first filters rows
+using their original duration (threshold
+`0.0010000000474974513` seconds), then assigns each retained row's end
+boundary to the next retained row's start. The last retained row keeps the
+original source-final end. Unlike the 0x38-byte phone-feature preprocessor,
+this frame path retains `-` rest labels.
+
+Android now implements this independently as
+`VsmPhoneEventPreprocessor.preprocessFrameRenderEvents()`. The raw native
+category lookup is exposed as
+`S5ApiPhoneCategoryMap.resolveRawNativeGroup()`; it preserves exact
+case-sensitive membership and does not run the editor alias or special
+override logic.
+
+`S5ApiFramePitchGateBuilder.buildEventValues()` ports the predicate with
+native unsigned 32-bit subtraction:
+`(1u < currentCategory - 2u && 1u < currentCategory - 7u) ||
+(6u < previousCategory - 2u)`.
+The other gate condition is first-event OR
+`previousEndSeconds < currentF0Hz + 50.0`. If that combined condition is
+true, the output is 1 only when current event byte `+0x49` is nonzero and
+the exact current label is not lowercase `sil`; otherwise it is 0. If the
+combined condition is false, the output is 1.
+
+`S5ApiFramePitchInputsBuilder.build()` now runs the 0x58 preprocessing
+once and uses that same event list to produce the piecewise-constant F0
+track, the 0/1 gate track, and the Gaussian pitch-distribution matrix.
+The F0 and gate tracks are checked to have identical frame counts, while
+the independent phone-feature matrix retains its separate truncating frame
+alignment rule. Unit tests cover break merging, original-duration filtering,
+rest-label preservation, raw category lookup, unsigned category conditions,
+the F0 guard, special-label overrides, frame expansion, and coupled track
+construction.
 
 The previous note describing a one-past-end sentinel dependency was
 incorrect and is superseded by this indexed current-event interpretation.
-The exact raw category lookup is now understood; the next implementation
-step is a separate frame-event preparation/mask builder that preserves this
-native preprocessing order and does not reuse alias-normalized feature
-category IDs. No G2P work was done.
+G2P remains out of scope.
