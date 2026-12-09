@@ -21,7 +21,7 @@ class S5ApiFramePitchInputsBuilderTest {
         assertEquals(2, result.preparedEvents.size)
         assertEquals(3, result.frameCount)
         assertArrayEquals(floatArrayOf(220f, 220f, 0f), result.fundamentalFrequencyHzByFrame, 0f)
-        assertArrayEquals(floatArrayOf(0f, 0f, 0f), result.gateByFrame, 0f)
+        assertArrayEquals(floatArrayOf(0f, 0f, 1f), result.gateByFrame, 0f)
         assertArrayEquals(
             S5ApiFramePitchDistributionBuilder.buildFrameMajor(
                 fundamentalFrequencyHzByFrame = result.fundamentalFrequencyHzByFrame,
@@ -51,7 +51,7 @@ class S5ApiFramePitchInputsBuilderTest {
 
         assertEquals(listOf("a", "sil"), result.preparedEvents.map { it.phoneLabel })
         assertArrayEquals(floatArrayOf(220f, 220f, 0f), result.fundamentalFrequencyHzByFrame, 0f)
-        assertArrayEquals(floatArrayOf(0f, 0f, 1f), result.gateByFrame, 0f)
+        assertArrayEquals(floatArrayOf(0f, 0f, 0f), result.gateByFrame, 0f)
         assertEquals(result.fundamentalFrequencyHzByFrame.size, result.gateByFrame.size)
     }
 
