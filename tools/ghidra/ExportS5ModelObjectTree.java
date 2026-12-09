@@ -43,6 +43,8 @@ public class ExportS5ModelObjectTree extends GhidraScript {
         "1801586f0", // AVX-512 alternate-family three-row tail kernel
         "180156e90", // AVX-512 primary-family four-row tail kernel
         "180158990", // AVX-512 alternate-family four-row tail kernel
+        "180157100", // AVX-512 primary-family five-row tail kernel
+        "180158c70", // AVX-512 alternate-family five-row tail kernel
         "1801623d0"  // AVX-512 8-column dispatcher: enumerate all direct callers and flag setup
     };
 
@@ -246,6 +248,16 @@ public class ExportS5ModelObjectTree extends GhidraScript {
             out.println();
             Function avx512FourRowAlt = currentProgram.getFunctionManager().getFunctionAt(toAddr("180158990"));
             dumpFunctionInstructions(out, avx512FourRowAlt);
+            out.println();
+            out.println("## Complete raw instruction body: FUN_180157100");
+            out.println();
+            Function avx512FiveRowPrimary = currentProgram.getFunctionManager().getFunctionAt(toAddr("180157100"));
+            dumpFunctionInstructions(out, avx512FiveRowPrimary);
+            out.println();
+            out.println("## Complete raw instruction body: FUN_180158c70");
+            out.println();
+            Function avx512FiveRowAlt = currentProgram.getFunctionManager().getFunctionAt(toAddr("180158c70"));
+            dumpFunctionInstructions(out, avx512FiveRowAlt);
             out.println();
             out.println("## Complete raw instruction body: FUN_180158030");
             out.println();
