@@ -158,6 +158,17 @@ The complete 342-instruction body confirms:
 
 Both the 24-column and 16-column callers prepare this helper's fourth argument from the same dispatcher-local byte (`BPL`); the 8-column call at `0x180169b1e` uses `MOVZX R9D, BPL` immediately before setup. The repeated callsite is visible in the AVX2 worker reached from `FUN_18016d010` as well. Thus the 8-column remainder uses the same beta/K-slice overwrite-versus-accumulate mode as the wider AVX2 tiles.
 
+## SSE2 8-column remainder helper
+
+`FUN_180174280` is the 8-column SSE2 remainder helper. The full 259-instruction body shows two 128-bit XMM accumulators (`XMM2` and `XMM3`) per active row, covering eight FP32 output columns.
+
+- The reduction loop loads 128-bit vectors with `MOVUPS`, broadcasts scalar A values with `SHUFPS`, and performs separate `MULPS` then `ADDPS` operations into the two accumulators.
+- The remaining-K scalar iteration still multiplies each 4-lane B vector with `MULPS` and adds it with `ADDPS`.
+- No FMA instruction appears in the complete function body.
+- Output flag at `[RSP+0x108]`: nonzero selects overwrite (`MULPS` + `MOVUPS`, no previous-C load); zero loads existing C and performs separate `MULPS` + `ADDPS`.
+
+The helper therefore shares the SSE2 12-column path's separate multiply/add arithmetic and the same per-tile overwrite/accumulate flag contract. It confirms that the 8-column SSE2 remainder does not use FMA.
+
 ## SSE2 12-column main helper
 
 `FUN_1801734a0` is the 12-column SSE2 helper. The complete 1,892-byte function body was exported and inspected.
