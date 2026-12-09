@@ -86,15 +86,16 @@ class S5ApiFramePitchGateBuilderTest {
     }
 
     @Test
-    fun currentRawCategoryDoesNotApplyEditorAliasCanonicalization() {
-        val previous = event(99.0, 100.0, "y", f0Hz = 0f)
-        val alias = event(100.0, 101.0, "ia+0", f0Hz = 50f, flagAt15 = 0)
+    fun rawNativeLookupDoesNotApplyTheEditorSpecialCategoryOverride() {
+        assertEquals(1, S5ApiPhoneCategoryMap.resolve("SIL"))
+        assertEquals(0, S5ApiPhoneCategoryMap.resolveRawNativeGroup("SIL"))
 
-        assertEquals(7, S5ApiPhoneCategoryMap.resolve("ia+0"))
-        assertEquals(13, S5ApiPhoneCategoryMap.resolveRawNativeGroup("ia+0"))
+        // The gate has its own earlier exact-label override, independent of
+        // the raw category value returned for this same spelling.
+        val uppercaseSilence = event(0.0, 1.0, "SIL", f0Hz = 0f, flagAt15 = 0)
         assertEquals(
-            0f,
-            S5ApiFramePitchGateBuilder.buildEventValues(listOf(previous, alias))[1],
+            1f,
+            S5ApiFramePitchGateBuilder.buildEventValues(listOf(uppercaseSilence))[0],
             0f
         )
     }
