@@ -656,3 +656,16 @@ FUN_1801623d0's decompilation provides the exact full-row call mapping:
 - In both branches the destination and source row-block pointers advance by `stride * 8 * sizeof(float)` per full row block. The dispatcher handles residual rows separately through the 1–7 switch.
 
 This confirms that the family selector and output-update flag are independent, and that the width argument exists only on the width-aware full kernel's call signature. Static decompilation only.
+
+
+### FUN_180163390 row-block partition and dispatcher call contract
+
+The raw x64 body of FUN_180163390 confirms the M-dimension grouping arithmetic and the arguments supplied to FUN_1801623d0:
+
+- `R13D` is copied from the function's incoming `ECX` at `0x18016342a`; the row grouping calculation starts from that value at `0x180163568`.
+- The sequence `MOV EAX,R13D; MOV R8D,R13D; CDQ; AND EDX,7; ADD EAX,EDX; SAR EAX,3` computes `G = (M + (M & 7)) >> 3` for the nonnegative M values handled by this path. The following `LEA ECX,[RAX*8]; SUB R8D,ECX` computes `R = M - 8*G`.
+- Therefore G is not simply `ceil(M/8)`. R is a signed correction in the range -4 through +3. The dispatcher call paths pass G and R as its `param_6` and `param_7`; FUN_1801623d0's residual switch only runs when `param_7 > 0`, so zero and negative correction values do not invoke a 1–7-row tail helper.
+- At callsite `0x180163754`, the worker sets `R9B=1` and passes `param_5=0`, then passes the computed G and R in stack argument slots 6 and 7. This selects the fixed-width helper family.
+- At callsite `0x1801639b9`, the worker sets `R9=0` and passes the computed width value in `param_5`, with the same G/R pair in argument slots 6 and 7. This selects the width-aware family. The dispatcher forwards the same independently prepared output-update byte through `param_3` in both paths.
+
+The evidence above establishes the row-group and family-selection contract. It does not by itself establish the semantic unit or user-facing origin of every other worker dimension/stride argument; those require tracing the upstream caller's argument preparation. Static disassembly only; no live DLL execution. Source: workflow run 48293178364, artifact 16279792819.
