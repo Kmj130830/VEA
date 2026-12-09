@@ -58,6 +58,20 @@ object S5ApiPhoneCategoryMap {
         return FALLBACK_CATEGORY_INDEX
     }
 
+    /**
+     * Exact case-sensitive map lookup used by S5API FUN_180021c50.
+     *
+     * Unlike [resolve], this deliberately does not canonicalize aliases,
+     * normalize punctuation, or apply FUN_180074a50's four label overrides.
+     * It returns the raw ordinal of the first exact native group match.
+     */
+    fun resolveRawNativeGroup(phoneLabel: String): Int {
+        for (index in groups.indices) {
+            if (phoneLabel in groups[index]) return index
+        }
+        return FALLBACK_CATEGORY_INDEX
+    }
+
     fun labelsInCategory(index: Int): Set<String> {
         require(index in 0 until CATEGORY_COUNT)
         return groups[index].toSet()
