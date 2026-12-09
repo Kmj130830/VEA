@@ -465,3 +465,31 @@ or cross-module dispatch rather than assuming a normal direct caller.
 The trace script now records non-call references to the orchestration
 entry and its primary symbol as well as direct callers. No event timing
 or F0 conversion policy is inferred from the absence of direct calls.
+
+
+## Per-event F0 and frame-track bridge — 2026-12-09
+
+The S5API source-record float at `+0x10` is resolved as F0 in Hz by its
+consumer path: it is widened into working-record `+0x50`, expanded by
+`FUN_1800782e0`, then used as the centre frequency in the Gaussian pitch
+row loop. `FUN_1800782e0` uses piecewise-constant event expansion with
+`ceil(eventEnd / framePeriod)` boundaries; it does not interpolate.
+
+Android now exposes `VsmPhoneEvent.fundamentalFrequencyHz` as the semantic
+view of the preserved source float. `VsmNotePhoneAligner` seeds explicit
+phone events with the note's base MIDI pitch converted through the existing
+`S5MegpoidFramePitchConverter`. The new
+`S5ApiFramePitchTrackBuilder` creates the matching frame-major F0 track;
+that track is compatible with the existing
+`S5ApiFramePitchDistributionBuilder.buildFrameMajor` and
+`S5ApiFrameModelFrameSession.processProjectedFrameFromPitchMatrix` path.
+
+This does not yet apply `VeaNote.pitchPoints` to the F0 track. Their source
+points remain preserved in the schedule, but native curve evaluation and
+frame interpolation must be recovered before applying them. The separate
+0/1 event gate also remains a distinct input. Explicit phone labels remain
+the only supported input; no G2P work was done.
+
+Unit coverage added for MIDI-to-F0 conversion and native ceil-boundary
+piecewise-constant frame expansion. The Android CI run is the validation
+source for this commit; static Ghidra analysis alone is not runtime proof.
