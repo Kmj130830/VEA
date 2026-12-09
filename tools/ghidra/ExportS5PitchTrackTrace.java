@@ -20,9 +20,14 @@ import java.util.Map;
 
 public class ExportS5PitchTrackTrace extends GhidraScript {
     private static final String[] TARGETS = {
-        "1800782e0", // frame-indexed F0 source helper named in the existing frame trace
-        "180078590", // paired frame-indexed F0 source helper named in the existing frame trace
-        "18003ab70", // phone-event/frame loop that consumes the F0 array
+        "1800782e0", // expands a timed record field into a frame-indexed float track
+        "180078590", // expands a per-record resolved value into a frame-indexed integer track
+        "180025850", // per-record value resolver used by FUN_180078590
+        "18006a860", // prepares the timed record buffer consumed by both track builders
+        "180085d10", // orchestration caller for the two frame-indexed tracks
+        "18006a470", // scalar helper called during the later frame/pitch loop
+        "180074a50", // per-event descriptor/category query used by the frame loop
+        "18003ab70", // phone-event/frame loop that builds frame-state inputs
         "18006c720", // phone-event feature matrix builder
         "18003e920", // two pre-projections and Gaussian pitch-tail caller
         "180076080", // stateful frame preparation
