@@ -369,3 +369,15 @@ The two direct calls from FUN_180162da0 show the same broad mode split, but with
 - After those iterations, the tail path at 0x18016332e advances the relevant pointers by the aligned width, passes the residual width from R14D as a stack argument, explicitly clears R9D at 0x18016335d, and calls FUN_1801623d0 at 0x18016337b.
 
 Thus FUN_180162da0 uses mode 1 for each full 32-column block and mode 0 for the final sub-32-column tail. This confirms that the R9B mode is selected by the caller's tile/tail decomposition in this path; it does not establish a universal semantic label for the flag across all callers. The instruction ranges above are static Ghidra disassembly evidence; the DLL has not been executed.
+
+
+### AVX-512 helper memory-width comparison: FUN_180157ba0 versus FUN_180159730
+
+The complete raw instruction bodies distinguish the two helpers selected by the R9B mode in FUN_1801623d0:
+
+- **FUN_180157ba0 (R9B nonzero branch):** it loads two consecutive 64-byte ZMM vectors from the input row at offsets 0 and 0x40 (0x180157c92 and 0x180157c99). Its output paths likewise write both full ZMM vectors for each output row. There are no opmask (K) predicates on these loads or stores. The helper therefore operates on a complete 32-FP32-column tile (16 lanes per ZMM), with no partial-width masking in this function.
+- **FUN_180159730 (R9B zero branch):** it derives a low-lane mask in EBX from the requested width (R10D) and, only when the width exceeds 16, a second mask in R11D (0x1801597a5–0x1801597d8). Input loads use KMOVW and zero-masked VMOVUPS (0x1801598d3–0x1801598ed); output stores use the same masks (0x180159aa8–0x180159ac9 and 0x180159ae0–0x180159b15). The second ZMM half is skipped when the width is 16 or less. This is the variable-width tail implementation for widths below 32.
+
+Both helpers use ZMM arithmetic and VFMADD231PS in their reduction loops. Their output update modes are also structurally parallel: one path multiplies the accumulated result by the scalar and overwrites C (VMULPS + store); the other loads existing C and applies FMA before storing (VFMADD213PS in FUN_180157ba0; masked load/FMA/store in FUN_180159730). This distinction is separate from the R9B dispatch mode: R9B selects full-tile versus tail helper, while the helper's own saved byte controls overwrite versus accumulate behavior.
+
+This instruction-level comparison supports the caller observations above: mode 1 is used for full 32-column tiles, and mode 0 for the final sub-32-column tail. Evidence is the Ghidra raw instruction export from successful workflow run 48283799866, artifact VEA-S5API-model-object-tree; static analysis only, no DLL execution.
