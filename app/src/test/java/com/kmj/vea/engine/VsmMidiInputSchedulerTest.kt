@@ -1,5 +1,6 @@
 package com.kmj.vea.engine
 
+import com.kmj.vea.data.PitchPoint
 import com.kmj.vea.data.VeaClip
 import com.kmj.vea.data.VeaNote
 import com.kmj.vea.data.VeaProject
@@ -119,6 +120,45 @@ class VsmMidiInputSchedulerTest {
 
         assertEquals(listOf("first", "second"), events.map { it.noteId })
         assertTrue(events.all { it.frameOffsetInChunk == 0 })
+    }
+
+
+    @Test
+    fun preservesNoteRelativePitchPointsOnTheRoundedAbsoluteSampleTimeline() {
+        val note = VeaNote(
+            id = "bent-note",
+            startTick = 480,
+            lengthTick = 480,
+            pitch = 69,
+            pitchPoints = listOf(
+                PitchPoint(480, -10),
+                PitchPoint(0, -25),
+                PitchPoint(240, 45)
+            )
+        )
+        val track = VeaTrack(
+            id = "pitch-track",
+            name = "Pitch",
+            clips = listOf(
+                VeaClip(
+                    id = "pitch-clip",
+                    name = "Pitch curve",
+                    startBar = 1,
+                    lengthBars = 1,
+                    notes = listOf(note)
+                )
+            )
+        )
+
+        val schedule = VsmMidiInputScheduler.schedule(VeaProject(bpm = 120), track)
+        val scheduled = schedule.chunks.flatMap { it.noteStarts }.single()
+
+        assertEquals(listOf(0, 240, 480), scheduled.pitchPoints.map { it.tick })
+        assertEquals(
+            listOf(22_050L, 33_075L, 44_100L),
+            scheduled.pitchPoints.map { it.absoluteSample }
+        )
+        assertEquals(listOf(-25, 45, -10), scheduled.pitchPoints.map { it.cents })
     }
 
     @Test
