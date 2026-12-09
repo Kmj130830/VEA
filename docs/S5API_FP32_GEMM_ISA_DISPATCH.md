@@ -645,3 +645,14 @@ The complete raw instruction bodies from Ghidra establish the full eight-row pai
 - The width-aware function's stack staging and repeated accumulator spill/reload traffic are visible in the raw body; this is a material implementation difference from FUN_180157ba0's register-resident accumulator path. Do not infer a performance conclusion without benchmarking.
 
 The dispatcher FUN_1801623d0 invokes FUN_180157ba0 for the nonzero R9B family and FUN_180159730 for the zero R9B family in the full eight-row loop. The same R8B output-update flag is forwarded to both. The pair is therefore the full-eight-row counterpart to the fixed-width and width-aware 1–7-row residual families. Static Ghidra analysis only; no live DLL execution. Source: workflow run 48293178364, artifact 16279792819.
+
+
+### Full eight-row dispatcher argument mapping
+
+FUN_1801623d0's decompilation provides the exact full-row call mapping:
+
+- `param_4 == 0` selects the width-aware family and calls FUN_180159730 with `(param_1, param_5, param_2, param_3, ...)`. Thus the child's second argument (EDX) receives `param_5` as logical column width, and its fourth argument (R9B) receives the dispatcher's `param_3` output-update flag.
+- `param_4 != 0` selects the fixed-width family and calls FUN_180157ba0 with `(param_1, param_2, param_3, ...)`. Here the same output-update flag arrives in the child's third argument (R8B); there is no logical-width argument.
+- In both branches the destination and source row-block pointers advance by `stride * 8 * sizeof(float)` per full row block. The dispatcher handles residual rows separately through the 1–7 switch.
+
+This confirms that the family selector and output-update flag are independent, and that the width argument exists only on the width-aware full kernel's call signature. Static decompilation only.
