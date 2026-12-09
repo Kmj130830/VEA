@@ -516,3 +516,19 @@ The additional bound loaded from [entry RSP+0x60] is the twelfth worker argument
 Cross-branch comparison: `analysis/model-object-tree` and `analysis/rnn-callsite-contract` retain the same baseline `v0_naive` row-major SGEMM contract and the same `vea_s5_gemm_row_major_f32` implementation; neither contains the later AVX-512 dispatch clarification. The newer `analysis/f16-cpuid-helper-step1` branch contains the ISA-dispatch investigation and is the branch updated here. No changes were made to `main` or `work/megpoid-runtime-integration`.
 
 Static Ghidra evidence only; no live DLL execution.
+
+
+### FUN_1801623d0 proves independent propagation of the output-update byte
+
+The full raw instruction body and decompilation of FUN_1801623d0 establish the two control inputs independently:
+
+- At entry, MOVZX EBX,R8B (0x1801623f6) saves the incoming R8B byte as the output-update flag.
+- TEST R9B,R9B (0x18016242c) independently selects the helper family.
+- In the R9B-nonzero branch, each full 8-unit iteration calls FUN_180157ba0; the caller restores the saved update byte into R8D at 0x18016248c. The residual switch similarly restores it into R8D before calls to FUN_180161c60 / FUN_180156840 / FUN_180156c90 / FUN_180156e90 / FUN_180157100 / FUN_180157400 / FUN_180157790.
+- In the R9B-zero branch, each full 8-unit iteration calls FUN_180159730; the saved update byte is passed in R9D at 0x1801626b4. The residual switch likewise passes it in R9D to FUN_180158030 / FUN_180158170 / FUN_1801586f0 / FUN_180158990 / FUN_180158c70 / FUN_180158fb0 / FUN_180159340.
+
+The child-call register differs because the two helper families have different argument layouts. Do not infer that the update flag changes meaning when it moves from R8D to R9D: it is the same saved BL value in both branches. This is direct instruction-level confirmation that R9B is the helper-family selector, while incoming R8B is the independent output-update flag.
+
+Cross-branch review was also repeated against analysis/model-object-tree, analysis/rnn-callsite-contract, and analysis/megpoid-vsm-input-contract-step6. Their recent commit histories show ongoing model-object, RNN-callsite, and VSM event-boundary investigations, but none supersedes this newer AVX-512 dispatcher evidence. The row-major SGEMM contract remains consistent with the current branch. No files on those branches were modified.
+
+Evidence source: successful Ghidra export artifact VEA-S5API-model-object-tree, raw FUN_1801623d0 body around 0x1801623f6–0x18016278a and decompilation at the function entry. Static analysis only; no live DLL execution.
