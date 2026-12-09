@@ -595,3 +595,15 @@ The exported decompilation confirms the same pattern for five output rows:
 The five-row pair therefore extends the established pattern to ten ZMM accumulators: full 32-wide output in FUN_180157100 versus explicit width masks and inactive-lane preservation in FUN_180158c70. Both are AVX-512 FP32 FMA helpers.
 
 Static Ghidra analysis only; no live DLL execution. Source export: workflow run 48292116487, artifact 16278851518.
+
+
+### Residual six-row helper comparison: FUN_180157400 vs FUN_180158fb0
+
+The six-row export confirms the fixed-width / width-aware split, but also exposes an implementation difference from the earlier variable-width helpers:
+
+- FUN_180157400 maintains twelve ZMM accumulators (two 512-bit vectors for each of six output rows). Its K loop reads two full 64-byte input vectors, broadcasts six row scalars, and updates the twelve accumulators with VFMADD231PS. It has no logical-width parameter and writes all 32 FP32 lanes per row. The output stage uses VFMADD213PS with existing C when the saved update flag is zero; a nonzero flag takes VMULPS plus full stores (overwrite).
+- FUN_180158fb0 also maintains twelve ZMM accumulators (six rows × one or two 16-lane segments) and accepts logical width in param_2. It builds a low-16-bit mask and a second mask only when width > 16. Unlike the earlier 1–5-row width-aware helpers, its K loop uses actual AVX-512 masked zeroing loads: KMOVW loads the masks into K1, followed by VMOVUPS ZMM1,{K1}{z} and, for widths > 16, VMOVUPS ZMM2,{K1}{z}. It then applies VFMADD231PS to the active segments. The output stage updates active lanes and retains the old C values for inactive lanes through per-lane selection; it skips the upper segment when width <= 16. The saved update flag selects accumulation versus overwrite, with the zero case using FMA against C and the nonzero case using multiplication before lane-selective stores.
+
+The six-row pair therefore preserves the broad pattern (twelve ZMM accumulators; fixed full-width versus explicit width handling), but the width-aware input mechanism is not identical across row counts: FUN_180158fb0 uses hardware masked loads, whereas the previously examined 1–5-row alternate helpers assembled masked input vectors lane-by-lane. Do not generalize the earlier scalar lane-assembly mechanism to all residual widths.
+
+Static Ghidra analysis only; no live DLL execution. Source export: workflow run 48292675791, artifact 16278981526.
