@@ -159,6 +159,11 @@ public class ExportS5ModelObjectTree extends GhidraScript {
             out.println();
             dumpWindow(out, toAddr("18016c324"), 0x10, 0x1a0);
             out.println();
+            out.println("## Complete raw instruction body: FUN_18016bae0");
+            out.println();
+            Function avx2SixteenInner = currentProgram.getFunctionManager().getFunctionAt(toAddr("18016bae0"));
+            dumpFunctionInstructions(out, avx2SixteenInner);
+            out.println();
             for (Map.Entry<Address, Function> item : selected.entrySet()) {
                 monitor.checkCancelled();
                 Function target = item.getValue();
@@ -175,6 +180,27 @@ public class ExportS5ModelObjectTree extends GhidraScript {
             }
         }
         println("S5API model-object tree report written: " + output.getAbsolutePath());
+    }
+
+    private void dumpFunctionInstructions(PrintWriter out, Function function) {
+        if (function == null) {
+            out.println("- Function not recovered.");
+            return;
+        }
+        out.println("- Function: " + function.getName() + " at " + function.getEntryPoint());
+        out.println("- Prototype: " + prototype(function));
+        InstructionIterator it = currentProgram.getListing().getInstructions(function.getBody(), true);
+        int count = 0;
+        while (it.hasNext()) {
+            Instruction ins = it.next();
+            StringBuilder line = new StringBuilder("- ").append(ins.getAddress()).append("  ").append(ins.getMnemonicString());
+            for (int i = 0; i < ins.getNumOperands(); i++) {
+                line.append(i == 0 ? "  " : ", ").append(ins.getDefaultOperandRepresentation(i));
+            }
+            out.println(line.toString());
+            count++;
+        }
+        out.println("- Instruction count: " + count);
     }
 
     private void dumpBytes(PrintWriter out, String hexAddress, int length) {
