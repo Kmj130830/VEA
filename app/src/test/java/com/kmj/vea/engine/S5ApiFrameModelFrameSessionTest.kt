@@ -364,7 +364,7 @@ class S5ApiFrameModelFrameSessionTest {
             second = S5ApiFrameResidualProjection(denseIdentity(), floatArrayOf(0f, 0f))
         )
         val pitchRows = S5ApiFramePitchDistributionBuilder.buildFrameMajor(
-            fundamentalFrequencyHzByFrame = floatArrayOf(200f, 400f),
+            fundamentalFrequencyHzByFrame = floatArrayOf(200f, 400f, 600f),
             distributionWidth = 4,
             minimumFrequencyHz = 100f,
             maximumFrequencyHz = 500f
