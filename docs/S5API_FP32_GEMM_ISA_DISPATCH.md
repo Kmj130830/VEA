@@ -286,3 +286,15 @@ The complete 220-instruction body confirms a second 8-row AVX-512 arithmetic hel
 - The function ends with `VZEROUPPER`.
 
 Compared with `FUN_180159730`, this helper keeps all 16 accumulators in ZMM registers rather than spilling accumulator state to a large stack frame. Its observed body is a fixed-width 8-row × 32-column kernel. The exact caller-side dispatch condition remains to be traced; do not infer that condition from the helper body alone.
+
+
+### Caller-side selection for FUN_180157ba0
+
+The raw body of `FUN_1801623d0` resolves the direct call condition:
+
+- At entry, the dispatcher tests `R9B` at `0x18016242c`. A zero value jumps over the `FUN_180157ba0` call loop to the alternate path.
+- For nonzero `R9B`, it computes a loop count from the value originally loaded from `[RSP+0xd8]` (the saved incoming `EDX)): `(8*EDX - 1) >> 3 + 1`, equivalent to EDX for positive EDX.
+- Each loop iteration calls `FUN_180157ba0` at `0x1801624a4`, advancing the left and right matrix pointers by the per-iteration strides saved at `[RSP+0x60]` and `[RSP+0x58]`.
+- The zero-`R9B` path instead reaches the `FUN_180159730` call loop at `0x1801626d9`.
+
+Thus, the fixed 32-column helper is selected by the dispatcher's nonzero `R9B` mode branch, while the masked variable-width helper is selected by the zero-`R9B` branch. The exact semantic meaning of this mode byte is not established by these instructions alone.
