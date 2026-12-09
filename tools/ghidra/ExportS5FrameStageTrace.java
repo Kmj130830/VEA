@@ -56,6 +56,7 @@ public class ExportS5FrameStageTrace extends GhidraScript {
         "1800723b0", // BlockMatrix32 operator vtable +0x30
         "18004d660", // initial frame feature width
         "18003be50", // fast-exp approximation
+        "18003ab70", // outer timed-phone frame-loop owner and caller of frame preparation
         "180076080", // frame-state preparation
         "180077520", // branch-indexed vector projection
         "18004f2d0", // initialize BlockMatrix DSP callback context
@@ -282,6 +283,72 @@ public class ExportS5FrameStageTrace extends GhidraScript {
             if (frameCallCount == 0) {
                 out.println("- No call instructions recovered for FUN_180076080.");
                 out.println();
+            }
+
+            out.println("## FUN_18003ab70 outer frame-loop callsites");
+            out.println();
+            out.println("This section captures the caller-side argument setup for the frame executor.");
+            out.println("The call list includes indirect calls as well as direct calls; only an exact");
+            out.println("reference to FUN_180076080 is marked as a direct frame-executor call.");
+            out.println();
+            Function timedFrameOwner = functionAt("18003ab70");
+            Function frameExecutorTarget = functionAt("180076080");
+            Address frameExecutorEntry = frameExecutorTarget == null
+                ? toAddr("180076080") : frameExecutorTarget.getEntryPoint();
+            if (timedFrameOwner == null) {
+                out.println("- FUN_18003ab70 was not recovered.");
+                out.println();
+            } else {
+                ArrayList<Instruction> ownerInstructions = instructionsOf(timedFrameOwner);
+                ArrayList<Integer> directFrameCalls = new ArrayList<>();
+                out.println("### Call instruction inventory");
+                out.println();
+                out.println("| Address | Instruction | Direct target references |");
+                out.println("|---:|---|---|");
+                for (int i = 0; i < ownerInstructions.size(); i++) {
+                    monitor.checkCancelled();
+                    Instruction instruction = ownerInstructions.get(i);
+                    if (!"CALL".equalsIgnoreCase(instruction.getMnemonicString())) continue;
+                    StringBuilder targets = new StringBuilder();
+                    boolean directFrameCall = false;
+                    for (Reference reference : instruction.getReferencesFrom()) {
+                        if (!reference.getReferenceType().isCall()) continue;
+                        if (targets.length() > 0) targets.append(", ");
+                        targets.append(reference.getToAddress());
+                        if (reference.getToAddress().equals(frameExecutorEntry)) {
+                            directFrameCall = true;
+                        }
+                    }
+                    if (directFrameCall) directFrameCalls.add(i);
+                    out.printf("| %s | `%s` | %s |%n",
+                        instruction.getAddress(), instruction.toString(),
+                        targets.length() == 0 ? "indirect/unresolved" : targets.toString());
+                }
+                out.println();
+                if (directFrameCalls.isEmpty()) {
+                    out.println("- No direct call reference to FUN_180076080 was recovered inside FUN_18003ab70.");
+                    out.println("- The call inventory above preserves candidate indirect dispatch sites for manual inspection.");
+                    out.println();
+                } else {
+                    int detailIndex = 0;
+                    for (Integer callIndex : directFrameCalls) {
+                        monitor.checkCancelled();
+                        Instruction callInstruction = ownerInstructions.get(callIndex);
+                        out.println("### Direct FUN_180076080 call " + (++detailIndex) +
+                            " at " + callInstruction.getAddress());
+                        out.println();
+                        out.println("| Address | Instruction |");
+                        out.println("|---:|---|");
+                        int begin = Math.max(0, callIndex - 32);
+                        int finish = Math.min(ownerInstructions.size(), callIndex + 9);
+                        for (int i = begin; i < finish; i++) {
+                            Instruction instruction = ownerInstructions.get(i);
+                            out.printf("| %s | `%s` |%n",
+                                instruction.getAddress(), instruction.toString());
+                        }
+                        out.println();
+                    }
+                }
             }
 
             out.println("## BlockMatrix vtable candidates from constructor references");
