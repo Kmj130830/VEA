@@ -335,3 +335,16 @@ The zero-mode call in FUN_180163390 is reached from the residual-row handling bl
 This corrects the earlier narrow conclusion that the observed FUN_180163390 route always uses the nonzero mode: its main-loop call at 0x180163754 uses mode 1, but its separate residual-row call at 0x1801639b9 uses mode 0. Both dispatcher branches are therefore exercised by direct code call sites in the analyzed image. The meaning of the mode byte remains unresolved; the established fact is only its control of the FUN_180157ba0 versus FUN_180159730 helper selection.
 
 Evidence boundary: this inventory covers Ghidra's recovered direct code references plus the reported data reference. It does not prove that no additional indirect/function-pointer route exists elsewhere in the DLL. All conclusions remain static; no live DLL execution has been performed.
+
+
+### Resolving DATA reference 0x180a5e62c: PE runtime-function metadata, not an indirect-call table
+
+The expanded Ghidra dump identifies the object at 0x180a5e62c as `_IMAGE_RUNTIME_FUNCTION_ENTRY`. Its first 12 bytes decode as three little-endian 32-bit RVAs:
+
+- `BeginAddress = 0x1623d0`
+- `EndAddress = 0x16291c`
+- `UnwindInfoAddress = 0x1be0b0`
+
+The begin RVA maps exactly to the image address 0x1801623d0, the AVX-512 dispatcher being investigated. This is the Windows x64 PE exception/unwind metadata record describing that function's code range and unwind information. Ghidra reports no direct data references to this record's starting address. Consequently, the previously noted DATA reference at 0x180a5e62c is not evidence of a function-pointer slot or an additional indirect caller; it is runtime-function metadata associated with FUN_1801623d0.
+
+This closes the specific 0x180a5e62c lead. It does not establish that no other indirect call sites exist elsewhere in the DLL; the four recovered direct call sites remain the confirmed caller inventory. Static analysis only; no vendor DLL execution.
