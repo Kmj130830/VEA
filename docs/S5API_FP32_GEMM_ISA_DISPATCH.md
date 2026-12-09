@@ -571,3 +571,15 @@ The Ghidra export for the three-row residual pair confirms the fixed-width / var
 This establishes the three-row pattern: the fixed helper is six full ZMM accumulators and full-width stores; the alternate helper is six ZMM accumulators with explicit width masks and inactive-lane preservation. Both use AVX-512 FP32 FMA, while the width-aware helper's masking is scalar lane assembly/selection rather than hardware masked loads.
 
 Static Ghidra analysis only; the DLL was not executed. Source export: workflow run 48291382479, artifact 16279810197.
+
+
+### Residual four-row helper comparison: FUN_180156e90 vs FUN_180158990
+
+The completed Ghidra export confirms the same family split for four output rows:
+
+- FUN_180156e90 maintains eight ZMM accumulators: two 512-bit vectors for each of four rows. In the K loop it reads two 64-byte input vectors and broadcasts four row scalars, applying VFMADD231PS to the eight accumulators. It has no explicit logical-width parameter and writes all 32 FP32 lanes for each row. At the output stage, `param_3 == 0` uses VFMADD213PS with the existing C vectors (accumulate); nonzero uses VMULPS and overwrites.
+- FUN_180158990 also maintains eight ZMM accumulators, but accepts logical width `param_2`. It builds a low 16-lane mask and a second mask only for widths > 16. The K loop forms active vectors lane-by-lane using 0/1 mask multiplication and uses VFMADD231PS. It does not use AVX-512 masked-load instructions in the decompilation. Its output loop handles four rows, updates active lanes, and retains previous C values in inactive lanes. For widths <= 16 it skips the upper 16-lane segment. `param_4 == 0` accumulates with existing C using FMA; nonzero multiplies and overwrites active lanes.
+
+The four-row pair therefore follows the established pattern: eight ZMM accumulators in both families, but full-width fixed processing in FUN_180156e90 versus explicit width handling and inactive-lane preservation in FUN_180158990. Both are AVX-512 FP32 FMA helpers.
+
+Static Ghidra analysis only; no DLL runtime execution. Source export: workflow run 48291816287, artifact 16279800914.
