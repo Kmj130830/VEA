@@ -1124,3 +1124,12 @@ vtable operators used by the generic `FUN_180076080` graph, or map them
 onto the AI Megpoid VTB2 Alternate sequence pipeline. Those graph/operator
 bindings remain a separate requirement before this base graph can be used
 as a synthesis runtime.
+
+
+## Module-qualified F0 helper identity
+
+The frame-indexed F0 source call chain above is an S5API.dll trace. Its `FUN_1800782e0` label must not be resolved by address alone: the separate VSM.dll image has an independent function at the same preferred virtual address, and the VSM async trace identifies that VSM.dll function as an MSVC task-state completion routine that updates completion state and signals a condition variable. These are different functions in different PE modules. All future references to these helpers must therefore include the module name as well as the Ghidra address.
+
+A focused Ghidra export has been added for the S5API.dll frame-indexed pitch path. It decompiles the S5API targets at `0x1800782e0` and `0x180078590`, along with the phone/frame loop and its downstream frame helpers, and records direct caller instruction windows. The report is intended to resolve the input-array dimensions, sample/frame indexing, pitch-point source fields and interpolation operations before an Android F0-track builder is written.
+
+Until that module-specific report establishes the F0 source contract, the Android implementation stops at preserving note-relative pitch points and their rounded absolute sample positions in `VsmScheduledNote`. It does not yet resample or interpolate those points into per-frame pitch cents/F0.
