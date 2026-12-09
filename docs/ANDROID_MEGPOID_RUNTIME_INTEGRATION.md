@@ -823,3 +823,35 @@ descriptor's two Boolean lookup results and a proven mapping between the
 `+0x3E8` generic frame-model weights and the active VTB2/VTMG runtime
 weights. Static disassembly and successful Android CI do not prove that
 weight mapping or a rendered waveform. G2P remains out of scope.
+
+
+### Object-valued source of the always-initialized frame child
+
+A follow-up argument audit now resolves the object passed to the unconditional
+`+0x3E8` child initializer for both descriptor constructors.
+
+In `Func_47a12a73`, `FUN_18004c950(local_c90, plVar29)` performs an
+object-valued lookup using the 128-bit property identifier
+`f614fc20c688ac0e-946c958004874245`. The helper checks that the selected
+value has native object type 5, extracts its object payload and writes the
+result to `local_c90`. The call-site stack setup at `180089133` passes
+`&local_c90` as argument 7 to `FUN_180056d60`. The callee forwards that
+argument as the model-object argument to
+`FUN_180060270(descriptor + 0x3E8, object, sharedContext, flag, 0, 0)`.
+
+The second constructor, `Func_5fd62874`, repeats the same
+`FUN_18004c950` lookup from its config object. Its call-site setup at
+`18008eeb7` passes the resulting `local_6b8` object as argument 7 to
+`FUN_180056d60` for the descriptor rooted at `+0xD0`. Thus both
+constructor routes feed the same opaque object-valued property into their
+separately initialized `+0x3E8` child.
+
+This establishes the configuration-object source and the parameter handoff;
+it does not reveal the property's display name or its installed Megpoid
+value. `FUN_180060270` then parses the supplied object through additional
+opaque nested keys (including
+`295c40d43c77d931-98fee8a1d75d9713` and
+`d6f47385a3ed3e7b-39fb7b6ca48ac9ab`). Their relationship to the nine
+named VTMG tensors and to the active VTB2 sequence tensors is still
+unproven. No Android weight mapping is added on the basis of key proximity
+or equal dimensions. G2P remains out of scope.
