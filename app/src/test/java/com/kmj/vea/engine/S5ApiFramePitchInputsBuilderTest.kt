@@ -21,7 +21,7 @@ class S5ApiFramePitchInputsBuilderTest {
         assertEquals(2, result.preparedEvents.size)
         assertEquals(3, result.frameCount)
         assertArrayEquals(floatArrayOf(220f, 220f, 0f), result.fundamentalFrequencyHzByFrame, 0f)
-        assertArrayEquals(floatArrayOf(0f, 0f, 1f), result.gateByFrame, 0f)
+        assertArrayEquals(floatArrayOf(0f, 0f, 0f), result.gateByFrame, 0f)
         assertArrayEquals(
             S5ApiFramePitchDistributionBuilder.buildFrameMajor(
                 fundamentalFrequencyHzByFrame = result.fundamentalFrequencyHzByFrame,
@@ -39,11 +39,11 @@ class S5ApiFramePitchInputsBuilderTest {
     fun bothTracksUseTheSameBreakAndShortEventPreprocessing() {
         val result = S5ApiFramePitchInputsBuilder.build(
             sourceEvents = listOf(
-                event(0.0, 0.010, "a", 220f),
-                event(0.010, 0.0105, "i", 330f, flagAt15 = 1),
-                event(0.020, 0.030, "br", 0f)
+                event(0.0, 0.015625, "a", 220f),
+                event(0.015625, 0.016125, "i", 330f, flagAt15 = 1),
+                event(0.03125, 0.046875, "br", 0f)
             ),
-            framePeriodSeconds = 0.010f,
+            framePeriodSeconds = 0.015625f,
             distributionWidth = 2,
             minimumFrequencyHz = 100f,
             maximumFrequencyHz = 500f
