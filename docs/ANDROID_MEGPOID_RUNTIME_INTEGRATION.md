@@ -647,3 +647,41 @@ VTMG runtime field. In particular, the timed metadata arrays, prefix source,
 parameter-history controls, per-stage side-input selectors and +0x20 inputs
 still require native caller-side binding evidence. No fields are synthesized
 or padded to force the two model graphs together. G2P remains out of scope.
+
+
+## Timed-frame metadata consumer audit — 2026-12-09
+
+A source-level audit now distinguishes the metadata producer from its current
+Android consumers:
+
+- `S5ApiTimedPhoneFrameAligner.align()` produces four frame-indexed arrays:
+  `eventIndexByFrame`, `relativeStartSecondsByFrame`,
+  `eventDurationSecondsByFrame`, and `eventControlByFrame`.
+- `S5ApiFrameAlignedPhoneFeatureMatrixBuilder.build()` reads only
+  `eventIndexByFrame` to gather the selected event feature row. It does not
+  read the three timing/control arrays.
+- `S5ApiFrameModelFrameSession.processAlignedPhoneFrame()` uses the
+  alignment for frame-count and frame-index validation, then forwards the
+  selected phone feature row and the selected Gaussian pitch row. It does not
+  forward relative start, event duration, or event control to the frame
+  executor.
+- `S5ApiFrameModelFrameExecutor.execute()` accepts pre-stage prefix,
+  parameter-history selection, stage side-input row selectors and the
+  optional initial residual as separate caller inputs. It does not receive
+  the timed-alignment object.
+- `S5ApiFrameStageScratchPlan` keeps the +0x20 intermediate input separate
+  from side-input matrices; each side-input row index is supplied independently
+  to `S5ApiFrameStageSequenceExecutor.execute()`.
+
+Therefore the current Android path consumes the frame-to-event ownership map
+but does not yet bind the remaining timed metadata to the VTMG frame graph.
+The four-value side-input mentioned in the native `FUN_18003ab70` loop must
+not be equated with these arrays by count or naming alone. The next native
+evidence target is the exact caller-side setup at the `FUN_18003ab70`
+callsite(s) for `FUN_180076080`, including register/stack arguments and the
+subsequent reads of each value. The focused Ghidra trace has been extended to
+record the call inventory and any direct frame-executor argument window from
+that outer function.
+
+No metadata is appended to the frame feature vector in this step, and no
+placeholder defaults are introduced. G2P remains out of scope.
