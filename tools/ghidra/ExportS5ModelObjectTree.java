@@ -22,6 +22,7 @@ public class ExportS5ModelObjectTree extends GhidraScript {
     private static final int WINDOW_AFTER = 0x30;
     private static final int MAX_CALLERS = 80;
     private static final String[] SEEDS = {
+        "180169810", // AVX2 general column dispatcher and output-flag preparation
         "18016bf50", // inner worker called by AVX2 24-column kernel
         "18016c500", // AVX2 narrow tail kernel
         "180168dd0", // AVX2 24-column helper
@@ -122,6 +123,10 @@ public class ExportS5ModelObjectTree extends GhidraScript {
             out.println();
             out.println("## Exact x64 call-site windows");
             out.println();
+            out.println("### AVX2 output-flag derivation before 24-column call");
+            dumpWindow(out, toAddr("180169981"), 0x50, 0x70);
+            dumpWindow(out, toAddr("180169a25"), 0x70, 0x30);
+            out.println();
             out.println("### Dispatch function body: FUN_18004f2d0");
             dumpWindow(out, toAddr("18004f2d0"), 0, 0x220);
             out.println();
@@ -134,9 +139,9 @@ public class ExportS5ModelObjectTree extends GhidraScript {
             out.println("## ISA GEMM low-level helper instruction windows");
             out.println();
             String[] instructionSeeds = {
-                "180161d30", "180161c60", "180159730", "180168dd0",
-                "1801689f0", "180169220", "18016c500", "180176910",
-                "18016bf50"
+                "180161d30", "180161c60", "180159730", "180169810",
+                "180168dd0", "1801689f0", "180169220", "18016c500",
+                "180176910", "18016bf50"
             };
             for (String hex : instructionSeeds) {
                 out.println("### Instructions at " + hex);
