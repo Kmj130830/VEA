@@ -55,6 +55,26 @@ data class S5ApiFrameAlignedPhoneFeatureMatrix(
  * and are intentionally not appended to the feature rows here.
  */
 object S5ApiFrameAlignedPhoneFeatureMatrixBuilder {
+    /**
+     * Builds the native timed-frame input row used by the generic
+     * FUN_18003ab70 -> FUN_180076080 path:
+     *
+     *   gathered phone-event row + four timing/control scalars.
+     *
+     * This is deliberately separate from [build], because the independent
+     * FUN_18003e920 pre-projection path has a different input contract.
+     */
+    fun buildWithNativeTimingControlSuffix(
+        eventFeatures: S5ApiDefaultPhoneFeatureMatrix,
+        frameAlignment: S5ApiTimedPhoneFrameAlignment
+    ): S5ApiFrameAlignedPhoneFeatureMatrix {
+        val phoneRows = build(eventFeatures, frameAlignment)
+        return S5ApiFrameTimingControlFeatureBuilder.appendSuffix(
+            phoneRows = phoneRows,
+            frameAlignment = frameAlignment
+        )
+    }
+
     fun build(
         eventFeatures: S5ApiDefaultPhoneFeatureMatrix,
         frameAlignment: S5ApiTimedPhoneFrameAlignment
