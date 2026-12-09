@@ -545,3 +545,17 @@ A new Ghidra export includes the complete raw instruction body and decompilation
 The concrete difference established here is width handling: FUN_180161c60 is a fixed two-vector (32-FP32) path, whereas FUN_180158030 handles a variable width up to 32 with lane masks and preserves inactive output elements. Both are one-row residual helpers and both use AVX-512 FP32 FMA. This distinction is stronger and safer than assigning an unproven semantic name to the R9B helper-family selector. The new artifact's raw bodies are at FUN_180161c60 instructions near 0x180161c60 and FUN_180158030 instructions near 0x180158030; the latter decompilation also shows the two width masks and lane-preserving output updates.
 
 Static Ghidra analysis only; no live DLL execution. The comparison documents these two 1-row residual helpers only and does not yet establish the full semantic reason for the two helper families.
+
+
+### Residual two-row helper comparison: FUN_180156840 vs FUN_180158170
+
+The completed Ghidra export confirms the same fixed-width versus variable-width split for the two-row residual pair:
+
+- FUN_180156840 maintains four ZMM accumulators: two 512-bit vectors for each of two output rows. It iterates over K, broadcasts the corresponding scalar values, and uses VFMADD231PS. At the end it applies the broadcast scale and either accumulates into the existing four C vectors (param_3 == 0, VFMADD213PS) or overwrites them (param_3 != 0, VMULPS plus stores). No logical-width mask is constructed; the helper writes the full 32-FP32 width across both rows.
+- FUN_180158170 explicitly accepts a logical width (`param_2`), builds one 16-lane bit mask and a second mask only for widths > 16, and maintains four ZMM accumulators for two rows by up to two 16-lane segments. Inactive input lanes are zeroed while vectors are assembled from scalar lane reads; the decompilation does not show AVX-512 masked-load instructions. Output updates are lane-selective: active lanes receive the new result, while inactive lanes retain their old C values. Width <= 16 skips the second vector for each row. It also uses VFMADD231PS for accumulation and VMULPS for overwrite.
+
+Thus, the 2-row pair mirrors the 1-row pair at the algorithmic level: fixed 32-wide full-vector processing versus width-aware processing with explicit lane masking/preservation. Both are AVX-512 FP32 FMA paths and share the same overwrite-versus-accumulate contract.
+
+Correction to the earlier one-row comparison wording: FUN_180158030 should not be described as using hardware masked ZMM loads. Its decompilation constructs lane-masked vectors by multiplying each scalar lane by a 0/1 mask, then preserves inactive output lanes with per-lane selection. The width-aware behavior is confirmed, but the mechanism is scalar lane assembly/selection rather than masked-load instructions.
+
+Static Ghidra analysis only; no live DLL execution. The full two-row helper bodies were exported in workflow artifact 16275997833 from run 48290795569.
