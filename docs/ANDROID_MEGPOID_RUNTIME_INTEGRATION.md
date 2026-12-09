@@ -908,3 +908,38 @@ frame operators, or both. That identity must be checked against the actual
 installed model tree before adding a package accessor or connecting the
 frame session. This prevents treating an available generic executor as if
 it were already part of Megpoid's render path.
+
+
+## Native +0x3E8 frame-object extraction bridge — 2026-12-10
+
+The direct object-valued lookup recovered at the two
+`FUN_180056d60` constructor call sites is now represented in Android by
+`S5MegpoidFrameModelTreeSource`.
+
+- The selector uses the exact root property
+  `f614fc20c688ac0e946c958004874245`.
+- It calls `S5ModelObjectTree.findByLookupKey()`, which is a direct
+  root-child lookup, then requires an object value. It does not fall back to
+  recursive search or accept a non-object node.
+- `buildIndexFromVtb2Root()` passes the extracted object to the existing
+  `S5ApiFrameModelTreeIndex.from()` parser.
+- `S5VoicebankModelPackage.nativeFrameModelTree` and
+  `nativeFrameModelTreeIndex` expose these as lazy package properties. This
+  avoids changing ordinary bank loading until a caller explicitly requests
+  the generic frame model.
+
+The new selector tests cover a valid direct-root object alongside a nested
+same-key decoy, schema-index construction, missing-key rejection and
+non-object rejection. These tests validate the Android selection contract;
+the supplied binary model asset is not present in this repository snapshot,
+so the actual installed Megpoid object's payload has not been inspected in
+this step.
+
+This is only the data-tree handoff. No
+`S5ApiFrameModelFrameSession` is automatically created or invoked by
+`prepareMegpoidRuntime()`, and no mapping from this frame tree's operator
+tensors to the VTMG named layers or the active VTB2 sequence graph is
+asserted. The next step is to inspect the extracted generic frame-tree
+operators and their dimensions against native initialization/callsite
+evidence before preparing any runtime session. No waveform or WAV is
+claimed. G2P remains out of scope.
