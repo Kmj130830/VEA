@@ -5,14 +5,12 @@ package com.kmj.vea.engine
  *
  * Func_417eec3e consumes 0x28-byte caller records. It converts each record
  * into a separate 0x38-byte event row (interval, owned phone label and
- * opaque uint32) and a 0x58-byte working row. This portable event keeps the
- * source float at +0x10, raw bytes at +0x14/+0x15, and uint32 at +0x20
- * without assigning undocumented semantics to them. The source label starts
- * at +0x16 and becomes an owned string. These Kotlin fields are not a packed
- * native ABI structure; they are a lossless semantic representation of the
- * fields observed in the conversion path. In particular, the source float
- * remains float32 here: widening to double occurs only in the native adapter's
- * separate working-row layout, not in this portable event model.
+ * opaque uint32) and a 0x58-byte working row. The source float at +0x10 is
+ * widened into the working-row +0x50 field, expanded by FUN_1800782e0, then
+ * consumed as the Gaussian pitch-grid centre frequency. It is therefore F0
+ * in Hz. The bytes at +0x14/+0x15 and uint32 at +0x20 remain opaque.
+ * The source label at +0x16 becomes an owned string. These Kotlin fields are
+ * portable values, not a packed native ABI structure.
  */
 data class VsmPhoneEvent(
     val startSeconds: Double,
