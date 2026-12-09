@@ -97,9 +97,18 @@ The direct instruction window at `0x18016c0a0` belongs to `FUN_18016bf50` and sh
 - three consecutive `VFMADD231PS` updates at `0x18016c0b7`, `0x18016c0bc`, and `0x18016c0c1`;
 - further broadcast/FMA updates immediately following.
 
-The AVX2 tail branch at `0x18016cf61` masked-loads C using `VMASKMOVPS`, updates it with `VFMADD231PS`, and masked-stores it. The alternate branch beginning at `0x18016cf49` computes with `VMULPS` and masked-stores without a prior C load. This is direct evidence that the tail handles the output-update and overwrite modes differently.
+The AVX2 tail branch at `0x18016cf61` corresponds to `param_5 == 0` in `FUN_18016c500`: it masked-loads the prior C value using `VMASKMOVPS`, computes `alpha * partial_sum + C` with `VFMADD231PS`, and masked-stores the result. The alternate branch beginning at `0x18016cf49` corresponds to `param_5 != 0`: it computes `alpha * partial_sum` with `VMULPS` and masked-stores without reading prior C. The scalar remainder in the same function uses the same distinction (`sum + C` versus overwrite), so the flag contract is consistent across vector and scalar tail code.
 
 Consequently, the earlier shorthand “AVX2 FMA still pending” is superseded: FMA is confirmed in the main AVX2 row helper and in the accumulation branch of its partial-width helper. This does not imply every AVX2 microkernel uses FMA.
+
+## Output-update flag in the AVX2 partial-width helper
+
+The recovered C prototype for `FUN_18016c500` exposes `param_5` as a byte-sized flag. Its scalar result store is explicit:
+
+- `param_5 == 0`: write `alpha * partial_sum + C_old`;
+- `param_5 != 0`: write `alpha * partial_sum` without reading `C_old`.
+
+The YMM tail assembly at `0x18016cf49` / `0x18016cf61` implements the same two modes with `VMULPS` for overwrite and `VMASKMOVPS` + `VFMADD231PS` for accumulation. This mapping is direct from the same function's C decompilation and disassembly; it is not inferred from the generic GEMM beta parameter naming.
 
 ## Relationship to conditional-projection FP16 path
 
