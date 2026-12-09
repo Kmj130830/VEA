@@ -414,3 +414,43 @@ subsequent reads.
 
 No Android renderer behavior or F0 interpolation rule is changed by this
 analysis step. G2P remains out of scope.
+
+
+## S5API pitch track and Gaussian tail semantics — 2026-12-09
+
+The expanded static trace completed successfully in workflow
+[48300663204](https://github.com/Kmj130830/VEA/actions/runs/48300663204).
+It distinguishes the two frame-indexed tracks by following their consumers:
+
+- The output of `FUN_1800782e0` is read as the centre frequency by
+  `FUN_18006a470`. The latter builds a pitch-distribution row on the
+  lower-inclusive, upper-exclusive frequency grid
+  `min + i * (max - min) / width`, with each bin equal to
+  `exp(-((frequency - F0)^2) / 20000)`. Its 250.66283 normalization
+  factor cancels against the same baseline factor. The existing
+  `S5ApiFramePitchDistributionBuilder` follows this operation order.
+- The output of `FUN_180078590` comes from
+  `FUN_180025850`, whose recovered return values are exactly 0 or 1.
+  That predicate examines current/previous event phone strings, record
+  flags at `+0x48/+0x49`, and native string-category tables. Its full
+  phonetic meaning is not yet established. The array is therefore treated
+  as a per-frame gate/mask, not as F0 or a phone index.
+- `FUN_18003e920` appends the Gaussian distribution supplied by the caller
+  and multiplies each appended bin by its separate scalar `param_5`.
+  The caller supplies a frame-indexed value from the `FUN_180078590`
+  output as that scale. This confirms the gate's role in the pitch-tail
+  path without assigning an unverified linguistic label to the predicate.
+
+Consequently, the Gaussian row generator is already implemented in Android;
+the missing part is construction of the native per-frame F0 centre track and
+the matching per-frame gate from the editor's scheduled event representation.
+The frame step is computed by the caller as integer render-context field
+`+0x50` divided by float field `+0x54`. The producer and units of the
+event `+0x50` F0 field still need to be traced one level above
+`Func_417eec3e` before translating note-relative pitch controls into it.
+
+The trace script was extended to decompile direct callers of
+`Func_417eec3e`, including call-site context, so the next run can recover
+how the 0x28-byte render event records and their F0 values are prepared.
+No interpolation or event-to-frame policy has been added to Android in this
+step. G2P remains out of scope.
