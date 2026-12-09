@@ -52,6 +52,24 @@ class S5ApiFramePitchTrackBuilderTest {
     }
 
     @Test
+    fun keepsNativeCeilF0CountDistinctFromTruncatingPhoneFeatureCount() {
+        val events = listOf(
+            event(0.0, 0.006, "a", 220f),
+            event(0.006, 0.010, "i", 330f)
+        )
+
+        val f0Track = S5ApiFramePitchTrackBuilder.build(events, 0.004f)
+        val phoneAlignment = S5ApiTimedPhoneFrameAligner.align(
+            events = events,
+            framePeriodSeconds = 0.004f,
+            eventControlForCategories2To13 = 0f
+        )
+
+        assertEquals(3, f0Track.size)
+        assertEquals(2, phoneAlignment.frameCount)
+    }
+
+    @Test
     fun keepsZeroF0ValuesAndDoesNotApplyAnUnvoicedGuess() {
         val actual = S5ApiFramePitchTrackBuilder.build(
             events = listOf(
