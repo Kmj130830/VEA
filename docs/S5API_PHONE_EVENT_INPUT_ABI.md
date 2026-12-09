@@ -93,11 +93,14 @@ neural forward graph.
 - the fundamental frequency in Hz from source `+0x10`;
 - the two opaque byte values from source `+0x14` and `+0x15`.
 
-The float is required to be finite. Each byte is range-checked to 0..255.
-The values remain unnamed by vendor meaning and are copied through
-`VsmPhoneEventPreprocessor` transformations using ordinary data-class
-copying. Note-aligned synthetic events keep their default zero values until a
-verified upstream source supplies these native fields.
+The F0 value is required to be finite. Each byte is range-checked to 0..255.
+The opaque fields are copied through `VsmPhoneEventPreprocessor`
+transformations using ordinary data-class copying. The explicit-phone note
+aligner now seeds the F0 field from the note's base MIDI pitch using the
+existing S5API cents-to-Hz converter; inserted silence events retain 0 Hz.
+Note-relative pitch automation points remain preserved by the scheduler but
+are not applied to this F0 track until their native interpolation semantics
+are established.
 
 ## Evidence limits and next targets
 
@@ -135,3 +138,21 @@ expansion is piecewise constant: event end boundaries use
 helper. This resolves the source field's semantic role and the per-frame
 expansion rule, but it does not establish how upstream VSM constructs the
 source F0 value for arbitrary pitch-expression curves.
+
+
+## Android frame F0 track implementation
+
+`S5ApiFramePitchTrackBuilder` now mirrors the recovered
+`FUN_1800782e0` frame expansion: it sizes the track with the ceiling of the
+last event end divided by frame period, assigns each event's F0 to frames up
+to the ceiling of that event's end boundary, and carries the final event
+value through any remaining tail. No interpolation is performed.
+
+`VsmNotePhoneAligner` converts a note's base MIDI pitch to cents relative to
+A4, then calls the existing `S5MegpoidFramePitchConverter` to seed each
+explicit phone event's F0 in Hz. The resulting per-frame track can be passed
+to `S5ApiFramePitchDistributionBuilder.buildFrameMajor`, then consumed by
+`S5ApiFrameModelFrameSession.processProjectedFrameFromPitchMatrix`.
+This closes the editor-base-pitch -> event-F0 -> frame-F0 -> Gaussian-row
+input chain. Note pitch-expression points are still not applied; G2P also
+remains deliberately out of scope.
