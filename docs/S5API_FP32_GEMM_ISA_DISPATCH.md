@@ -464,3 +464,17 @@ This is not ordinary ceil-division plus a nonnegative modulo. Let `r=M mod 8` fo
 This explains the apparently unusual positive-only residual branch: it is paired with nearest-8 grouping, not conventional `M % 8` tail handling. It also corrects the prior description that called the group count rounded-up ceil(M/8): it is nearest-integer grouping with a signed correction. `FUN_180163390` has a separate call-site formula and should be evaluated independently rather than assumed to share this encoding.
 
 The separate `R9B` flag still selects between two helper families, but this derivation does not identify its semantic purpose. Static instruction evidence only; no DLL execution.
+
+
+### FUN_180162da0 derives the FUN_1801623d0 R9B mode flag locally
+
+The complete instruction body shows the producer of the `R9B` value passed at callsite `0x18016309f`. This flag is not a direct copy of an ISA tier or a fixed caller option:
+
+- At `0x180162e36`, `VUCOMISS XMM2,XMM8` compares the scalar previously broadcast from `[RSP+0x5b0]` against zero.
+- If that scalar is zero and `R8D <= R9D` (`0x180162e67–0x180162e6a`), `BL` is set to 1; otherwise `BL=0`.
+- Later, at `0x180162fee–0x180162ffc`, `BPL` is set to 1 only when `BL!=0` and the current row-block offset `R8D==0`.
+- `MOVZX R8D,BPL` at `0x18016307d` then supplies the fifth register argument to `FUN_1801623d0`, whose `TEST R9B,R9B` chooses between its two helper families.
+
+Therefore, at this callsite the mode flag is true only for the first row-block iteration and only when the compared scalar is zero and the initial row-block offset does not exceed the bound in `R9D`. It is false for later row-block iterations. The code also has a separate path that calls `FUN_1801623d0` at `0x18016337b` with `R9D=0`.
+
+The scalar at `[RSP+0x5b0]` and bound in `[RSP+0x5c8]` have not yet been mapped confidently to named GEMM ABI parameters. Consequently, do not yet label this as beta-zero, alpha-zero, overwrite, or accumulation mode. The derivation above is an instruction-level fact; its higher-level numerical meaning remains open.
