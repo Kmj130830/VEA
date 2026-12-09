@@ -69,6 +69,40 @@ object VsmPhoneEventPreprocessor {
     // comparison in FUN_180007ec0.
     private const val MIN_INTERVAL_SECONDS = 0.0010000000474974513
 
+    /**
+     * Prepares the separate 0x58-byte event rows consumed by FUN_1800782e0
+     * and FUN_180078590.
+     *
+     * Native order is FUN_180007330 (rewrite/merge lowercase "br" into
+     * "sil"), followed by FUN_180007cb0 (filter source intervals shorter
+     * than 0.001 s, then set each retained row's end to the next retained
+     * row's start; the last row keeps the original final end).
+     *
+     * This intentionally does not remove "-" markers: that belongs to the
+     * separate 0x38-byte phone-feature preprocessing path.
+     */
+    fun preprocessFrameRenderEvents(
+        source: List<VsmPhoneEvent>
+    ): List<VsmPhoneEvent> {
+        if (source.isEmpty()) return emptyList()
+
+        val breakNormalized = normalizeBreakEvents(source)
+        if (breakNormalized.isEmpty()) return emptyList()
+
+        val retained = breakNormalized.filter {
+            it.durationSeconds >= MIN_INTERVAL_SECONDS
+        }
+        if (retained.isEmpty()) return emptyList()
+
+        val finalEndSeconds = breakNormalized.last().endSeconds
+        return retained.mapIndexed { index, event ->
+            event.copy(
+                endSeconds = retained.getOrNull(index + 1)?.startSeconds
+                    ?: finalEndSeconds
+            )
+        }
+    }
+
     fun preprocess(source: List<VsmPhoneEvent>): List<VsmPhoneEvent> {
         if (source.isEmpty()) return emptyList()
 
