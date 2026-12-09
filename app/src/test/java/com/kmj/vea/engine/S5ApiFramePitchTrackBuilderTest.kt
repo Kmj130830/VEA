@@ -45,11 +45,11 @@ class S5ApiFramePitchTrackBuilderTest {
     fun appliesNativeFrameEventPreprocessingBeforeExpandingF0() {
         val actual = S5ApiFramePitchTrackBuilder.build(
             events = listOf(
-                event(0.0, 0.010, "a", 220f),
-                event(0.010, 0.0105, "i", 330f),
-                event(0.020, 0.030, "u", 440f)
+                event(0.0, 0.015625, "a", 220f),
+                event(0.015625, 0.016125, "i", 330f),
+                event(0.03125, 0.046875, "u", 440f)
             ),
-            framePeriodSeconds = 0.010f
+            framePeriodSeconds = 0.015625f
         )
 
         assertArrayEquals(
@@ -101,7 +101,7 @@ class S5ApiFramePitchTrackBuilderTest {
     }
 
     @Test
-    fun rejectsEmptyOrUnorderedEventsAndInvalidFramePeriods() {
+    fun rejectsEmptyOrUnorderedPreparedEventsAndInvalidFramePeriods() {
         assertThrows(IllegalArgumentException::class.java) {
             S5ApiFramePitchTrackBuilder.build(emptyList(), 0.004f)
         }
@@ -112,7 +112,7 @@ class S5ApiFramePitchTrackBuilderTest {
             )
         }
         assertThrows(IllegalArgumentException::class.java) {
-            S5ApiFramePitchTrackBuilder.build(
+            S5ApiFramePitchTrackBuilder.buildPrepared(
                 listOf(
                     event(0.0, 0.008, "a", 220f),
                     event(0.004, 0.006, "i", 330f)
