@@ -316,6 +316,59 @@ class S5ApiFrameModelFrameSession private constructor(
     }
 
     /**
+     * Processes an aligned phone frame using the coupled F0/gate/Gaussian
+     * inputs produced by [S5ApiFramePitchInputsBuilder]. The per-frame gate
+     * value is forwarded as the pitch-tail scale used by the pre-projection
+     * chain. F0 may contain extra ceil-generated tail rows beyond phone
+     * alignment; only the phone-aligned frame range is consumed here.
+     */
+    @Synchronized
+    fun processAlignedPhoneFrameWithPitchInputs(
+        alignedPhoneFeatures: S5ApiFrameAlignedPhoneFeatureMatrix,
+        frameAlignment: S5ApiTimedPhoneFrameAlignment,
+        frameIndex: Int,
+        preProjectionChain: S5ApiFramePreProjectionChain,
+        pitchInputs: S5ApiFramePitchInputs,
+        appendPitchScaleSentinel: Boolean,
+        nativeMode: Int,
+        finalActivationSelector: Int,
+        initialTerminalOutput: FloatArray,
+        preStagePrefixFeatures: FloatArray? = null,
+        parameterHistoryFrameIndex: Int = 0,
+        parameterHistoryParam8: Float = -1f,
+        parameterHistoryParam9: Float = 0f,
+        sideInputRowIndicesByStage: List<IntArray> = emptyList(),
+        initialResidual: FloatArray? = null,
+        capLeakyReluAtFour: Boolean = false,
+        runPostProjectionStack: Boolean = true
+    ): S5ApiFrameModelFrameResult {
+        require(pitchInputs.frameCount >= frameAlignment.frameCount) {
+            "Coupled pitch inputs must cover every phone-aligned frame."
+        }
+        return processAlignedPhoneFrame(
+            alignedPhoneFeatures = alignedPhoneFeatures,
+            frameAlignment = frameAlignment,
+            frameIndex = frameIndex,
+            preProjectionChain = preProjectionChain,
+            frameMajorPitchDistribution = pitchInputs.gaussianDistributionByFrame,
+            pitchDistributionWidth = pitchInputs.distributionWidth,
+            pitchTailScale = pitchInputs.pitchTailScaleAt(frameIndex),
+            appendPitchScaleSentinel = appendPitchScaleSentinel,
+            nativeMode = nativeMode,
+            finalActivationSelector = finalActivationSelector,
+            initialTerminalOutput = initialTerminalOutput,
+            preStagePrefixFeatures = preStagePrefixFeatures,
+            parameterHistoryFrameIndex = parameterHistoryFrameIndex,
+            parameterHistoryParam8 = parameterHistoryParam8,
+            parameterHistoryParam9 = parameterHistoryParam9,
+            sideInputRowIndicesByStage = sideInputRowIndicesByStage,
+            initialResidual = initialResidual,
+            capLeakyReluAtFour = capLeakyReluAtFour,
+            runPostProjectionStack = runPostProjectionStack
+        )
+    }
+
+    /**
      * Runs the native FUN_18003ab70 frame-loop policy over an already-prepared
      * [frame][feature] input matrix.
      *
