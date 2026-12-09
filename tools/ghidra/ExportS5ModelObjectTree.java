@@ -32,7 +32,7 @@ public class ExportS5ModelObjectTree extends GhidraScript {
         "180176910", // SSE2 grouped-column helper
         "1801734a0", // SSE2 12-column main helper
         "180174280", // SSE2 8-column remainder helper
-        "180173c10", // SSE2 4-column remainder helper
+        "180173c10", // SSE2 4-column remainder helper; complete body and callers are exported below
         "180161d30", // AVX-512 8-row inner kernel
         "180161c60"  // AVX-512 short row-tail kernel
     };
