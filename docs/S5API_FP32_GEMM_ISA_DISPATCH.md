@@ -144,6 +144,19 @@ The remaining-row path makes the store semantics explicit across all 16 output c
 
 The dispatcher callsite at `0x180169ab6` prepares the fourth argument from the same local byte (`BPL`) used for the 24-column call at `0x180169a25`. Thus the 24-column and 16-column AVX2 routes share the same beta/K-slice store-mode decision. The four-row inner function `FUN_18016bae0` is the next lower-level target for confirming its arithmetic instructions; this result establishes flag propagation and output semantics, not its exact SIMD instruction mix.
 
+## AVX2 16-column four-row inner helper
+
+`FUN_18016bae0` is the four-row inner helper called by the AVX2 16-column path `FUN_1801689f0`. Its recovered prototype places the output-update byte in `param_9`; the caller copies its own `param_4` into that argument unchanged.
+
+The decompiled body maintains eight 32-byte accumulators, representing two 8-FP32 vectors for each of four rows. It processes the main row body in groups of four and handles fewer than four remaining rows through a separate tail path. Each row accumulates 16 output columns.
+
+Its final output branch is explicit:
+
+- `param_9 == 0`: each of the 16 results per row is multiplied by `param_8` and added to the corresponding existing C value;
+- `param_9 != 0`: each result is multiplied by `param_8` and written without reading the previous C value.
+
+This independently confirms that the 16-column helper obeys the same add-versus-overwrite contract as the 24-column worker and partial-width helper. The decompiler's 32-byte vector types are consistent with eight FP32 lanes, but the exact arithmetic instruction sequence in `FUN_18016bae0` is not yet established by a full raw-instruction listing. Its SIMD/FMA classification remains pending until the instruction body is exported.
+
 ## Output-update flag in the AVX2 partial-width helper
 
 The recovered C prototype for `FUN_18016c500` exposes `param_5` as a byte-sized flag. Its scalar result store is explicit:
