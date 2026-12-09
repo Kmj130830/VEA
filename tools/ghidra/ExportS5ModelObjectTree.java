@@ -22,14 +22,14 @@ public class ExportS5ModelObjectTree extends GhidraScript {
     private static final int WINDOW_AFTER = 0x30;
     private static final int MAX_CALLERS = 80;
     private static final String[] SEEDS = {
-        "180162920", // AVX-512 main column kernel
-        "1801623d0", // AVX-512 secondary column/tail kernel
-        "180169810", // AVX2 general GEMM kernel
-        "1801684d0", // AVX2 short-K helper
-        "1801734a0", // SSE2 12-column kernel
-        "180174280", // SSE2 8-column kernel
-        "180173c10", // SSE2 4-column kernel
-        "180176e30"  // SSE2 scalar-tail kernel
+        "180161d30", // AVX-512 8-row inner kernel
+        "180161c60", // AVX-512 narrow tail kernel
+        "180159730", // AVX-512 second tile helper
+        "180168dd0", // AVX2 24-column kernel
+        "1801689f0", // AVX2 16-column kernel
+        "180169220", // AVX2 8-column kernel
+        "18016c500", // AVX2 narrow tail kernel
+        "180176910"  // SSE2 grouped-column helper
     };
 
     @Override
@@ -133,11 +133,11 @@ public class ExportS5ModelObjectTree extends GhidraScript {
             out.println("### FP16 matrix-vector kernel body: FUN_180131220");
             dumpWindow(out, toAddr("180131220"), 0, 0x110);
             out.println();
-            out.println("## SIMD GEMM inner-kernel instruction windows");
+            out.println("## ISA GEMM low-level helper instruction windows");
             out.println();
             String[] instructionSeeds = {
-                "180162920", "1801623d0", "180169810", "1801684d0",
-                "1801734a0", "180174280", "180173c10", "180176e30"
+                "180161d30", "180161c60", "180159730", "180168dd0",
+                "1801689f0", "180169220", "18016c500", "180176910"
             };
             for (String hex : instructionSeeds) {
                 out.println("### Instructions at " + hex);
