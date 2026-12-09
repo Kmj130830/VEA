@@ -51,16 +51,29 @@ object S5ApiFramePitchTrackBuilder {
         events: List<VsmPhoneEvent>,
         framePeriodSeconds: Float
     ): FloatArray {
+        val preparedEvents =
+            VsmPhoneEventPreprocessor.preprocessFrameRenderEvents(events)
+        return buildPrepared(
+            preparedEvents = preparedEvents,
+            framePeriodSeconds = framePeriodSeconds
+        )
+    }
+
+    /** Expands F0 values for an event list already prepared by the native 0x58 path. */
+    fun buildPrepared(
+        preparedEvents: List<VsmPhoneEvent>,
+        framePeriodSeconds: Float
+    ): FloatArray {
         require(framePeriodSeconds.isFinite() && framePeriodSeconds > 0f) {
             "Native pitch frame period must be finite and positive."
         }
-        require(events.isNotEmpty()) {
+        require(preparedEvents.isNotEmpty()) {
             "Native pitch-track construction requires at least one phone event."
         }
 
         var previousStart = -1.0
         var previousEnd = -1.0
-        for ((index, event) in events.withIndex()) {
+        for ((index, event) in preparedEvents.withIndex()) {
             require(event.startSeconds.isFinite() && event.endSeconds.isFinite()) {
                 "Phone event $index has a non-finite endpoint."
             }
@@ -78,7 +91,7 @@ object S5ApiFramePitchTrackBuilder {
         }
 
         val framePeriodDouble = framePeriodSeconds.toDouble()
-        val totalFrameRatio = events.last().endSeconds / framePeriodDouble
+        val totalFrameRatio = preparedEvents.last().endSeconds / framePeriodDouble
         require(totalFrameRatio.isFinite() && totalFrameRatio <= Int.MAX_VALUE.toDouble()) {
             "Native pitch frame count exceeds the supported Int range."
         }
@@ -89,7 +102,7 @@ object S5ApiFramePitchTrackBuilder {
 
         val result = FloatArray(frameCount)
         var frameCursor = 0
-        for ((index, event) in events.withIndex()) {
+        for ((index, event) in preparedEvents.withIndex()) {
             val endRatio = event.endSeconds / framePeriodDouble
             require(endRatio.isFinite() && endRatio <= Int.MAX_VALUE.toDouble()) {
                 "Phone event $index ends beyond the supported frame range."
@@ -108,7 +121,7 @@ object S5ApiFramePitchTrackBuilder {
         // Keep the same explicit final-record tail behavior as FUN_1800782e0.
         if (frameCursor < frameCount) {
             result.fill(
-                element = events.last().fundamentalFrequencyHz,
+                element = preparedEvents.last().fundamentalFrequencyHz,
                 fromIndex = frameCursor,
                 toIndex = frameCount
             )
