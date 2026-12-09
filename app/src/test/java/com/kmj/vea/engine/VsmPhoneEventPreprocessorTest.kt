@@ -165,6 +165,65 @@ class VsmPhoneEventPreprocessorTest {
     }
 
     @Test
+    fun frameRenderPathRewritesBreaksButKeepsHyphenRows() {
+        val input = listOf(
+            event(0.0, 0.02, "br", 1),
+            event(0.02, 0.04, "-", 2)
+        )
+
+        val output = VsmPhoneEventPreprocessor.preprocessFrameRenderEvents(input)
+
+        assertEquals(listOf("sil", "-"), output.map { it.phoneLabel })
+        assertEquals(listOf(1, 2), output.map { it.opaqueSourceU32 })
+    }
+
+    @Test
+    fun frameRenderPathMergesBreakAfterExistingSilence() {
+        val input = listOf(
+            event(0.0, 0.01, "sil", 10),
+            event(0.01, 0.02, "br", 11),
+            event(0.02, 0.03, "a", 12)
+        )
+
+        val output = VsmPhoneEventPreprocessor.preprocessFrameRenderEvents(input)
+
+        assertEquals(listOf("sil", "a"), output.map { it.phoneLabel })
+        assertEquals(0.02, output[0].endSeconds, 1e-9)
+        assertEquals(10, output[0].opaqueSourceU32)
+    }
+
+    @Test
+    fun frameRenderPathFiltersByOriginalDurationBeforeRewritingEndpoints() {
+        val input = listOf(
+            event(0.0, 0.01, "a", 1),
+            event(0.01, 0.0105, "i", 2),
+            event(0.02, 0.03, "u", 3)
+        )
+
+        val output = VsmPhoneEventPreprocessor.preprocessFrameRenderEvents(input)
+
+        assertEquals(listOf("a", "u"), output.map { it.phoneLabel })
+        assertEquals(0.02, output[0].endSeconds, 1e-9)
+        assertEquals(0.03, output[1].endSeconds, 1e-9)
+    }
+
+    @Test
+    fun frameRenderPathUsesNextRetainedStartAndKeepsFinalSourceEnd() {
+        val input = listOf(
+            event(0.0, 0.01, "a", 1),
+            event(0.01, 0.02, "-", 2),
+            event(0.025, 0.04, "i", 3)
+        )
+
+        val output = VsmPhoneEventPreprocessor.preprocessFrameRenderEvents(input)
+
+        assertEquals(listOf("a", "-", "i"), output.map { it.phoneLabel })
+        assertEquals(0.01, output[0].endSeconds, 1e-9)
+        assertEquals(0.025, output[1].endSeconds, 1e-9)
+        assertEquals(0.04, output[2].endSeconds, 1e-9)
+    }
+
+    @Test
     fun emptyInputProducesEmptyOutput() {
         assertTrue(VsmPhoneEventPreprocessor.preprocess(emptyList()).isEmpty())
     }
