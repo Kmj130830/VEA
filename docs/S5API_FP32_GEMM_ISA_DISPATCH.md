@@ -82,10 +82,24 @@ The latest low-level Ghidra export confirms architecture-specific arithmetic in 
 
 - AVX-512 `FUN_180161d30` loads three 64-byte vectors per iteration and uses `VBROADCASTSS` plus repeated `VFMADD231PS` operations to accumulate. Its output-update branch uses `VFMADD213PS` to combine the scaled accumulation with existing output values; the alternate branch scales and stores with `VMULPS`. This is a 512-bit ZMM FMA kernel, not merely a ZMM load/store wrapper.
 - AVX-512 helper `FUN_180161c60` uses two ZMM accumulators (`ZMM3`, `ZMM4`) with `VFMADD231PS`; its output path uses `VFMADD213PS` when preserving/updating existing C, or `VMULPS` when writing the scaled result without the previous C contribution.
-- AVX2 tail helper `FUN_18016c500` is represented by 32-byte vector values and uses `vmaskmovps_avx` masked vector reads/writes for partial-width lanes. The exact FMA instruction at the deeper loop address is being separately exported; do not generalize FMA use to every AVX2 helper yet.
+- AVX2 inner helper `FUN_18016bf50` processes FP32 values in 256-bit YMM vectors (eight lanes). Its loop broadcasts scalar operands with `VBROADCASTSS` and updates multiple YMM accumulators with `VFMADD231PS`. The decompiler shows a four-row unrolled body; this is a true fused multiply-add reduction path.
+- AVX2 tail/helper `FUN_18016c500` uses masked YMM reads/writes (`VMASKMOVPS`) for partial output lanes. When the output-update flag selects accumulation, it masked-loads existing C, performs `VFMADD231PS`, and masked-stores the result. In the alternate overwrite branch it uses `VMULPS` and masked stores without loading the previous C value. Thus this helper contains both fused and non-fused branches, depending on output-update mode.
 - SSE2 helper `FUN_180176910` loads 128-bit XMM vectors (four FP32 lanes), broadcasts scalar values with `SHUFPS`, and performs separate `MULPS` followed by `ADDPS` into its accumulators. This helper's accumulation is not fused.
 
 These instructions imply different rounding behavior is possible between ISA variants: AVX-512's fused multiply-add rounds the product-plus-sum as one operation, whereas the shown SSE2 helper rounds the multiply and add separately. This is static instruction-level evidence for these specific helper functions only; it is not a proof that every kernel in an ISA family has identical behavior, nor a measured numerical comparison.
+
+## AVX2 instruction-level follow-up
+
+The direct instruction window at `0x18016c0a0` belongs to `FUN_18016bf50` and shows:
+
+- three 256-bit YMM data loads at `0x18016c0a0`, `0x18016c0a5`, and `0x18016c0ab`;
+- a scalar broadcast at `0x18016c0b0`;
+- three consecutive `VFMADD231PS` updates at `0x18016c0b7`, `0x18016c0bc`, and `0x18016c0c1`;
+- further broadcast/FMA updates immediately following.
+
+The AVX2 tail branch at `0x18016cf61` masked-loads C using `VMASKMOVPS`, updates it with `VFMADD231PS`, and masked-stores it. The alternate branch beginning at `0x18016cf49` computes with `VMULPS` and masked-stores without a prior C load. This is direct evidence that the tail handles the output-update and overwrite modes differently.
+
+Consequently, the earlier shorthand “AVX2 FMA still pending” is superseded: FMA is confirmed in the main AVX2 row helper and in the accumulation branch of its partial-width helper. This does not imply every AVX2 microkernel uses FMA.
 
 ## Relationship to conditional-projection FP16 path
 
@@ -97,6 +111,7 @@ Thus, the generic branch is not simply an FP32 version of the same single-vector
 
 - Static worker ABI and tiling/branch structure: recovered by Ghidra decompilation.
 - Representative AVX-512 ZMM/FMA and SSE2 XMM multiply-add instruction sequences: confirmed in the named helpers above.
-- Complete AVX2 inner-loop instruction sequence and alignment contract: pending.
+- AVX2 256-bit YMM FMA accumulation and masked partial-width FMA/overwrite branches: confirmed in the named helpers above.
+- Full alignment requirements and every AVX2 helper's instruction mix: pending.
 - Numerical equivalence between FP16 projection and generic FP32 GEMM: not established.
 - Actual CPU path selected by a live S5API process: not observed.
