@@ -147,7 +147,7 @@ class S5ApiFrameTerminalSequenceExecutorTest {
             ]
         }"""
         val stage = S5ApiFrameModelTreeIndex.from(
-            S5ModelObjectTree.parseUtf8(json)
+            S5ApiFrameModelTreeTestFixture.parse(json)
         ).stages.single()
 
         val operator = S5ApiFrameStageTerminalOperatorLoader.load(
@@ -184,7 +184,7 @@ class S5ApiFrameTerminalSequenceExecutorTest {
             ]
         }"""
         val stage = S5ApiFrameModelTreeIndex.from(
-            S5ModelObjectTree.parseUtf8(json)
+            S5ApiFrameModelTreeTestFixture.parse(json)
         ).stages.single()
         val decoder = object : S5TypedTensorDecoder {
             override fun decodeFloatArray(encoded: String): FloatArray {
