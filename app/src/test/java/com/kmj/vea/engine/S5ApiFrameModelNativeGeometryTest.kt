@@ -54,6 +54,7 @@ class S5ApiFrameModelNativeGeometryTest {
         assertEquals(listOf(418), geometry.initialInputFeatureWidths)
         assertEquals(64, geometry.channelCount)
         assertEquals(3, geometry.innerOperatorCount)
+        assertEquals(414, geometry.timedPhoneEventFeatureWidth)
         assertEquals(listOf(1, 2, 4, 8, 1, 2, 4, 8, 1), geometry.stageDelaySteps)
         assertEquals(128, geometry.finalOutputVectorWidth)
 
@@ -96,6 +97,23 @@ class S5ApiFrameModelNativeGeometryTest {
         assertTrue(layout.ringSpecs.drop(1).all {
             it.elementCount == 64 && it.slotStride == 64
         })
+    }
+
+    @Test
+    fun rejectsTimedPhoneWidthWhenTheInputCannotContainTheFourValueSuffix() {
+        val tooNarrow = S5ApiFrameModelNativeGeometry.from(
+            tree(inputWidths = "3")
+        )
+        assertThrows(IllegalArgumentException::class.java) {
+            tooNarrow.timedPhoneEventFeatureWidth
+        }
+
+        val heterogeneous = S5ApiFrameModelNativeGeometry.from(
+            tree(initialCount = "2", inputWidths = "[418,420]")
+        )
+        assertThrows(IllegalArgumentException::class.java) {
+            heterogeneous.timedPhoneEventFeatureWidth
+        }
     }
 
     @Test
