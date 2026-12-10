@@ -5,15 +5,30 @@ import org.junit.Assert.assertThrows
 import org.junit.Test
 
 class S5ApiFrameModelNativeGeometryTest {
+    private class FixedIntegerDecoder(
+        private val values: IntArray
+    ) : S5TypedTensorDecoder {
+        override fun decodeFloatArray(encoded: String): FloatArray =
+            throw UnsupportedOperationException("This fixture contains only *S32 values.")
+
+        override fun decodeInt32Array(encoded: String): IntArray {
+            require(encoded.startsWith("*S32"))
+            return values.copyOf()
+        }
+    }
+
     private fun tree(
         initialCount: String = "1",
         inputWidths: String = "418",
         channels: String = "64",
         innerCount: String = "3",
-        outputWidth: String = "128"
+        outputWidth: String = "128",
+        stageCount: Int = 9,
+        stageDelays: String = "[1,2,4,8,1,2,4,8,1]"
     ): S5ModelObjectTree {
         val keys = S5ApiFrameModelPropertyKeys
         val geometry = S5ApiFrameModelNativeGeometry
+        val stages = List(stageCount) { "{}" }.joinToString(",")
         val json = """
             {
               "${keys.FRAME_CONFIGURATION}": {
@@ -21,21 +36,24 @@ class S5ApiFrameModelNativeGeometryTest {
                 "${geometry.INITIAL_INPUT_FEATURE_WIDTHS_KEY}": $inputWidths,
                 "${geometry.CHANNEL_COUNT_KEY}": $channels,
                 "${geometry.INNER_OPERATOR_COUNT_KEY}": $innerCount,
+                "${geometry.STAGE_DELAY_STEPS_KEY}": $stageDelays,
                 "${keys.FINAL_OUTPUT_VECTOR_WIDTH}": $outputWidth
-              }
+              },
+              "${keys.STAGE_OBJECT_ARRAY}": [$stages]
             }
         """.trimIndent()
         return S5ModelObjectTree.parseUtf8(json.toByteArray())
     }
 
     @Test
-    fun readsTheRecoveredMegpoidMatrixGeometryFromNativeConfiguration() {
+    fun readsTheRecoveredMegpoidMatrixGeometryAndPerStageDelays() {
         val geometry = S5ApiFrameModelNativeGeometry.from(tree())
 
         assertEquals(1, geometry.initialOperatorCount)
         assertEquals(listOf(418), geometry.initialInputFeatureWidths)
         assertEquals(64, geometry.channelCount)
         assertEquals(3, geometry.innerOperatorCount)
+        assertEquals(listOf(1, 2, 4, 8, 1, 2, 4, 8, 1), geometry.stageDelaySteps)
         assertEquals(128, geometry.finalOutputVectorWidth)
 
         // These dimensions reproduce the observed model tensor element counts.
@@ -53,6 +71,15 @@ class S5ApiFrameModelNativeGeometryTest {
             8_192,
             geometry.finalOutputVectorWidth * geometry.channelCount
         )
+    }
+
+    @Test
+    fun readsPackedS32StageDelayVectorThroughTheNativeDecoder() {
+        val geometry = S5ApiFrameModelNativeGeometry.from(
+            tree(stageDelays = "\"*S32packed\""),
+            FixedIntegerDecoder(intArrayOf(1, 2, 4, 8, 1, 2, 4, 8, 1))
+        )
+        assertEquals(listOf(1, 2, 4, 8, 1, 2, 4, 8, 1), geometry.stageDelaySteps)
     }
 
     @Test
@@ -74,6 +101,36 @@ class S5ApiFrameModelNativeGeometryTest {
         assertThrows(IllegalArgumentException::class.java) {
             S5ApiFrameModelNativeGeometry.from(
                 tree(initialCount = "2", inputWidths = "[418]")
+            )
+        }
+    }
+
+    @Test
+    fun rejectsStageDelayVectorLengthThatDoesNotMatchStageArray() {
+        assertThrows(IllegalArgumentException::class.java) {
+            S5ApiFrameModelNativeGeometry.from(
+                tree(stageCount = 9, stageDelays = "[1,2,4]")
+            )
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            S5ApiFrameModelNativeGeometry.from(
+                tree(stageCount = 9, stageDelays = "\"*S32packed\""),
+                FixedIntegerDecoder(intArrayOf(1, 2, 4))
+            )
+        }
+    }
+
+    @Test
+    fun rejectsNegativeStageDelayValues() {
+        assertThrows(IllegalArgumentException::class.java) {
+            S5ApiFrameModelNativeGeometry.from(
+                tree(stageDelays = "[1,2,-1,8,1,2,4,8,1]")
+            )
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            S5ApiFrameModelNativeGeometry.from(
+                tree(stageDelays = "\"*S32packed\""),
+                FixedIntegerDecoder(intArrayOf(1, 2, -1, 8, 1, 2, 4, 8, 1))
             )
         }
     }
