@@ -554,7 +554,8 @@ class S5ApiFrameModelFrameSession private constructor(
                 S5ApiBlockMatrixPortableKernels.float16Context(),
             float32KernelContext: S5ApiBlockMatrix32KernelContext =
                 S5ApiBlockMatrixPortableKernels.float32Context(),
-            projectionStack: S5ApiFrameProjectionStack? = null
+            projectionStack: S5ApiFrameProjectionStack? = null,
+            preparedInitialOperators: List<S5ApiFrameVectorOperator>? = null
         ): S5ApiFrameModelFrameSession {
             require(layout.stageCount > 0) {
                 "A streaming S5API frame session requires at least one nested stage."
@@ -578,17 +579,29 @@ class S5ApiFrameModelFrameSession private constructor(
                 }
             }
 
-            val initialOperators = S5ApiFrameInitialOperatorBankLoader.load(
-                modelTree = modelTree,
-                inputFeatures = layout.ringSpecs[0].elementCount,
-                outputFeatures = layout.ringSpecs[1].elementCount,
-                initialOperatorCount = layout.initialOperatorCount,
-                storagePrecision = storagePrecision,
-                float16Encoder = float16Encoder,
-                tensorDecoder = tensorDecoder,
-                float16KernelContext = float16KernelContext,
-                float32KernelContext = float32KernelContext
-            )
+            val initialOperators = preparedInitialOperators?.toList()
+                ?: S5ApiFrameInitialOperatorBankLoader.load(
+                    modelTree = modelTree,
+                    inputFeatures = layout.ringSpecs[0].elementCount,
+                    outputFeatures = layout.ringSpecs[1].elementCount,
+                    initialOperatorCount = layout.initialOperatorCount,
+                    storagePrecision = storagePrecision,
+                    float16Encoder = float16Encoder,
+                    tensorDecoder = tensorDecoder,
+                    float16KernelContext = float16KernelContext,
+                    float32KernelContext = float32KernelContext
+                )
+            require(initialOperators.size == layout.initialOperatorCount) {
+                "Prepared initial-operator count does not match the native frame-state layout."
+            }
+            initialOperators.forEachIndexed { index, operator ->
+                require(operator.inputFeatures == layout.ringSpecs[0].elementCount) {
+                    "Prepared initial operator $index input width does not match the native input ring."
+                }
+                require(operator.outputFeatures == layout.ringSpecs[1].elementCount) {
+                    "Prepared initial operator $index output width does not match the first stage ring."
+                }
+            }
             val parameterHistory = S5ApiFrameParameterHistoryLoader.loadOrNull(
                 modelTree = modelTree,
                 tensorDecoder = tensorDecoder
