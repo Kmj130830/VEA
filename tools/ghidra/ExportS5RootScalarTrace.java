@@ -42,7 +42,11 @@ public class ExportS5RootScalarTrace extends GhidraScript {
             "1800dc0a0", "1800b6a20", "1800b6d40",
             "18009c9e0", "18009b7b0", "180035b70", "180059c90",
             "1800c7ad0", "18012b4a0", "18012b140", "18012b320",
-            "18012b470", "18012b450", "1800ced10"
+            "18012b470", "18012b450", "1800ced10",
+            // Model-mode selection and native selected-context property lookup.
+            "1800873a0", "180023600", "180023760", "180020a80",
+            "18001f310", "180025ec0", "180006970", "18000fdc0",
+            "18000fe00", "180081940"
         };
         LinkedHashMap<Address, Function> selected = new LinkedHashMap<>();
         for (String hex : seeds) {
@@ -115,6 +119,16 @@ public class ExportS5RootScalarTrace extends GhidraScript {
                 if (count == 0) out.println("No direct call instruction found.");
                 out.println();
             }
+
+            out.println("## Model-mode string constants referenced by Func_47a12a73");
+            out.println();
+            dumpBytes(out, "18019cd44", 64);
+            dumpBytes(out, "18019bdb4", 64);
+            out.println();
+            out.println("## Mode-selection instruction window");
+            out.println();
+            dumpWindow(out, toAddr("1800874d0"), 0x20, 0x220);
+            out.println();
 
             DecompInterface decompiler = new DecompInterface();
             decompiler.setOptions(new DecompileOptions());
@@ -192,4 +206,32 @@ public class ExportS5RootScalarTrace extends GhidraScript {
         }
         println("S5API root scalar report written: " + output.getAbsolutePath());
     }
+
+    private void dumpBytes(PrintWriter out, String hexAddress, int length) {
+        Address address = toAddr(hexAddress);
+        byte[] bytes = new byte[length];
+        out.println("### Data at " + address + " (" + length + " bytes)");
+        try {
+            currentProgram.getMemory().getBytes(address, bytes);
+            StringBuilder hex = new StringBuilder();
+            StringBuilder ascii = new StringBuilder();
+            for (byte value : bytes) {
+                int b = value & 0xff;
+                if (hex.length() > 0) hex.append(' ');
+                hex.append(String.format("%02x", b));
+                ascii.append(b >= 0x20 && b <= 0x7e ? (char)b : '.');
+            }
+            out.println("- bytes: " + hex);
+            out.println("- ASCII: " + ascii);
+            ghidra.program.model.listing.Data data = currentProgram.getListing().getDataAt(address);
+            if (data != null) {
+                out.println("- data type: " + data.getDataType().getDisplayName());
+                out.println("- defined value: " + data.getDefaultValueRepresentation());
+            }
+        } catch (Exception error) {
+            out.println("- read failed: " + error.getMessage());
+        }
+        out.println();
+    }
+
 }
