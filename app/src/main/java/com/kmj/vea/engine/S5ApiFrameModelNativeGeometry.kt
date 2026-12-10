@@ -62,7 +62,7 @@ data class S5ApiFrameModelNativeGeometry(
     }
 
     companion object {
-        const val INITIAL_OPERATOR_COUNT_KEY = "f5a8f96b087be933c25ed0df6f1b1566"
+        const val INITIAL_OPERATOR_COUNT_KEY = "d6f52caa5c990030910b22e4bf83fdd3"
         const val INITIAL_INPUT_FEATURE_WIDTHS_KEY = "3fecf2d78547692b4157889e04a498f0"
         const val CHANNEL_COUNT_KEY = "247e226db757c8012220030394d22b2e"
         const val INNER_OPERATOR_COUNT_KEY = "3827675def4928c64aed78f71571ae53"
