@@ -23,7 +23,7 @@ class S5ApiFramePreStageProjectionLoaderTest {
             "${keys.STAGE_OBJECT_ARRAY}":[]
             $optional
         }"""
-        return S5ApiFrameModelTreeIndex.from(S5ModelObjectTree.parseUtf8(json))
+        return S5ApiFrameModelTreeIndex.from(S5ApiFrameModelTreeTestFixture.parse(json))
     }
 
     @Test
