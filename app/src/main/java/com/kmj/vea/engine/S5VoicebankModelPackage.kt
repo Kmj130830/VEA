@@ -65,6 +65,25 @@ data class S5VoicebankModelPackage(
         nativeFrameModelGeometry.createHistoryWorkspaceLayout()
     }
 
+    /**
+     * Decodes the actual initial, stage-inner and stage-terminal BlockMatrix
+     * weights from the selected native frame object. Bias payloads remain
+     * indexed separately and are not applied by this preparation step.
+     */
+    fun prepareNativeFrameOperatorBanks(
+        storagePrecision: S5ApiBlockMatrixStoragePrecision =
+            S5ApiBlockMatrixStoragePrecision.FLOAT32,
+        float16Encoder: S5ApiBlockMatrixFloat16Encoder? = null,
+        tensorDecoder: S5TypedTensorDecoder = NativeS5TypedTensorDecoder
+    ): S5ApiFrameModelOperatorBanks =
+        S5ApiFrameModelOperatorBankPreparer.prepare(
+            modelTree = nativeFrameModelTreeIndex,
+            geometry = nativeFrameModelGeometry,
+            storagePrecision = storagePrecision,
+            float16Encoder = float16Encoder,
+            tensorDecoder = tensorDecoder
+        )
+
     val modelMemberCount: Int
         get() = models.members.size
 
