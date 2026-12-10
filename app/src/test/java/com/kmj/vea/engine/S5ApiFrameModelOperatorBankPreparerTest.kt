@@ -120,9 +120,14 @@ class S5ApiFrameModelOperatorBankPreparerTest {
 
     @Test
     fun rejectsStageCountMismatchBeforeDecodingAnyWeights() {
-        val tree = frameModelTree(stageCount = 8)
+        val tree = frameModelTree(
+            stageCount = 8,
+            stageDelays = "[1,2,4,8,1,2,4,8]"
+        )
         val index = S5ApiFrameModelTreeIndex.from(tree)
-        val geometry = S5ApiFrameModelNativeGeometry.from(tree)
+        val geometry = S5ApiFrameModelNativeGeometry.from(tree).copy(
+            stageDelaySteps = listOf(1, 2, 4, 8, 1, 2, 4, 8, 1)
+        )
 
         assertThrows(IllegalArgumentException::class.java) {
             S5ApiFrameModelOperatorBankPreparer.prepare(
