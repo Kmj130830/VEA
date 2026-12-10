@@ -138,6 +138,41 @@ class S5ApiFrameModelOperatorBankPreparerTest {
     }
 
     @Test
+    fun executesOneFrameThroughAllNinePreparedGenericFrameStages() {
+        val tree = frameModelTree()
+        val modelIndex = S5ApiFrameModelTreeIndex.from(tree)
+        val geometry = S5ApiFrameModelNativeGeometry.from(tree)
+        val banks = S5ApiFrameModelOperatorBankPreparer.prepare(
+            modelTree = modelIndex,
+            geometry = geometry,
+            tensorDecoder = SizedFloatDecoder()
+        )
+        val layout = geometry.createHistoryWorkspaceLayout()
+        val session = S5ApiFrameModelFrameSession.create(
+            modelTree = modelIndex,
+            layout = layout,
+            stagePlans = banks.createRuntimePlans(nativeTerminalMode = 1),
+            storagePrecision = S5ApiBlockMatrixStoragePrecision.FLOAT32,
+            preparedInitialOperators = banks.createInitialOperators()
+        )
+
+        val result = session.processFrame(
+            inputFrame = FloatArray(418) { 1f },
+            nativeMode = 1,
+            finalActivationSelector = 1,
+            initialTerminalOutput = FloatArray(128)
+        )
+
+        assertEquals(9, result.stageSequence.stageCount)
+        assertEquals(128, result.terminalSequence.outputWidth)
+        assertEquals(9, session.stageCount)
+        assertEquals(418, session.initialInputFeatures)
+        assertTrue(result.terminalSequence.copyActivatedOutput().all { it.isFinite() })
+        assertArrayEquals(LongArray(10) { 1L }, session.workspace.copyCursors())
+        assertNull(result.copyPostProjectionOutput())
+    }
+
+    @Test
     fun selectsOverwriteDispatchOnlyWhenNativeTerminalModeIsOne() {
         val tree = frameModelTree()
         val prepared = S5ApiFrameModelOperatorBankPreparer.prepare(
