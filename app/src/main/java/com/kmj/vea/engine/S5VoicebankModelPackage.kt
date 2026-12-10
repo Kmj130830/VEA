@@ -58,6 +58,13 @@ data class S5VoicebankModelPackage(
         S5ApiFrameModelNativeGeometry.from(nativeFrameModelTree)
     }
 
+    /** Exact circular-history ring dimensions for all nine native frame stages. */
+    val nativeFrameModelHistoryLayout: S5ApiFrameHistoryWorkspaceLayout by lazy(
+        LazyThreadSafetyMode.PUBLICATION
+    ) {
+        nativeFrameModelGeometry.createHistoryWorkspaceLayout()
+    }
+
     val modelMemberCount: Int
         get() = models.members.size
 
