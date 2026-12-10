@@ -24,7 +24,7 @@ class S5ApiFrameStageInnerOperatorBankLoaderTest {
                 ]
             }
         """.trimIndent()
-        return S5ApiFrameModelTreeIndex.from(S5ModelObjectTree.parseUtf8(json)).stages.single()
+        return S5ApiFrameModelTreeIndex.from(S5ApiFrameModelTreeTestFixture.parse(json)).stages.single()
     }
 
     @Test
