@@ -20,9 +20,11 @@ class S5ApiFrameProjectionModelTreeIndexTest {
         hiddenBranches: Int = 1,
         hiddenLayersPerBranch: Int = 1,
         finalBranches: Int = 1,
-        hiddenOperator: String = "{}",
-        finalOperator: String = "{}"
+        hiddenOperator: String? = null,
+        finalOperator: String? = null
     ): S5ModelObjectTree {
+        val hiddenOperatorJson = hiddenOperator ?: operatorNode(1, 1)
+        val finalOperatorJson = finalOperator ?: operatorNode(1, 1)
         val keys = S5ApiFrameProjectionModelTreeIndex
         val frameKeys = S5ApiFrameModelPropertyKeys
         val config = """
@@ -36,10 +38,10 @@ class S5ApiFrameProjectionModelTreeIndexTest {
         """.trimIndent()
         val hidden = List(hiddenBranches) {
             List(hiddenLayersPerBranch) {
-                """{"${keys.HIDDEN_LAYER_OPERATOR_KEY}":$hiddenOperator}"""
+                """{"${keys.HIDDEN_LAYER_OPERATOR_KEY}":$hiddenOperatorJson}"""
             }.joinToString(",", prefix = "[", postfix = "]")
         }.joinToString(",", prefix = "[", postfix = "]")
-        val final = List(finalBranches) { finalOperator }
+        val final = List(finalBranches) { finalOperatorJson }
             .joinToString(",", prefix = "[", postfix = "]")
         val json = """
             {
