@@ -27,7 +27,7 @@ class S5ApiFrameModelFrameExecutorTest {
                 }
             ]
         }"""
-        return S5ApiFrameModelTreeIndex.from(S5ModelObjectTree.parseUtf8(json))
+        return S5ApiFrameModelTreeIndex.from(S5ApiFrameModelTreeTestFixture.parse(json))
     }
 
 
@@ -57,7 +57,7 @@ class S5ApiFrameModelFrameExecutorTest {
                 }
             ]
         }"""
-        return S5ApiFrameModelTreeIndex.from(S5ModelObjectTree.parseUtf8(json))
+        return S5ApiFrameModelTreeIndex.from(S5ApiFrameModelTreeTestFixture.parse(json))
     }
 
     private fun layout() = S5ApiFrameHistoryWorkspaceLayout.fromNativeFrameState(
