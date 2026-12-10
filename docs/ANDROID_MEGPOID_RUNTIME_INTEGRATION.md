@@ -1010,3 +1010,75 @@ generic frame graph's inner/terminal operator banks, construct the
 `S5ApiFrameModelFrameSession`, or prove equivalence to the active VTB2
 Dense/Temporal/Alternate/Residual sequence graph. No audio/WAV output is
 claimed; G2P remains out of scope.
+
+
+## Megpoid generic frame graph: native geometry, operator banks and session assembly — 2026-12-10
+
+The mode-3-selected `c688ac0ef614fc2004874245946c9580` object has now
+been decoded against the generic `FUN_180060270` frame constructor schema.
+Its nested configuration includes the native geometry descriptors, including
+the packed integer delay vector `b028f94998d330bc643746f7a453feed`.
+
+For the hash-validated AI Megpoid V7 model, the recovered geometry is:
+
+| Native value | Value |
+|---|---:|
+| Initial operator count | 1 |
+| Initial input feature width | 418 |
+| Stage channel width C | 64 |
+| Inner operators per stage | 3 |
+| Final output-vector width | 128 |
+| Stage count | 9 |
+| Stage delay steps | `[1,2,4,8,1,2,4,8,1]` |
+
+The delay vector is stored as `*S32` and is decoded through the typed integer
+tensor decoder. It is validated against the nine-element stage array. The
+history workspace builder now uses the native formula already traced in
+`FUN_18005cba0`: initial ring capacity is next-power-of-two(initial operator
+count), and each stage ring capacity is
+next-power-of-two((innerOperatorCount - 1) * stageDelayStep + 1).
+This gives stage capacities `[4,8,16,32,4,8,16,32,4]`; every stage ring stores
+64 values with stride 64. The initial ring stores 418 values with stride 424.
+
+The actual operator objects contain packed F32 tensor members under the
+canonical hashed parameter names:
+- `weight`: `30c16498ff30815c43d58f610a91f938`;
+- `bias`: `c169d8ef47cc23f097ff312d08a6f829`.
+
+The initial bank contains one 64-by-418 weight matrix and a separate 64-value
+bias tensor. Every stage-inner object contains three 128-by-64 weight
+matrices and a separate 128-value bias tensor. Every terminal object contains
+one 128-by-64 weight matrix and no bias member. The generic native
+`FUN_18001e360` factory's recovered matrix path consumes the weight member;
+the separate bias values are indexed and retained, but no bias-add operation
+is inferred from their presence.
+
+Android now has:
+- `S5ApiFrameOperatorTensorIndex` for the actual hashed weight and optional
+  bias members;
+- `S5ApiFrameModelNativeGeometry` for the native dimensions and stage delay
+  vector;
+- `S5ApiFrameModelOperatorBankPreparer` for initial, inner and terminal
+  `BlockMatrix32/16` banks;
+- `S5ApiFrameModelOperatorBanks.createInitialOperators()` and
+  `createRuntimePlans()` to adapt those banks to the existing stateful
+  frame executors;
+- `S5VoicebankModelPackage.createNativeFrameModelSession()` to assemble a
+  persistent generic frame session from the selected AI Megpoid package.
+
+The supplied model has no stage side-input objects. The current preparation
+path rejects a frame tree that does contain one rather than silently
+discarding its `+0x28` descriptors or `+0x20` complement matrix. The package
+session entry point also requires the caller to provide
+`nativeTerminalMode`: this controls terminal `+0x28` overwrite versus
+`+0x30` accumulation and is distinct from the model-context mode 3. It does
+not guess final activation flags or the initial terminal output vector.
+
+This completes model-context selection, native frame-tree indexing,
+frame-history layout derivation, matrix weight decoding and generic session
+assembly for the selected frame object. It does not yet establish the full
+voice synthesis route from phone frames through the separate VTB2
+Temporal/Alternate/Residual sequence graph, the final acoustic output-domain
+conversion, or a verified WAV. The session's 128-wide terminal output remains
+a generic frame feature vector until that final conversion is traced and
+implemented. G2P remains paused.
