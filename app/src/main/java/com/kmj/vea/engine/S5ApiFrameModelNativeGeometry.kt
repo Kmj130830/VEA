@@ -13,6 +13,25 @@ data class S5ApiFrameModelNativeGeometry(
     val stageDelaySteps: List<Int>,
     val finalOutputVectorWidth: Int
 ) {
+    /**
+     * Builds the native circular-history layout from the exact frame-state
+     * dimensions. This model currently exposes one initial input width; a
+     * heterogeneous initial-width bank is rejected rather than coerced.
+     */
+    fun createHistoryWorkspaceLayout(): S5ApiFrameHistoryWorkspaceLayout {
+        val inputWidths = initialInputFeatureWidths.distinct()
+        require(inputWidths.size == 1) {
+            "Native history ring width is ambiguous for heterogeneous initial operator inputs."
+        }
+        return S5ApiFrameHistoryWorkspaceLayout.fromNativeFrameState(
+            initialInputFeatureCount = inputWidths.single(),
+            initialOperatorCount = initialOperatorCount,
+            stageChannels = channelCount,
+            stageInnerOperatorCount = innerOperatorCount,
+            stageDelaySteps = stageDelaySteps.toIntArray()
+        )
+    }
+
     init {
         require(initialOperatorCount > 0)
         require(initialInputFeatureWidths.size == initialOperatorCount)
