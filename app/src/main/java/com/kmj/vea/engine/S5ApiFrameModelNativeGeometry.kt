@@ -76,7 +76,8 @@ data class S5ApiFrameModelNativeGeometry(
             val inputWidths = readIntegerVector(
                 config = config,
                 key = INITIAL_INPUT_FEATURE_WIDTHS_KEY,
-                expectedCount = initialCount
+                expectedCount = initialCount,
+                tensorDecoder = tensorDecoder
             )
             val channels = readInteger(config, CHANNEL_COUNT_KEY)
             val innerCount = readInteger(config, INNER_OPERATOR_COUNT_KEY)
