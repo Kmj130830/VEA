@@ -32,6 +32,24 @@ data class S5ApiFrameModelNativeGeometry(
         )
     }
 
+    /**
+     * Native timed-phone path appends exactly four timing/control scalars
+     * after the event-owned phone feature row. This derived width is valid
+     * only for a single shared initial input width.
+     */
+    val timedPhoneEventFeatureWidth: Int
+        get() {
+            require(initialInputFeatureWidths.distinct().size == 1) {
+                "Timed-phone input width is ambiguous for heterogeneous initial operators."
+            }
+            val width = initialInputFeatureWidths.single() -
+                S5ApiFrameTimingControlFeatureBuilder.SUFFIX_FEATURE_COUNT
+            require(width > 0) {
+                "Native initial input width is too small for the timed-phone control suffix."
+            }
+            return width
+        }
+
     init {
         require(initialOperatorCount > 0)
         require(initialInputFeatureWidths.size == initialOperatorCount)
