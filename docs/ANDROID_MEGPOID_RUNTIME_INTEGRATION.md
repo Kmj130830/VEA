@@ -957,3 +957,56 @@ this path. The extracted generic frame-tree schema is still distinct from
 the nine named VTMG layers and the VTB2 sequence graph until tensor identity
 and execution mapping are proven. No frame session is automatically run and
 no audio/WAV is claimed. G2P remains out of scope.
+
+
+## AI Megpoid V7 primary frame-model mode and actual object shape — 2026-12-10
+
+The latest focused render-root trace from workflow
+[48495348573](https://github.com/Kmj130830/VEA/actions/runs/48495348573)
+resolves the primary descriptor's mode for the hash-validated supplied
+AI Megpoid V7 VTB2 model.
+
+- `FUN_180023600` generates the direct root-property key
+  `0f457de4deea73b586c1096a67f5043d`. The value in the supplied VTB2 is
+  the string `2f9585e327df5df9eaffdbabc4b52d8b`.
+- `FUN_180025ec0` generates that exact comparison string. In
+  `Func_47a12a73`, the third comparison assigns mode `3`; the first and
+  second comparison helpers assign modes `1` and `2` respectively.
+  Thus this model's primary descriptor mode is **3**, not merely one of the
+  possible child-selecting modes.
+- Mode 3 selects root child
+  `6dbe9f75292d82b3cc6c57bd65089b20`. Under that object, the native
+  frame-model property is
+  `c688ac0ef614fc2004874245946c9580`.
+
+The actual frame-model JSON object has five root members: its nested frame
+configuration (`3c77d931295c40d4d75d971398fee8a1)), the initial operator
+bank, the nine-entry stage array, and two one-row auxiliary arrays. Its
+nine stages each contain the required inner-operator bank and terminal
+operator object; the optional stage side-input object is absent.
+
+The nested configuration has the native values:
+- pre-stage enabled: `false`, key
+  `2bda8ad1874fcc22079343164f287567`;
+- auxiliary-history column count: `0`, key
+  `b959502c5863dab8618aad0a2fd25076`;
+- auxiliary-history row count: `0`, key
+  `b6cb2eef989a98b86bc28bcbaf1cc4d1`;
+- final output-vector width: `128`, key
+  `731aacbf65e8845bb02f662f0b402053`.
+
+The Android `S5ApiFrameModelTreeIndex` has now been corrected to read those
+four scalar settings from the nested configuration object, while keeping
+the initial operator bank, stage array, optional pre-stage object and
+conditional auxiliary-history payload at the frame-model object's root.
+The previously reversed key strings for the pre-stage flag and history
+dimensions have been replaced with the actual native lookup-key word order.
+Tests now include a Megpoid-shaped object with nine stages, no side-input
+objects, disabled pre-stage, zero history dimensions and output width 128.
+
+This completes the mode-selection and JSON-schema selection for the
+hash-validated AI Megpoid V7 model. It does **not** yet decode or compile the
+generic frame graph's inner/terminal operator banks, construct the
+`S5ApiFrameModelFrameSession`, or prove equivalence to the active VTB2
+Dense/Temporal/Alternate/Residual sequence graph. No audio/WAV output is
+claimed; G2P remains out of scope.
