@@ -19,6 +19,38 @@ data class S5VoicebankModelPackage(
     val singerModel: S5ModelArchiveMember
         get() = models.singerModel
 
+    /**
+     * Native primary-descriptor mode decoded from the VTB2 root's
+     * model-mode property. AI Megpoid V7 resolves to mode 3 from its
+     * hash-validated model value; the mode is not hard-coded here.
+     */
+    val nativeFrameModelMode: Int by lazy(
+        LazyThreadSafetyMode.PUBLICATION
+    ) {
+        S5MegpoidFrameModelTreeSource.resolvePrimaryRenderMode(singerModel.tree)
+    }
+
+    /**
+     * Generic S5API frame-model object selected by the native primary
+     * descriptor's mode-dependent context lookup. This is kept distinct
+     * from the active VTB2 residual/sequence tensors and shared VTMG layers.
+     */
+    val nativeFrameModelTree: S5ModelObjectTree by lazy(
+        LazyThreadSafetyMode.PUBLICATION
+    ) {
+        S5MegpoidFrameModelTreeSource.extractForPrimaryDescriptor(
+            modelTreeRoot = singerModel.tree,
+            renderMode = nativeFrameModelMode
+        )
+    }
+
+    /** Parsed schema for the native descriptor's always-initialized +0x3E8 frame child. */
+    val nativeFrameModelTreeIndex: S5ApiFrameModelTreeIndex by lazy(
+        LazyThreadSafetyMode.PUBLICATION
+    ) {
+        S5ApiFrameModelTreeIndex.from(nativeFrameModelTree)
+    }
+
     val modelMemberCount: Int
         get() = models.members.size
 
