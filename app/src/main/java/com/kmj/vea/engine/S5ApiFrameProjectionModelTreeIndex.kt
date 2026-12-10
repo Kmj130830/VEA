@@ -87,17 +87,17 @@ class S5ApiFrameProjectionModelTreeIndex private constructor(
 
             val hiddenTable = requiredArray(root, HIDDEN_PROJECTION_TABLE_KEY)
             val finalTable = requiredArray(root, FINAL_PROJECTION_TABLE_KEY)
-            require(hiddenTable.values.size == branchCount) {
+            require(hiddenTable.size == branchCount) {
                 "Native hidden projection table has ${hiddenTable.values.size} branches; expected $branchCount."
             }
-            require(finalTable.values.size == branchCount) {
+            require(finalTable.size == branchCount) {
                 "Native final projection table has ${finalTable.values.size} branches; expected $branchCount."
             }
 
             var outputOffset = 0
             val branches = List(branchCount) { branchIndex ->
                 val branchLayers = try {
-                    hiddenTable.values[branchIndex].asArray()
+                    hiddenTable[branchIndex].asArray()
                 } catch (error: IllegalArgumentException) {
                     throw IllegalArgumentException(
                         "Hidden projection branch $branchIndex must be a layer array.",
@@ -135,7 +135,7 @@ class S5ApiFrameProjectionModelTreeIndex private constructor(
                 }
 
                 val finalObject = try {
-                    finalTable.values[branchIndex].asObject()
+                    finalTable[branchIndex].asObject()
                 } catch (error: IllegalArgumentException) {
                     throw IllegalArgumentException(
                         "Final projection branch $branchIndex must be an operator object.",
@@ -175,7 +175,7 @@ class S5ApiFrameProjectionModelTreeIndex private constructor(
         private fun requiredArray(
             fields: Map<String, S5ModelValue>,
             key: String
-        ): S5ModelValue.ArrayValue {
+        ): List<S5ModelValue> {
             val value = fields[key]
                 ?: throw IllegalArgumentException("Missing native projection table '$key'.")
             return try {
