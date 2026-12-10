@@ -10,11 +10,39 @@ package com.kmj.vea.engine
  * direct child lookup on that selected context and requires an object value.
  */
 object S5MegpoidFrameModelTreeSource {
+    /** Root property whose string value selects the native model/render mode. */
+    const val MODEL_MODE_PROPERTY_KEY = "0f457de4deea73b586c1096a67f5043d"
+
+    /** Exact string-value keys compared by Func_47a12a73 for modes 1, 2 and 3. */
+    const val MODEL_MODE_ONE_VALUE = "33b7e0362ddc29ee3680fb4ec0cd444e"
+    const val MODEL_MODE_TWO_VALUE = "54b41d56a2014ccfcc0c39ad7c738d62"
+    const val MODEL_MODE_THREE_VALUE = "2f9585e327df5df9eaffdbabc4b52d8b"
+
     /** Child selected by FUN_180023760 when Func_47a12a73 sees mode 2 or 3. */
     const val MODEL_MODE_CONTEXT_KEY = "6dbe9f75292d82b3cc6c57bd65089b20"
 
     /** Object passed through FUN_18004c950 into FUN_180060270. */
     const val SELECTED_CONTEXT_OBJECT_KEY = "c688ac0ef614fc2004874245946c9580"
+
+    /**
+     * Resolves the mode exactly as Func_47a12a73: read the string at the
+     * direct root property and compare it with the three native mode tokens.
+     * A missing property leaves the initialized native mode at zero.
+     */
+    fun resolvePrimaryRenderMode(modelTreeRoot: S5ModelObjectTree): Int {
+        val value = modelTreeRoot.findByLookupKey(MODEL_MODE_PROPERTY_KEY)
+            ?: return 0
+        val modeToken = (value as? S5ModelValue.StringValue)?.value
+            ?: throw IllegalArgumentException(
+                "Native model-mode property '$MODEL_MODE_PROPERTY_KEY' must be a string."
+            )
+        return when (modeToken) {
+            MODEL_MODE_ONE_VALUE -> 1
+            MODEL_MODE_TWO_VALUE -> 2
+            MODEL_MODE_THREE_VALUE -> 3
+            else -> 0
+        }
+    }
 
     /**
      * Mirrors Func_47a12a73's local_df0 selection for the +0x288 descriptor.
@@ -65,6 +93,15 @@ object S5MegpoidFrameModelTreeSource {
             selectPrimaryDescriptorContext(modelTreeRoot, renderMode)
         )
 
+    /** Uses the mode token stored in the supplied native model tree. */
+    fun extractForPrimaryDescriptor(
+        modelTreeRoot: S5ModelObjectTree
+    ): S5ModelObjectTree =
+        extractForPrimaryDescriptor(
+            modelTreeRoot,
+            resolvePrimaryRenderMode(modelTreeRoot)
+        )
+
     /** Resolves the generic frame-tree schema through the native primary-descriptor path. */
     fun buildIndexForPrimaryDescriptor(
         modelTreeRoot: S5ModelObjectTree,
@@ -73,6 +110,12 @@ object S5MegpoidFrameModelTreeSource {
         S5ApiFrameModelTreeIndex.from(
             extractForPrimaryDescriptor(modelTreeRoot, renderMode)
         )
+
+    /** Resolves the frame-tree schema using the mode token stored in the model tree. */
+    fun buildIndexForPrimaryDescriptor(
+        modelTreeRoot: S5ModelObjectTree
+    ): S5ApiFrameModelTreeIndex =
+        S5ApiFrameModelTreeIndex.from(extractForPrimaryDescriptor(modelTreeRoot))
 
     /** Resolves the schema when the caller already owns the selected context. */
     fun buildIndexFromSelectedModelContext(
