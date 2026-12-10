@@ -59,6 +59,11 @@ public class ExportS5FrameStageTrace extends GhidraScript {
         "18003ab70", // outer timed-phone frame-loop owner and caller of frame preparation
         "180076080", // frame-state preparation
         "180077520", // branch-indexed vector projection
+        "18005df50", // first projection/table setup called by FUN_180057880
+        "180065510", // final projection/table setup called by FUN_180057880
+        "18002ad50", // frame-state caller with optional vector projection
+        "18002b080", // alternate frame-state caller with vector projection
+        "18003e920", // separate Gaussian pitch-tail frame route
         "18004f2d0", // initialize BlockMatrix DSP callback context
         "180013830", // DSP context subobject constructor
         "180013c00", // adjacent DSP context subobject constructor
