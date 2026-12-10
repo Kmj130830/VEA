@@ -104,6 +104,54 @@ class S5ApiFrameModelOperatorBankPreparerTest {
     }
 
     @Test
+    fun buildsInitialOperatorsAndOrderedStageRuntimePlansFromPreparedBanks() {
+        val tree = frameModelTree()
+        val prepared = S5ApiFrameModelOperatorBankPreparer.prepare(
+            modelTree = S5ApiFrameModelTreeIndex.from(tree),
+            geometry = S5ApiFrameModelNativeGeometry.from(tree),
+            tensorDecoder = SizedFloatDecoder()
+        )
+
+        val initialOperators = prepared.createInitialOperators()
+        assertEquals(1, initialOperators.size)
+        assertEquals(418, initialOperators.single().inputFeatures)
+        assertEquals(64, initialOperators.single().outputFeatures)
+
+        val plans = prepared.createRuntimePlans(nativeTerminalMode = 0)
+        assertEquals(9, plans.size)
+        plans.forEachIndexed { index, plan ->
+            assertEquals(index, plan.stageIndex)
+            assertEquals(index + 1, plan.scratchPlan.historyRingIndex)
+            assertEquals(64, plan.scratchPlan.channels)
+            assertEquals(
+                prepared.geometry.stageDelaySteps[index],
+                plan.scratchPlan.delayStep
+            )
+            assertEquals(3, plan.scratchPlan.innerOperatorCount)
+            assertEquals(0, plan.scratchPlan.sideInputCount)
+            assertEquals(S5ApiFrameStageTerminalDispatchMode.ACCUMULATE,
+                plan.terminalOperator.dispatchMode)
+            assertEquals(64, plan.terminalOperator.inputFeatures)
+            assertEquals(128, plan.terminalOperator.outputFeatures)
+        }
+    }
+
+    @Test
+    fun selectsOverwriteDispatchOnlyWhenNativeTerminalModeIsOne() {
+        val tree = frameModelTree()
+        val prepared = S5ApiFrameModelOperatorBankPreparer.prepare(
+            modelTree = S5ApiFrameModelTreeIndex.from(tree),
+            geometry = S5ApiFrameModelNativeGeometry.from(tree),
+            tensorDecoder = SizedFloatDecoder()
+        )
+
+        val overwritePlans = prepared.createRuntimePlans(nativeTerminalMode = 1)
+        assertTrue(overwritePlans.all {
+            it.terminalOperator.dispatchMode == S5ApiFrameStageTerminalDispatchMode.OVERWRITE
+        })
+    }
+
+    @Test
     fun rejectsOperatorPayloadLengthsThatDoNotMatchNativeConfiguration() {
         val tree = frameModelTree(innerWeightCount = 24_575)
         val index = S5ApiFrameModelTreeIndex.from(tree)
