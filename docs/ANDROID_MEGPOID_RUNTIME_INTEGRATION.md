@@ -1032,8 +1032,12 @@ For the hash-validated AI Megpoid V7 model, the recovered geometry is:
 | Stage delay steps | `[1,2,4,8,1,2,4,8,1]` |
 
 The delay vector is stored as `*S32` and is decoded through the typed integer
-tensor decoder. It is validated against the nine-element stage array. The
-history workspace builder now uses the native formula already traced in
+tensor decoder. It is validated against the nine-element stage array. Since
+the native timed-phone path appends four timing/control scalars to this
+418-wide initial input, the event-owned phone feature row must be exactly
+414 features; `S5VoicebankModelPackage.buildNativeTimedPhoneFrameInputs()`
+checks that width before it appends the suffix. The history workspace builder
+now uses the native formula already traced in
 `FUN_18005cba0`: initial ring capacity is next-power-of-two(initial operator
 count), and each stage ring capacity is
 next-power-of-two((innerOperatorCount - 1) * stageDelayStep + 1).
