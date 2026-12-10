@@ -51,6 +51,13 @@ data class S5VoicebankModelPackage(
         S5ApiFrameModelTreeIndex.from(nativeFrameModelTree)
     }
 
+    /** Branch-indexed hidden/final projection tables used by FUN_180077520. */
+    val nativeFrameProjectionModelTreeIndex: S5ApiFrameProjectionModelTreeIndex by lazy(
+        LazyThreadSafetyMode.PUBLICATION
+    ) {
+        S5ApiFrameProjectionModelTreeIndex.from(nativeFrameModelTree)
+    }
+
     /** Native matrix dimensions and operator counts for the selected frame model. */
     val nativeFrameModelGeometry: S5ApiFrameModelNativeGeometry by lazy(
         LazyThreadSafetyMode.PUBLICATION
@@ -108,6 +115,81 @@ data class S5VoicebankModelPackage(
             float16Encoder = float16Encoder,
             tensorDecoder = tensorDecoder
         )
+
+    /**
+     * Builds the actual model-backed FUN_180077520 stack for one native branch.
+     *
+     * Hidden activation, clamp and final-tanh switches are explicit runtime
+     * state inputs. They are not guessed from the selected model-context mode.
+     */
+    fun prepareNativeFrameProjectionStack(
+        branchIndex: Int = 0,
+        hiddenActivation: S5ApiFrameHiddenActivation,
+        clampLeakyReluToFour: Boolean,
+        finalTanhEnabled: Boolean,
+        storagePrecision: S5ApiBlockMatrixStoragePrecision =
+            S5ApiBlockMatrixStoragePrecision.FLOAT32,
+        float16Encoder: S5ApiBlockMatrixFloat16Encoder? = null,
+        tensorDecoder: S5TypedTensorDecoder = NativeS5TypedTensorDecoder,
+        float16KernelContext: S5ApiBlockMatrix16KernelContext =
+            S5ApiBlockMatrixPortableKernels.float16Context(),
+        float32KernelContext: S5ApiBlockMatrix32KernelContext =
+            S5ApiBlockMatrixPortableKernels.float32Context()
+    ): S5ApiFrameProjectionStack =
+        S5ApiFrameProjectionStackLoader.load(
+            modelIndex = nativeFrameProjectionModelTreeIndex,
+            branchIndex = branchIndex,
+            hiddenActivation = hiddenActivation,
+            clampLeakyReluToFour = clampLeakyReluToFour,
+            finalTanhEnabled = finalTanhEnabled,
+            storagePrecision = storagePrecision,
+            float16Encoder = float16Encoder,
+            tensorDecoder = tensorDecoder,
+            float16KernelContext = float16KernelContext,
+            float32KernelContext = float32KernelContext
+        )
+
+    /**
+     * Creates a fully model-backed generic frame session including its native
+     * branch projection. The activation flags remain explicit because their
+     * runtime state fields have not been bound to VTB2 configuration values.
+     */
+    fun createNativeFrameModelSessionWithProjection(
+        nativeTerminalMode: Int,
+        hiddenActivation: S5ApiFrameHiddenActivation,
+        clampLeakyReluToFour: Boolean,
+        finalTanhEnabled: Boolean,
+        branchIndex: Int = 0,
+        storagePrecision: S5ApiBlockMatrixStoragePrecision =
+            S5ApiBlockMatrixStoragePrecision.FLOAT32,
+        float16Encoder: S5ApiBlockMatrixFloat16Encoder? = null,
+        tensorDecoder: S5TypedTensorDecoder = NativeS5TypedTensorDecoder,
+        float16KernelContext: S5ApiBlockMatrix16KernelContext =
+            S5ApiBlockMatrixPortableKernels.float16Context(),
+        float32KernelContext: S5ApiBlockMatrix32KernelContext =
+            S5ApiBlockMatrixPortableKernels.float32Context()
+    ): S5ApiFrameModelFrameSession {
+        val projectionStack = prepareNativeFrameProjectionStack(
+            branchIndex = branchIndex,
+            hiddenActivation = hiddenActivation,
+            clampLeakyReluToFour = clampLeakyReluToFour,
+            finalTanhEnabled = finalTanhEnabled,
+            storagePrecision = storagePrecision,
+            float16Encoder = float16Encoder,
+            tensorDecoder = tensorDecoder,
+            float16KernelContext = float16KernelContext,
+            float32KernelContext = float32KernelContext
+        )
+        return createNativeFrameModelSession(
+            nativeTerminalMode = nativeTerminalMode,
+            storagePrecision = storagePrecision,
+            float16Encoder = float16Encoder,
+            tensorDecoder = tensorDecoder,
+            float16KernelContext = float16KernelContext,
+            float32KernelContext = float32KernelContext,
+            projectionStack = projectionStack
+        )
+    }
 
     /**
      * Creates a persistent frame session from the selected AI Megpoid model.
