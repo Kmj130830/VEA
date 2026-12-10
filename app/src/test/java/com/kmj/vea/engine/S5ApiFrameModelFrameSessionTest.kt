@@ -64,6 +64,50 @@ class S5ApiFrameModelFrameSessionTest {
     )
 
     @Test
+    fun acceptsPredecodedInitialOperatorsWithoutReadingRootWeightPayloadAgain() {
+        val keys = S5ApiFrameModelPropertyKeys
+        val payload = S5ApiFrameOperatorBankLoader.PAYLOAD_PROPERTY_KEY
+        val json = """{
+            "${keys.INITIAL_OPERATOR_BANK}":{},
+            "${keys.PRE_STAGE_ENABLED}":false,
+            "${keys.PRE_STAGE_BASE_INPUT_WIDTH}":0,
+            "${keys.AUXILIARY_HISTORY_MATRIX_ROW_COUNT}":0,
+            "${keys.FINAL_OUTPUT_VECTOR_WIDTH}":2,
+            "${keys.STAGE_OBJECT_ARRAY}":[{
+                "${keys.STAGE_INNER_OPERATOR_BANK}":{"$payload":[1.0,2.0]},
+                "${keys.STAGE_TERMINAL_OPERATOR}":{"$payload":[5.0,6.0]}
+            }]
+        }"""
+        val model = S5ApiFrameModelTreeIndex.from(
+            S5ApiFrameModelTreeTestFixture.parse(json)
+        )
+        val layout = layout()
+        val preparedInitial = listOf(
+            S5ApiFrameInputMajorDenseVectorOperator(
+                inputFeatures = 2,
+                outputFeatures = 1,
+                weightsInputMajor = floatArrayOf(1f, 1f)
+            )
+        )
+
+        val session = S5ApiFrameModelFrameSession.create(
+            modelTree = model,
+            layout = layout,
+            stagePlans = listOf(plan(model, layout)),
+            storagePrecision = S5ApiBlockMatrixStoragePrecision.FLOAT32,
+            preparedInitialOperators = preparedInitial
+        )
+
+        val result = session.processFrame(
+            inputFrame = floatArrayOf(5f, 7f),
+            nativeMode = 1,
+            finalActivationSelector = 1,
+            initialTerminalOutput = floatArrayOf(0f, 0f)
+        )
+        assertArrayEquals(floatArrayOf(12f), result.copyInitialStageFrame(), 0f)
+    }
+
+    @Test
     fun preparesRootMatricesOnceAndKeepsHistoryAcrossFrameCalls() {
         val model = model(withPreStage = false)
         val layout = layout()
