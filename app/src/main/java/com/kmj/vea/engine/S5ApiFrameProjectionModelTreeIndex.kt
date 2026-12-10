@@ -88,10 +88,10 @@ class S5ApiFrameProjectionModelTreeIndex private constructor(
             val hiddenTable = requiredArray(root, HIDDEN_PROJECTION_TABLE_KEY)
             val finalTable = requiredArray(root, FINAL_PROJECTION_TABLE_KEY)
             require(hiddenTable.size == branchCount) {
-                "Native hidden projection table has ${hiddenTable.values.size} branches; expected $branchCount."
+                "Native hidden projection table has ${hiddenTable.size} branches; expected $branchCount."
             }
             require(finalTable.size == branchCount) {
-                "Native final projection table has ${finalTable.values.size} branches; expected $branchCount."
+                "Native final projection table has ${finalTable.size} branches; expected $branchCount."
             }
 
             var outputOffset = 0
@@ -104,12 +104,12 @@ class S5ApiFrameProjectionModelTreeIndex private constructor(
                         error
                     )
                 }
-                require(branchLayers.values.size == hiddenLayerCount) {
-                    "Hidden projection branch $branchIndex has ${branchLayers.values.size} layers; " +
+                require(branchLayers.size == hiddenLayerCount) {
+                    "Hidden projection branch $branchIndex has ${branchLayers.size} layers; " +
                         "expected $hiddenLayerCount."
                 }
 
-                val hiddenLayers = branchLayers.values.mapIndexed { layerIndex, layerContainer ->
+                val hiddenLayers = branchLayers.mapIndexed { layerIndex, layerContainer ->
                     val layerObject = try {
                         layerContainer.asObject().fields
                     } catch (error: IllegalArgumentException) {
