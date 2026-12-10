@@ -30,6 +30,106 @@ class S5ApiFrameModelOperatorBanks internal constructor(
         require(stageInnerTensorMembers.size == stageCount)
         require(stageTerminalTensorMembers.size == stageCount)
     }
+
+    /** Adapts the prepared initial bank to the native accumulating vector call. */
+    fun createInitialOperators(
+        float16KernelContext: S5ApiBlockMatrix16KernelContext =
+            S5ApiBlockMatrixPortableKernels.float16Context(),
+        float32KernelContext: S5ApiBlockMatrix32KernelContext =
+            S5ApiBlockMatrixPortableKernels.float32Context()
+    ): List<S5ApiFrameVectorOperator> =
+        List(initialOperatorBank.matrixCount) { matrixIndex ->
+            if (initialOperatorBank.isFloat16) {
+                S5ApiFrameBlockMatrix16VectorOperator(
+                    matrix = initialOperatorBank.float16Matrix(matrixIndex),
+                    vtableSlot = S5ApiBlockMatrixVtableSlot.OFFSET_30,
+                    kernelContext = float16KernelContext
+                )
+            } else {
+                S5ApiFrameBlockMatrix32VectorOperator(
+                    matrix = initialOperatorBank.float32Matrix(matrixIndex),
+                    vtableSlot = S5ApiBlockMatrixVtableSlot.OFFSET_30,
+                    kernelContext = float32KernelContext
+                )
+            }
+        }
+
+    /**
+     * Builds the per-stage pre-terminal and terminal callbacks from the
+     * decoded banks. The native terminal mode is supplied by the active
+     * render descriptor; it is not inferred from the model-context mode.
+     *
+     * This model has no stage side-input objects, so its +0x28 descriptors
+     * and complementary +0x20 matrices are absent. A model with those
+     * objects is rejected by the preparer until their frame-local inputs are
+     * connected to the native render callback.
+     */
+    fun createRuntimePlans(
+        nativeTerminalMode: Int,
+        float16KernelContext: S5ApiBlockMatrix16KernelContext =
+            S5ApiBlockMatrixPortableKernels.float16Context(),
+        float32KernelContext: S5ApiBlockMatrix32KernelContext =
+            S5ApiBlockMatrixPortableKernels.float32Context()
+    ): List<S5ApiFrameStageRuntimePlan> {
+        require(stageCount > 0)
+        return List(stageCount) { stageIndex ->
+            val innerBank = stageInnerOperatorBanks[stageIndex]
+            val innerOperators = List(innerBank.matrixCount) { matrixIndex ->
+                val vectorOperator: S5ApiFrameVectorOperator =
+                    if (innerBank.isFloat16) {
+                        S5ApiFrameBlockMatrix16VectorOperator(
+                            matrix = innerBank.float16Matrix(matrixIndex),
+                            vtableSlot = S5ApiBlockMatrixVtableSlot.OFFSET_30,
+                            kernelContext = float16KernelContext
+                        )
+                    } else {
+                        S5ApiFrameBlockMatrix32VectorOperator(
+                            matrix = innerBank.float32Matrix(matrixIndex),
+                            vtableSlot = S5ApiBlockMatrixVtableSlot.OFFSET_30,
+                            kernelContext = float32KernelContext
+                        )
+                    }
+                S5ApiFrameBlockMatrixStageAdapters.inner(vectorOperator)
+            }
+            val scratchPlan = S5ApiFrameStageScratchPlan(
+                historyRingIndex = stageIndex + 1,
+                channels = geometry.channelCount,
+                delayStep = geometry.stageDelaySteps[stageIndex],
+                innerOperators = innerOperators,
+                residual = null,
+                intermediateInput = null,
+                intermediateOperator = null,
+                sideInputs = emptyList()
+            )
+
+            val terminalBank = stageTerminalOperatorBanks[stageIndex]
+            require(terminalBank.matrixCount == 1) {
+                "Each native stage must have exactly one terminal matrix."
+            }
+            val dispatchMode =
+                S5ApiFrameStageTerminalDispatchMode.fromNativeMode(nativeTerminalMode)
+            val terminalOperator: S5ApiFrameStageTerminalOperator =
+                if (terminalBank.isFloat16) {
+                    S5ApiFrameBlockMatrix16TerminalOperator(
+                        matrix = terminalBank.float16Matrix(0),
+                        dispatchMode = dispatchMode,
+                        kernelContext = float16KernelContext
+                    )
+                } else {
+                    S5ApiFrameBlockMatrix32TerminalOperator(
+                        matrix = terminalBank.float32Matrix(0),
+                        dispatchMode = dispatchMode,
+                        kernelContext = float32KernelContext
+                    )
+                }
+
+            S5ApiFrameStageRuntimePlan(
+                stageIndex = stageIndex,
+                scratchPlan = scratchPlan,
+                terminalOperator = terminalOperator
+            )
+        }
+    }
 }
 
 /**
