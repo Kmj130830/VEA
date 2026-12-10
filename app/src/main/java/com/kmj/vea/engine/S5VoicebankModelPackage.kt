@@ -66,6 +66,31 @@ data class S5VoicebankModelPackage(
     }
 
     /**
+     * Builds the event-owned phone rows plus the four native timing/control
+     * scalars and validates the resulting width against the selected frame
+     * model's 418-feature initial input ring.
+     */
+    fun buildNativeTimedPhoneFrameInputs(
+        eventFeatures: S5ApiDefaultPhoneFeatureMatrix,
+        frameAlignment: S5ApiTimedPhoneFrameAlignment
+    ): S5ApiFrameAlignedPhoneFeatureMatrix {
+        require(eventFeatures.rowWidth == nativeFrameModelGeometry.timedPhoneEventFeatureWidth) {
+            "AI Megpoid timed-phone event rows must contain " +
+                "${nativeFrameModelGeometry.timedPhoneEventFeatureWidth} features; " +
+                "got ${eventFeatures.rowWidth}."
+        }
+        val prepared = S5ApiFrameAlignedPhoneFeatureMatrixBuilder
+            .buildWithNativeTimingControlSuffix(
+                eventFeatures = eventFeatures,
+                frameAlignment = frameAlignment
+            )
+        require(prepared.featureWidth == nativeFrameModelHistoryLayout.ringSpecs[0].elementCount) {
+            "Native timed-phone input width does not match the selected frame model's input ring."
+        }
+        return prepared
+    }
+
+    /**
      * Decodes the actual initial, stage-inner and stage-terminal BlockMatrix
      * weights from the selected native frame object. Bias payloads remain
      * indexed separately and are not applied by this preparation step.
