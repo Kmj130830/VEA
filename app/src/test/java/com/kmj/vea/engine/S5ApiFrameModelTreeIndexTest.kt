@@ -24,8 +24,57 @@ class S5ApiFrameModelTreeIndexTest {
         val auxiliary = auxiliaryHistory?.let {
             ",\"${keys.AUXILIARY_HISTORY_MATRIX}\":$it"
         } ?: ""
-        return """{"${keys.INITIAL_OPERATOR_BANK}":$initialOperator,"${keys.PRE_STAGE_ENABLED}":${optionalPreStage != null},"${keys.PRE_STAGE_BASE_INPUT_WIDTH}":$auxiliaryColumns,
-            "${keys.AUXILIARY_HISTORY_MATRIX_ROW_COUNT}":$auxiliaryRows,"${keys.FINAL_OUTPUT_VECTOR_WIDTH}":$outputWidth,"${keys.STAGE_OBJECT_ARRAY}":$stages$optional$auxiliary}"""
+        val configuration = """{
+            "${keys.PRE_STAGE_ENABLED}":${optionalPreStage != null},
+            "${keys.PRE_STAGE_BASE_INPUT_WIDTH}":$auxiliaryColumns,
+            "${keys.AUXILIARY_HISTORY_MATRIX_ROW_COUNT}":$auxiliaryRows,
+            "${keys.FINAL_OUTPUT_VECTOR_WIDTH}":$outputWidth
+        }""".trimIndent()
+        return """{"${keys.FRAME_CONFIGURATION}":$configuration,"${keys.INITIAL_OPERATOR_BANK}":$initialOperator,"${keys.STAGE_OBJECT_ARRAY}":$stages$optional$auxiliary}"""
+    }
+
+    @Test
+    fun parsesTheObservedMegpoidFrameTreeShape() {
+        val stages = (0 until 9).joinToString(",") {
+            """{
+                "${keys.STAGE_INNER_OPERATOR_BANK}":{},
+                "${keys.STAGE_TERMINAL_OPERATOR}":{}
+            }""".trimIndent()
+        }
+        val index = S5ApiFrameModelTreeIndex.from(
+            S5ModelObjectTree.parseUtf8(
+                root(
+                    stages = "[$stages]",
+                    outputWidth = "128",
+                    initialOperator = """{"weight":{},"bias":{}}"""
+                )
+            )
+        )
+
+        assertEquals(9, index.stages.size)
+        assertEquals(128, index.finalOutputVectorWidth)
+        assertEquals(false, index.preStageEnabled)
+        assertNull(index.optionalPreStageOperatorNode)
+        assertEquals(0, index.auxiliaryHistoryMatrixColumnCount)
+        assertEquals(0, index.auxiliaryHistoryMatrixRowCount)
+        assertTrue(index.stages.all { it.sideInputNodeOrNull() == null })
+    }
+
+    @Test
+    fun rejectsMissingOrWronglyTypedFrameConfigurationObject() {
+        val missing = """{"${keys.INITIAL_OPERATOR_BANK}":{},"${keys.STAGE_OBJECT_ARRAY}":[]}"""
+        assertThrows(IllegalArgumentException::class.java) {
+            S5ApiFrameModelTreeIndex.from(S5ModelObjectTree.parseUtf8(missing))
+        }
+
+        val wrongType = """{
+            "${keys.FRAME_CONFIGURATION}":[],
+            "${keys.INITIAL_OPERATOR_BANK}":{},
+            "${keys.STAGE_OBJECT_ARRAY}":[]
+        }""".trimIndent()
+        assertThrows(IllegalArgumentException::class.java) {
+            S5ApiFrameModelTreeIndex.from(S5ModelObjectTree.parseUtf8(wrongType))
+        }
     }
 
     @Test
