@@ -84,6 +84,57 @@ data class S5VoicebankModelPackage(
             tensorDecoder = tensorDecoder
         )
 
+    /**
+     * Creates a persistent frame session from the selected AI Megpoid model.
+     *
+     * [nativeTerminalMode] belongs to the active frame-state descriptor and
+     * determines terminal BlockMatrix +0x28/+0x30 dispatch. It is deliberately
+     * explicit and is not substituted with [nativeFrameModelMode], which only
+     * selects the model-context subtree.
+     *
+     * This session executes the generic S5API frame-feature graph. Its 128-wide
+     * terminal output is not yet an audio waveform or final acoustic spectrum.
+     */
+    fun createNativeFrameModelSession(
+        nativeTerminalMode: Int,
+        storagePrecision: S5ApiBlockMatrixStoragePrecision =
+            S5ApiBlockMatrixStoragePrecision.FLOAT32,
+        float16Encoder: S5ApiBlockMatrixFloat16Encoder? = null,
+        tensorDecoder: S5TypedTensorDecoder = NativeS5TypedTensorDecoder,
+        float16KernelContext: S5ApiBlockMatrix16KernelContext =
+            S5ApiBlockMatrixPortableKernels.float16Context(),
+        float32KernelContext: S5ApiBlockMatrix32KernelContext =
+            S5ApiBlockMatrixPortableKernels.float32Context(),
+        projectionStack: S5ApiFrameProjectionStack? = null
+    ): S5ApiFrameModelFrameSession {
+        val banks = prepareNativeFrameOperatorBanks(
+            storagePrecision = storagePrecision,
+            float16Encoder = float16Encoder,
+            tensorDecoder = tensorDecoder
+        )
+        val initialOperators = banks.createInitialOperators(
+            float16KernelContext = float16KernelContext,
+            float32KernelContext = float32KernelContext
+        )
+        val stagePlans = banks.createRuntimePlans(
+            nativeTerminalMode = nativeTerminalMode,
+            float16KernelContext = float16KernelContext,
+            float32KernelContext = float32KernelContext
+        )
+        return S5ApiFrameModelFrameSession.create(
+            modelTree = nativeFrameModelTreeIndex,
+            layout = nativeFrameModelHistoryLayout,
+            stagePlans = stagePlans,
+            storagePrecision = storagePrecision,
+            float16Encoder = float16Encoder,
+            tensorDecoder = tensorDecoder,
+            float16KernelContext = float16KernelContext,
+            float32KernelContext = float32KernelContext,
+            projectionStack = projectionStack,
+            preparedInitialOperators = initialOperators
+        )
+    }
+
     val modelMemberCount: Int
         get() = models.members.size
 
