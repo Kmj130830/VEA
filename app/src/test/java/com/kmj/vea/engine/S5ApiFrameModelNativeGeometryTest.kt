@@ -2,6 +2,7 @@ package com.kmj.vea.engine
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class S5ApiFrameModelNativeGeometryTest {
@@ -71,6 +72,30 @@ class S5ApiFrameModelNativeGeometryTest {
             8_192,
             geometry.finalOutputVectorWidth * geometry.channelCount
         )
+    }
+
+    @Test
+    fun buildsNativeHistoryRingsFromPerStageDelaySteps() {
+        val layout = S5ApiFrameModelNativeGeometry.from(tree())
+            .createHistoryWorkspaceLayout()
+
+        assertEquals(9, layout.stageCount)
+        assertEquals(1, layout.initialOperatorCount)
+        assertEquals(3, layout.stageInnerOperatorCount)
+        assertEquals(
+            listOf(1, 2, 4, 8, 1, 2, 4, 8, 1),
+            layout.copyStageDelaySteps().toList()
+        )
+        assertEquals(418, layout.ringSpecs[0].elementCount)
+        assertEquals(424, layout.ringSpecs[0].slotStride)
+        assertEquals(1, layout.ringSpecs[0].historySlots)
+        assertEquals(
+            listOf(4, 8, 16, 32, 4, 8, 16, 32, 4),
+            layout.ringSpecs.drop(1).map { it.historySlots }
+        )
+        assertTrue(layout.ringSpecs.drop(1).all {
+            it.elementCount == 64 && it.slotStride == 64
+        })
     }
 
     @Test
