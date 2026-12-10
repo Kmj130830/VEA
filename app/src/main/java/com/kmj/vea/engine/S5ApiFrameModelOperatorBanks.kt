@@ -176,6 +176,9 @@ object S5ApiFrameModelOperatorBankPreparer {
         val scratchWidth = Math.multiplyExact(geometry.channelCount, 2)
 
         modelTree.stages.forEach { stage ->
+            require(stage.sideInputNodeOrNull() == null) {
+                "This prepared Megpoid frame path has no native side-input frame adapter."
+            }
             val innerNode = stage.innerOperatorBankNode()
             val innerIndex = S5ApiFrameOperatorTensorIndex.from(innerNode)
             val innerBank = S5ApiFrameOperatorBankLoader.load(
