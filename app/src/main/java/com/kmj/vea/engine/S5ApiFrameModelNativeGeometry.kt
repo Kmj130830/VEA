@@ -142,7 +142,7 @@ data class S5ApiFrameModelNativeGeometry(
             config: Map<String, S5ModelValue>,
             key: String,
             expectedCount: Int,
-            tensorDecoder: S5TypedTensorDecoder
+            tensorDecoder: S5TypedTensorDecoder = NativeS5TypedTensorDecoder
         ): List<Int> {
             val value = config[key]
                 ?: throw IllegalArgumentException(
