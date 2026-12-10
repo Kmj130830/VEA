@@ -1,0 +1,34 @@
+name: Inspect Megpoid frame projection model tables
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "megpoidV7.zip"
+      - "AI Model.zip"
+      - "tools/inspect_s5_all_model_payloads.py"
+      - "tools/inspect_s5_model_payload.py"
+      - ".github/workflows/s5api-model-frame-projection-inspection.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  inspect-model-tables:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Inspect bundled VTB2 and VTMG containers without inference
+        run: python3 tools/inspect_s5_all_model_payloads.py
+
+      - name: Upload decoded model trees and key inventory
+        uses: actions/upload-artifact@v4
+        with:
+          name: VEA-Megpoid-frame-projection-model-trees
+          path: |
+            build/s5-container-hash/ALL_MODEL_RESOURCES_INSPECTION.md
+            build/s5-container-hash/decoded/*.json
+          if-no-files-found: error
+          retention-days: 30
