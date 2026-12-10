@@ -5,6 +5,18 @@ import org.junit.Assert.assertThrows
 import org.junit.Test
 
 class S5ApiFrameOperatorBankLoaderTest {
+    @Test
+    fun payloadPropertyKeyMatchesTheNativeWeightParameterHash() {
+        assertEquals(
+            "30c16498ff30815c43d58f610a91f938",
+            S5ApiFrameOperatorBankLoader.PAYLOAD_PROPERTY_KEY
+        )
+        assertEquals(
+            S5ModelTensorKey.deriveParameterName("weight"),
+            S5ApiFrameOperatorBankLoader.PAYLOAD_PROPERTY_KEY
+        )
+    }
+
     private class FixedDecoder(
         private val values: FloatArray
     ) : S5TypedTensorDecoder {
