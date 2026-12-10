@@ -720,34 +720,46 @@ not included in the focused trace. Therefore the Gaussian transform itself
 is ported, but automatic per-frame F0 interpolation and the upstream
 pitch-event-to-F0 buffer are still explicit caller inputs.
 
-The projection stack remains optional because its native operator table and
-model tensor bindings have not yet been recovered. The generic frame-session
-path does **not** establish that the generic hashed model tree or injected
-vector operators are the selected AI Megpoid V7 VTB2/VTMG neural graph.
+The projection stack remains optional because its branch-indexed operator
+table at `param_1 + 0xc8), final projection table at `param_1 + 0xd0`,
+and their runtime selection values have not yet been mapped to the installed
+model tensors.
 
-This closes the Android orchestration boundary for the generic S5API frame
-path: caller-provided input preparation -> model-backed initial/pre-stage
-operators -> stateful ring/stage execution -> terminal projection -> optional
-vector projection stack. It does **not** establish that the generic hashed
-model tree or injected vector operators are the selected AI Megpoid V7
-VTB2/VTMG neural graph. No spectral-bin interpretation, VTMG tensor mapping,
-or PCM/WAV output is inferred from this frame-session integration.
+The generic frame graph is no longer an unbound synthetic tree: the
+hash-validated AI Megpoid V7 VTB2 model contains the native mode-3-selected
+frame object consumed by the `FUN_180060270` schema. Android now resolves that
+mode and object path, indexes its nine stage records, reads the native 418-wide
+initial input, 64-channel stage geometry, 128-wide terminal output, the
+per-stage delay vector, and the hashed weight members. It decodes the initial,
+inner and terminal BlockMatrix banks and creates the nine runtime stage plans
+directly from those model objects. The supplied frame object has no stage
+side-input objects; the current preparer rejects trees that do contain them.
+
+This closes the model-backed assembly boundary for the generic S5API frame
+path: native model-context selection -> timed-phone rows plus the four-value
+suffix -> initial operator bank -> persistent history rings and nine stage
+plans -> terminal projection -> optional `FUN_180077520` vector projection.
+The generic frame path is now confirmed inside the AI Megpoid VTB2 package,
+but it is not yet proven to be the complete VTB2/VTMG acoustic forward graph.
+The nine named VTMG layer tensors remain a separate graph until a direct
+call/dataflow mapping joins them to these frame operators. No spectral-bin
+interpretation or PCM/WAV output is inferred from this frame-session work.
 
 ## Remaining integration work
 
-1. Recover the constructors/loaders for the remaining operator records and
-   branch-indexed projection table. The frame session can load the root
-   initial/pre-stage matrices, but stage plans and the `FUN_180077520`
-   projection stack are still injected with explicit geometry and weights.
-2. Identify the exact VTB2/VTMG tensor references, shapes, transpositions and
-   branch indices for those native operator objects. Do not assume that
-   matching names or generic Dense dimensions establish that mapping.
-3. Differentially validate the frame input, history interpolation, stage
-   output and optional vector-stack output against authorized native reference
-   vectors, including startup and utterance-reset behavior.
-4. Establish whether and where this generic VSM path is required by the
-   selected Megpoid render route before connecting its output to the
-   Megpoid-specific spectral head or PCM output.
+1. Recover the branch-indexed `FUN_180077520` first/hidden projection table
+   at `+0xc8` and final projection table at `+0xd0`, including the
+   selected branch index, matrix geometry, precision and bias-enable flags.
+2. Map those projection operators to exact VTB2/VTMG tensor references and
+   verify whether they consume the 128-wide terminal feature vector or a
+   different branch-specific vector. Do not assume that matching layer names
+   or Dense dimensions establish this binding.
+3. Differentially validate the 418-wide frame input, history startup,
+   stepped delay reads, nine stage outputs and terminal vector against
+   authorized native reference vectors.
+4. Establish how this frame path joins the separate VTB2 Temporal/Alternate/
+   Residual sequence graph and the Megpoid-specific spectral head before
+   connecting any output to the inverse FFT/overlap-add PCM path.
 
 No end-to-end synthesis or native numeric parity is claimed by this component.
 
@@ -1133,3 +1145,35 @@ The frame-indexed F0 source call chain above is an S5API.dll trace. Its `FUN_180
 A focused Ghidra export has been added for the S5API.dll frame-indexed pitch path. It decompiles the S5API targets at `0x1800782e0` and `0x180078590`, along with the phone/frame loop and its downstream frame helpers, and records direct caller instruction windows. The report is intended to resolve the input-array dimensions, sample/frame indexing, pitch-point source fields and interpolation operations before an Android F0-track builder is written.
 
 Until that module-specific report establishes the F0 source contract, the Android implementation stops at preserving note-relative pitch points and their rounded absolute sample positions in `VsmScheduledNote`. It does not yet resample or interpolate those points into per-frame pitch cents/F0.
+
+
+## AI Megpoid VTB2 frame-object binding and session assembly — 2026-12-10
+
+The focused root-mode trace identifies the AI Megpoid V7 primary descriptor's
+mode string as native mode 3. That selects VTB2 context
+`6dbe9f75292d82b3cc6c57bd65089b20` and frame object
+`c688ac0ef614fc2004874245946c9580`. Its nested configuration and nine stage
+records now have matching Android parsers and fixtures.
+
+The packed `*S32` stage delay vector is
+`[1,2,4,8,1,2,4,8,1]`. The history layout follows the recovered
+`FUN_18005cba0` capacity calculation: the initial input ring is 418-wide
+with 424-float stride, and stage rings are 64-wide with 64-float stride and
+capacities `[4,8,16,32,4,8,16,32,4]`.
+
+The actual frame operator objects use hashed `weight` and `bias` keys.
+The generic `FUN_18001e360` BlockMatrix factory consumes the weight key
+`30c16498ff30815c43d58f610a91f938`; the separate bias key is retained by
+the Android tensor index but is not added by this factory. The actual matrix
+geometry matches the decoded element counts: initial 64x418, three 128x64
+inner matrices per stage, and one 128x64 terminal matrix per stage. The
+terminal objects have no bias member.
+
+`S5VoicebankModelPackage.createNativeFrameModelSession()` now assembles the
+native history layout, prepares the matrix banks, adapts their operators, and
+creates the persistent frame session. The terminal dispatch mode remains an
+explicit argument because it is not the same field as mode 3, which selects
+the model context. A caller-supplied `FUN_180077520` projection stack is
+still required for frame-batch output; without it the session can only expose
+the generic 128-wide terminal feature vector. This is not a verified WAV
+render.
