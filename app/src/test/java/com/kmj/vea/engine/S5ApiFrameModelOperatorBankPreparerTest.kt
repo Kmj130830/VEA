@@ -25,7 +25,8 @@ class S5ApiFrameModelOperatorBankPreparerTest {
         terminalWeightCount: Int = 8_192,
         innerBiasCount: Int = 128,
         stageCount: Int = 9,
-        innerOperatorCount: Int = 3
+        innerOperatorCount: Int = 3,
+        stageDelays: String = "[1,2,4,8,1,2,4,8,1]"
     ): S5ModelObjectTree {
         val k = S5ApiFrameModelPropertyKeys
         val g = S5ApiFrameModelNativeGeometry
@@ -51,7 +52,7 @@ class S5ApiFrameModelOperatorBankPreparerTest {
                 "${g.INITIAL_INPUT_FEATURE_WIDTHS_KEY}": 418,
                 "${g.CHANNEL_COUNT_KEY}": 64,
                 "${g.INNER_OPERATOR_COUNT_KEY}": $innerOperatorCount,
-                "${g.STAGE_DELAY_STEPS_KEY}": [1,2,4,8,1,2,4,8,1],
+                "${g.STAGE_DELAY_STEPS_KEY}": $stageDelays,
                 "${k.PRE_STAGE_OPERATOR_ENABLED}": false,
                 "${k.AUXILIARY_HISTORY_MATRIX_COLUMN_COUNT}": 0,
                 "${k.AUXILIARY_HISTORY_MATRIX_ROW_COUNT}": 0,
