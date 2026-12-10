@@ -12,32 +12,35 @@ package com.kmj.vea.engine
  * to be the names of Megpoid VTB2/VTMG tensors.
  */
 object S5ApiFrameModelPropertyKeys {
-    /** Object passed to FUN_18001e360 for the initial operator bank. */
+    /** Nested configuration object read by FUN_180060270 for scalar frame settings. */
+    const val FRAME_CONFIGURATION = "3c77d931295c40d4d75d971398fee8a1"
+
+    /** Root object passed to FUN_18001e360 for the initial operator bank. */
     const val INITIAL_OPERATOR_BANK = "932ef94a406f2ac2793fd98a2fe2e008"
 
     /** Root array of per-stage objects; each element describes one 0x38-byte record. */
     const val STAGE_OBJECT_ARRAY = "60934ffa2a466aa4dea617defa78f36b"
 
-    /** Root boolean controlling construction/use of the optional pre-stage operator. */
-    const val PRE_STAGE_OPERATOR_ENABLED = "874fcc222bda8ad14f28756707934316"
+    /** Configuration-node Boolean controlling construction/use of the optional pre-stage operator. */
+    const val PRE_STAGE_OPERATOR_ENABLED = "2bda8ad1874fcc22079343164f287567"
     /** Compatibility name retained for existing test/model adapters. */
     const val PRE_STAGE_ENABLED = PRE_STAGE_OPERATOR_ENABLED
 
-    /** Numeric base width appended to the external frame-prefix width for pre-stage input. */
-    const val AUXILIARY_HISTORY_MATRIX_COLUMN_COUNT = "5863dab8b959502c2fd25076618aad0a"
+    /** Configuration-node width for the parameter-owned auxiliary history matrix. */
+    const val AUXILIARY_HISTORY_MATRIX_COLUMN_COUNT = "b959502c5863dab8618aad0a2fd25076"
     /** Compatibility name retained for older callers. */
     const val PRE_STAGE_BASE_INPUT_WIDTH = AUXILIARY_HISTORY_MATRIX_COLUMN_COUNT
 
-    /** Row count used by FUN_1800656e0 for the auxiliary frame-history matrix. */
-    const val AUXILIARY_HISTORY_MATRIX_ROW_COUNT = "989a98b8b6cb2eefaf1cc4d16bc28bcb"
+    /** Configuration-node row count consumed by FUN_1800656e0. */
+    const val AUXILIARY_HISTORY_MATRIX_ROW_COUNT = "b6cb2eef989a98b86bc28bcbaf1cc4d1"
 
-    /** Direct numeric-array or packed typed-string value for the parameter-owned frame history. */
-    const val AUXILIARY_HISTORY_MATRIX = "6df96644084246b6b1a64d200092e15d"
+    /** Root value for the optional parameter-owned frame-history matrix. */
+    const val AUXILIARY_HISTORY_MATRIX = "084246b66df966440092e15db1a64d20"
 
-    /** Numeric final-output vector width consumed by FUN_180076080. */
+    /** Configuration-node final-output vector width consumed by FUN_180076080. */
     const val FINAL_OUTPUT_VECTOR_WIDTH = "731aacbf65e8845bb02f662f0b402053"
 
-    /** Optional object passed to FUN_18001e360 as the pre-stage operator. */
+    /** Optional root object passed to FUN_18001e360 as the pre-stage operator. */
     const val OPTIONAL_PRE_STAGE_OPERATOR = "72e89ef9aa4547f206cecfa2269de01b"
 
     /** Object inside each stage passed to FUN_18001e360 for its inner operator array. */
@@ -171,15 +174,30 @@ class S5ApiFrameModelTreeIndex private constructor(
                 }
             }
 
-            val preStageEnabledNode = root[S5ApiFrameModelPropertyKeys.PRE_STAGE_OPERATOR_ENABLED]
+            val frameConfigurationNode = root[S5ApiFrameModelPropertyKeys.FRAME_CONFIGURATION]
                 ?: throw IllegalArgumentException(
-                    "Missing pre-stage enable property " +
-                        "'${S5ApiFrameModelPropertyKeys.PRE_STAGE_OPERATOR_ENABLED}'."
+                    "Missing frame configuration object property " +
+                        "'${S5ApiFrameModelPropertyKeys.FRAME_CONFIGURATION}'."
                 )
+            val frameConfiguration = try {
+                frameConfigurationNode.asObject().fields
+            } catch (error: IllegalArgumentException) {
+                throw IllegalArgumentException(
+                    "Frame configuration property '${S5ApiFrameModelPropertyKeys.FRAME_CONFIGURATION}' must be an object.",
+                    error
+                )
+            }
+
+            val preStageEnabledNode =
+                frameConfiguration[S5ApiFrameModelPropertyKeys.PRE_STAGE_OPERATOR_ENABLED]
+                    ?: throw IllegalArgumentException(
+                        "Missing pre-stage enable property " +
+                            "'${S5ApiFrameModelPropertyKeys.PRE_STAGE_OPERATOR_ENABLED}' in the frame configuration object."
+                    )
             val preStageEnabled = (preStageEnabledNode as? S5ModelValue.BooleanValue)?.value
                 ?: throw IllegalArgumentException("Pre-stage enable property must be a boolean.")
 
-            val auxiliaryColumnCountNode = root[S5ApiFrameModelPropertyKeys.AUXILIARY_HISTORY_MATRIX_COLUMN_COUNT]
+            val auxiliaryColumnCountNode = frameConfiguration[S5ApiFrameModelPropertyKeys.AUXILIARY_HISTORY_MATRIX_COLUMN_COUNT]
                 ?: throw IllegalArgumentException(
                     "Missing auxiliary frame-history matrix column-count property " +
                         "'${S5ApiFrameModelPropertyKeys.AUXILIARY_HISTORY_MATRIX_COLUMN_COUNT}'."
@@ -192,7 +210,7 @@ class S5ApiFrameModelTreeIndex private constructor(
                 "Auxiliary frame-history matrix column count must be non-negative."
             }
 
-            val auxiliaryRowCountNode = root[S5ApiFrameModelPropertyKeys.AUXILIARY_HISTORY_MATRIX_ROW_COUNT]
+            val auxiliaryRowCountNode = frameConfiguration[S5ApiFrameModelPropertyKeys.AUXILIARY_HISTORY_MATRIX_ROW_COUNT]
                 ?: throw IllegalArgumentException(
                     "Missing auxiliary frame-history matrix row-count property " +
                         "'${S5ApiFrameModelPropertyKeys.AUXILIARY_HISTORY_MATRIX_ROW_COUNT}'."
@@ -218,7 +236,7 @@ class S5ApiFrameModelTreeIndex private constructor(
                 null
             }
 
-            val outputWidthNode = root[S5ApiFrameModelPropertyKeys.FINAL_OUTPUT_VECTOR_WIDTH]
+            val outputWidthNode = frameConfiguration[S5ApiFrameModelPropertyKeys.FINAL_OUTPUT_VECTOR_WIDTH]
                 ?: throw IllegalArgumentException(
                     "Missing final output vector width property " +
                         "'${S5ApiFrameModelPropertyKeys.FINAL_OUTPUT_VECTOR_WIDTH}'."
