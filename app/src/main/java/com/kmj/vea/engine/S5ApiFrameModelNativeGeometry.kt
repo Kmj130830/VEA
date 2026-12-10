@@ -10,6 +10,7 @@ data class S5ApiFrameModelNativeGeometry(
     val initialInputFeatureWidths: List<Int>,
     val channelCount: Int,
     val innerOperatorCount: Int,
+    val stageDelaySteps: List<Int>,
     val finalOutputVectorWidth: Int
 ) {
     init {
@@ -18,6 +19,8 @@ data class S5ApiFrameModelNativeGeometry(
         require(initialInputFeatureWidths.all { it > 0 })
         require(channelCount > 0)
         require(innerOperatorCount > 0)
+        require(stageDelaySteps.isNotEmpty())
+        require(stageDelaySteps.all { it >= 0 })
         require(finalOutputVectorWidth > 0)
     }
 
@@ -26,8 +29,12 @@ data class S5ApiFrameModelNativeGeometry(
         const val INITIAL_INPUT_FEATURE_WIDTHS_KEY = "3fecf2d78547692b4157889e04a498f0"
         const val CHANNEL_COUNT_KEY = "247e226db757c8012220030394d22b2e"
         const val INNER_OPERATOR_COUNT_KEY = "3827675def4928c64aed78f71571ae53"
+        const val STAGE_DELAY_STEPS_KEY = "b028f94998d330bc643746f7a453feed"
 
-        fun from(frameModelTree: S5ModelObjectTree): S5ApiFrameModelNativeGeometry {
+        fun from(
+            frameModelTree: S5ModelObjectTree,
+            tensorDecoder: S5TypedTensorDecoder = NativeS5TypedTensorDecoder
+        ): S5ApiFrameModelNativeGeometry {
             val frameRoot = frameModelTree.root.fields
             val configValue = frameRoot[S5ApiFrameModelPropertyKeys.FRAME_CONFIGURATION]
                 ?: throw IllegalArgumentException(
@@ -54,6 +61,23 @@ data class S5ApiFrameModelNativeGeometry(
             )
             val channels = readInteger(config, CHANNEL_COUNT_KEY)
             val innerCount = readInteger(config, INNER_OPERATOR_COUNT_KEY)
+            val stageNodes = (frameRoot[S5ApiFrameModelPropertyKeys.STAGE_OBJECT_ARRAY]
+                ?: throw IllegalArgumentException(
+                    "Missing native frame-stage array property " +
+                        "${S5ApiFrameModelPropertyKeys.STAGE_OBJECT_ARRAY}."
+                )).asArray()
+            require(stageNodes.isNotEmpty()) {
+                "Native frame model must contain at least one stage."
+            }
+            val stageDelays = readIntegerVector(
+                config = config,
+                key = STAGE_DELAY_STEPS_KEY,
+                expectedCount = stageNodes.size,
+                tensorDecoder = tensorDecoder
+            )
+            require(stageDelays.all { it >= 0 }) {
+                "Native stage history delay values must be non-negative."
+            }
             val outputWidth = readInteger(
                 config,
                 S5ApiFrameModelPropertyKeys.FINAL_OUTPUT_VECTOR_WIDTH
@@ -63,6 +87,7 @@ data class S5ApiFrameModelNativeGeometry(
                 initialInputFeatureWidths = inputWidths,
                 channelCount = channels,
                 innerOperatorCount = innerCount,
+                stageDelaySteps = stageDelays,
                 finalOutputVectorWidth = outputWidth
             )
         }
@@ -97,7 +122,8 @@ data class S5ApiFrameModelNativeGeometry(
         private fun readIntegerVector(
             config: Map<String, S5ModelValue>,
             key: String,
-            expectedCount: Int
+            expectedCount: Int,
+            tensorDecoder: S5TypedTensorDecoder
         ): List<Int> {
             val value = config[key]
                 ?: throw IllegalArgumentException(
@@ -106,23 +132,33 @@ data class S5ApiFrameModelNativeGeometry(
             val values = when (value) {
                 is S5ModelValue.NumberValue -> {
                     require(expectedCount == 1) {
-                        "Scalar initial input width is valid only for one initial operator."
+                        "Scalar geometry value is valid only for one native entry."
                     }
                     listOf(value.value)
                 }
                 is S5ModelValue.ArrayValue -> {
                     require(value.values.size == expectedCount) {
-                        "Initial input-width count does not match native initial operator count."
+                        "Native geometry vector length does not match its descriptor count."
                     }
                     value.values.mapIndexed { index, item ->
                         (item as? S5ModelValue.NumberValue)?.value
                             ?: throw IllegalArgumentException(
-                                "Initial input width at index $index must be numeric."
+                                "Native geometry vector element $index must be numeric."
                             )
                     }
                 }
+                is S5ModelValue.StringValue -> {
+                    require(value.value.startsWith("*S32")) {
+                        "Packed native integer vector '$key' must use the *S32 marker."
+                    }
+                    val decoded = tensorDecoder.decodeInt32Array(value.value)
+                    require(decoded.size == expectedCount) {
+                        "Packed native integer vector '$key' has ${decoded.size} entries; expected $expectedCount."
+                    }
+                    decoded.map(Int::toDouble)
+                }
                 else -> throw IllegalArgumentException(
-                    "Initial input widths must be a number or numeric array."
+                    "Native geometry vector '$key' must be numeric, an array, or a packed *S32 vector."
                 )
             }
             return values.mapIndexed { index, number ->
