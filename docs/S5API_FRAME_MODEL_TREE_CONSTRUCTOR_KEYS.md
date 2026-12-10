@@ -48,7 +48,7 @@ This is not the stage-object array property.
 The initial and terminal operator objects are not flattened tensor arrays at
 this level. They are passed to the common factory `FUN_18001e360`, which then
 looks up its own payload member under the fixed key
-`ff30815c30c164980a91f93843d58f61`. The factory accepts both ordinary
+`30c16498ff30815c43d58f610a91f938`. The factory accepts both ordinary
 numeric-array data and packed typed payloads (including `*F32` and `*F16`
 forms); its caller supplies the dimensions and number of matrices. Those
 dimensions must not be guessed from the tree alone.
@@ -169,11 +169,17 @@ the Megpoid acoustic head.
 
 ### Operator payload bridge
 
-`S5ApiFrameOperatorBankLoader` now reads the factory's fixed payload member
-`ff30815c30c164980a91f93843d58f61`. It supports numeric JSON arrays (the
-native type-4 path) and decoded `*F32` / `*F16` typed values (the native
-type-3 path), then delegates matrix storage and reverse bank ordering to
-`S5ApiBlockMatrixBank`.
+`S5ApiFrameOperatorBankLoader` now reads the factory's fixed weight member
+`30c16498ff30815c43d58f610a91f938`. This is the key produced by
+`FUN_18001acc0` from the native qword initializer when its four uint32 words
+are emitted in memory order. It matches
+`S5ModelTensorKey.deriveParameterName("weight")` and the actual VTB2
+property key. The earlier literal `ff30815c30c164980a91f93843d58f61`
+was the stack/qword display order, not the serialized lookup key.
+
+The factory supports numeric JSON arrays (the native type-4 path) and
+`*F32` / `*F16` typed values (the native type-3 path), then delegates matrix
+storage and reverse bank ordering to `S5ApiBlockMatrixBank`.
 
 The adapter requires `rowCount`, `columnCount`, `matrixCount`, and the
 active storage precision as explicit inputs. It does not derive these values
@@ -452,3 +458,45 @@ perform spectrum-to-PCM conversion.
 4. Map the terminal feature vector's planes to the confirmed Megpoid spectrum
    representation, then connect the existing inverse-FFT/overlap-add session
    to the live render path.
+
+
+### Actual Megpoid frame-operator tensor members — 2026-12-10
+
+The hash-validated AI Megpoid V7 VTB2 frame object was inspected directly.
+Its initial and stage-inner operator objects have two canonical hashed
+parameter members:
+
+- `30c16498ff30815c43d58f610a91f938` =
+  `S5ModelTensorKey.deriveParameterName("weight")`;
+- `c169d8ef47cc23f097ff312d08a6f829` =
+  `S5ModelTensorKey.deriveParameterName("bias")`.
+
+The terminal operator objects contain the weight member and do not contain
+the bias member. The generic `FUN_18001e360` factory decompilation performs
+one lookup for the weight key and materializes that matrix; no bias lookup
+occurs inside this factory. The existence of the separate bias member in
+initial and inner objects is therefore recorded without assuming that this
+specific BlockMatrix call applies it.
+
+Observed packed F32 element counts in the supplied AI Megpoid package:
+
+| Operator object | Weight elements | Bias elements |
+|---|---:|---:|
+| Initial bank | 26,752 | 64 |
+| Each stage inner bank | 24,576 | 128 |
+| Each stage terminal | 8,192 | absent |
+
+The native constructor supplies the dimensions separately from these
+payload lengths. For the supplied model, the recovered call arguments are:
+initial bank rows 64, columns 418, count 1; stage inner bank rows 128,
+columns 64, count 3; and terminal matrix rows 128, columns 64, count 1.
+Those dimensions independently multiply to the observed weight element
+counts. They are now evidence-backed geometry, not inferred from the tensor
+lengths.
+
+Android adds `S5ApiFrameOperatorTensorIndex` to expose the model's actual
+hashed weight and optional bias members. Separately,
+`S5ApiFrameOperatorBankLoader.PAYLOAD_PROPERTY_KEY` has been corrected to
+the native serialized weight key. The operator tensor index does not infer
+bias execution semantics, stage scheduling, or output-domain conversion.
+No audio/WAV output is claimed.
