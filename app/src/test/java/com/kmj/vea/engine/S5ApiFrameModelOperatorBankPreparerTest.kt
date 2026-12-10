@@ -31,6 +31,7 @@ class S5ApiFrameModelOperatorBankPreparerTest {
     ): S5ModelObjectTree {
         val k = S5ApiFrameModelPropertyKeys
         val g = S5ApiFrameModelNativeGeometry
+        val projection = S5ApiFrameProjectionModelTreeIndex
         val weight = S5ApiFrameOperatorTensorIndex.WEIGHT_PROPERTY_KEY
         val bias = S5ApiFrameOperatorTensorIndex.BIAS_PROPERTY_KEY
         val stages = List(stageCount) {
@@ -57,13 +58,27 @@ class S5ApiFrameModelOperatorBankPreparerTest {
                 "${k.PRE_STAGE_OPERATOR_ENABLED}": false,
                 "${k.AUXILIARY_HISTORY_MATRIX_COLUMN_COUNT}": 0,
                 "${k.AUXILIARY_HISTORY_MATRIX_ROW_COUNT}": 0,
-                "${k.FINAL_OUTPUT_VECTOR_WIDTH}": 128
+                "${k.FINAL_OUTPUT_VECTOR_WIDTH}": 128,
+                "${projection.BRANCH_COUNT_KEY}": 1,
+                "${projection.HIDDEN_LAYER_COUNT_KEY}": 1,
+                "${projection.HIDDEN_WIDTH_KEY}": [128],
+                "${projection.BRANCH_OUTPUT_WIDTHS_KEY}": 40
               },
               "${k.INITIAL_OPERATOR_BANK}": {
                 "$weight": "*F32:$initialWeightCount",
                 "$bias": "*F32:64"
               },
-              "${k.STAGE_OBJECT_ARRAY}": [$stages]
+              "${k.STAGE_OBJECT_ARRAY}": [$stages],
+              "${projection.HIDDEN_PROJECTION_TABLE_KEY}": [[
+                {"${projection.HIDDEN_LAYER_OPERATOR_KEY}": {
+                  "$weight": "*F32:16384",
+                  "$bias": "*F32:128"
+                }}
+              ]],
+              "${projection.FINAL_PROJECTION_TABLE_KEY}": [{
+                "$weight": "*F32:5120",
+                "$bias": "*F32:40"
+              }]
             }
         """.trimIndent()
         return S5ModelObjectTree.parseUtf8(json.toByteArray())
@@ -171,6 +186,45 @@ class S5ApiFrameModelOperatorBankPreparerTest {
         assertTrue(result.terminalSequence.copyActivatedOutput().all { it.isFinite() })
         assertArrayEquals(LongArray(10) { 1L }, session.workspace.copyCursors())
         assertNull(result.copyPostProjectionOutput())
+    }
+
+    @Test
+    fun runsTheModelBacked128To40ProjectionAfterNineFrameStages() {
+        val tree = frameModelTree()
+        val modelIndex = S5ApiFrameModelTreeIndex.from(tree)
+        val geometry = S5ApiFrameModelNativeGeometry.from(tree)
+        val banks = S5ApiFrameModelOperatorBankPreparer.prepare(
+            modelTree = modelIndex,
+            geometry = geometry,
+            tensorDecoder = SizedFloatDecoder()
+        )
+        val projectionStack = S5ApiFrameProjectionStackLoader.load(
+            modelIndex = S5ApiFrameProjectionModelTreeIndex.from(tree),
+            branchIndex = 0,
+            hiddenActivation = S5ApiFrameHiddenActivation.TANH,
+            clampLeakyReluToFour = false,
+            finalTanhEnabled = true,
+            tensorDecoder = SizedFloatDecoder()
+        )
+        val session = S5ApiFrameModelFrameSession.create(
+            modelTree = modelIndex,
+            layout = geometry.createHistoryWorkspaceLayout(),
+            stagePlans = banks.createRuntimePlans(nativeTerminalMode = 1),
+            storagePrecision = S5ApiBlockMatrixStoragePrecision.FLOAT32,
+            preparedInitialOperators = banks.createInitialOperators(),
+            projectionStack = projectionStack
+        )
+
+        val result = session.processFrame(
+            inputFrame = FloatArray(418) { 1f },
+            nativeMode = 1,
+            finalActivationSelector = 1,
+            initialTerminalOutput = FloatArray(128)
+        )
+
+        assertEquals(128, result.terminalSequence.outputWidth)
+        assertEquals(40, result.copyPostProjectionOutput()!!.size)
+        assertTrue(result.copyPostProjectionOutput()!!.all { it.isFinite() })
     }
 
     @Test
