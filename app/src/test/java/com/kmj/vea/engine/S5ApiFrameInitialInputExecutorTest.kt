@@ -28,7 +28,7 @@ class S5ApiFrameInitialInputExecutorTest {
                 }
             ]
         }"""
-        return S5ApiFrameModelTreeIndex.from(S5ModelObjectTree.parseUtf8(json))
+        return S5ApiFrameModelTreeIndex.from(S5ApiFrameModelTreeTestFixture.parse(json))
     }
 
     private fun layout() = S5ApiFrameHistoryWorkspaceLayout.fromNativeFrameState(
