@@ -207,6 +207,34 @@ public class ExportS5RootScalarTrace extends GhidraScript {
         println("S5API root scalar report written: " + output.getAbsolutePath());
     }
 
+    private void dumpWindow(PrintWriter out, Address center, int before, int after) {
+        Address start;
+        Address end;
+        try {
+            start = center.subtract(before);
+            end = center.add(after);
+        } catch (Exception error) {
+            out.println("- Window unavailable: " + error.getMessage());
+            return;
+        }
+        ghidra.program.model.listing.InstructionIterator iterator =
+            currentProgram.getListing().getInstructions(
+                new ghidra.program.model.address.AddressSet(start, end), true
+            );
+        while (iterator.hasNext()) {
+            Instruction instruction = iterator.next();
+            StringBuilder line = new StringBuilder(instruction.getAddress().toString())
+                .append("  ").append(instruction.getMnemonicString());
+            for (int i = 0; i < instruction.getNumOperands(); i++) {
+                line.append(i == 0 ? "  " : ", ")
+                    .append(instruction.getDefaultOperandRepresentation(i));
+            }
+            out.println("- " + line);
+        }
+        out.println();
+    }
+
+
     private void dumpBytes(PrintWriter out, String hexAddress, int length) {
         Address address = toAddr(hexAddress);
         byte[] bytes = new byte[length];
