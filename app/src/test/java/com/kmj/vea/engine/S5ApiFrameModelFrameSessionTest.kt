@@ -44,7 +44,7 @@ class S5ApiFrameModelFrameSessionTest {
                 }
             ]
         }"""
-        return S5ApiFrameModelTreeIndex.from(S5ModelObjectTree.parseUtf8(json))
+        return S5ApiFrameModelTreeIndex.from(S5ApiFrameModelTreeTestFixture.parse(json))
     }
 
     private fun plan(
@@ -182,7 +182,7 @@ class S5ApiFrameModelFrameSessionTest {
                 }
             ]
         }"""
-        val model = S5ApiFrameModelTreeIndex.from(S5ModelObjectTree.parseUtf8(json))
+        val model = S5ApiFrameModelTreeIndex.from(S5ApiFrameModelTreeTestFixture.parse(json))
         val layout = S5ApiFrameHistoryWorkspaceLayout.fromNativeFrameState(
             initialInputFeatureCount = 7,
             initialOperatorCount = 1,
@@ -339,7 +339,7 @@ class S5ApiFrameModelFrameSessionTest {
                 "${keys.STAGE_TERMINAL_OPERATOR}":{"$payload":[3.0,4.0]}
             }]
         }"""
-        val model = S5ApiFrameModelTreeIndex.from(S5ModelObjectTree.parseUtf8(json))
+        val model = S5ApiFrameModelTreeIndex.from(S5ApiFrameModelTreeTestFixture.parse(json))
         val layout = S5ApiFrameHistoryWorkspaceLayout.fromNativeFrameState(
             initialInputFeatureCount = 6,
             initialOperatorCount = 1,
@@ -414,7 +414,7 @@ class S5ApiFrameModelFrameSessionTest {
                 "${keys.STAGE_TERMINAL_OPERATOR}":{"$payload":[3.0,4.0]}
             }]
         }"""
-        val model = S5ApiFrameModelTreeIndex.from(S5ModelObjectTree.parseUtf8(json))
+        val model = S5ApiFrameModelTreeIndex.from(S5ApiFrameModelTreeTestFixture.parse(json))
         val layout = S5ApiFrameHistoryWorkspaceLayout.fromNativeFrameState(
             initialInputFeatureCount = 7,
             initialOperatorCount = 1,
@@ -507,7 +507,7 @@ class S5ApiFrameModelFrameSessionTest {
                 "${keys.STAGE_TERMINAL_OPERATOR}":{"$payload":[3.0,4.0]}
             }]
         }"""
-        val model = S5ApiFrameModelTreeIndex.from(S5ModelObjectTree.parseUtf8(json))
+        val model = S5ApiFrameModelTreeIndex.from(S5ApiFrameModelTreeTestFixture.parse(json))
         val layout = S5ApiFrameHistoryWorkspaceLayout.fromNativeFrameState(
             initialInputFeatureCount = 7,
             initialOperatorCount = 1,
@@ -619,7 +619,7 @@ class S5ApiFrameModelFrameSessionTest {
                 "${keys.STAGE_TERMINAL_OPERATOR}":{"$payload":[3.0,4.0]}
             }]
         }"""
-        val model = S5ApiFrameModelTreeIndex.from(S5ModelObjectTree.parseUtf8(json))
+        val model = S5ApiFrameModelTreeIndex.from(S5ApiFrameModelTreeTestFixture.parse(json))
         val layout = S5ApiFrameHistoryWorkspaceLayout.fromNativeFrameState(
             initialInputFeatureCount = 7,
             initialOperatorCount = 1,
