@@ -21,6 +21,9 @@ class S5ApiFrameOperatorTensorPayload internal constructor(
         require(encodedValue.startsWith(marker))
     }
 
+    /** Returns the original packed value for the native BlockMatrix loader. */
+    fun copyEncodedValue(): String = encodedValue
+
     fun decodeFloatArray(
         tensorDecoder: S5TypedTensorDecoder = NativeS5TypedTensorDecoder
     ): FloatArray {
