@@ -16,7 +16,7 @@ import java.nio.ByteOrder
  * role and dimensions were independently established.
  */
 object S5ApiFrameOperatorBankLoader {
-    const val PAYLOAD_PROPERTY_KEY = "ff30815c30c164980a91f93843d58f61"
+    const val PAYLOAD_PROPERTY_KEY = "30c16498ff30815c43d58f610a91f938"
 
     fun load(
         operatorNode: S5ModelValue.ObjectValue,
