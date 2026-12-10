@@ -27,7 +27,7 @@ class S5ApiFrameParameterHistoryLoaderTest {
             "${keys.STAGE_OBJECT_ARRAY}":[]
             $historyObject
         }"""
-        return S5ApiFrameModelTreeIndex.from(S5ModelObjectTree.parseUtf8(json))
+        return S5ApiFrameModelTreeIndex.from(S5ApiFrameModelTreeTestFixture.parse(json))
     }
 
     private class FixedDecoder(private val values: FloatArray) : S5TypedTensorDecoder {
@@ -79,7 +79,7 @@ class S5ApiFrameParameterHistoryLoaderTest {
         assertNull(S5ApiFrameParameterHistoryLoader.loadOrNull(modelTree(frameWidth = 0)))
         assertThrows(IllegalArgumentException::class.java) {
             S5ApiFrameModelTreeIndex.from(
-                S5ModelObjectTree.parseUtf8("""{
+                S5ApiFrameModelTreeTestFixture.parse("""{
                     "${S5ApiFrameModelPropertyKeys.INITIAL_OPERATOR_BANK}":{},
                     "${S5ApiFrameModelPropertyKeys.PRE_STAGE_ENABLED}":false,
                     "${S5ApiFrameModelPropertyKeys.PRE_STAGE_BASE_INPUT_WIDTH}":2,
