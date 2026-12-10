@@ -51,6 +51,13 @@ data class S5VoicebankModelPackage(
         S5ApiFrameModelTreeIndex.from(nativeFrameModelTree)
     }
 
+    /** Native matrix dimensions and operator counts for the selected frame model. */
+    val nativeFrameModelGeometry: S5ApiFrameModelNativeGeometry by lazy(
+        LazyThreadSafetyMode.PUBLICATION
+    ) {
+        S5ApiFrameModelNativeGeometry.from(nativeFrameModelTree)
+    }
+
     val modelMemberCount: Int
         get() = models.members.size
 
