@@ -53,6 +53,43 @@ class VocaloidAiEngineAdapterG2paTest {
     }
 
     @Test
+    fun boundPlannerResolvesContextualTailWriteToTheNativePartNoteId() {
+        val engine = engineForVersion(major = 5)
+        val chain = G2paNoteCursorChainBuilder.build(
+            listOf(
+                G2paNoteCursorNode(
+                    partId = "native-part",
+                    noteId = "nasal-note",
+                    partNoteIndex = 4,
+                    positionTick = 960,
+                    snapshot = cursorNotes()[0]
+                ),
+                G2paNoteCursorNode(
+                    partId = "native-part",
+                    noteId = "following-note",
+                    partNoteIndex = 9,
+                    positionTick = 960,
+                    snapshot = cursorNotes()[1]
+                )
+            )
+        ).single()
+
+        val plan = engine.planJapaneseNasalTailUpdates(
+            track = megpoidTrack(),
+            cursorChain = chain,
+            startCursorIndex = 0,
+            consumedNoteCount = 1,
+            managerLanguageId = 7
+        )
+
+        assertEquals("native-part", plan.partId)
+        assertEquals(960L, plan.positionTick)
+        assertEquals(listOf("nasal-note"), plan.updates.map { it.noteId })
+        assertEquals("N'", plan.updates.single().update.phonemes)
+        assertEquals(0, plan.updates.single().update.cursorIndex)
+    }
+
+    @Test
     fun providerIsKeyedByTheTrackVoiceBankIdAndUnknownBanksUseVsmFallback() {
         val engine = engineForVersion(major = 5)
         val unknownTrack = megpoidTrack().copy(singerId = "not-installed")
