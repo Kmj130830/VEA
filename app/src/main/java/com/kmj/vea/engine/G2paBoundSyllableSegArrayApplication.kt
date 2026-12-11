@@ -32,13 +32,19 @@ data class G2paBoundSyllableSegArrayApplicationPlan(
     val cursorAdvance: G2paNoteCursorAdvance,
     val nextCursorNoteId: String?,
     val requestedSegmentCount: Int,
-    val requiresLanguageManagerTailProcessing: Boolean
+    val requiresLanguageManagerTailProcessing: Boolean,
+    val selectedCandidateIndex: Int? = null,
+    val selectedCandidateLanguageId: Int? = null
 ) {
     init {
         require(partId.isNotBlank())
         require(startNoteId.isNotBlank())
         require(positionTick in Int.MIN_VALUE.toLong()..Int.MAX_VALUE.toLong())
         require(requestedSegmentCount >= 0)
+        require(selectedCandidateIndex == null || selectedCandidateIndex >= 0)
+        require((selectedCandidateIndex == null) == (selectedCandidateLanguageId == null)) {
+            "Selected candidate index and language ID must be present together."
+        }
         require(updates.size <= requestedSegmentCount)
         require(updates.size == cursorAdvance.consumedNoteCount)
         require(updates.map { it.update.cursorIndex } ==
