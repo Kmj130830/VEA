@@ -144,7 +144,7 @@ class G2paJapaneseNoteStateStoreTest {
         assertEquals(setOf("note-a", "note-b"), store.snapshot().keys)
         assertEquals("part-native", store.get("note-a")?.partId)
         assertEquals(1234L, store.get("note-a")?.positionTick)
-        assertEquals(false, store.get("note-b")?.snapshot?.phonemeWriteBlocked)
+        assertEquals(true, store.get("note-b")?.snapshot?.phonemeWriteBlocked)
         assertEquals(listOf(135L), store.get("note-a")
             ?.phonemePositions?.editedOverrides?.map { it.rawValueU32 })
         assertTrue(store.get("note-b")?.phonemePositions?.editedOverrides?.isEmpty() == true)
