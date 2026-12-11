@@ -1,5 +1,8 @@
 package com.kmj.vea.engine
 
+import com.kmj.vea.data.VeaClip
+import com.kmj.vea.data.VeaNote
+import com.kmj.vea.data.VeaProject
 import com.kmj.vea.data.VeaTrack
 import java.io.File
 import org.junit.Assert.assertEquals
@@ -390,6 +393,86 @@ class VocaloidAiEngineAdapterG2paTest {
         assertEquals(true, writes.orderedWrites[0].phonemeWrite?.resetsLastEditedPhonemePosition)
         assertEquals(true, writes.orderedWrites[0].phonemeWrite?.resetsAllEditedPhonemePositions)
         assertEquals(7, writes.orderedWrites[1].phonemeWrite?.languageId)
+    }
+
+    @Test
+    fun aiMegpoidCommitsJapaneseNasalAsAsciiNBackslashNotYenSign() {
+        val engine = engineForVersion(major = 7)
+        val noteId = "nasal-note"
+        val chain = G2paNoteCursorChainBuilder.build(
+            listOf(
+                cursorNode("part-1", noteId, 0, "ん")
+            )
+        ).single()
+        val candidates = G2paCandidateSyllableArray(
+            listOf(
+                G2paSyllableSegCandidate(
+                    languageId = 7,
+                    syllableSegArray = G2paSyllableSegArray(
+                        listOf(G2paSyllableSegment("ん", "N"))
+                    )
+                )
+            )
+        )
+        val postSegmentSnapshots = mapOf(
+            noteId to G2paNoteSnapshot(
+                lyric = "ん",
+                phonemes = "N",
+                phonemeWriteBlocked = false,
+                phonemesValid = true,
+                languageId = 7
+            )
+        )
+        val batch = engine.planJapaneseNoteWriteRequests(
+            track = megpoidTrack(),
+            cursorChain = chain,
+            startNoteId = noteId,
+            candidates = candidates,
+            candidateIndex = 0,
+            postSegmentSnapshotsByNoteId = postSegmentSnapshots,
+            managerLanguageId = 7
+        )
+        val store = G2paJapaneseNoteStateStore.fromCursorChain(chain)
+        val project = VeaProject(
+            name = "Japanese nasal test",
+            tracks = listOf(
+                megpoidTrack().copy(
+                    clips = listOf(
+                        VeaClip(
+                            id = "clip-1",
+                            name = "Japanese",
+                            startBar = 1,
+                            lengthBars = 4,
+                            notes = listOf(
+                                VeaNote(
+                                    id = noteId,
+                                    startTick = 960,
+                                    lengthTick = 480,
+                                    lyric = "ん",
+                                    phoneme = ""
+                                )
+                            )
+                        )
+                    )
+                )
+            )
+        )
+
+        val commit = engine.applyJapaneseNoteWriteRequestsToProject(
+            batch = batch,
+            noteStateStore = store,
+            project = project
+        )
+        val committedNote = commit.project.tracks.single().clips.single().notes.single()
+        val phoneme = committedNote.phoneme
+
+        assertEquals("ん", committedNote.lyric)
+        assertEquals("N\\", phoneme)
+        assertTrue(G2paJapanesePhonemeSymbols.isExactFixedNasal(phoneme))
+        assertEquals(0x005C, phoneme[1].code)
+        assertTrue(phoneme.none { it.code == 0x00A5 })
+        assertEquals("N\\", store.get(noteId)?.snapshot?.phonemes)
+        assertEquals("N\\", commit.application.finalSnapshotsByNoteId[noteId]?.phonemes)
     }
 
     private fun cursorNode(
