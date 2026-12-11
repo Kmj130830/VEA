@@ -4,8 +4,9 @@ package com.kmj.vea.engine
  * Stable app-side identity for one Note in a concrete VSM MidiPart.
  *
  * [partNoteIndex] is the Note's index in that MidiPart's Note vector, not a
- * global project or track index. [positionTick] preserves the signed 32-bit
- * VSM Note +0x2C posTick value. The part identity is intentionally opaque:
+ * global project or track index. [positionTick] preserves the raw signed
+ * 32-bit VSM Note +0x2C posTick value without assigning a Part-local or
+ * Sequence-relative origin. The part identity is intentionally opaque:
  * a caller must provide the actual MidiPart identity rather than assuming
  * that an editor Clip ID is interchangeable with it.
  */
@@ -29,9 +30,9 @@ data class G2paNoteCursorNode(
 /**
  * One cursor-reachable same-posTick Note chain inside a single MidiPart.
  *
- * `positionTick` is the Note's absolute Sequence tick, not a Note-relative
- * phoneme-position offset. Notes are grouped only when both Part identity
- * and this coordinate match.
+ * `positionTick` is the raw Note +0x2C posTick value, not a Note-relative
+ * phoneme-position offset. Its Part/Sequence origin is not inferred here.
+ * Notes are grouped only when both Part identity and this raw value match.
  *
  * Nodes are ordered by their MidiPart Note-vector indices because the native
  * IG2PANote next/previous operations scan that owning vector. [snapshots]
