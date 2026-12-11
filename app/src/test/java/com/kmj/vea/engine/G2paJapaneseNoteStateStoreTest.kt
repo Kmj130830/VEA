@@ -1,0 +1,134 @@
+package com.kmj.vea.engine
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class G2paJapaneseNoteStateStoreTest {
+    @Test
+    fun appliesBatchToTargetNoteAndKeepsOtherNotesInStore() {
+        val target = note("note-a", "part-1", 960L, "ん", "old")
+        val untouched = note("note-b", "part-1", 1440L, "き", "ki")
+        val store = G2paJapaneseNoteStateStore(listOf(target, untouched))
+
+        val application = store.apply(
+            batch(
+                partId = "part-1",
+                positionTick = 960L,
+                request = G2paJapaneseNoteWriteRequest(
+                    noteId = "note-a",
+                    stage = G2paJapaneseNoteWriteRequest.Stage.SEGMENT_APPLICATION,
+                    lyricWrite = G2paJapaneseLyricWriteRequest(
+                        "ン",
+                        G2paJapaneseLyricWriteContract.NATIVE_OPTION_FLAGS
+                    ),
+                    phonemeWrite = G2paJapanesePhonemeWriteRequest(
+                        phonemes = "N",
+                        phonemesValid = true,
+                        languageId = 7,
+                        nativeOptionFlags = 0x0F,
+                        nativeMode = 0x26
+                    )
+                )
+            )
+        )
+
+        assertEquals("ン", store.get("note-a")?.snapshot?.lyric)
+        assertEquals("N", store.get("note-a")?.snapshot?.phonemes)
+        assertNotNull(store.get("note-b"))
+        assertEquals("ki", store.get("note-b")?.snapshot?.phonemes)
+        assertEquals(setOf("note-a"), application.updatedNotesById.keys)
+        assertEquals(setOf("note-a", "note-b"), store.snapshot().keys)
+        assertEquals("old", target.snapshot.phonemes)
+    }
+
+    @Test
+    fun failedBatchValidationLeavesTheEntireStoreUnchanged() {
+        val target = note("note-a", "part-1", 960L, "ん", "old")
+        val untouched = note("note-b", "part-1", 1440L, "き", "ki")
+        val store = G2paJapaneseNoteStateStore(listOf(target, untouched))
+        val before = store.snapshot()
+
+        assertThrows(IllegalArgumentException::class.java) {
+            store.apply(
+                batch(
+                    partId = "different-part",
+                    positionTick = 960L,
+                    request = G2paJapaneseNoteWriteRequest(
+                        noteId = "note-a",
+                        stage = G2paJapaneseNoteWriteRequest.Stage.SEGMENT_APPLICATION,
+                        lyricWrite = G2paJapaneseLyricWriteRequest(
+                            "ン",
+                            G2paJapaneseLyricWriteContract.NATIVE_OPTION_FLAGS
+                        )
+                    )
+                )
+            )
+        }
+
+        assertEquals(before, store.snapshot())
+    }
+
+    @Test
+    fun supportsFreshSnapshotUpsertAndRemoval() {
+        val initial = note("note-a", "part-1", 960L, "ん", "N")
+        val store = G2paJapaneseNoteStateStore(listOf(initial))
+        val edited = initial.copy(
+            snapshot = initial.snapshot.copy(lyric = "ン", phonemes = "N'")
+        )
+
+        store.upsert(edited)
+
+        assertEquals("ン", store.get("note-a")?.snapshot?.lyric)
+        assertTrue(store.remove("note-a"))
+        assertFalse(store.remove("note-a"))
+        assertNull(store.get("note-a"))
+    }
+
+    @Test
+    fun rejectsDuplicateNoteIdentityDuringStoreConstruction() {
+        val first = note("same-id", "part-1", 960L, "ん", "N")
+        val second = note("same-id", "part-1", 960L, "ん", "N'")
+
+        assertThrows(IllegalArgumentException::class.java) {
+            G2paJapaneseNoteStateStore(listOf(first, second))
+        }
+    }
+
+    private fun batch(
+        partId: String,
+        positionTick: Long,
+        request: G2paJapaneseNoteWriteRequest
+    ) = G2paJapaneseNoteWriteBatch(
+        partId = partId,
+        positionTick = positionTick,
+        candidateIndex = 0,
+        languageId = 7,
+        nextCursorNoteId = null,
+        segmentWrites = listOf(request),
+        nasalTailWrites = emptyList()
+    )
+
+    private fun note(
+        id: String,
+        partId: String,
+        positionTick: Long,
+        lyric: String,
+        phonemes: String
+    ) = G2paJapaneseOwnedNoteState(
+        noteId = id,
+        partId = partId,
+        positionTick = positionTick,
+        snapshot = G2paNoteSnapshot(
+            lyric = lyric,
+            phonemes = phonemes,
+            phonemeWriteBlocked = false,
+            phonemesValid = true,
+            languageId = 7
+        )
+    )
+}
