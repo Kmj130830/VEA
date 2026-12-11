@@ -243,6 +243,32 @@ class VocaloidAiEngineAdapter(
     }
 
     /**
+     * Builds the ordered, stable-Note-ID write request batch for the Japanese
+     * G2PA path. This is the closest portable boundary to the recovered
+     * setters; it does not mutate VeaNote data or call native VSM.
+     */
+    fun planJapaneseNoteWriteRequests(
+        track: VeaTrack,
+        cursorChain: G2paNoteCursorChain,
+        startNoteId: String,
+        candidates: G2paCandidateSyllableArray,
+        candidateIndex: Int,
+        postSegmentSnapshotsByNoteId: Map<String, G2paNoteSnapshot>,
+        managerLanguageId: Int
+    ): G2paJapaneseNoteWriteBatch {
+        val processingPlan = planJapaneseSyllableProcessing(
+            track = track,
+            cursorChain = cursorChain,
+            startNoteId = startNoteId,
+            candidates = candidates,
+            candidateIndex = candidateIndex,
+            postSegmentSnapshotsByNoteId = postSegmentSnapshotsByNoteId,
+            managerLanguageId = managerLanguageId
+        )
+        return G2paJapaneseNoteWriteRequestBuilder.build(processingPlan)
+    }
+
+    /**
      * Plans the Japanese tail pass after a segment-application stage.
      *
      * The caller must supply fresh Note snapshots read after the segment
