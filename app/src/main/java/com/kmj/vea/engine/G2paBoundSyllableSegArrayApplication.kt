@@ -64,9 +64,6 @@ fun G2paSyllableSegArrayApplicationPlan.bindTo(
     chain: G2paNoteCursorChain,
     startNoteId: String
 ): G2paBoundSyllableSegArrayApplicationPlan {
-    require(partIdMatches(chain)) {
-        "The plan's cursor size does not match the supplied MidiPart chain."
-    }
     val startIndex = chain.cursorIndexOf(startNoteId)
         ?: throw IllegalArgumentException(
             "Starting Note '$startNoteId' is not in this same-posTick cursor chain."
@@ -98,13 +95,4 @@ fun G2paSyllableSegArrayApplicationPlan.bindTo(
         requestedSegmentCount = requestedSegmentCount,
         requiresLanguageManagerTailProcessing = requiresLanguageManagerTailProcessing
     )
-}
-
-private fun G2paSyllableSegArrayApplicationPlan.partIdMatches(
-    chain: G2paNoteCursorChain
-): Boolean {
-    // The planner is index-only; the chain is checked by binding its start
-    // index and size below. Keep this method explicit to avoid inventing a
-    // hidden Part ID inside the lower-level planner.
-    return chain.nodes.isNotEmpty()
 }
