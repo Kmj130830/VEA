@@ -372,7 +372,8 @@ class VocaloidAiEngineAdapterG2paTest {
         )
 
         assertEquals(listOf("nasal-note"), writes.segmentWrites.map { it.noteId })
-        assertEquals("ン", writes.segmentWrites.single().lyric)
+        assertEquals("ン", writes.segmentWrites.single().lyricWrite?.lyric)
+        assertEquals(0x0F, writes.segmentWrites.single().lyricWrite?.nativeOptionFlags)
         assertEquals("N", writes.segmentWrites.single().phonemeWrite?.phonemes)
         assertEquals(listOf("nasal-note"), writes.nasalTailWrites.map { it.noteId })
         assertEquals("N'", writes.nasalTailWrites.single().phonemeWrite?.phonemes)
