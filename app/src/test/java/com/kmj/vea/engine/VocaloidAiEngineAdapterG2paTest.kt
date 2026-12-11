@@ -326,6 +326,70 @@ class VocaloidAiEngineAdapterG2paTest {
         assertEquals("N'", plan.nasalTail.updates.single().update.phonemes)
     }
 
+    @Test
+    fun writeRequestBatchPreservesSegmentThenTailSetterOrderForSameNote() {
+        val engine = engineForVersion(major = 5)
+        val chain = G2paNoteCursorChainBuilder.build(
+            listOf(
+                cursorNode("part-1", "nasal-note", 0, "ん"),
+                cursorNode("part-1", "following-note", 1, "き")
+            )
+        ).single()
+        val candidates = G2paCandidateSyllableArray(
+            listOf(
+                G2paSyllableSegCandidate(
+                    languageId = 7,
+                    syllableSegArray = G2paSyllableSegArray(
+                        listOf(G2paSyllableSegment("ン", "N"))
+                    )
+                )
+            )
+        )
+        val postSegmentSnapshots = mapOf(
+            "nasal-note" to G2paNoteSnapshot(
+                lyric = "ン",
+                phonemes = "N",
+                phonemeWriteBlocked = false,
+                phonemesValid = true,
+                languageId = 7
+            ),
+            "following-note" to G2paNoteSnapshot(
+                lyric = "き",
+                phonemes = "",
+                phonemeWriteBlocked = false,
+                phonemesValid = true,
+                languageId = 7
+            )
+        )
+        val plan = engine.planJapaneseSyllableProcessing(
+            track = megpoidTrack(),
+            cursorChain = chain,
+            startNoteId = "nasal-note",
+            candidates = candidates,
+            candidateIndex = 0,
+            postSegmentSnapshotsByNoteId = postSegmentSnapshots,
+            managerLanguageId = 7
+        )
+
+        val writes = G2paJapaneseNoteWriteRequestBuilder.build(plan)
+
+        assertEquals(listOf("nasal-note"), writes.segmentWrites.map { it.noteId })
+        assertEquals("ン", writes.segmentWrites.single().lyric)
+        assertEquals("N", writes.segmentWrites.single().phonemeWrite?.phonemes)
+        assertEquals(listOf("nasal-note"), writes.nasalTailWrites.map { it.noteId })
+        assertEquals("N'", writes.nasalTailWrites.single().phonemeWrite?.phonemes)
+        assertEquals(
+            listOf(
+                G2paJapaneseNoteWriteRequest.Stage.SEGMENT_APPLICATION,
+                G2paJapaneseNoteWriteRequest.Stage.NASAL_TAIL
+            ),
+            writes.orderedWrites.map { it.stage }
+        )
+        assertEquals(0x0F, writes.orderedWrites[0].phonemeWrite?.nativeOptionFlags)
+        assertEquals(0x26, writes.orderedWrites[0].phonemeWrite?.nativeMode)
+        assertEquals(7, writes.orderedWrites[1].phonemeWrite?.languageId)
+    }
+
     private fun cursorNode(
         partId: String,
         noteId: String,
