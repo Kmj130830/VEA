@@ -99,6 +99,87 @@ class G2paJapaneseNoteStateStoreTest {
         }
     }
 
+    @Test
+    fun seedsStoreFromExactCursorChainAndOptionalPositionSnapshots() {
+        val chain = G2paNoteCursorChainBuilder.build(
+            listOf(
+                G2paNoteCursorNode(
+                    partId = "part-native",
+                    noteId = "note-a",
+                    partNoteIndex = 3,
+                    positionTick = 1234L,
+                    snapshot = G2paNoteSnapshot(
+                        lyric = "ん",
+                        phonemes = "N",
+                        phonemeWriteBlocked = false,
+                        phonemesValid = true,
+                        languageId = 7
+                    )
+                ),
+                G2paNoteCursorNode(
+                    partId = "part-native",
+                    noteId = "note-b",
+                    partNoteIndex = 8,
+                    positionTick = 1234L,
+                    snapshot = G2paNoteSnapshot(
+                        lyric = "き",
+                        phonemes = "k i",
+                        phonemeWriteBlocked = true,
+                        phonemesValid = true,
+                        languageId = 7
+                    )
+                )
+            )
+        ).single()
+        val positions = VsmNotePhonemePositionSnapshot(
+            originalRawU32 = listOf(0L, 120L, 240L),
+            editedOverrides = listOf(VsmEditedPhonemePositionOverride(1, 135L))
+        )
+
+        val store = G2paJapaneseNoteStateStore.fromCursorChain(
+            chain = chain,
+            phonemePositionsByNoteId = mapOf("note-a" to positions)
+        )
+
+        assertEquals(setOf("note-a", "note-b"), store.snapshot().keys)
+        assertEquals("part-native", store.get("note-a")?.partId)
+        assertEquals(1234L, store.get("note-a")?.positionTick)
+        assertEquals(false, store.get("note-b")?.snapshot?.phonemeWriteBlocked)
+        assertEquals(listOf(135L), store.get("note-a")
+            ?.phonemePositions?.editedOverrides?.map { it.rawValueU32 })
+        assertTrue(store.get("note-b")?.phonemePositions?.editedOverrides?.isEmpty() == true)
+    }
+
+    @Test
+    fun cursorFactoryRejectsPositionSnapshotsForNotesOutsideTheChain() {
+        val chain = G2paNoteCursorChainBuilder.build(
+            listOf(
+                G2paNoteCursorNode(
+                    partId = "part-native",
+                    noteId = "note-a",
+                    partNoteIndex = 3,
+                    positionTick = 1234L,
+                    snapshot = G2paNoteSnapshot(
+                        lyric = "ん",
+                        phonemes = "N",
+                        phonemeWriteBlocked = false,
+                        phonemesValid = true,
+                        languageId = 7
+                    )
+                )
+            )
+        ).single()
+
+        assertThrows(IllegalArgumentException::class.java) {
+            G2paJapaneseNoteStateStore.fromCursorChain(
+                chain = chain,
+                phonemePositionsByNoteId = mapOf(
+                    "note-outside" to VsmNotePhonemePositionSnapshot(emptyList(), emptyList())
+                )
+            )
+        }
+    }
+
     private fun batch(
         partId: String,
         positionTick: Long,
