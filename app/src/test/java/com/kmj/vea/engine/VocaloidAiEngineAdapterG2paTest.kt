@@ -361,7 +361,7 @@ class VocaloidAiEngineAdapterG2paTest {
                 languageId = 7
             )
         )
-        val plan = engine.planJapaneseSyllableProcessing(
+        val writes = engine.planJapaneseNoteWriteRequests(
             track = megpoidTrack(),
             cursorChain = chain,
             startNoteId = "nasal-note",
@@ -370,8 +370,6 @@ class VocaloidAiEngineAdapterG2paTest {
             postSegmentSnapshotsByNoteId = postSegmentSnapshots,
             managerLanguageId = 7
         )
-
-        val writes = G2paJapaneseNoteWriteRequestBuilder.build(plan)
 
         assertEquals(listOf("nasal-note"), writes.segmentWrites.map { it.noteId })
         assertEquals("ン", writes.segmentWrites.single().lyric)
