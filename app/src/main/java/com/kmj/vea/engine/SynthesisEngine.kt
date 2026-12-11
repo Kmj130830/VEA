@@ -171,6 +171,33 @@ class VocaloidAiEngineAdapter(
     }
 
     /**
+     * Plans a selected, language-tagged VSM candidate without losing its
+     * source candidate index. The selected candidate's language ID must
+     * agree with the language manager requested by the caller.
+     *
+     * Candidate priority/fallback selection is intentionally external: this
+     * method consumes an explicitly selected index and never chooses one.
+     */
+    fun planJapaneseSyllableSegArrayApplication(
+        track: VeaTrack,
+        cursorChain: G2paNoteCursorChain,
+        startNoteId: String,
+        candidate: G2paSelectedSyllableSegCandidate,
+        managerLanguageId: Int
+    ): G2paBoundSyllableSegArrayApplicationPlan {
+        require(candidate.languageId == managerLanguageId) {
+            "Selected G2PA candidate language ID does not match the requested manager."
+        }
+        return planJapaneseSyllableSegArrayApplication(
+            track = track,
+            cursorChain = cursorChain,
+            startNoteId = startNoteId,
+            selectedSegments = candidate.syllableSegArray,
+            managerLanguageId = managerLanguageId
+        )
+    }
+
+    /**
      * Plans the Japanese tail pass after a segment-application stage.
      *
      * The caller must supply fresh Note snapshots read after the segment
