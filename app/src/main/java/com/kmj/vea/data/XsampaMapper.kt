@@ -14,14 +14,19 @@ import java.util.Locale
  * conventions. This remains a preview, not the Yamaha G2PA converter.
  */
 object XsampaMapper {
+    /**
+     * Japanese key/replacement values exported from G2PAManager_JPN.dll
+     * FUN_180003b90's static tables. Values are VOCALOID phone symbols,
+     * not generic X-SAMPA or S5API category names.
+     */
     private val japaneseMora = mapOf(
         "あ" to "a", "い" to "i", "う" to "M", "え" to "e", "お" to "o",
         "か" to "k a", "き" to "k' i", "く" to "k M", "け" to "k e", "こ" to "k o",
         "が" to "g a", "ぎ" to "g' i", "ぐ" to "g M", "げ" to "g e", "ご" to "g o",
         "さ" to "s a", "し" to "S i", "す" to "s M", "せ" to "s e", "そ" to "s o",
-        "ざ" to "z a", "じ" to "dZ i", "ず" to "z M", "ぜ" to "z e", "ぞ" to "z o",
+        "ざ" to "dz a", "じ" to "dZ i", "ず" to "dz M", "ぜ" to "dz e", "ぞ" to "dz o",
         "た" to "t a", "ち" to "tS i", "つ" to "ts M", "て" to "t e", "と" to "t o",
-        "だ" to "d a", "ぢ" to "dZ i", "づ" to "z M", "で" to "d e", "ど" to "d o",
+        "だ" to "d a", "ぢ" to "dZ i", "づ" to "dz M", "で" to "d e", "ど" to "d o",
         "な" to "n a", "に" to "J i", "ぬ" to "n M", "ね" to "n e", "の" to "n o",
         "は" to "h a", "ひ" to "C i", "ふ" to "p\\ M", "へ" to "h e", "ほ" to "h o",
         "ば" to "b a", "び" to "b' i", "ぶ" to "b M", "べ" to "b e", "ぼ" to "b o",
@@ -29,18 +34,35 @@ object XsampaMapper {
         "ま" to "m a", "み" to "m' i", "む" to "m M", "め" to "m e", "も" to "m o",
         "や" to "j a", "ゆ" to "j M", "よ" to "j o",
         "ら" to "4 a", "り" to "4' i", "る" to "4 M", "れ" to "4 e", "ろ" to "4 o",
-        "わ" to "w a", "を" to "o", "ん" to "N\\",
+        "わ" to "w a", "ゐ" to "w i", "ゑ" to "w e", "を" to "o",
+        "ゔ" to "b M", "ゕ" to "k a", "ゖ" to "k e",
+        "ぁ" to "a", "ぃ" to "i", "ぅ" to "M", "ぇ" to "e", "ぉ" to "o",
+        "ゃ" to "j a", "ゅ" to "j M", "ょ" to "j o", "ゎ" to "w a",
+        "ん" to "N\\",
+        "っ" to "Sil",
         "きゃ" to "k' a", "きゅ" to "k' M", "きょ" to "k' o",
         "ぎゃ" to "g' a", "ぎゅ" to "g' M", "ぎょ" to "g' o",
         "しゃ" to "S a", "しゅ" to "S M", "しょ" to "S o",
         "じゃ" to "dZ a", "じゅ" to "dZ M", "じょ" to "dZ o",
         "ちゃ" to "tS a", "ちゅ" to "tS M", "ちょ" to "tS o",
+        "てゃ" to "t' a", "てゅ" to "t' M", "てょ" to "t' o",
+        "でゃ" to "d' a", "でゅ" to "d' M", "でょ" to "d' o",
         "にゃ" to "J a", "にゅ" to "J M", "にょ" to "J o",
         "ひゃ" to "C a", "ひゅ" to "C M", "ひょ" to "C o",
         "びゃ" to "b' a", "びゅ" to "b' M", "びょ" to "b' o",
         "ぴゃ" to "p' a", "ぴゅ" to "p' M", "ぴょ" to "p' o",
         "みゃ" to "m' a", "みゅ" to "m' M", "みょ" to "m' o",
-        "りゃ" to "4' a", "りゅ" to "4' M", "りょ" to "4' o"
+        "りゃ" to "4' a", "りゅ" to "4' M", "りょ" to "4' o",
+        "ふゃ" to "p\\' a", "ふゅ" to "p\\' M",
+        "ふぁ" to "p\\ a", "つぁ" to "ts a",
+        "うぃ" to "w i", "すぃ" to "s i", "ずぃ" to "dz i", "つぃ" to "ts i",
+        "てぃ" to "t' i", "でぃ" to "d' i", "ふぃ" to "p\\' i",
+        "とぅ" to "t M", "どぅ" to "d M",
+        "いぇ" to "j e", "うぇ" to "w e", "きぇ" to "k' e", "しぇ" to "S e",
+        "ちぇ" to "tS e", "つぇ" to "ts e", "てぇ" to "t' e", "にぇ" to "J e",
+        "ひぇ" to "C e", "みぇ" to "m' e", "りぇ" to "4' e", "ぎぇ" to "g' e",
+        "じぇ" to "dZ e", "でぇ" to "d' e", "びぇ" to "b' e", "ぴぇ" to "p' e",
+        "ふぇ" to "p\\ e", "うぉ" to "w o", "つぉ" to "ts o", "ふぉ" to "p\\ o"
     )
 
     private val romanToKana = mapOf(
