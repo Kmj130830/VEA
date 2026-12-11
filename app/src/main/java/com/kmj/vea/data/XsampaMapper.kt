@@ -95,7 +95,7 @@ object XsampaMapper {
         "a" to "あ", "i" to "い", "u" to "う", "e" to "え", "o" to "お",
         "ka" to "か", "ki" to "き", "ku" to "く", "ke" to "け", "ko" to "こ",
         "ga" to "が", "gi" to "ぎ", "gu" to "ぐ", "ge" to "げ", "go" to "ご",
-        "sa" to "さ", "shi" to "し", "si" to "し", "su" to "す", "se" to "せ", "so" to "そ",
+        "sa" to "さ", "shi" to "し", "su" to "す", "se" to "せ", "so" to "そ",
         "za" to "ざ", "ji" to "じ", "zu" to "ず", "ze" to "ぜ", "zo" to "ぞ",
         "ta" to "た", "chi" to "ち", "tsu" to "つ",
         "te" to "て", "to" to "と",
