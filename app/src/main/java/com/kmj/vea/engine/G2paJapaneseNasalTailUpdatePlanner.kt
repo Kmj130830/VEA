@@ -144,7 +144,7 @@ object G2paJapaneseNasalTailUpdatePlanner {
                         nextNote = cursorNotes.getOrNull(cursorIndex + 1),
                         managerLanguageId = managerLanguageId
                     )
-                G2paJapaneseNasalTailMode.FIXED_NASAL -> "N\\"
+                G2paJapaneseNasalTailMode.FIXED_NASAL -> G2paJapanesePhonemeSymbols.NASAL_FIXED
             }
 
             val alreadyMatches = current.phonemes == targetPhonemes &&
