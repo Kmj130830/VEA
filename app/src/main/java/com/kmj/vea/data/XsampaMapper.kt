@@ -6,52 +6,41 @@ import java.util.Locale
 /**
  * Display-oriented pronunciation preview helper.
  *
- * Japanese input accepts kana and Hepburn/Kunrei-style roman letters. Its
- * labels use the VSM/S5API Japanese phone inventory (including "N\\"
- * for ん on the AI VoiceBank fixed path), rather than generic X-SAMPA
- * symbols. The Japanese table remains a preview only: official Yamaha G2PA
- * candidate selection and context processing are handled by a separate path.
- * Korean and English retain their existing X-SAMPA-like preview conventions.
+ * Japanese uses the VOCALOID Japanese phonetic-symbol convention
+ * (for example M, k', S, tS, J, C, p\\, 4' and N\\), not S5API's
+ * category labels. The special moraic nasal preview uses ASCII N followed
+ * by U+005C REVERSE SOLIDUS, which may render like a yen mark in Japanese
+ * fonts. Korean and English retain their existing X-SAMPA-like preview
+ * conventions. This remains a preview, not the Yamaha G2PA converter.
  */
 object XsampaMapper {
-    /**
-     * Japanese display-preview map using the VSM/S5API phoneme-label
-     * inventory, not generic X-SAMPA spellings. This is a deterministic
-     * kana preview, not the official Yamaha G2PA converter.
-     */
     private val japaneseMora = mapOf(
-        "あ" to "a", "い" to "i", "う" to "u", "え" to "e", "お" to "o",
-        "か" to "k a", "き" to "ky i", "く" to "k u", "け" to "k e", "こ" to "k o",
-        "が" to "g a", "ぎ" to "gy i", "ぐ" to "g u", "げ" to "g e", "ご" to "g o",
-        "さ" to "s a", "し" to "sh i", "す" to "s u", "せ" to "s e", "そ" to "s o",
-        "ざ" to "z a", "じ" to "j i", "ず" to "z u", "ぜ" to "z e", "ぞ" to "z o",
-        "た" to "t a", "ち" to "ch i", "つ" to "ts u", "て" to "t e", "と" to "t o",
-        "だ" to "d a", "ぢ" to "j i", "づ" to "z u", "で" to "d e", "ど" to "d o",
-        "な" to "n a", "に" to "ny i", "ぬ" to "n u", "ね" to "n e", "の" to "n o",
-        "は" to "h a", "ひ" to "hy i", "ふ" to "f u", "へ" to "h e", "ほ" to "h o",
-        "ば" to "b a", "び" to "by i", "ぶ" to "b u", "べ" to "b e", "ぼ" to "b o",
-        "ぱ" to "p a", "ぴ" to "py i", "ぷ" to "p u", "ぺ" to "p e", "ぽ" to "p o",
-        "ま" to "m a", "み" to "my i", "む" to "m u", "め" to "m e", "も" to "m o",
-        "や" to "y a", "ゆ" to "y u", "よ" to "y o",
-        "ら" to "4 a", "り" to "ry i", "る" to "4 u", "れ" to "4 e", "ろ" to "4 o",
-        "わ" to "w a", "ゐ" to "w i", "ゑ" to "w e", "を" to "o",
-        "ゔ" to "v u",
-        "ぁ" to "a", "ぃ" to "i", "ぅ" to "u", "ぇ" to "e", "ぉ" to "o",
-        "ん" to "N\\",
-        "きゃ" to "ky a", "きゅ" to "ky u", "きょ" to "ky o",
-        "ぎゃ" to "gy a", "ぎゅ" to "gy u", "ぎょ" to "gy o",
-        "しゃ" to "sh a", "しゅ" to "sh u", "しょ" to "sh o",
-        "じゃ" to "j a", "じゅ" to "j u", "じょ" to "j o",
-        "ちゃ" to "ch a", "ちゅ" to "ch u", "ちょ" to "ch o",
-        "にゃ" to "ny a", "にゅ" to "ny u", "にょ" to "ny o",
-        "ひゃ" to "hy a", "ひゅ" to "hy u", "ひょ" to "hy o",
-        "びゃ" to "by a", "びゅ" to "by u", "びょ" to "by o",
-        "ぴゃ" to "py a", "ぴゅ" to "py u", "ぴょ" to "py o",
-        "みゃ" to "my a", "みゅ" to "my u", "みょ" to "my o",
-        "りゃ" to "ry a", "りゅ" to "ry u", "りょ" to "ry o",
-        "ふぁ" to "f a", "ふぃ" to "f i", "ふぇ" to "f e", "ふぉ" to "f o",
-        "しぇ" to "sh e", "ちぇ" to "ch e", "じぇ" to "j e",
-        "てぃ" to "t i", "でぃ" to "d i", "とぅ" to "t u", "どぅ" to "d u"
+        "あ" to "a", "い" to "i", "う" to "M", "え" to "e", "お" to "o",
+        "か" to "k a", "き" to "k' i", "く" to "k M", "け" to "k e", "こ" to "k o",
+        "が" to "g a", "ぎ" to "g' i", "ぐ" to "g M", "げ" to "g e", "ご" to "g o",
+        "さ" to "s a", "し" to "S i", "す" to "s M", "せ" to "s e", "そ" to "s o",
+        "ざ" to "z a", "じ" to "dZ i", "ず" to "z M", "ぜ" to "z e", "ぞ" to "z o",
+        "た" to "t a", "ち" to "tS i", "つ" to "ts M", "て" to "t e", "と" to "t o",
+        "だ" to "d a", "ぢ" to "dZ i", "づ" to "z M", "で" to "d e", "ど" to "d o",
+        "な" to "n a", "に" to "J i", "ぬ" to "n M", "ね" to "n e", "の" to "n o",
+        "は" to "h a", "ひ" to "C i", "ふ" to "p\\ M", "へ" to "h e", "ほ" to "h o",
+        "ば" to "b a", "び" to "b' i", "ぶ" to "b M", "べ" to "b e", "ぼ" to "b o",
+        "ぱ" to "p a", "ぴ" to "p' i", "ぷ" to "p M", "ぺ" to "p e", "ぽ" to "p o",
+        "ま" to "m a", "み" to "m' i", "む" to "m M", "め" to "m e", "も" to "m o",
+        "や" to "j a", "ゆ" to "j M", "よ" to "j o",
+        "ら" to "4 a", "り" to "4' i", "る" to "4 M", "れ" to "4 e", "ろ" to "4 o",
+        "わ" to "w a", "を" to "o", "ん" to "N\\",
+        "きゃ" to "k' a", "きゅ" to "k' M", "きょ" to "k' o",
+        "ぎゃ" to "g' a", "ぎゅ" to "g' M", "ぎょ" to "g' o",
+        "しゃ" to "S a", "しゅ" to "S M", "しょ" to "S o",
+        "じゃ" to "dZ a", "じゅ" to "dZ M", "じょ" to "dZ o",
+        "ちゃ" to "tS a", "ちゅ" to "tS M", "ちょ" to "tS o",
+        "にゃ" to "J a", "にゅ" to "J M", "にょ" to "J o",
+        "ひゃ" to "C a", "ひゅ" to "C M", "ひょ" to "C o",
+        "びゃ" to "b' a", "びゅ" to "b' M", "びょ" to "b' o",
+        "ぴゃ" to "p' a", "ぴゅ" to "p' M", "ぴょ" to "p' o",
+        "みゃ" to "m' a", "みゅ" to "m' M", "みょ" to "m' o",
+        "りゃ" to "4' a", "りゅ" to "4' M", "りょ" to "4' o"
     )
 
     private val romanToKana = mapOf(
@@ -312,9 +301,9 @@ object XsampaMapper {
         while (index < hira.length) {
             val current = hira[index].toString()
             if (current == "っ") {
-                // The VSM/S5API inventory contains the Japanese stop-closure
-                // label "cl". Keep it as one phone before the following mora.
-                if (index + 1 < hira.length) output += "cl"
+                val next = hira.getOrNull(index + 1)?.toString().orEmpty()
+                val nextPhoneme = japaneseMora[next].orEmpty().substringBefore(" ")
+                if (nextPhoneme.isNotBlank()) output += nextPhoneme
                 index++
                 continue
             }
