@@ -1,20 +1,19 @@
 package com.kmj.vea.engine
 
-import com.kmj.vea.data.VeaProject
 import com.kmj.vea.data.VeaTrack
 
 /**
- * Explicit mapping from VEA Note IDs to the concrete Note-vector order that
- * will be used when creating one VSM MidiPart.
+ * Explicit mapping from VEA Note IDs to one concrete VSM MidiPart's Note
+ * vector order and stored posTick values.
  *
- * One entry may contain Notes from multiple VeaClips when the native Part
- * builder deliberately places them in the same MidiPart. Conversely, one
- * VeaClip may be represented by multiple entries if the native builder splits
- * it into multiple MidiParts. The mapper does not decide that policy.
+ * The position values are supplied by the actual Part/Note construction
+ * layer. This mapper does not assume whether VSM posTick is Part-local or
+ * Sequence-relative, and does not derive it from a Clip's start bar.
  */
 data class G2paMidiPartNoteOrder(
     val partId: String,
-    val noteIdsInVectorOrder: List<String>
+    val noteIdsInVectorOrder: List<String>,
+    val positionTickByNoteId: Map<String, Long>
 ) {
     init {
         require(partId.isNotBlank()) { "MidiPart identity cannot be blank." }
@@ -27,91 +26,57 @@ data class G2paMidiPartNoteOrder(
         require(noteIdsInVectorOrder.distinct().size == noteIdsInVectorOrder.size) {
             "A Note ID cannot appear twice in one MidiPart vector."
         }
+        require(positionTickByNoteId.keys == noteIdsInVectorOrder.toSet()) {
+            "Every Part Note must have exactly one explicit VSM posTick value."
+        }
+        require(positionTickByNoteId.values.all {
+            it in Int.MIN_VALUE.toLong()..Int.MAX_VALUE.toLong()
+        }) {
+            "VSM Note posTick values must fit the signed 32-bit field."
+        }
     }
 }
 
 /**
- * Binds the editor's Note/Clip timeline to explicitly supplied native Part
- * membership and Part Note-vector order before constructing G2PA cursors.
+ * Binds editor Note identities to the native MidiPart membership, vector
+ * order, and Note +0x2C posTick values supplied by the Part construction
+ * layer. The resulting chains then reproduce VSM's same-Part/same-posTick
+ * G2PA cursor partition.
  *
- * VEA note.startTick is Clip-relative. VSM's Note +0x2C posTick is carried as
- * an absolute Sequence tick, so the Clip's bar placement is added using the
- * same 480-PPQ/time-signature calculation as VsmMidiInputScheduler.
- *
- * The caller supplies [partOrders] from the actual MidiPart construction
- * plan. This prevents accidental assumptions that Track == Part, Clip == Part,
- * or that two Notes with the same absolute tick belong to the same Part.
+ * This mapper deliberately does not decide whether a VeaClip becomes a
+ * MidiPart, whether multiple Clips share a Part, or which origin VSM uses
+ * for posTick. The caller provides that concrete native mapping.
  */
 object G2paVeaCursorInputMapper {
-    private data class VeaNotePosition(
-        val absoluteSequenceTick: Long
-    )
-
     fun build(
-        project: VeaProject,
         track: VeaTrack,
         partOrders: List<G2paMidiPartNoteOrder>,
         snapshotsByNoteId: Map<String, G2paNoteSnapshot>
     ): List<G2paNoteCursorChain> {
-        require(project.tracks.any { it.id == track.id }) {
-            "The supplied Track must belong to the Project."
-        }
         require(track.kind != "AUDIO") {
             "G2PA cursor input requires a vocal or MIDI Track."
-        }
-        require(project.numerator in 1..32 && project.denominator in 1..32) {
-            "Invalid project time signature."
         }
         require(partOrders.map { it.partId }.distinct().size == partOrders.size) {
             "Each MidiPart identity must be bound exactly once."
         }
 
-        val ticksPerBar = (
-            VsmTempoMap.TICKS_PER_QUARTER.toLong() *
-                project.numerator.toLong() * 4L /
-                project.denominator.toLong()
-            )
-        require(ticksPerBar > 0L) { "Time signature produced an empty bar." }
-
-        val positionsByNoteId = LinkedHashMap<String, VeaNotePosition>()
-        for (clip in track.clips) {
-            require(clip.startBar >= 1) {
-                "Clip '${clip.id}' has a start bar before bar 1."
-            }
-            val clipStartTick = Math.multiplyExact(
-                clip.startBar.toLong() - 1L,
-                ticksPerBar
-            )
-            for (note in clip.notes) {
-                require(note.id.isNotBlank()) { "Note identity cannot be blank." }
-                require(note.startTick >= 0) {
-                    "Note '${note.id}' has a negative Clip-relative start tick."
-                }
-                val absoluteTick = Math.addExact(
-                    clipStartTick,
-                    note.startTick.toLong()
-                )
-                require(absoluteTick in Int.MIN_VALUE.toLong()..Int.MAX_VALUE.toLong()) {
-                    "Note '${note.id}' posTick exceeds VSM's signed 32-bit range."
-                }
-                require(positionsByNoteId.put(
-                    note.id,
-                    VeaNotePosition(absoluteSequenceTick = absoluteTick)
-                ) == null) {
-                    "Duplicate Note ID '${note.id}' appears in the Track."
-                }
-            }
+        val trackNotes = track.clips.flatMap { it.notes }
+        val allNoteIds = trackNotes.map { note ->
+            require(note.id.isNotBlank()) { "Note identity cannot be blank." }
+            note.id
+        }
+        require(allNoteIds.distinct().size == allNoteIds.size) {
+            "Duplicate Note IDs appear in the Track."
         }
 
-        val allNoteIds = positionsByNoteId.keys
         val boundNoteIds = partOrders.flatMap { it.noteIdsInVectorOrder }
         require(boundNoteIds.distinct().size == boundNoteIds.size) {
             "A VEA Note cannot belong to more than one native MidiPart."
         }
-        require(boundNoteIds.toSet() == allNoteIds) {
+        require(boundNoteIds.toSet() == allNoteIds.toSet()) {
             "MidiPart bindings must cover every Track Note exactly once."
         }
-        require(snapshotsByNoteId.keys == allNoteIds) {
+        require(snapshotsByNoteId.keys == allNoteIds.toSet()) {
             "G2PA snapshots must exist for exactly the Track's Note IDs."
         }
 
@@ -121,7 +86,7 @@ object G2paVeaCursorInputMapper {
                     partId = part.partId,
                     noteId = noteId,
                     partNoteIndex = index,
-                    positionTick = positionsByNoteId.getValue(noteId).absoluteSequenceTick,
+                    positionTick = part.positionTickByNoteId.getValue(noteId),
                     snapshot = snapshotsByNoteId.getValue(noteId)
                 )
             }
