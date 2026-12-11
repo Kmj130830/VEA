@@ -40,6 +40,24 @@ data class G2paJapanesePhonemeWriteRequest(
 }
 
 /**
+ * Recovered options passed by IG2PANote +0x38 -> FUN_180133520 to
+ * FUN_1801391C0 when a Japanese G2PA segment changes the Note lyric.
+ */
+data class G2paJapaneseLyricWriteRequest(
+    val lyric: String,
+    val nativeOptionFlags: Int
+) {
+    init {
+        require(nativeOptionFlags >= 0)
+    }
+}
+
+object G2paJapaneseLyricWriteContract {
+    /** FUN_180133520 supplies option word 0x0F to FUN_1801391C0. */
+    const val NATIVE_OPTION_FLAGS: Int = 0x0F
+}
+
+/**
  * One ordered Note mutation request within the Japanese G2PA operation.
  *
  * A segment update can request a lyric write, then a phoneme write. A tail
@@ -50,7 +68,7 @@ data class G2paJapanesePhonemeWriteRequest(
 data class G2paJapaneseNoteWriteRequest(
     val noteId: String,
     val stage: Stage,
-    val lyric: String? = null,
+    val lyricWrite: G2paJapaneseLyricWriteRequest? = null,
     val phonemeWrite: G2paJapanesePhonemeWriteRequest? = null
 ) {
     enum class Stage {
@@ -60,10 +78,10 @@ data class G2paJapaneseNoteWriteRequest(
 
     init {
         require(noteId.isNotBlank())
-        require(lyric != null || phonemeWrite != null) {
+        require(lyricWrite != null || phonemeWrite != null) {
             "A Note write request must contain at least one field operation."
         }
-        require(stage != Stage.NASAL_TAIL || lyric == null) {
+        require(stage != Stage.NASAL_TAIL || lyricWrite == null) {
             "The Japanese nasal-tail stage only writes phonemes."
         }
     }
@@ -136,7 +154,12 @@ object G2paJapaneseNoteWriteRequestBuilder {
                 G2paJapaneseNoteWriteRequest(
                     noteId = bound.noteId,
                     stage = G2paJapaneseNoteWriteRequest.Stage.SEGMENT_APPLICATION,
-                    lyric = update.syllable.takeIf { update.setLyric },
+                    lyricWrite = update.syllable.takeIf { update.setLyric }?.let { lyric ->
+                        G2paJapaneseLyricWriteRequest(
+                            lyric = lyric,
+                            nativeOptionFlags = G2paJapaneseLyricWriteContract.NATIVE_OPTION_FLAGS
+                        )
+                    },
                     phonemeWrite = phonemeWrite
                 )
             }
