@@ -201,6 +201,48 @@ class VocaloidAiEngineAdapter(
     }
 
     /**
+     * Creates the ordered Japanese G2PA plan from an explicitly indexed
+     * CandidateSyllableArray entry and post-segment Note state.
+     *
+     * [postSegmentSnapshotsByNoteId] must be captured after the segment
+     * setter stage. This composes the two planner stages in native order,
+     * but does not execute either native setter or fabricate updated state.
+     */
+    fun planJapaneseSyllableProcessing(
+        track: VeaTrack,
+        cursorChain: G2paNoteCursorChain,
+        startNoteId: String,
+        candidates: G2paCandidateSyllableArray,
+        candidateIndex: Int,
+        postSegmentSnapshotsByNoteId: Map<String, G2paNoteSnapshot>,
+        managerLanguageId: Int
+    ): G2paJapaneseSyllableProcessingPlan {
+        val selectedCandidate = candidates.select(candidateIndex)
+        val segmentPlan = planJapaneseSyllableSegArrayApplication(
+            track = track,
+            cursorChain = cursorChain,
+            startNoteId = startNoteId,
+            candidate = selectedCandidate,
+            managerLanguageId = managerLanguageId
+        )
+        val tailPlan = planJapaneseNasalTailUpdates(
+            track = track,
+            cursorChain = cursorChain,
+            segmentPlan = segmentPlan,
+            postSegmentSnapshotsByNoteId = postSegmentSnapshotsByNoteId,
+            managerLanguageId = managerLanguageId
+        )
+        return G2paJapaneseSyllableProcessingPlan(
+            partId = cursorChain.partId,
+            positionTick = cursorChain.positionTick,
+            candidateIndex = selectedCandidate.candidateIndex,
+            languageId = selectedCandidate.languageId,
+            segmentApplication = segmentPlan,
+            nasalTail = tailPlan
+        )
+    }
+
+    /**
      * Plans the Japanese tail pass after a segment-application stage.
      *
      * The caller must supply fresh Note snapshots read after the segment
