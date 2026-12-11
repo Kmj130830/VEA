@@ -148,6 +148,59 @@ class VocaloidAiEngineAdapterG2paTest {
         assertEquals(0, plan.unprocessedSegmentCount)
     }
 
+    @Test
+    fun nasalTailPlannerUsesPostSegmentNoteStateAndKeepsStableIds() {
+        val engine = engineForVersion(major = 5)
+        val chain = G2paNoteCursorChainBuilder.build(
+            listOf(
+                cursorNode("part-1", "nasal-note", 0, "ん"),
+                cursorNode("part-1", "following-note", 1, "き")
+            )
+        ).single()
+        val segmentPlan = engine.planJapaneseSyllableSegArrayApplication(
+            track = megpoidTrack(),
+            cursorChain = chain,
+            startNoteId = "nasal-note",
+            selectedSegments = G2paSyllableSegArray(
+                listOf(G2paSyllableSegment("ん", "N"))
+            ),
+            managerLanguageId = 7
+        )
+
+        // The segment setter has already run. Supply the resulting Note
+        // fields so the later tail pass observes the updated phoneme state.
+        val postSegmentSnapshots = mapOf(
+            "nasal-note" to G2paNoteSnapshot(
+                lyric = "ん",
+                phonemes = "N",
+                phonemeWriteBlocked = false,
+                phonemesValid = true,
+                languageId = 7
+            ),
+            "following-note" to G2paNoteSnapshot(
+                lyric = "き",
+                phonemes = "",
+                phonemeWriteBlocked = false,
+                phonemesValid = true,
+                languageId = 7
+            )
+        )
+
+        val tailPlan = engine.planJapaneseNasalTailUpdates(
+            track = megpoidTrack(),
+            cursorChain = chain,
+            segmentPlan = segmentPlan,
+            postSegmentSnapshotsByNoteId = postSegmentSnapshots,
+            managerLanguageId = 7
+        )
+
+        assertEquals("part-1", tailPlan.partId)
+        assertEquals(960L, tailPlan.positionTick)
+        assertEquals(listOf("nasal-note"), tailPlan.updates.map { it.noteId })
+        assertEquals("N'", tailPlan.updates.single().update.phonemes)
+        assertEquals(0, tailPlan.updates.single().update.cursorIndex)
+    }
+
     private fun cursorNode(
         partId: String,
         noteId: String,
