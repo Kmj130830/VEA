@@ -139,6 +139,37 @@ class VocaloidAiEngineAdapter(
         ).bindTo(cursorChain)
     }
 
+    /**
+     * Plans one Japanese G2PA inner SyllableSegArray from a stable starting
+     * Note ID. The returned nextCursorNoteId is the first unconsumed Note in
+     * the same Part/posTick chain, or null when the native cursor would end.
+     *
+     * This models only the per-segment update loop. The Japanese manager's
+     * post-segment nasal-tail pass remains a separate required operation.
+     */
+    fun planJapaneseSyllableSegArrayApplication(
+        track: VeaTrack,
+        cursorChain: G2paNoteCursorChain,
+        startNoteId: String,
+        selectedSegments: G2paSyllableSegArray,
+        managerLanguageId: Int
+    ): G2paBoundSyllableSegArrayApplicationPlan {
+        require(track.kind != "AUDIO") {
+            "Audio tracks cannot request Japanese G2PA syllable updates."
+        }
+        val startCursorIndex = cursorChain.cursorIndexOf(startNoteId)
+            ?: throw IllegalArgumentException(
+                "Starting Note '$startNoteId' is not in the supplied MidiPart cursor chain."
+            )
+        val plan = G2paSyllableSegArrayPlanner.plan(
+            selectedSegments = selectedSegments,
+            cursorNotes = cursorChain.snapshots,
+            startCursorIndex = startCursorIndex,
+            managerLanguageId = managerLanguageId
+        )
+        return plan.bindTo(cursorChain, startNoteId)
+    }
+
     override fun status(): EngineStatus {
         val vsmMessage = if (NativeVsmCallbackBridge.isLoaded) {
             "VSM callback bridge loaded (ABI 0x%08X, %d Hz transport). ".format(
