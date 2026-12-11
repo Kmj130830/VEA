@@ -30,7 +30,7 @@ enum class G2paJapanesePhonemeWriteFailure {
 data class G2paJapaneseNoteWriteResult(
     val noteId: String,
     val stage: G2paJapaneseNoteWriteRequest.Stage,
-    val field: G2paJapaneseNoteWriteField,
+    val writeField: G2paJapaneseNoteWriteField,
     val nativeReturnCode: Int
 ) {
     init {
@@ -42,7 +42,7 @@ data class G2paJapaneseNoteWriteResult(
 
     val knownPhonemeFailure: G2paJapanesePhonemeWriteFailure?
         get() {
-            if (succeeded || field != G2paJapaneseNoteWriteField.PHONEMES) return null
+            if (succeeded || writeField != G2paJapaneseNoteWriteField.PHONEMES) return null
             return when (nativeReturnCode) {
                 9 -> G2paJapanesePhonemeWriteFailure.NOTE_WRITE_BLOCKED
                 2 -> G2paJapanesePhonemeWriteFailure.NULL_PHONEME_STRING
