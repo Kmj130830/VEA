@@ -25,6 +25,18 @@ data class G2paJapanesePhonemeWriteRequest(
             "Native phoneme setter mode must fit an unsigned 16-bit value."
         }
     }
+
+    /** Mode bit 0x02 removes the first edited phoneme-position override. */
+    val resetsFirstEditedPhonemePosition: Boolean
+        get() = nativeMode and 0x02 != 0
+
+    /** Mode bit 0x04 removes the last edited phoneme-position override. */
+    val resetsLastEditedPhonemePosition: Boolean
+        get() = nativeMode and 0x04 != 0
+
+    /** Mode bit 0x20 walks and removes all stored edited-position overrides. */
+    val resetsAllEditedPhonemePositions: Boolean
+        get() = nativeMode and 0x20 != 0
 }
 
 /**
