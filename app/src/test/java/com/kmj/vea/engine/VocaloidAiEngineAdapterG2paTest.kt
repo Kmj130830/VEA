@@ -90,6 +90,84 @@ class VocaloidAiEngineAdapterG2paTest {
     }
 
     @Test
+    fun segmentApplicationStartsAtTheRequestedNoteAndReturnsFirstUnconsumedNote() {
+        val engine = engineForVersion(major = 7)
+        val chain = G2paNoteCursorChainBuilder.build(
+            listOf(
+                cursorNode("part-1", "note-a", 0, "あ"),
+                cursorNode("part-1", "note-b", 1, "き"),
+                cursorNode("part-1", "note-c", 2, "く")
+            )
+        ).single()
+
+        val plan = engine.planJapaneseSyllableSegArrayApplication(
+            track = megpoidTrack(),
+            cursorChain = chain,
+            startNoteId = "note-b",
+            selectedSegments = G2paSyllableSegArray(
+                listOf(
+                    G2paSyllableSegment("き", "k i"),
+                    G2paSyllableSegment("く", "k u")
+                )
+            ),
+            managerLanguageId = 7
+        )
+
+        assertEquals("note-b", plan.startNoteId)
+        assertEquals(listOf("note-b", "note-c"), plan.updates.map { it.noteId })
+        assertEquals(1, plan.cursorAdvance.startCursorIndex)
+        assertEquals(2, plan.cursorAdvance.consumedNoteCount)
+        assertEquals(null, plan.nextCursorNoteId)
+        assertEquals(0, plan.unprocessedSegmentCount)
+        assertEquals(true, plan.requiresLanguageManagerTailProcessing)
+    }
+
+    @Test
+    fun segmentApplicationReturnsTheNextNoteWhenTheChainIsNotConsumed() {
+        val engine = engineForVersion(major = 7)
+        val chain = G2paNoteCursorChainBuilder.build(
+            listOf(
+                cursorNode("part-1", "note-a", 0, "ん"),
+                cursorNode("part-1", "note-b", 1, "き"),
+                cursorNode("part-1", "note-c", 2, "く")
+            )
+        ).single()
+
+        val plan = engine.planJapaneseSyllableSegArrayApplication(
+            track = megpoidTrack(),
+            cursorChain = chain,
+            startNoteId = "note-a",
+            selectedSegments = G2paSyllableSegArray(
+                listOf(G2paSyllableSegment("ん", "N"))
+            ),
+            managerLanguageId = 7
+        )
+
+        assertEquals(listOf("note-a"), plan.updates.map { it.noteId })
+        assertEquals("note-b", plan.nextCursorNoteId)
+        assertEquals(1, plan.unprocessedSegmentCount)
+    }
+
+    private fun cursorNode(
+        partId: String,
+        noteId: String,
+        vectorIndex: Int,
+        lyric: String
+    ) = G2paNoteCursorNode(
+        partId = partId,
+        noteId = noteId,
+        partNoteIndex = vectorIndex,
+        positionTick = 960,
+        snapshot = G2paNoteSnapshot(
+            lyric = lyric,
+            phonemes = "",
+            phonemeWriteBlocked = false,
+            phonemesValid = false,
+            languageId = 7
+        )
+    )
+
+    @Test
     fun providerIsKeyedByTheTrackVoiceBankIdAndUnknownBanksUseVsmFallback() {
         val engine = engineForVersion(major = 5)
         val unknownTrack = megpoidTrack().copy(singerId = "not-installed")
