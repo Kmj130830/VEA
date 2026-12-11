@@ -158,7 +158,7 @@ class G2paVeaCursorInputMapperTest {
                 track,
                 listOf(
                     G2paMidiPartNoteOrder("same-part", listOf(note.id)),
-                    G2paMidiPartNoteOrder("same-part", listOf())
+                    G2paMidiPartNoteOrder("same-part", listOf(note.id))
                 ),
                 mapOf(note.id to snapshot("あ"))
             )
