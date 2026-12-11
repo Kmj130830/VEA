@@ -18,8 +18,8 @@ data class G2paJapanesePhonemeWriteRequest(
         require(languageId in 0..0x7F) {
             "VSM phoneme setter language ID must be an unsigned 7-bit value."
         }
-        require(nativeOptionFlags in 0..0xFFFF_FFFF.toLong().toInt()) {
-            "Native option flags must fit an unsigned 32-bit value."
+        require(nativeOptionFlags >= 0) {
+            "Native option flags must be represented by a non-negative 32-bit value."
         }
         require(nativeMode in 0..0xFFFF) {
             "Native phoneme setter mode must fit an unsigned 16-bit value."
