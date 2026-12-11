@@ -31,7 +31,29 @@ class XsampaMapperTest {
     @Test
     fun romanizedJapaneseUsesTheSameVocaloidPhoneInventory() {
         assertEquals("k o N\\ J i tS i w a", XsampaMapper.convert("konnichiwa", "jpn"))
-        assertEquals("g a k k o M", XsampaMapper.convert("gakkou", "jpn"))
+        assertEquals("g a Sil k o M", XsampaMapper.convert("gakkou", "jpn"))
+    }
+
+    @Test
+    fun mapsSpecialJapaneseMoraFromTheRecoveredG2paTables() {
+        assertEquals("p\\ a", XsampaMapper.convert("ふぁ", "jpn"))
+        assertEquals("ts i", XsampaMapper.convert("つぃ", "jpn"))
+        assertEquals("t M", XsampaMapper.convert("とぅ", "jpn"))
+        assertEquals("k' e", XsampaMapper.convert("きぇ", "jpn"))
+        assertEquals("Sil", XsampaMapper.convert("っ", "jpn"))
+        assertEquals("-", XsampaMapper.convert("ー", "jpn"))
+        assertEquals("-", XsampaMapper.convert("−", "jpn"))
+    }
+
+    @Test
+    fun romanizedSpecialMoraUsesRecoveredJapaneseG2paAliases() {
+        assertEquals("p\\ a", XsampaMapper.convert("fa", "jpn"))
+        assertEquals("ts a", XsampaMapper.convert("tsa", "jpn"))
+        assertEquals("w i", XsampaMapper.convert("wi", "jpn"))
+        assertEquals("d' i", XsampaMapper.convert("di", "jpn"))
+        assertEquals("t M", XsampaMapper.convert("tu", "jpn"))
+        assertEquals("j e", XsampaMapper.convert("ye", "jpn"))
+        assertEquals("S e", XsampaMapper.convert("she", "jpn"))
     }
 
     @Test
