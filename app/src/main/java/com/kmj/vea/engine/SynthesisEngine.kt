@@ -194,6 +194,9 @@ class VocaloidAiEngineAdapter(
             startNoteId = startNoteId,
             selectedSegments = candidate.syllableSegArray,
             managerLanguageId = managerLanguageId
+        ).copy(
+            selectedCandidateIndex = candidate.candidateIndex,
+            selectedCandidateLanguageId = candidate.languageId
         )
     }
 
