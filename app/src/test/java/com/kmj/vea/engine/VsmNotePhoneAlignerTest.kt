@@ -31,6 +31,21 @@ class VsmNotePhoneAlignerTest {
     }
 
     @Test
+    fun keepsVocaloidJapaneseNasalNBackslashAsOnePhoneAndMapsItToNasalCategory() {
+        val nasal = G2paJapanesePhonemeSymbols.NASAL_FIXED
+        val result = VsmNotePhoneAligner.alignExplicitPhonemes(
+            schedule(8, note(0, 8, nasal))
+        )
+        val event = result.events.single()
+
+        assertEquals(listOf("N\\"), result.events.map { it.phoneLabel })
+        assertEquals(0x005C, event.phoneLabel[1].code)
+        assertEquals("N\\", event.canonicalPhoneLabel)
+        assertEquals(3, S5ApiPhoneCategoryMap.resolve(event.phoneLabel))
+        assertTrue(result.fallbackPhoneLabels.isEmpty())
+    }
+
+    @Test
     fun convertsBaseMidiPitchToS5ApiF0InHertzForEachPhoneEvent() {
         val result = VsmNotePhoneAligner.alignExplicitPhonemes(
             schedule(10, note(0, 10, "k a"))
