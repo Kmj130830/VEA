@@ -269,6 +269,18 @@ class VocaloidAiEngineAdapter(
     }
 
     /**
+     * Applies one prepared Japanese G2PA batch to the app-owned Note store
+     * and returns the corresponding immutable project value. No VSM pointer
+     * or native setter is called by this local-state path.
+     */
+    fun applyJapaneseNoteWriteRequestsToProject(
+        batch: G2paJapaneseNoteWriteBatch,
+        noteStateStore: G2paJapaneseNoteStateStore,
+        project: VeaProject
+    ): G2paJapaneseNoteProjectWriteCommit =
+        noteStateStore.applyToProject(batch, project)
+
+    /**
      * Plans the Japanese tail pass after a segment-application stage.
      *
      * The caller must supply fresh Note snapshots read after the segment
