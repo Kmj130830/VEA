@@ -145,7 +145,7 @@ class VocaloidAiEngineAdapterG2paTest {
 
         assertEquals(listOf("note-a"), plan.updates.map { it.noteId })
         assertEquals("note-b", plan.nextCursorNoteId)
-        assertEquals(1, plan.unprocessedSegmentCount)
+        assertEquals(0, plan.unprocessedSegmentCount)
     }
 
     private fun cursorNode(
