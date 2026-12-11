@@ -338,11 +338,17 @@ offset into the whole MidiPart Note vector.
 
 The concrete implementation behind G2PANote slot `+0x10`,
 `FUN_180134FF0`, resolves the owning MidiPart, searches its Note vector
-using the 32-bit field at Note `+0x2C`, and returns the next Note whose
-`+0x2C` value matches the current Note. Slot `+0x18`,
-`FUN_1801350B0`, performs the corresponding reverse traversal. The
-semantic name of Note `+0x2C` is not established, so it is referred to
-only as the cursor grouping key.
+using the signed 32-bit Note `+0x2C` field, and returns the next Note whose
+value matches the current Note. The later Note-position trace resolves
+Note `+0x2C` as the Note's `posTick` field. Slot `+0x18`,
+`FUN_1801350B0`, performs the corresponding reverse traversal.
+
+The cursor is therefore restricted to Notes with the same stored
+`posTick` inside the same owning MidiPart. This establishes the grouping
+key and Part scope, but it does not by itself assign the `posTick`
+coordinate origin as Part-local or Sequence-relative. An app-side cursor
+chain should preserve the raw Note value and the concrete Part identity
+rather than recomputing the key from an assumed timeline origin.
 
 Consequently, the cursor does not traverse every Note in the MidiPart.
 A caller-side ordered cursor chain must contain only the Notes reachable
@@ -571,6 +577,12 @@ target Note, but it does not imply that the Japanese manager's outer
 - `G2paSyllableSegArray` preserves the selected candidate's ordered syllable/phoneme pairs.
 - `G2paNoteCursorAdvance` records the consumed count within a caller-supplied same-key cursor chain, not the whole MidiPart Note list.
 - `G2paSyllableSegArrayPlanner` produces a read-only per-cursor-Note update plan using the recovered Japanese manager's lyric and phoneme setter conditions.
+
+- `G2paNoteCursorChain` partitions by the concrete Part ID and the raw
+  Note `posTick` value, and retains the Part Note-vector order.
+- `G2paVeaCursorInputMapper` requires the Part-construction layer to supply
+  both Note-vector membership/order and each Note's stored `posTick`; it
+  does not infer either the Part/Clip relationship or the tick origin.
 
 These app-owned models do not retain native pointers, execute vendor
 setters, split phoneme strings, assign timing, or claim that segment
