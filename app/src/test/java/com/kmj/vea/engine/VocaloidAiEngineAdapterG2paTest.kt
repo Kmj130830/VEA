@@ -385,6 +385,9 @@ class VocaloidAiEngineAdapterG2paTest {
         )
         assertEquals(0x0F, writes.orderedWrites[0].phonemeWrite?.nativeOptionFlags)
         assertEquals(0x26, writes.orderedWrites[0].phonemeWrite?.nativeMode)
+        assertEquals(true, writes.orderedWrites[0].phonemeWrite?.resetsFirstEditedPhonemePosition)
+        assertEquals(true, writes.orderedWrites[0].phonemeWrite?.resetsLastEditedPhonemePosition)
+        assertEquals(true, writes.orderedWrites[0].phonemeWrite?.resetsAllEditedPhonemePositions)
         assertEquals(7, writes.orderedWrites[1].phonemeWrite?.languageId)
     }
 
