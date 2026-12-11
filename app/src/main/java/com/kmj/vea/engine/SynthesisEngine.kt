@@ -170,6 +170,54 @@ class VocaloidAiEngineAdapter(
         return plan.bindTo(cursorChain, startNoteId)
     }
 
+    /**
+     * Plans the Japanese tail pass after a segment-application stage.
+     *
+     * The caller must supply fresh Note snapshots read after the segment
+     * setters have run. Reusing the original cursor-chain snapshots would
+     * miss lyric/phoneme/validity/language changes made by the first stage,
+     * because native VSM runs this tail pass after those writes.
+     */
+    fun planJapaneseNasalTailUpdates(
+        track: VeaTrack,
+        cursorChain: G2paNoteCursorChain,
+        segmentPlan: G2paBoundSyllableSegArrayApplicationPlan,
+        postSegmentSnapshotsByNoteId: Map<String, G2paNoteSnapshot>,
+        managerLanguageId: Int
+    ): G2paBoundJapaneseNasalTailUpdatePlan {
+        require(segmentPlan.partId == cursorChain.partId) {
+            "The segment plan belongs to a different MidiPart."
+        }
+        require(segmentPlan.positionTick == cursorChain.positionTick) {
+            "The segment plan belongs to a different posTick chain."
+        }
+        require(segmentPlan.cursorAdvance.cursorNoteCount == cursorChain.nodes.size) {
+            "The segment plan belongs to a different cursor-chain size."
+        }
+        require(
+            cursorChain.noteIdAt(segmentPlan.cursorAdvance.startCursorIndex) ==
+                segmentPlan.startNoteId
+        ) {
+            "The segment plan's starting Note does not match the supplied chain."
+        }
+        require(postSegmentSnapshotsByNoteId.keys == cursorChain.nodes.map { it.noteId }.toSet()) {
+            "Post-segment snapshots must cover exactly the supplied cursor-chain Notes."
+        }
+
+        val postSegmentChain = cursorChain.copy(
+            nodes = cursorChain.nodes.map { node ->
+                node.copy(snapshot = postSegmentSnapshotsByNoteId.getValue(node.noteId))
+            }
+        )
+        return planJapaneseNasalTailUpdates(
+            track = track,
+            cursorChain = postSegmentChain,
+            startCursorIndex = segmentPlan.cursorAdvance.startCursorIndex,
+            consumedNoteCount = segmentPlan.cursorAdvance.consumedNoteCount,
+            managerLanguageId = managerLanguageId
+        )
+    }
+
     override fun status(): EngineStatus {
         val vsmMessage = if (NativeVsmCallbackBridge.isLoaded) {
             "VSM callback bridge loaded (ABI 0x%08X, %d Hz transport). ".format(
