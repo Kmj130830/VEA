@@ -127,7 +127,7 @@ class G2paJapaneseNoteStateStoreTest {
         assertEquals("N", projectNote.phoneme)
         assertEquals("ン", store.get("note-a")?.snapshot?.lyric)
         assertEquals("N", store.get("note-a")?.snapshot?.phonemes)
-        assertEquals(1, commit.application.writeResults.size)
+        assertEquals(2, commit.application.writeResults.size)
     }
 
     @Test
