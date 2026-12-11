@@ -96,7 +96,7 @@ object G2paJapaneseNasalContextResolver {
                 "に", "ニ",
                 "nya", "ni", "nyu", "nye", "nyo"
             ),
-            phonemes = "J"
+            phonemes = G2paJapanesePhonemeSymbols.NASAL_BEFORE_NI_SERIES
         )
     )
 
@@ -122,6 +122,6 @@ object G2paJapaneseNasalContextResolver {
      */
     fun resolve(nextCursorLyric: String?): String {
         val candidate = nextCursorLyric?.lowercase(Locale.ROOT).orEmpty()
-        return contextGroups.firstOrNull { candidate in it.lyrics }?.phonemes ?: "n"
+        return contextGroups.firstOrNull { candidate in it.lyrics }?.phonemes ?: G2paJapanesePhonemeSymbols.NASAL_CONTEXT_FALLBACK
     }
 }
