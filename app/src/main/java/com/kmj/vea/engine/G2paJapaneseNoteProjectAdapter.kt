@@ -3,6 +3,15 @@ package com.kmj.vea.engine
 import com.kmj.vea.data.VeaProject
 
 /**
+ * Successful two-sided commit: immutable VeaProject value plus the local
+ * G2PA state transition that produced it.
+ */
+data class G2paJapaneseNoteProjectWriteCommit(
+    val project: VeaProject,
+    val application: G2paJapaneseNoteWriteApplication
+)
+
+/**
  * Commits the Android-owned G2PA Note text result into the editable project.
  *
  * VeaNote currently persists lyric and phoneme text but does not yet persist
