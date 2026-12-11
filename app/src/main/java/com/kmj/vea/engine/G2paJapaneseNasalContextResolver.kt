@@ -122,6 +122,7 @@ object G2paJapaneseNasalContextResolver {
      */
     fun resolve(nextCursorLyric: String?): String {
         val candidate = nextCursorLyric?.lowercase(Locale.ROOT).orEmpty()
-        return contextGroups.firstOrNull { candidate in it.lyrics }?.phonemes ?: G2paJapanesePhonemeSymbols.NASAL_CONTEXT_FALLBACK
+        return contextGroups.firstOrNull { candidate in it.lyrics }?.phonemes
+            ?: G2paJapanesePhonemeSymbols.NASAL_CONTEXT_FALLBACK
     }
 }
