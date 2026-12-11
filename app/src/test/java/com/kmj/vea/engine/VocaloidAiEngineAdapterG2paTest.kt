@@ -264,6 +264,68 @@ class VocaloidAiEngineAdapterG2paTest {
         assertEquals(0, tailPlan.updates.single().update.cursorIndex)
     }
 
+    @Test
+    fun composedJapanesePlanKeepsCandidateAndUsesPostSegmentNasalState() {
+        val engine = engineForVersion(major = 5)
+        val chain = G2paNoteCursorChainBuilder.build(
+            listOf(
+                cursorNode("part-1", "nasal-note", 0, "ん"),
+                cursorNode("part-1", "following-note", 1, "き")
+            )
+        ).single()
+        val candidates = G2paCandidateSyllableArray(
+            listOf(
+                G2paSyllableSegCandidate(
+                    languageId = 2,
+                    syllableSegArray = G2paSyllableSegArray(
+                        listOf(G2paSyllableSegment("가", "k a"))
+                    )
+                ),
+                G2paSyllableSegCandidate(
+                    languageId = 7,
+                    syllableSegArray = G2paSyllableSegArray(
+                        listOf(G2paSyllableSegment("ん", "N"))
+                    )
+                )
+            )
+        )
+        val postSegmentSnapshots = mapOf(
+            "nasal-note" to G2paNoteSnapshot(
+                lyric = "ん",
+                phonemes = "N",
+                phonemeWriteBlocked = false,
+                phonemesValid = true,
+                languageId = 7
+            ),
+            "following-note" to G2paNoteSnapshot(
+                lyric = "き",
+                phonemes = "",
+                phonemeWriteBlocked = false,
+                phonemesValid = true,
+                languageId = 7
+            )
+        )
+
+        val plan = engine.planJapaneseSyllableProcessing(
+            track = megpoidTrack(),
+            cursorChain = chain,
+            startNoteId = "nasal-note",
+            candidates = candidates,
+            candidateIndex = 1,
+            postSegmentSnapshotsByNoteId = postSegmentSnapshots,
+            managerLanguageId = 7
+        )
+
+        assertEquals("part-1", plan.partId)
+        assertEquals(960L, plan.positionTick)
+        assertEquals(1, plan.candidateIndex)
+        assertEquals(7, plan.languageId)
+        assertEquals(listOf("nasal-note"), plan.segmentApplication.updates.map { it.noteId })
+        assertEquals("following-note", plan.nextCursorNoteId)
+        assertEquals(listOf("nasal-note"), plan.nasalTail.updates.map { it.noteId })
+        assertEquals("N'", plan.nasalTail.updates.single().update.phonemes)
+    }
+
     private fun cursorNode(
         partId: String,
         noteId: String,
