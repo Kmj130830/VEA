@@ -71,6 +71,7 @@ public class ExportG2pAnalysis extends GhidraScript {
 
         dumpReadOnlyData(output.getParentFile());
         dumpWritableData(output.getParentFile());
+        dumpJapaneseRuleTable(output.getParentFile());
         println("G2P analysis report written: " + output.getAbsolutePath());
     }
 
@@ -451,6 +452,115 @@ public class ExportG2pAnalysis extends GhidraScript {
      * G2P implementations rely on static character and phoneme tables that
      * cannot be reconstructed from decompiler pseudocode alone.
      */
+    /**
+     * The Japanese manager's FUN_180003b90 reads eleven pointer-based
+     * key/value tables rooted at 0x180019b40. Export the exact UTF-16
+     * key/replacement strings so the Android phone preview can be checked
+     * against the source table instead of approximating kana spellings.
+     *
+     * Each table is a sequence of 0x10-byte rows:
+     *   +0x00 -> null-terminated UTF-16 input key
+     *   +0x08 -> null-terminated UTF-16 replacement
+     * An empty key terminates the table. This is static data inspection only.
+     */
+    private void dumpJapaneseRuleTable(File outputDir) throws Exception {
+        if (outputDir == null ||
+                !currentProgram.getName().toLowerCase().contains("g2pamanager_jpn")) {
+            return;
+        }
+
+        File destination = new File(outputDir, "G2PAManager_JPN_RULE_TABLES.md");
+        Address tableBase = toAddr("180019b40");
+        try (PrintWriter out = new PrintWriter(Files.newBufferedWriter(
+                destination.toPath(), StandardCharsets.UTF_8))) {
+            out.println("# Japanese G2PA key/replacement tables");
+            out.println();
+            out.println("> Static pointer/string inspection from G2PAManager_JPN.dll; no target code was executed.");
+            out.println();
+            out.println("- Pointer table base: `" + tableBase + "`");
+            out.println("- Table count: 11 (loop bound recovered from FUN_180003b90)");
+            out.println("- Row stride: 0x10 bytes (UTF-16 key pointer + replacement pointer)");
+            out.println();
+
+            for (int tableIndex = 0; tableIndex < 11; tableIndex++) {
+                monitor.checkCancelled();
+                Address pointerSlot = tableBase.add((long)tableIndex * 8L);
+                long rawTablePointer;
+                try {
+                    rawTablePointer = currentProgram.getMemory().getLong(pointerSlot);
+                } catch (Exception ex) {
+                    out.println("## Table " + tableIndex);
+                    out.println();
+                    out.println("- Could not read pointer slot `" + pointerSlot + "`: " + escapeCell(ex.getMessage()));
+                    out.println();
+                    continue;
+                }
+
+                out.println("## Table " + tableIndex);
+                out.println();
+                out.println("- Pointer slot: `" + pointerSlot + "`");
+                out.println("- Table address: `0x" + Long.toHexString(rawTablePointer) + "`");
+                out.println();
+                out.println("| Row | Input key | Replacement |");
+                out.println("|---:|---|---|");
+
+                if (rawTablePointer == 0L) {
+                    out.println("| - | <null table> | - |");
+                    out.println();
+                    continue;
+                }
+
+                Address rows = toAddr(Long.toHexString(rawTablePointer));
+                boolean terminated = false;
+                for (int rowIndex = 0; rowIndex < 256; rowIndex++) {
+                    monitor.checkCancelled();
+                    Address row = rows.add((long)rowIndex * 0x10L);
+                    try {
+                        long keyPointer = currentProgram.getMemory().getLong(row);
+                        long replacementPointer = currentProgram.getMemory().getLong(row.add(8L));
+                        if (keyPointer == 0L) {
+                            out.println("| " + rowIndex + " | <null key pointer> | - |");
+                            terminated = true;
+                            break;
+                        }
+
+                        String key = readUtf16Z(toAddr(Long.toHexString(keyPointer)), 256);
+                        if (key.isEmpty()) {
+                            out.println("| " + rowIndex + " | <empty terminator> | - |");
+                            terminated = true;
+                            break;
+                        }
+                        String replacement = replacementPointer == 0L
+                                ? "<null>"
+                                : readUtf16Z(toAddr(Long.toHexString(replacementPointer)), 256);
+                        out.printf("| %d | `%s` | `%s` |%n",
+                                rowIndex, escapeCell(key), escapeCell(replacement));
+                    } catch (Exception ex) {
+                        out.println("| " + rowIndex + " | <read error> | `" +
+                                escapeCell(ex.getMessage()) + "` |");
+                        break;
+                    }
+                }
+                if (!terminated) {
+                    out.println();
+                    out.println("- Table was not terminated within 256 rows; output was bounded.");
+                }
+                out.println();
+            }
+        }
+        println("Japanese G2PA key/replacement tables written: " + destination.getAbsolutePath());
+    }
+
+    private String readUtf16Z(Address address, int maxCodeUnits) throws Exception {
+        StringBuilder value = new StringBuilder();
+        for (int index = 0; index < maxCodeUnits; index++) {
+            short raw = currentProgram.getMemory().getShort(address.add((long)index * 2L));
+            if (raw == 0) return value.toString();
+            value.append((char)(raw & 0xFFFF));
+        }
+        return value.toString();
+    }
+
     private void dumpReadOnlyData(File outputDir) throws Exception {
         if (outputDir == null) {
             return;
