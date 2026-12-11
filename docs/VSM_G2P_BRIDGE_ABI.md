@@ -431,10 +431,9 @@ It chooses one of two additional helpers according to its mode argument:
 Both helpers respect the G2PANote phoneme-write gate at slot `+0x08`,
 write through slot `+0x40`, and stop when the cursor reaches the supplied
 end cursor or becomes null. The simple helper recognizes an already-valid
-`N\\` phoneme string with a matching language ID as a no-op. The value
-stored at `DAT_180015e28` and the string pairs in the context lookup table
-have not yet been decoded, so they are not assumed to be identical to
-`N\\` or reproduced in Android.
+`N\\` phoneme string with a matching language ID as a no-op. The exact
+fixed string at `DAT_180015e28` and the context table outputs are decoded
+below from the Japanese DLL's `.rdata` bytes.
 The mode byte is supplied by VSM, rather than being an intrinsic
 constant of the Japanese manager. In the concrete VSM handler
 `FUN_1800344B0`, VSM obtains the G2PAMidiPart adapter from the starting
@@ -472,6 +471,25 @@ select these output strings:
 The simple `FUN_180003660` path separately uses the literal `N\\`
 from `DAT_180015e28`. These are exact wide strings recovered from
 the `.rdata` bytes, not inferred phonetic categories.
+
+The fixed string's second UTF-16 code unit is U+005C REVERSE SOLIDUS.
+A Japanese UI font may display that code point with a yen-like glyph, but
+U+00A5 YEN SIGN is not the stored VSM phoneme character.
+
+VEA centralizes these exact strings in
+`G2paJapanesePhonemeSymbols`. The AI VoiceBank fixed path writes
+`N\\`; the context table retains its distinct values `N'`, `N`,
+`m'`, `m`, `J`, and fallback `n`. The existing explicit-phone
+renderer tokenizer preserves `N\\` as one token, and the recovered
+S5API phone-category resolver normalizes it to `N` for nasal category 3
+while retaining the original event label. Regression tests assert U+005C
+and reject substituting U+00A5.
+
+This does not port the full Japanese lyric-to-phoneme converter. The
+Japanese G2PA manager must still produce its selected inner
+`SyllableSegArray`; Android currently handles that candidate result and
+the confirmed nasal post-pass rather than claiming a complete Kana/mora
+conversion implementation.
 The predicate helper `FUN_1800034f0` first applies `towlower` to the
 current lyric, then compares it with a null-terminated alias list referenced
 from `PTR_DAT_180019670`. Decoding those pointers against the same
