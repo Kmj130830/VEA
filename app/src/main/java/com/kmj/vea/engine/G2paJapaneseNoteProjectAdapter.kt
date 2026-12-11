@@ -24,14 +24,18 @@ object G2paJapaneseNoteProjectAdapter {
                 clips = track.clips.map { clip ->
                     clip.copy(
                         notes = clip.notes.map { note ->
-                            val state = targetStates[note.id] ?: return@map note
-                            require(found.add(note.id)) {
-                                "Project contains duplicate Note ID '${note.id}'."
+                            val state = targetStates[note.id]
+                            if (state == null) {
+                                note
+                            } else {
+                                require(found.add(note.id)) {
+                                    "Project contains duplicate Note ID '${note.id}'."
+                                }
+                                note.copy(
+                                    lyric = state.snapshot.lyric,
+                                    phoneme = state.snapshot.phonemes
+                                )
                             }
-                            note.copy(
-                                lyric = state.snapshot.lyric,
-                                phoneme = state.snapshot.phonemes
-                            )
                         }
                     )
                 }
