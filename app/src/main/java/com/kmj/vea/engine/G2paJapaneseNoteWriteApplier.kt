@@ -34,12 +34,14 @@ data class G2paJapaneseNoteWriteApplication(
     val writeResults: List<G2paJapaneseNoteWriteResult>
 ) {
     init {
-        require(writeResults.all { result ->
-            result.noteId in updatedNotesById &&
-                updatedNotesById.getValue(result.noteId).lastSetterResultCode ==
-                    result.nativeReturnCode
+        require(writeResults.all { it.noteId in updatedNotesById }) {
+            "Every setter result must target a Note in the application."
+        }
+        require(writeResults.groupBy { it.noteId }.all { (noteId, noteResults) ->
+            updatedNotesById.getValue(noteId).lastSetterResultCode ==
+                noteResults.last().nativeReturnCode
         }) {
-            "Every setter result must match the final Note result code."
+            "Each Note's final setter result must match its last operation."
         }
     }
 
