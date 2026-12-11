@@ -58,7 +58,7 @@ class G2paJapaneseNoteWriteResultTest {
     ) = G2paJapaneseNoteWriteResult(
         noteId = "note-1",
         stage = G2paJapaneseNoteWriteRequest.Stage.SEGMENT_APPLICATION,
-        field = field,
+        writeField = field,
         nativeReturnCode = code
     )
 }
