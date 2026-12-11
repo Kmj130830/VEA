@@ -66,6 +66,16 @@ object XsampaMapper {
     )
 
     private val romanToKana = mapOf(
+        // Exact Japanese G2PA special-mora aliases (longer keys are tried first).
+        "fya" to "ふゃ", "fyu" to "ふゅ",
+        "kye" to "きぇ", "she" to "しぇ", "che" to "ちぇ", "tse" to "つぇ",
+        "tye" to "てぇ", "nye" to "にぇ", "hye" to "ひぇ", "mye" to "みぇ",
+        "rye" to "りぇ", "gye" to "ぎぇ", "je" to "じぇ", "dye" to "でぇ",
+        "bye" to "びぇ", "pye" to "ぴぇ", "ye" to "いぇ", "we" to "うぇ",
+        "tso" to "つぉ", "fo" to "ふぉ", "fa" to "ふぁ", "tsa" to "つぁ",
+        "wi" to "うぃ", "si" to "すぃ", "zi" to "ずぃ", "tsi" to "つぃ",
+        "ti" to "てぃ", "di" to "でぃ", "fi" to "ふぃ",
+        "tu" to "とぅ", "du" to "どぅ",
         // Three-letter combinations.
         "kya" to "きゃ", "kyu" to "きゅ", "kyo" to "きょ",
         "gya" to "ぎゃ", "gyu" to "ぎゅ", "gyo" to "ぎょ",
@@ -86,10 +96,10 @@ object XsampaMapper {
         "ka" to "か", "ki" to "き", "ku" to "く", "ke" to "け", "ko" to "こ",
         "ga" to "が", "gi" to "ぎ", "gu" to "ぐ", "ge" to "げ", "go" to "ご",
         "sa" to "さ", "shi" to "し", "si" to "し", "su" to "す", "se" to "せ", "so" to "そ",
-        "za" to "ざ", "ji" to "じ", "zi" to "じ", "zu" to "ず", "ze" to "ぜ", "zo" to "ぞ",
-        "ta" to "た", "chi" to "ち", "ti" to "ち", "tsu" to "つ", "tu" to "つ",
+        "za" to "ざ", "ji" to "じ", "zu" to "ず", "ze" to "ぜ", "zo" to "ぞ",
+        "ta" to "た", "chi" to "ち", "tsu" to "つ",
         "te" to "て", "to" to "と",
-        "da" to "だ", "di" to "ぢ", "du" to "づ", "de" to "で", "do" to "ど",
+        "da" to "だ", "de" to "で", "do" to "ど",
         "na" to "な", "ni" to "に", "nu" to "ぬ", "ne" to "ね", "no" to "の",
         "ha" to "は", "hi" to "ひ", "fu" to "ふ", "hu" to "ふ", "he" to "へ", "ho" to "ほ",
         "ba" to "ば", "bi" to "び", "bu" to "ぶ", "be" to "べ", "bo" to "ぼ",
@@ -323,9 +333,8 @@ object XsampaMapper {
         while (index < hira.length) {
             val current = hira[index].toString()
             if (current == "っ") {
-                val next = hira.getOrNull(index + 1)?.toString().orEmpty()
-                val nextPhoneme = japaneseMora[next].orEmpty().substringBefore(" ")
-                if (nextPhoneme.isNotBlank()) output += nextPhoneme
+                // G2PAManager_JPN table 8 maps both っ and ッ to "Sil".
+                output += "Sil"
                 index++
                 continue
             }
@@ -334,7 +343,8 @@ object XsampaMapper {
             val matched = when {
                 japaneseMora.containsKey(pair) -> pair
                 japaneseMora.containsKey(current) -> current
-                current == "ー" || current.first().isWhitespace() -> ""
+                current == "ー" || current == "−" || current == "-" -> "-"
+                current.first().isWhitespace() -> ""
                 else -> current
             }
             japaneseMora[matched]?.let { output += it }
