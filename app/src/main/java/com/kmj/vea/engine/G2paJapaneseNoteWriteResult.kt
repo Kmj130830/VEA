@@ -20,8 +20,16 @@ enum class G2paJapanesePhonemeWriteFailure {
     EMPTY_NORMALIZED_PHONEMES
 }
 
+enum class G2paJapaneseNoteWriteResultOrigin {
+    LOCAL_STATE_APPLICATION,
+    VSM_NATIVE_READBACK
+}
+
 /**
- * Portable readback of the last native Note setter result at Note +0x10.
+ * Portable readback or app-side result of a Note setter operation.
+
+ * VSM Native write result lives at Note +0x10. Local state application
+ * derives the same known result codes but is not a native readback.
  *
  * Both recovered Note setter adapters store their helper's integer return
  * code at Note +0x10 and return success only when it is zero. The phoneme
@@ -31,7 +39,8 @@ data class G2paJapaneseNoteWriteResult(
     val noteId: String,
     val stage: G2paJapaneseNoteWriteRequest.Stage,
     val writeField: G2paJapaneseNoteWriteField,
-    val nativeReturnCode: Int
+    val nativeReturnCode: Int,
+    val origin: G2paJapaneseNoteWriteResultOrigin = G2paJapaneseNoteWriteResultOrigin.VSM_NATIVE_READBACK
 ) {
     init {
         require(noteId.isNotBlank())
