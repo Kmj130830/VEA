@@ -108,6 +108,37 @@ class VocaloidAiEngineAdapter(
         )
     }
 
+    /**
+     * Plans the Japanese tail pass against a Part-bound G2PA Note chain and
+     * resolves each planned cursor index back to its stable editor Note ID.
+     *
+     * [consumedNoteCount] is the count returned by the preceding inner
+     * SyllableSegArray application. It is bounded to this same-posTick chain;
+     * no next chronological Note outside the chain is consulted as context.
+     */
+    fun planJapaneseNasalTailUpdates(
+        track: VeaTrack,
+        cursorChain: G2paNoteCursorChain,
+        startCursorIndex: Int,
+        consumedNoteCount: Int,
+        managerLanguageId: Int
+    ): G2paBoundJapaneseNasalTailUpdatePlan {
+        require(track.kind != "AUDIO") {
+            "Audio tracks cannot request Japanese G2PA phoneme updates."
+        }
+        val range = G2paJapaneseNasalTailRangePlanner.plan(
+            cursorNoteCount = cursorChain.nodes.size,
+            startCursorIndex = startCursorIndex,
+            consumedNoteCount = consumedNoteCount
+        )
+        return planJapaneseNasalTailUpdates(
+            track = track,
+            cursorNotes = cursorChain.snapshots,
+            range = range,
+            managerLanguageId = managerLanguageId
+        ).bindTo(cursorChain)
+    }
+
     override fun status(): EngineStatus {
         val vsmMessage = if (NativeVsmCallbackBridge.isLoaded) {
             "VSM callback bridge loaded (ABI 0x%08X, %d Hz transport). ".format(
