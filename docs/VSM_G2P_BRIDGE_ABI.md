@@ -222,6 +222,32 @@ and `+0x58`; those are distinct from the six basic
 acts as a rejection condition in the VSM phoneme setter; its broader
 meaning is not established here.
 
+### Concrete Note setter options and result-code storage
+
+The focused Note ABI report provides the following concrete setter path:
+
+- `VIS_VSM_WIVSMNote_setLyric` dispatches through Note vtable byte offset
+  `+0x1E8`. The G2PA adapter implementation `FUN_180133520` calls
+  `FUN_1801391C0(note, lyricString, 0x0F)`, stores the returned integer
+  at Note `+0x10`, and returns true only when that integer is zero.
+- `VIS_VSM_WIVSMNote_setPhonemes` dispatches through Note vtable byte
+  offset `+0x1F0`. The G2PA adapter implementation `FUN_180133550`
+  rejects the write gate at Note `+0x110` with result code `9`;
+  otherwise it calls `FUN_180139420`, stores that result at Note
+  `+0x10`, and returns true only for zero.
+- The shared phoneme writer returns `2` for a null phoneme string and
+  `0x36` when normalization produces an empty result. Other nonzero
+  values remain uninterpreted until their callers are traced.
+- Both setters use Note `+0x10` as the last setter result field. It is
+  not the phoneme language ID, validity flag, or write-block gate.
+
+The lyric writer's option word `0x0F` is recovered from
+`FUN_180133520`; the Japanese G2PA phoneme writer uses option word
+`0x0F` and mode `0x26`. The latter mode clears edited phoneme-position
+overrides as described below. Android now represents the lyric options,
+phoneme options/mode, and known phoneme error codes as request/readback
+values, but no portable VSM pointer or setter ABI is claimed.
+
 The shared write implementation `FUN_180139420` takes a Note pointer,
 a wide-character phoneme string, pointers to a byte and a 32-bit value,
 a 32-bit option word, and a 16-bit mode value. Its body establishes these
