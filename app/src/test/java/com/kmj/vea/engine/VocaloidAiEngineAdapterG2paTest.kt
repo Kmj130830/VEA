@@ -3,6 +3,7 @@ package com.kmj.vea.engine
 import com.kmj.vea.data.VeaTrack
 import java.io.File
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertThrows
 import org.junit.Test
 
 class VocaloidAiEngineAdapterG2paTest {
@@ -146,6 +147,68 @@ class VocaloidAiEngineAdapterG2paTest {
         assertEquals(listOf("note-a"), plan.updates.map { it.noteId })
         assertEquals("note-b", plan.nextCursorNoteId)
         assertEquals(0, plan.unprocessedSegmentCount)
+    }
+
+    @Test
+    fun selectedCandidateIndexAndLanguageFlowIntoBoundSegmentPlan() {
+        val engine = engineForVersion(major = 7)
+        val chain = G2paNoteCursorChainBuilder.build(
+            listOf(cursorNode("part-1", "note-1", 0, "ん"))
+        ).single()
+        val candidates = G2paCandidateSyllableArray(
+            listOf(
+                G2paSyllableSegCandidate(
+                    languageId = 2,
+                    syllableSegArray = G2paSyllableSegArray(
+                        listOf(G2paSyllableSegment("가", "k a"))
+                    )
+                ),
+                G2paSyllableSegCandidate(
+                    languageId = 7,
+                    syllableSegArray = G2paSyllableSegArray(
+                        listOf(G2paSyllableSegment("ん", "N"))
+                    )
+                )
+            )
+        )
+
+        val plan = engine.planJapaneseSyllableSegArrayApplication(
+            track = megpoidTrack(),
+            cursorChain = chain,
+            startNoteId = "note-1",
+            candidate = candidates.select(1),
+            managerLanguageId = 7
+        )
+
+        assertEquals(1, plan.selectedCandidateIndex)
+        assertEquals(7, plan.selectedCandidateLanguageId)
+        assertEquals(listOf("note-1"), plan.updates.map { it.noteId })
+        assertEquals("N", plan.updates.single().update.phonemes)
+    }
+
+    @Test
+    fun selectedCandidateCannotBeAppliedThroughAnotherLanguageManager() {
+        val engine = engineForVersion(major = 7)
+        val chain = G2paNoteCursorChainBuilder.build(
+            listOf(cursorNode("part-1", "note-1", 0, "ん"))
+        ).single()
+        val candidate = G2paSelectedSyllableSegCandidate(
+            candidateIndex = 3,
+            languageId = 2,
+            syllableSegArray = G2paSyllableSegArray(
+                listOf(G2paSyllableSegment("ん", "N"))
+            )
+        )
+
+        assertThrows(IllegalArgumentException::class.java) {
+            engine.planJapaneseSyllableSegArrayApplication(
+                track = megpoidTrack(),
+                cursorChain = chain,
+                startNoteId = "note-1",
+                candidate = candidate,
+                managerLanguageId = 7
+            )
+        }
     }
 
     @Test
