@@ -1,6 +1,7 @@
 package com.kmj.vea.engine
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertThrows
 import org.junit.Test
 
 class G2paSyllableSegmentTest {
@@ -58,6 +59,48 @@ class G2paSyllableSegmentTest {
         assertEquals(0, result[1].size)
         assertEquals("ガ", result[2][0].syllable)
         assertEquals("g a", result[2][0].phonemes)
+    }
+
+    @Test
+    fun selectsCandidateByExplicitIndexAndPreservesLanguageTag() {
+        val candidates = G2paCandidateSyllableArray(
+            listOf(
+                G2paSyllableSegCandidate(
+                    languageId = 2,
+                    syllableSegArray = G2paSyllableSegArray(
+                        listOf(G2paSyllableSegment("가", "k a"))
+                    )
+                ),
+                G2paSyllableSegCandidate(
+                    languageId = 7,
+                    syllableSegArray = G2paSyllableSegArray(
+                        listOf(G2paSyllableSegment("ん", "N"))
+                    )
+                )
+            )
+        )
+
+        val selected = candidates.select(1)
+
+        assertEquals(1, selected.candidateIndex)
+        assertEquals(7, selected.languageId)
+        assertEquals("ん", selected.syllableSegArray.single().syllable)
+        assertEquals("N", selected.syllableSegArray.single().phonemes)
+    }
+
+    @Test
+    fun rejectsCandidateIndexOutsideTheRecoveredCollection() {
+        val candidates = G2paCandidateSyllableArray(
+            listOf(
+                G2paSyllableSegCandidate(
+                    languageId = 7,
+                    syllableSegArray = G2paSyllableSegArray(emptyList())
+                )
+            )
+        )
+        assertThrows(IndexOutOfBoundsException::class.java) {
+            candidates.select(1)
+        }
     }
 
     @Test
