@@ -60,6 +60,35 @@ class G2paJapaneseNoteStateStore(
             application
         }
 
+    /**
+     * Applies a batch to the owned Note states and commits its lyric/phoneme
+     * text into an immutable project value as one synchronized operation.
+     *
+     * Project validation happens before the store changes. If a target Note
+     * is missing or duplicated in the project, neither side is committed.
+     * The returned project can then be persisted by ProjectStore.
+     */
+    fun applyToProject(
+        batch: G2paJapaneseNoteWriteBatch,
+        project: com.kmj.vea.data.VeaProject
+    ): G2paJapaneseNoteProjectWriteCommit = synchronized(lock) {
+        val application = G2paJapaneseNoteWriteApplier.apply(
+            batch = batch,
+            currentNotesById = notesById
+        )
+        val updatedProject = G2paJapaneseNoteProjectAdapter.applyTextResult(
+            project = project,
+            application = application
+        )
+        application.updatedNotesById.forEach { (noteId, state) ->
+            notesById[noteId] = deepCopy(state)
+        }
+        G2paJapaneseNoteProjectWriteCommit(
+            project = updatedProject,
+            application = application
+        )
+    }
+
     private fun deepCopy(
         state: G2paJapaneseOwnedNoteState
     ): G2paJapaneseOwnedNoteState = state.copy(
