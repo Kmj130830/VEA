@@ -10,9 +10,27 @@ class XsampaMapperTest {
         assertEquals("ら", XsampaMapper.romanToHiragana("ra"))
         assertEquals("4 a", XsampaMapper.convert("ra", "jpn"))
         assertEquals("し", XsampaMapper.romanToHiragana("shi"))
-        assertEquals("S i", XsampaMapper.convert("shi", "jpn"))
+        assertEquals("sh i", XsampaMapper.convert("shi", "jpn"))
         assertEquals("こんにちわ", XsampaMapper.romanToHiragana("konnichiwa"))
         assertEquals("がっこう", XsampaMapper.romanToHiragana("gakkou"))
+    }
+
+    @Test
+    fun usesVocaloidJapanesePhoneLabelsAndTheExactNBackslashNasal() {
+        assertEquals("N\\", XsampaMapper.convert("ん", "jpn"))
+        assertEquals(0x005C, XsampaMapper.convert("ん", "jpn")[1].code)
+        assertEquals("u", XsampaMapper.convert("う", "jpn"))
+        assertEquals("sh i", XsampaMapper.convert("し", "jpn"))
+        assertEquals("ch i", XsampaMapper.convert("ち", "jpn"))
+        assertEquals("ts u", XsampaMapper.convert("つ", "jpn"))
+        assertEquals("f u", XsampaMapper.convert("ふ", "jpn"))
+        assertEquals("ky a", XsampaMapper.convert("きゃ", "jpn"))
+    }
+
+    @Test
+    fun romanizedJapanesePreviewUsesVocaloidPhonesAndStopClosure() {
+        assertEquals("k o N\\ ny i ch i w a", XsampaMapper.convert("konnichiwa", "jpn"))
+        assertEquals("g a cl k o u", XsampaMapper.convert("gakkou", "jpn"))
     }
 
     @Test
