@@ -68,4 +68,34 @@ class G2paJapaneseNoteStateStore(
             editedOverrides = state.phonemePositions.editedOverrides.map { it.copy() }
         )
     )
+
+    companion object {
+        /**
+         * Seeds an app-owned store from one concrete same-Part/same-posTick
+         * cursor chain. Position vectors are injected separately because the
+         * chain snapshot intentionally contains only the recovered G2PA Note
+         * text, validity, gate, and language fields.
+         */
+        fun fromCursorChain(
+            chain: G2paNoteCursorChain,
+            phonemePositionsByNoteId: Map<String, VsmNotePhonemePositionSnapshot> = emptyMap()
+        ): G2paJapaneseNoteStateStore {
+            val chainNoteIds = chain.nodes.map { it.noteId }.toSet()
+            require(phonemePositionsByNoteId.keys.all { it in chainNoteIds }) {
+                "Phoneme-position snapshots must belong to Notes in this cursor chain."
+            }
+            return G2paJapaneseNoteStateStore(
+                chain.nodes.map { node ->
+                    G2paJapaneseOwnedNoteState(
+                        noteId = node.noteId,
+                        partId = chain.partId,
+                        positionTick = chain.positionTick,
+                        snapshot = node.snapshot,
+                        phonemePositions = phonemePositionsByNoteId[node.noteId]
+                            ?: VsmNotePhonemePositionSnapshot(emptyList(), emptyList())
+                    )
+                }
+            )
+        }
+    }
 }
