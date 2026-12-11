@@ -84,8 +84,8 @@ class G2paSyllableSegmentTest {
 
         assertEquals(1, selected.candidateIndex)
         assertEquals(7, selected.languageId)
-        assertEquals("ん", selected.syllableSegArray.single().syllable)
-        assertEquals("N", selected.syllableSegArray.single().phonemes)
+        assertEquals("ん", selected.syllableSegArray[0].syllable)
+        assertEquals("N", selected.syllableSegArray[0].phonemes)
     }
 
     @Test
