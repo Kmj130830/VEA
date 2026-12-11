@@ -1,5 +1,9 @@
 package com.kmj.vea.engine
 
+import com.kmj.vea.data.VeaClip
+import com.kmj.vea.data.VeaNote
+import com.kmj.vea.data.VeaProject
+import com.kmj.vea.data.VeaTrack
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -87,6 +91,71 @@ class G2paJapaneseNoteStateStoreTest {
         assertTrue(store.remove("note-a"))
         assertFalse(store.remove("note-a"))
         assertNull(store.get("note-a"))
+    }
+
+    @Test
+    fun atomicallyAppliesBatchToStoreAndProjectValue() {
+        val initial = note("note-a", "part-1", 960L, "ん", "old")
+        val store = G2paJapaneseNoteStateStore(listOf(initial))
+        val project = projectWithNote(
+            VeaNote(id = "note-a", startTick = 960, lyric = "ん", phoneme = "old")
+        )
+        val batch = batch(
+            partId = "part-1",
+            positionTick = 960L,
+            request = G2paJapaneseNoteWriteRequest(
+                noteId = "note-a",
+                stage = G2paJapaneseNoteWriteRequest.Stage.SEGMENT_APPLICATION,
+                lyricWrite = G2paJapaneseLyricWriteRequest(
+                    "ン",
+                    G2paJapaneseLyricWriteContract.NATIVE_OPTION_FLAGS
+                ),
+                phonemeWrite = G2paJapanesePhonemeWriteRequest(
+                    phonemes = "N",
+                    phonemesValid = true,
+                    languageId = 7,
+                    nativeOptionFlags = 0x0F,
+                    nativeMode = 0x26
+                )
+            )
+        )
+
+        val commit = store.applyToProject(batch, project)
+
+        val projectNote = commit.project.tracks.single().clips.single().notes.single()
+        assertEquals("ン", projectNote.lyric)
+        assertEquals("N", projectNote.phoneme)
+        assertEquals("ン", store.get("note-a")?.snapshot?.lyric)
+        assertEquals("N", store.get("note-a")?.snapshot?.phonemes)
+        assertEquals(1, commit.application.writeResults.size)
+    }
+
+    @Test
+    fun missingProjectNoteDoesNotCommitTheStoreTransition() {
+        val initial = note("note-a", "part-1", 960L, "ん", "old")
+        val store = G2paJapaneseNoteStateStore(listOf(initial))
+        val before = store.snapshot()
+        val project = projectWithNote(
+            VeaNote(id = "different-note", startTick = 960, lyric = "あ")
+        )
+        val batch = batch(
+            partId = "part-1",
+            positionTick = 960L,
+            request = G2paJapaneseNoteWriteRequest(
+                noteId = "note-a",
+                stage = G2paJapaneseNoteWriteRequest.Stage.SEGMENT_APPLICATION,
+                lyricWrite = G2paJapaneseLyricWriteRequest(
+                    "ン",
+                    G2paJapaneseLyricWriteContract.NATIVE_OPTION_FLAGS
+                )
+            )
+        )
+
+        assertThrows(IllegalArgumentException::class.java) {
+            store.applyToProject(batch, project)
+        }
+
+        assertEquals(before, store.snapshot())
     }
 
     @Test
@@ -179,6 +248,24 @@ class G2paJapaneseNoteStateStoreTest {
             )
         }
     }
+
+    private fun projectWithNote(note: VeaNote) = VeaProject(
+        name = "Test",
+        tracks = listOf(
+            VeaTrack(
+                name = "Vocal",
+                clips = listOf(
+                    VeaClip(
+                        id = "clip-1",
+                        name = "Clip",
+                        startBar = 1,
+                        lengthBars = 4,
+                        notes = listOf(note)
+                    )
+                )
+            )
+        )
+    )
 
     private fun batch(
         partId: String,
