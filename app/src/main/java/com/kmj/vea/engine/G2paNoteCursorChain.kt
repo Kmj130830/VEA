@@ -29,6 +29,10 @@ data class G2paNoteCursorNode(
 /**
  * One cursor-reachable same-posTick Note chain inside a single MidiPart.
  *
+ * `positionTick` is the Note's absolute Sequence tick, not a Note-relative
+ * phoneme-position offset. Notes are grouped only when both Part identity
+ * and this coordinate match.
+ *
  * Nodes are ordered by their MidiPart Note-vector indices because the native
  * IG2PANote next/previous operations scan that owning vector. [snapshots]
  * provides the bounded list expected by the existing G2PA planners, while
