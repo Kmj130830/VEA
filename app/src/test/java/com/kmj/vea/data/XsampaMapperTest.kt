@@ -63,6 +63,31 @@ class XsampaMapperTest {
     }
 
     @Test
+    fun mapsTheJapaneseGojuonInventoryToRecoveredVocaloidPhones() {
+        val expected = linkedMapOf(
+            "あ" to "a", "い" to "i", "う" to "M", "え" to "e", "お" to "o",
+            "か" to "k a", "き" to "k' i", "く" to "k M", "け" to "k e", "こ" to "k o",
+            "さ" to "s a", "し" to "S i", "す" to "s M", "せ" to "s e", "そ" to "s o",
+            "た" to "t a", "ち" to "tS i", "つ" to "ts M", "て" to "t e", "と" to "t o",
+            "な" to "n a", "に" to "J i", "ぬ" to "n M", "ね" to "n e", "の" to "n o",
+            "は" to "h a", "ひ" to "C i", "ふ" to "p\\ M", "へ" to "h e", "ほ" to "h o",
+            "ま" to "m a", "み" to "m' i", "む" to "m M", "め" to "m e", "も" to "m o",
+            "ら" to "4 a", "り" to "4' i", "る" to "4 M", "れ" to "4 e", "ろ" to "4 o",
+            "が" to "g a", "ぎ" to "g' i", "ぐ" to "g M", "げ" to "g e", "ご" to "g o",
+            "ざ" to "dz a", "じ" to "dZ i", "ず" to "dz M", "ぜ" to "dz e", "ぞ" to "dz o",
+            "だ" to "d a", "ぢ" to "dZ i", "づ" to "dz M", "で" to "d e", "ど" to "d o",
+            "ば" to "b a", "び" to "b' i", "ぶ" to "b M", "べ" to "b e", "ぼ" to "b o",
+            "ぱ" to "p a", "ぴ" to "p' i", "ぷ" to "p M", "ぺ" to "p e", "ぽ" to "p o",
+            "や" to "j a", "ゆ" to "j M", "よ" to "j o",
+            "わ" to "w a", "ゐ" to "w i", "ゑ" to "w e", "を" to "o"
+        )
+
+        expected.forEach { (lyric, phonemes) ->
+            assertEquals("lyric=$lyric", phonemes, XsampaMapper.convert(lyric, "jpn"))
+        }
+    }
+
+    @Test
     fun katakanaAndNativeSokuonAliasesUseTheSameG2paOutputs() {
         assertEquals("N\\", XsampaMapper.convert("ン", "jpn"))
         assertEquals("Sil", XsampaMapper.convert("ッ", "jpn"))
