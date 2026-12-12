@@ -15,8 +15,8 @@ class G2paJapaneseSegmentAndTailProjectIntegrationTest {
         val positionTick = 960L
         val previousNasalId = "note-nasal"
         val segmentNoteId = "note-segment"
-        // Opaque 32-bit fixture; this is not a claim about the real JPN ID.
-        val languageIdFixture = 0x12345678
+        // Recovered from the JPN manager language-ID getter.
+        val languageIdFixture = G2paJapaneseManagerContract.LANGUAGE_ID
 
         val initialSnapshots = mapOf(
             previousNasalId to G2paNoteSnapshot(
