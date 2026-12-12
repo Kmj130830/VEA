@@ -72,6 +72,8 @@ object XsampaMapper {
     private val romanToKana = mapOf(
         // Exact Japanese G2PA special-mora aliases (longer keys are tried first).
         "fya" to "ふゃ", "fyu" to "ふゅ",
+        "ltu" to "っ", "ltsu" to "っ", "xtu" to "っ", "xtsu" to "っ",
+        "dya" to "でゃ", "dyu" to "でゅ", "dyo" to "でょ",
         "si" to "すぃ", "zi" to "ずぃ", "ti" to "てぃ", "di" to "でぃ",
         "tu" to "とぅ", "du" to "どぅ", "fe" to "ふぇ",
         "kye" to "きぇ", "she" to "しぇ", "che" to "ちぇ", "tse" to "つぇ",
