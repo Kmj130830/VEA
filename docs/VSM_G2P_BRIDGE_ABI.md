@@ -652,13 +652,40 @@ comparison and phoneme-setter argument. The actual Japanese manager
 language ID in this supplied build is therefore **0**; the field remains
 32-bit even though this JPN implementation returns zero.
 
-`CandidateSyllableArray.langID(index)` still returns a 32-bit candidate
-field. The available report does not yet show the host-side callsite that
-takes that getter result and forwards it as `setSyllableSegArrayByLangID`'s
-key argument. Therefore the native JPN manager key/Note ID is established
-as `0`, while the exact candidate-production/selection handoff remains
-an open trace. VEA's Japanese integration now requires ID `0` rather
-than treating arbitrary 32-bit test values as valid Japanese IDs.
+### CandidateSyllableArray ID production
+
+The candidate producer is PhonemeService vtable slot `+0x28`,
+`FUN_1800335E0`. The public `candidatePhonemes` path reaches it through
+`FUN_180033580`, which supplies the current Note and lyric context.
+`FUN_1800335E0` calls `FUN_180034F10` to obtain the ordered language-ID
+list from the PhonemeService language-priority state at `+0x28`.
+
+For each listed ID, `FUN_1800335E0` calls `FUN_180035370` with that
+same ID. `FUN_180035370` searches the manager tree at PhonemeService
+`+0x18` using the ID and, when found, invokes the selected manager's
+`+0x18` candidate-generation method. When it builds the returned
+`CandidateSyllableArray`, `FUN_1800335E0` writes the same ID as the
+first 32-bit field of each 0x20-byte candidate record, alongside that
+candidate's inner syllable/phoneme pairs.
+
+`CandidateSyllableArray.langID(index)` (`FUN_180032180`) returns that
+first 32-bit field unchanged. Therefore the candidate's `langID` is
+the same key used to select the language-specific manager that produced
+its syllable/phoneme choices; it is not a separate guessed mapping.
+Because the registered JPN manager is stored under key `0`, Japanese
+candidate entries produced from that manager carry `langID == 0`.
+
+The candidate list is filtered/ordered through the PhonemeService's
+language-priority state, so an entry exists only when that path yields
+a candidate from the corresponding registered manager. This completes
+the static data-flow link from the JPN registration key to the candidate
+record and the Note language ID written by the JPN manager.
+
+VEA's Japanese integration therefore correctly requires ID `0` while
+keeping the underlying value 32-bit for ABI fidelity. The exact external
+UI callsite that takes a selected candidate and calls
+`setSyllableSegArrayByLangID` is still not recovered; the producer-side
+identity of the candidate ID is now established independently.
 
 ## G2PAMidiPart adapter
 
