@@ -16,7 +16,7 @@ class G2paJapaneseAiNasalProjectIntegrationTest {
             phonemes = "",
             phonemeWriteBlocked = false,
             phonemesValid = false,
-            languageId = 7
+            languageId = G2paJapaneseManagerContract.LANGUAGE_ID
         )
 
         // The active VoiceBank major version is the source of the native
@@ -27,7 +27,7 @@ class G2paJapaneseAiNasalProjectIntegrationTest {
                 startInclusive = 0,
                 endExclusive = 1
             ),
-            managerLanguageId = 7,
+            managerLanguageId = G2paJapaneseManagerContract.LANGUAGE_ID,
             voiceBankId = "megpoid-v7",
             versionProvider = G2paJapaneseVoiceBankVersionProvider { 7 }
         )
@@ -40,7 +40,7 @@ class G2paJapaneseAiNasalProjectIntegrationTest {
             partId = "part-jpn",
             positionTick = 1920L,
             candidateIndex = 0,
-            languageId = 7,
+            languageId = G2paJapaneseManagerContract.LANGUAGE_ID,
             nextCursorNoteId = null,
             segmentWrites = emptyList(),
             nasalTailWrites = listOf(
