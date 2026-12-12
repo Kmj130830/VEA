@@ -4,8 +4,9 @@ package com.kmj.vea.engine
  * Proven Japanese G2PA Note phoneme-setter arguments for one requested write.
  *
  * The write payload mirrors IG2PANote +0x40 -> FUN_180133550 ->
- * FUN_180139420. It is data for a later platform/runtime adapter, not a
- * callable VSM pointer or an assertion that the write has already happened.
+ * FUN_180139420. `languageId` preserves the native 32-bit value without
+ * narrowing it to the language-manager selector used to load the DLL. This
+ * is data for a later platform/runtime adapter, not a native invocation.
  */
 data class G2paJapanesePhonemeWriteRequest(
     val phonemes: String,
@@ -15,9 +16,6 @@ data class G2paJapanesePhonemeWriteRequest(
     val nativeMode: Int
 ) {
     init {
-        require(languageId in 0..0x7F) {
-            "VSM phoneme setter language ID must be an unsigned 7-bit value."
-        }
         require(nativeOptionFlags >= 0) {
             "Native option flags must be represented by a non-negative 32-bit value."
         }
@@ -108,7 +106,6 @@ data class G2paJapaneseNoteWriteBatch(
         require(partId.isNotBlank())
         require(positionTick in Int.MIN_VALUE.toLong()..Int.MAX_VALUE.toLong())
         require(candidateIndex >= 0)
-        require(languageId in 0..0x7F)
         require(segmentWrites.all {
             it.stage == G2paJapaneseNoteWriteRequest.Stage.SEGMENT_APPLICATION
         })
