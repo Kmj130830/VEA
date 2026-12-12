@@ -54,6 +54,12 @@ class XsampaMapperTest {
         assertEquals("t M", XsampaMapper.convert("tu", "jpn"))
         assertEquals("j e", XsampaMapper.convert("ye", "jpn"))
         assertEquals("S e", XsampaMapper.convert("she", "jpn"))
+        assertEquals("s i", XsampaMapper.convert("si", "jpn"))
+        assertEquals("dz i", XsampaMapper.convert("zi", "jpn"))
+        assertEquals("t' i", XsampaMapper.convert("ti", "jpn"))
+        assertEquals("d' i", XsampaMapper.convert("di", "jpn"))
+        assertEquals("d M", XsampaMapper.convert("du", "jpn"))
+        assertEquals("p\\ e", XsampaMapper.convert("fe", "jpn"))
     }
 
     @Test
