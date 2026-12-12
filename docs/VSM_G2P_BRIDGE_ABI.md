@@ -630,24 +630,35 @@ a whole. Android represents this as
 selects one candidate, then passes its inner array to the Note-cursor
 planner.
 
-### Language selector and language ID are separate unresolved domains
+### Japanese manager registration key and Note language ID
 
-The common `G2PAManager.dll` loader's selector chooses which language DLL
-is loaded (`0` selects JPN, `1` ENG, `2` KOR, `3` ESP, and `4` CHS).
-That selector is a module-selection key. Separately, the VSM
-`CandidateSyllableArray.langID(index)` getter returns a 32-bit value for
-each candidate, the PhonemeService language-specific handlers look up
-their manager by the requested language ID, and the G2PANote language-ID
-getter/setter read and write the 32-bit Note field at `+0xCC`.
+The common `G2PAManager.dll` loader maps selector `0` to `G2PAManager_JPN.dll`.
+VSM PhonemeService slot `+0x08` (`FUN_180032980`) registers a manager in
+the balanced tree at PhonemeService `+0x18`: its second argument is checked
+against the inclusive range `0..4`, used as the tree key, and its third
+argument is stored as the manager pointer.
 
-The available static reports do not yet prove that a candidate's 32-bit
-language ID is numerically identical to the common loader selector, nor
-do they establish the actual Japanese candidate/Note language ID used by
-the live VSM manager tree. In particular, the selector value `0` choosing
-the JPN DLL is not sufficient evidence that a Japanese candidate or Note
-must carry language ID `0`. Keep candidate and Note language IDs as
-opaque 32-bit values until that manager-registration and candidate-
-production path is traced end to end.
+The Japanese `setSyllableSegArrayByLangID` handler
+(`FUN_1800344B0`) searches that same tree using its `param_4` integer
+argument before dispatching to the selected manager's `+0x38` method.
+Thus a call that reaches the registered JPN manager must use tree key `0`.
+
+The JPN manager's `G2PACreateManager` constructor writes `0` to its
+32-bit field at `+0x10` and the loader selector to `+0x14`. Its vtable
+slot `+0x08` is `FUN_180003350`, which returns the field at `+0x10`.
+The Japanese per-segment method `FUN_1800062D0` obtains its manager
+language ID through that getter and uses it for the Note `+0xCC` language
+comparison and phoneme-setter argument. The actual Japanese manager
+language ID in this supplied build is therefore **0**; the field remains
+32-bit even though this JPN implementation returns zero.
+
+`CandidateSyllableArray.langID(index)` still returns a 32-bit candidate
+field. The available report does not yet show the host-side callsite that
+takes that getter result and forwards it as `setSyllableSegArrayByLangID`'s
+key argument. Therefore the native JPN manager key/Note ID is established
+as `0`, while the exact candidate-production/selection handoff remains
+an open trace. VEA's Japanese integration now requires ID `0` rather
+than treating arbitrary 32-bit test values as valid Japanese IDs.
 
 ## G2PAMidiPart adapter
 
