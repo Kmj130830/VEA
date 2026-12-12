@@ -18,7 +18,7 @@ class VocaloidAiEngineAdapterG2paTest {
             track = megpoidTrack(),
             cursorNotes = cursorNotes(),
             range = tailRange(),
-            managerLanguageId = 7
+            managerLanguageId = G2paJapaneseManagerContract.LANGUAGE_ID
         )
 
         assertEquals(
@@ -26,7 +26,7 @@ class VocaloidAiEngineAdapterG2paTest {
                 0,
                 "N" + '\\',
                 phonemesValid = true,
-                languageId = 7,
+                languageId = G2paJapaneseManagerContract.LANGUAGE_ID,
                 nativeOptionFlags = 0x0F,
                 nativeMode = 0x26
             )),
@@ -41,7 +41,7 @@ class VocaloidAiEngineAdapterG2paTest {
             track = megpoidTrack(),
             cursorNotes = cursorNotes(),
             range = tailRange(),
-            managerLanguageId = 7
+            managerLanguageId = G2paJapaneseManagerContract.LANGUAGE_ID
         )
 
         assertEquals(
@@ -49,7 +49,7 @@ class VocaloidAiEngineAdapterG2paTest {
                 0,
                 "N'",
                 phonemesValid = true,
-                languageId = 7,
+                languageId = G2paJapaneseManagerContract.LANGUAGE_ID,
                 nativeOptionFlags = 0x0F,
                 nativeMode = 0x26
             )),
@@ -84,7 +84,7 @@ class VocaloidAiEngineAdapterG2paTest {
             cursorChain = chain,
             startCursorIndex = 0,
             consumedNoteCount = 1,
-            managerLanguageId = 7
+            managerLanguageId = G2paJapaneseManagerContract.LANGUAGE_ID
         )
 
         assertEquals("native-part", plan.partId)
@@ -115,7 +115,7 @@ class VocaloidAiEngineAdapterG2paTest {
                     G2paSyllableSegment("く", "k u")
                 )
             ),
-            managerLanguageId = 7
+            managerLanguageId = G2paJapaneseManagerContract.LANGUAGE_ID
         )
 
         assertEquals("note-b", plan.startNoteId)
@@ -145,7 +145,7 @@ class VocaloidAiEngineAdapterG2paTest {
             selectedSegments = G2paSyllableSegArray(
                 listOf(G2paSyllableSegment("ん", "N"))
             ),
-            managerLanguageId = 7
+            managerLanguageId = G2paJapaneseManagerContract.LANGUAGE_ID
         )
 
         assertEquals(listOf("note-a"), plan.updates.map { it.noteId })
@@ -168,7 +168,7 @@ class VocaloidAiEngineAdapterG2paTest {
                     )
                 ),
                 G2paSyllableSegCandidate(
-                    languageId = 7,
+                    languageId = G2paJapaneseManagerContract.LANGUAGE_ID,
                     syllableSegArray = G2paSyllableSegArray(
                         listOf(G2paSyllableSegment("ん", "N"))
                     )
@@ -181,11 +181,11 @@ class VocaloidAiEngineAdapterG2paTest {
             cursorChain = chain,
             startNoteId = "note-1",
             candidate = candidates.select(1),
-            managerLanguageId = 7
+            managerLanguageId = G2paJapaneseManagerContract.LANGUAGE_ID
         )
 
         assertEquals(1, plan.selectedCandidateIndex)
-        assertEquals(7, plan.selectedCandidateLanguageId)
+        assertEquals(G2paJapaneseManagerContract.LANGUAGE_ID, plan.selectedCandidateLanguageId)
         assertEquals(listOf("note-1"), plan.updates.map { it.noteId })
         assertEquals("N", plan.updates.single().update.phonemes)
     }
@@ -210,7 +210,7 @@ class VocaloidAiEngineAdapterG2paTest {
                 cursorChain = chain,
                 startNoteId = "note-1",
                 candidate = candidate,
-                managerLanguageId = 7
+                managerLanguageId = G2paJapaneseManagerContract.LANGUAGE_ID
             )
         }
     }
@@ -231,7 +231,7 @@ class VocaloidAiEngineAdapterG2paTest {
             selectedSegments = G2paSyllableSegArray(
                 listOf(G2paSyllableSegment("ん", "N"))
             ),
-            managerLanguageId = 7
+            managerLanguageId = G2paJapaneseManagerContract.LANGUAGE_ID
         )
 
         // The segment setter has already run. Supply the resulting Note
@@ -242,14 +242,14 @@ class VocaloidAiEngineAdapterG2paTest {
                 phonemes = "N",
                 phonemeWriteBlocked = false,
                 phonemesValid = true,
-                languageId = 7
+                languageId = G2paJapaneseManagerContract.LANGUAGE_ID
             ),
             "following-note" to G2paNoteSnapshot(
                 lyric = "き",
                 phonemes = "",
                 phonemeWriteBlocked = false,
                 phonemesValid = true,
-                languageId = 7
+                languageId = G2paJapaneseManagerContract.LANGUAGE_ID
             )
         )
 
@@ -258,7 +258,7 @@ class VocaloidAiEngineAdapterG2paTest {
             cursorChain = chain,
             segmentPlan = segmentPlan,
             postSegmentSnapshotsByNoteId = postSegmentSnapshots,
-            managerLanguageId = 7
+            managerLanguageId = G2paJapaneseManagerContract.LANGUAGE_ID
         )
 
         assertEquals("part-1", tailPlan.partId)
@@ -286,7 +286,7 @@ class VocaloidAiEngineAdapterG2paTest {
                     )
                 ),
                 G2paSyllableSegCandidate(
-                    languageId = 7,
+                    languageId = G2paJapaneseManagerContract.LANGUAGE_ID,
                     syllableSegArray = G2paSyllableSegArray(
                         listOf(G2paSyllableSegment("ん", "N"))
                     )
@@ -299,14 +299,14 @@ class VocaloidAiEngineAdapterG2paTest {
                 phonemes = "N",
                 phonemeWriteBlocked = false,
                 phonemesValid = true,
-                languageId = 7
+                languageId = G2paJapaneseManagerContract.LANGUAGE_ID
             ),
             "following-note" to G2paNoteSnapshot(
                 lyric = "き",
                 phonemes = "",
                 phonemeWriteBlocked = false,
                 phonemesValid = true,
-                languageId = 7
+                languageId = G2paJapaneseManagerContract.LANGUAGE_ID
             )
         )
 
@@ -317,13 +317,13 @@ class VocaloidAiEngineAdapterG2paTest {
             candidates = candidates,
             candidateIndex = 1,
             postSegmentSnapshotsByNoteId = postSegmentSnapshots,
-            managerLanguageId = 7
+            managerLanguageId = G2paJapaneseManagerContract.LANGUAGE_ID
         )
 
         assertEquals("part-1", plan.partId)
         assertEquals(960L, plan.positionTick)
         assertEquals(1, plan.candidateIndex)
-        assertEquals(7, plan.languageId)
+        assertEquals(G2paJapaneseManagerContract.LANGUAGE_ID, plan.languageId)
         assertEquals(listOf("nasal-note"), plan.segmentApplication.updates.map { it.noteId })
         assertEquals("following-note", plan.nextCursorNoteId)
         assertEquals(listOf("nasal-note"), plan.nasalTail.updates.map { it.noteId })
@@ -342,7 +342,7 @@ class VocaloidAiEngineAdapterG2paTest {
         val candidates = G2paCandidateSyllableArray(
             listOf(
                 G2paSyllableSegCandidate(
-                    languageId = 7,
+                    languageId = G2paJapaneseManagerContract.LANGUAGE_ID,
                     syllableSegArray = G2paSyllableSegArray(
                         listOf(G2paSyllableSegment("ン", "N"))
                     )
@@ -355,14 +355,14 @@ class VocaloidAiEngineAdapterG2paTest {
                 phonemes = "N",
                 phonemeWriteBlocked = false,
                 phonemesValid = true,
-                languageId = 7
+                languageId = G2paJapaneseManagerContract.LANGUAGE_ID
             ),
             "following-note" to G2paNoteSnapshot(
                 lyric = "き",
                 phonemes = "",
                 phonemeWriteBlocked = false,
                 phonemesValid = true,
-                languageId = 7
+                languageId = G2paJapaneseManagerContract.LANGUAGE_ID
             )
         )
         val writes = engine.planJapaneseNoteWriteRequests(
@@ -372,7 +372,7 @@ class VocaloidAiEngineAdapterG2paTest {
             candidates = candidates,
             candidateIndex = 0,
             postSegmentSnapshotsByNoteId = postSegmentSnapshots,
-            managerLanguageId = 7
+            managerLanguageId = G2paJapaneseManagerContract.LANGUAGE_ID
         )
 
         assertEquals(listOf("nasal-note"), writes.segmentWrites.map { it.noteId })
@@ -393,7 +393,7 @@ class VocaloidAiEngineAdapterG2paTest {
         assertEquals(true, writes.orderedWrites[0].phonemeWrite?.resetsFirstEditedPhonemePosition)
         assertEquals(true, writes.orderedWrites[0].phonemeWrite?.resetsLastEditedPhonemePosition)
         assertEquals(true, writes.orderedWrites[0].phonemeWrite?.resetsAllEditedPhonemePositions)
-        assertEquals(7, writes.orderedWrites[1].phonemeWrite?.languageId)
+        assertEquals(G2paJapaneseManagerContract.LANGUAGE_ID, writes.orderedWrites[1].phonemeWrite?.languageId)
     }
 
     @Test
@@ -408,7 +408,7 @@ class VocaloidAiEngineAdapterG2paTest {
         val candidates = G2paCandidateSyllableArray(
             listOf(
                 G2paSyllableSegCandidate(
-                    languageId = 7,
+                    languageId = G2paJapaneseManagerContract.LANGUAGE_ID,
                     syllableSegArray = G2paSyllableSegArray(
                         listOf(G2paSyllableSegment("ん", "N"))
                     )
@@ -421,7 +421,7 @@ class VocaloidAiEngineAdapterG2paTest {
                 phonemes = "N",
                 phonemeWriteBlocked = false,
                 phonemesValid = true,
-                languageId = 7
+                languageId = G2paJapaneseManagerContract.LANGUAGE_ID
             )
         )
         val batch = engine.planJapaneseNoteWriteRequests(
@@ -431,7 +431,7 @@ class VocaloidAiEngineAdapterG2paTest {
             candidates = candidates,
             candidateIndex = 0,
             postSegmentSnapshotsByNoteId = postSegmentSnapshots,
-            managerLanguageId = 7
+            managerLanguageId = G2paJapaneseManagerContract.LANGUAGE_ID
         )
         val store = G2paJapaneseNoteStateStore.fromCursorChain(chain)
         val project = VeaProject(
@@ -491,7 +491,7 @@ class VocaloidAiEngineAdapterG2paTest {
             phonemes = "",
             phonemeWriteBlocked = false,
             phonemesValid = false,
-            languageId = 7
+            languageId = G2paJapaneseManagerContract.LANGUAGE_ID
         )
     )
 
@@ -503,7 +503,7 @@ class VocaloidAiEngineAdapterG2paTest {
             track = unknownTrack,
             cursorNotes = cursorNotes(),
             range = tailRange(),
-            managerLanguageId = 7
+            managerLanguageId = G2paJapaneseManagerContract.LANGUAGE_ID
         )
 
         // A failed lookup in native VSM falls back to nonzero byte 1.
@@ -512,7 +512,7 @@ class VocaloidAiEngineAdapterG2paTest {
                 0,
                 "N" + '\\',
                 phonemesValid = true,
-                languageId = 7,
+                languageId = G2paJapaneseManagerContract.LANGUAGE_ID,
                 nativeOptionFlags = 0x0F,
                 nativeMode = 0x26
             )),
@@ -526,7 +526,7 @@ class VocaloidAiEngineAdapterG2paTest {
             track = megpoidTrack().copy(kind = "AUDIO"),
             cursorNotes = cursorNotes(),
             range = tailRange(),
-            managerLanguageId = 7
+            managerLanguageId = G2paJapaneseManagerContract.LANGUAGE_ID
         )
     }
 
@@ -557,14 +557,14 @@ class VocaloidAiEngineAdapterG2paTest {
             phonemes = "",
             phonemeWriteBlocked = false,
             phonemesValid = false,
-            languageId = 7
+            languageId = G2paJapaneseManagerContract.LANGUAGE_ID
         ),
         G2paNoteSnapshot(
             lyric = "き",
             phonemes = "",
             phonemeWriteBlocked = false,
             phonemesValid = true,
-            languageId = 7
+            languageId = G2paJapaneseManagerContract.LANGUAGE_ID
         )
     )
 
