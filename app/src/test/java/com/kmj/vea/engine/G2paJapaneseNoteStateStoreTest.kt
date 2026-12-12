@@ -33,7 +33,7 @@ class G2paJapaneseNoteStateStoreTest {
                     phonemeWrite = G2paJapanesePhonemeWriteRequest(
                         phonemes = "N",
                         phonemesValid = true,
-                        languageId = 7,
+                        languageId = G2paJapaneseManagerContract.LANGUAGE_ID,
                         nativeOptionFlags = 0x0F,
                         nativeMode = 0x26
                     )
@@ -113,7 +113,7 @@ class G2paJapaneseNoteStateStoreTest {
                 phonemeWrite = G2paJapanesePhonemeWriteRequest(
                     phonemes = "N",
                     phonemesValid = true,
-                    languageId = 7,
+                    languageId = G2paJapaneseManagerContract.LANGUAGE_ID,
                     nativeOptionFlags = 0x0F,
                     nativeMode = 0x26
                 )
@@ -182,7 +182,7 @@ class G2paJapaneseNoteStateStoreTest {
                         phonemes = "N",
                         phonemeWriteBlocked = false,
                         phonemesValid = true,
-                        languageId = 7
+                        languageId = G2paJapaneseManagerContract.LANGUAGE_ID
                     )
                 ),
                 G2paNoteCursorNode(
@@ -195,7 +195,7 @@ class G2paJapaneseNoteStateStoreTest {
                         phonemes = "k i",
                         phonemeWriteBlocked = true,
                         phonemesValid = true,
-                        languageId = 7
+                        languageId = G2paJapaneseManagerContract.LANGUAGE_ID
                     )
                 )
             )
@@ -233,7 +233,7 @@ class G2paJapaneseNoteStateStoreTest {
                         phonemes = "N",
                         phonemeWriteBlocked = false,
                         phonemesValid = true,
-                        languageId = 7
+                        languageId = G2paJapaneseManagerContract.LANGUAGE_ID
                     )
                 )
             )
@@ -275,7 +275,7 @@ class G2paJapaneseNoteStateStoreTest {
         partId = partId,
         positionTick = positionTick,
         candidateIndex = 0,
-        languageId = 7,
+        languageId = G2paJapaneseManagerContract.LANGUAGE_ID,
         nextCursorNoteId = null,
         segmentWrites = listOf(request),
         nasalTailWrites = emptyList()
@@ -296,7 +296,7 @@ class G2paJapaneseNoteStateStoreTest {
             phonemes = phonemes,
             phonemeWriteBlocked = false,
             phonemesValid = true,
-            languageId = 7
+            languageId = G2paJapaneseManagerContract.LANGUAGE_ID
         )
     )
 }
