@@ -333,13 +333,15 @@ object XsampaMapper {
     }
 
     private fun japanese(input: String): String {
-        val romanized = if (input.any { it in 'A'..'Z' || it in 'a'..'z' }) {
-            romanToHiragana(input)
+        // Normalize width before detecting Roman input so full-width Latin
+        // aliases and half-width Katakana follow the same G2PA lookup path.
+        val widthNormalized = Normalizer.normalize(input, Normalizer.Form.NFKC)
+        val romanized = if (widthNormalized.any { it in 'A'..'Z' || it in 'a'..'z' }) {
+            romanToHiragana(widthNormalized)
         } else {
-            input
+            widthNormalized
         }
-        // NFKC folds half-width Katakana (including voiced sequences)
-        // to the same full-width kana that the recovered G2PA tables accept.
+        // NFKC also composes half-width voiced kana into full-width kana.
         val kanaNormalized = Normalizer.normalize(romanized, Normalizer.Form.NFKC)
         val hira = kanaNormalized.map { ch ->
             when {
