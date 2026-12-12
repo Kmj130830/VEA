@@ -379,6 +379,8 @@ public class ExportVsmG2PBridge extends GhidraScript {
                 0x1800335e0L, 0x180033580L,
                 0x1800340e0L, 0x1800341a0L, 0x1800342d0L,
                 0x1800343f0L, 0x1800344b0L,
+                // Candidate enumeration, per-language candidate generation, and record deduplication.
+                0x180034f10L, 0x180035370L, 0x180031c90L, 0x180036930L,
                 // CandidateSyllableArray vtable and indexed inner-array projection.
                 0x180032150L, 0x180032170L, 0x180032180L, 0x1800321a0L,
                 // G2PANote cursor next / alternate traversal helpers.
