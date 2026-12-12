@@ -21,6 +21,11 @@ class XsampaMapperTest {
         assertEquals(0x005C, XsampaMapper.convert("ん", "jpn")[1].code)
         assertEquals("N\\", XsampaMapper.convert("m", "jpn"))
         assertEquals("s a N\\", XsampaMapper.convert("sam", "jpn"))
+        // Table 10's standalone m/n aliases must not consume regular mora.
+        assertEquals("m a", XsampaMapper.convert("ma", "jpn"))
+        assertEquals("m' i", XsampaMapper.convert("mi", "jpn"))
+        assertEquals("n a", XsampaMapper.convert("na", "jpn"))
+        assertEquals("J i", XsampaMapper.convert("ni", "jpn"))
         assertEquals("M", XsampaMapper.convert("う", "jpn"))
         assertEquals("k' i", XsampaMapper.convert("き", "jpn"))
         assertEquals("S i", XsampaMapper.convert("し", "jpn"))
