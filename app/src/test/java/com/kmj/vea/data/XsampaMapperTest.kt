@@ -63,6 +63,18 @@ class XsampaMapperTest {
     }
 
     @Test
+    fun katakanaAndNativeSokuonAliasesUseTheSameG2paOutputs() {
+        assertEquals("N\\", XsampaMapper.convert("ン", "jpn"))
+        assertEquals("Sil", XsampaMapper.convert("ッ", "jpn"))
+        assertEquals("p\\ a", XsampaMapper.convert("ファ", "jpn"))
+        assertEquals("t' i", XsampaMapper.convert("ティ", "jpn"))
+        assertEquals("w i", XsampaMapper.convert("ウィ", "jpn"))
+        assertEquals("j e", XsampaMapper.convert("イェ", "jpn"))
+        assertEquals("Sil", XsampaMapper.convert("xtsu", "jpn"))
+        assertEquals("d' a", XsampaMapper.convert("dya", "jpn"))
+    }
+
+    @Test
     fun composesKoreanCompatibilityJamoBeforeG2p() {
         assertEquals("음", XsampaMapper.composeKoreanJamo("ㅇㅡㅁ"))
         assertEquals("M m", XsampaMapper.convert("음", "kor"))
