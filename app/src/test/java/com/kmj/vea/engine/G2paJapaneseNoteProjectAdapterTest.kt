@@ -108,7 +108,7 @@ class G2paJapaneseNoteProjectAdapterTest {
                 phonemes = "N",
                 phonemeWriteBlocked = false,
                 phonemesValid = true,
-                languageId = 7
+                languageId = G2paJapaneseManagerContract.LANGUAGE_ID
             )
         )
         val request = G2paJapaneseNoteWriteRequest(
@@ -121,7 +121,7 @@ class G2paJapaneseNoteProjectAdapterTest {
             phonemeWrite = G2paJapanesePhonemeWriteRequest(
                 phonemes = "N",
                 phonemesValid = true,
-                languageId = 7,
+                languageId = G2paJapaneseManagerContract.LANGUAGE_ID,
                 nativeOptionFlags = 0x0F,
                 nativeMode = 0x26
             )
@@ -130,7 +130,7 @@ class G2paJapaneseNoteProjectAdapterTest {
             partId = "part-1",
             positionTick = 960L,
             candidateIndex = 0,
-            languageId = 7,
+            languageId = G2paJapaneseManagerContract.LANGUAGE_ID,
             nextCursorNoteId = null,
             segmentWrites = listOf(request),
             nasalTailWrites = emptyList()
