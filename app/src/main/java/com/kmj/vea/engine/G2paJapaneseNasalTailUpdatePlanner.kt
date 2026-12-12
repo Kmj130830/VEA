@@ -91,6 +91,10 @@ data class G2paJapaneseNasalTailUpdatePlan(
 /**
  * Recreates the Japanese manager's post-segment phoneme write decisions.
  *
+ * `managerLanguageId` is retained as the native 32-bit ID. VSM's candidate
+ * language getter and G2PANote +0xCC getter both expose 32-bit values; the
+ * numeric Japanese ID itself remains unresolved.
+ *
  * This is a pure planner: it does not call the native G2PA setter or mutate
  * Note snapshots. It models both tail helpers after the caller has produced
  * the correct exclusive cursor range.
@@ -124,9 +128,6 @@ object G2paJapaneseNasalTailUpdatePlanner {
         managerLanguageId: Int,
         mode: G2paJapaneseNasalTailMode
     ): G2paJapaneseNasalTailUpdatePlan {
-        require(managerLanguageId in 0..0x7F) {
-            "VSM language ID must be an unsigned 7-bit value."
-        }
         require(range.endExclusive <= cursorNotes.size) {
             "Tail range must fit inside the supplied same-key cursor chain."
         }
