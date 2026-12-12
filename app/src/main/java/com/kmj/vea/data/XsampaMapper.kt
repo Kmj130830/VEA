@@ -91,6 +91,8 @@ object XsampaMapper {
         "ja" to "じゃ", "ju" to "じゅ", "jo" to "じょ",
         "jya" to "じゃ", "jyu" to "じゅ", "jyo" to "じょ",
         "cha" to "ちゃ", "chu" to "ちゅ", "cho" to "ちょ",
+        // VOCALOID's explicit tya-series aliases are t' phones, not the
+        // conventional cha/tS aliases. Keep them separate from "cha".
         "tya" to "てゃ", "tyu" to "てゅ", "tyo" to "てょ",
         "nya" to "にゃ", "nyu" to "にゅ", "nyo" to "にょ",
         "hya" to "ひゃ", "hyu" to "ひゅ", "hyo" to "ひょ",
