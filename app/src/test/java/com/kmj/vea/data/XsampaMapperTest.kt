@@ -19,6 +19,8 @@ class XsampaMapperTest {
     fun usesOfficialVocaloidJapanesePhonemeSymbolsAndAsciiNBackslashForNasal() {
         assertEquals("N\\", XsampaMapper.convert("ん", "jpn"))
         assertEquals(0x005C, XsampaMapper.convert("ん", "jpn")[1].code)
+        assertEquals("N\\", XsampaMapper.convert("m", "jpn"))
+        assertEquals("s a N\\", XsampaMapper.convert("sam", "jpn"))
         assertEquals("M", XsampaMapper.convert("う", "jpn"))
         assertEquals("k' i", XsampaMapper.convert("き", "jpn"))
         assertEquals("S i", XsampaMapper.convert("し", "jpn"))
