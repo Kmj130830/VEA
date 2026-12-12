@@ -360,6 +360,69 @@ that many times through G2PANote slot `+0x10`. The returned pointer is
 therefore the first unconsumed cursor position, not simply an integer
 offset into the whole MidiPart Note vector.
 
+### Candidate entry to language-specific segment-application dispatch
+
+The producer and consumer sides now establish the candidate language-ID
+contract at the VSM ABI boundary:
+
+- `CandidateSyllableArray.size` dispatches through candidate vtable
+  `+0x08`; `langID(index)` dispatches through `+0x10`; and
+  `syllableSegArray(index)` dispatches through `+0x18`.
+- The concrete `langID(index)` implementation
+  (`FUN_180032180`) bounds-checks the index and returns the first
+  32-bit field of the indexed 0x20-byte candidate record.
+  `FUN_1800321A0`, behind the segment-array accessor, resolves the
+  matching record's syllable/phoneme pairs into its inner
+  `SyllableSegArray`.
+- The candidate producer `FUN_1800335E0` enumerates language keys from
+  the PhonemeService language-priority tree at `+0x28`. For each key it
+  calls `FUN_180035370`, which looks up the language manager in the
+  manager tree at `+0x18` and invokes that manager's candidate-generation
+  method. The producer stores the same 32-bit key in the candidate
+  record, so the language ID is attached to each candidate, not to the
+  outer array as a single global value.
+- `VIS_VSM_PhonemeService_setSyllableSegArrayByLangID` dispatches through
+  PhonemeService slot `+0x70` to `FUN_1800343F0`. Its recovered
+  implementation receives the selected inner `SyllableSegArray` as
+  `param_3), the 32-bit language ID as `param_4), and an output cursor
+  pointer as `param_5). It obtains the starting G2PA Note cursor from
+  the input object's `+0x3A0) accessor, then calls internal service slot
+  `+0x68` (`FUN_1800344B0`) with that cursor, the same segment array,
+  and the same language ID.
+- `FUN_1800344B0` uses `param_4) as the lookup key in the manager tree
+  at PhonemeService `+0x18), then invokes the selected manager's
+  `+0x38` `setSyllableSegArray` method. It returns the first
+  unconsumed Note cursor through the output path.
+
+The consistent indexed handoff is therefore:
+
+```text
+candidateIndex = i
+languageId     = CandidateSyllableArray.langID(i)
+segmentArray   = CandidateSyllableArray.syllableSegArray(i)
+setSyllableSegArrayByLangID(input, segmentArray, languageId, outCursor)
+```
+
+The ID and inner array must come from the **same candidate index**. Using
+an ID from one entry with another entry's segment array can dispatch the
+segments to a different language manager. VEA's current app-side path
+preserves this pairing: `G2paCandidateSyllableArray.select(i)` returns
+both values from one entry; `VocaloidAiEngineAdapter` rejects a selected
+candidate whose ID differs from the requested manager ID and preserves
+the selected index/ID on the bound application plan. The regression test
+`selectedCandidateIndexAndLanguageFlowIntoBoundSegmentPlan` covers the
+successful Japanese ID-0 path, while
+`selectedCandidateCannotBeAppliedThroughAnotherLanguageManager`
+covers a mismatched manager.
+
+**Unrecovered host callsite:** Ghidra found no direct in-module call
+references to the exported candidate accessors or the exported
+`setSyllableSegArrayByLangID` wrapper. The VSM-side ABI and candidate
+producer/consumer data flow are established, but the external
+VOCALOID7 editor/managed caller that chooses index `i) and forwards
+`langID(i)` has not yet been located in the supplied VSM module. Do not
+describe that external callsite as directly verified.
+
 ### Cursor traversal is restricted to a same-key Note group
 
 The concrete implementation behind G2PANote slot `+0x10`,
