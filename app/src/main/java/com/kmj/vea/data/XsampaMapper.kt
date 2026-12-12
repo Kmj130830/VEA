@@ -91,7 +91,7 @@ object XsampaMapper {
         "ja" to "じゃ", "ju" to "じゅ", "jo" to "じょ",
         "jya" to "じゃ", "jyu" to "じゅ", "jyo" to "じょ",
         "cha" to "ちゃ", "chu" to "ちゅ", "cho" to "ちょ",
-        "tya" to "ちゃ", "tyu" to "ちゅ", "tyo" to "ちょ",
+        "tya" to "てゃ", "tyu" to "てゅ", "tyo" to "てょ",
         "nya" to "にゃ", "nyu" to "にゅ", "nyo" to "にょ",
         "hya" to "ひゃ", "hyu" to "ひゅ", "hyo" to "ひょ",
         "bya" to "びゃ", "byu" to "びゅ", "byo" to "びょ",
