@@ -70,6 +70,41 @@ class XsampaMapperTest {
     }
 
     @Test
+    fun mapsEveryRecoveredJapaneseRomanExtensionTableAlias() {
+        val expected = linkedMapOf(
+            "fa" to "p\\ a", "tsa" to "ts a",
+            "wi" to "w i", "si" to "s i", "zi" to "dz i", "tsi" to "ts i",
+            "ti" to "t' i", "di" to "d' i", "fi" to "p\\' i",
+            "tu" to "t M", "du" to "d M",
+            "ye" to "j e", "kye" to "k' e", "she" to "S e",
+            "che" to "tS e", "tse" to "ts e", "tye" to "t' e",
+            "nye" to "J e", "hye" to "C e", "mye" to "m' e",
+            "rye" to "4' e", "gye" to "g' e", "je" to "dZ e",
+            "dye" to "d' e", "bye" to "b' e", "pye" to "p' e", "fe" to "p\\ e",
+            "tso" to "ts o", "fo" to "p\\ o",
+            "kya" to "k' a", "sha" to "S a", "cha" to "tS a",
+            "tya" to "t' a", "nya" to "J a", "hya" to "C a",
+            "mya" to "m' a", "rya" to "4' a", "gya" to "g' a",
+            "ja" to "dZ a", "dya" to "d' a", "bya" to "b' a",
+            "pya" to "p' a", "fya" to "p\\' a",
+            "kyu" to "k' M", "shu" to "S M", "chu" to "tS M",
+            "tyu" to "t' M", "nyu" to "J M", "hyu" to "C M",
+            "myu" to "m' M", "ryu" to "4' M", "gyu" to "g' M",
+            "ju" to "dZ M", "dyu" to "d' M", "byu" to "b' M",
+            "pyu" to "p' M", "fyu" to "p\\' M",
+            "kyo" to "k' o", "sho" to "S o", "cho" to "tS o",
+            "tyo" to "t' o", "nyo" to "J o", "hyo" to "C o",
+            "myo" to "m' o", "ryo" to "4' o", "gyo" to "g' o",
+            "jo" to "dZ o", "dyo" to "d' o", "byo" to "b' o",
+            "pyo" to "p' o"
+        )
+
+        expected.forEach { (alias, phonemes) ->
+            assertEquals("alias=$alias", phonemes, XsampaMapper.convert(alias, "jpn"))
+        }
+    }
+
+    @Test
     fun mapsTheJapaneseGojuonInventoryToRecoveredVocaloidPhones() {
         val expected = linkedMapOf(
             "あ" to "a", "い" to "i", "う" to "M", "え" to "e", "お" to "o",
