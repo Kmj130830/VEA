@@ -43,7 +43,7 @@ object XsampaMapper {
         "-" to "-",
         "ー" to "-",
         "−" to "-",
-        "-" to "-",
+
         "きゃ" to "k' a", "きゅ" to "k' M", "きょ" to "k' o",
         "ぎゃ" to "g' a", "ぎゅ" to "g' M", "ぎょ" to "g' o",
         "しゃ" to "S a", "しゅ" to "S M", "しょ" to "S o",
