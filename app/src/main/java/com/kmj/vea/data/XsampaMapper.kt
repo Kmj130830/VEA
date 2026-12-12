@@ -338,7 +338,10 @@ object XsampaMapper {
         } else {
             input
         }
-        val hira = romanized.map { ch ->
+        // NFKC folds half-width Katakana (including voiced sequences)
+        // to the same full-width kana that the recovered G2PA tables accept.
+        val kanaNormalized = Normalizer.normalize(romanized, Normalizer.Form.NFKC)
+        val hira = kanaNormalized.map { ch ->
             when {
                 ch in 'ァ'..'ヶ' -> (ch.code - 0x60).toChar()
                 ch in 'ぁ'..'ゖ' -> ch
