@@ -99,6 +99,7 @@ class VocaloidAiEngineAdapter(
         require(track.kind != "AUDIO") {
             "Audio tracks cannot request Japanese G2PA phoneme updates."
         }
+        requireJapaneseManagerLanguageId(managerLanguageId)
         return G2paJapaneseNasalTailUpdatePlanner.plan(
             cursorNotes = cursorNotes,
             range = range,
@@ -126,6 +127,7 @@ class VocaloidAiEngineAdapter(
         require(track.kind != "AUDIO") {
             "Audio tracks cannot request Japanese G2PA phoneme updates."
         }
+        requireJapaneseManagerLanguageId(managerLanguageId)
         val range = G2paJapaneseNasalTailRangePlanner.plan(
             cursorNoteCount = cursorChain.nodes.size,
             startCursorIndex = startCursorIndex,
@@ -157,6 +159,7 @@ class VocaloidAiEngineAdapter(
         require(track.kind != "AUDIO") {
             "Audio tracks cannot request Japanese G2PA syllable updates."
         }
+        requireJapaneseManagerLanguageId(managerLanguageId)
         val startCursorIndex = cursorChain.cursorIndexOf(startNoteId)
             ?: throw IllegalArgumentException(
                 "Starting Note '$startNoteId' is not in the supplied MidiPart cursor chain."
@@ -295,6 +298,7 @@ class VocaloidAiEngineAdapter(
         postSegmentSnapshotsByNoteId: Map<String, G2paNoteSnapshot>,
         managerLanguageId: Int
     ): G2paBoundJapaneseNasalTailUpdatePlan {
+        requireJapaneseManagerLanguageId(managerLanguageId)
         require(segmentPlan.partId == cursorChain.partId) {
             "The segment plan belongs to a different MidiPart."
         }
@@ -326,6 +330,12 @@ class VocaloidAiEngineAdapter(
             consumedNoteCount = segmentPlan.cursorAdvance.consumedNoteCount,
             managerLanguageId = managerLanguageId
         )
+    }
+
+    private fun requireJapaneseManagerLanguageId(languageId: Int) {
+        require(languageId == G2paJapaneseManagerContract.LANGUAGE_ID) {
+            "The recovered Japanese G2PA manager uses language ID 0."
+        }
     }
 
     override fun status(): EngineStatus {
