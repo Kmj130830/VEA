@@ -268,6 +268,17 @@ object XsampaMapper {
                 continue
             }
 
+            if (current == 'm') {
+                val next = source.getOrNull(index + 1)
+                if (next == null || next !in "aiueoy") {
+                    // The Japanese G2PA nasal carrier table also accepts "m".
+                    // Keep ordinary "ma/mi/mu/me/mo" mora matching intact.
+                    result.append('ん')
+                    index++
+                    continue
+                }
+            }
+
             if (current == 'n') {
                 val next = source.getOrNull(index + 1)
                 when {
