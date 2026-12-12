@@ -657,8 +657,11 @@ language ID in this supplied build is therefore **0**; the field remains
 The candidate producer is PhonemeService vtable slot `+0x28`,
 `FUN_1800335E0`. The public `candidatePhonemes` path reaches it through
 `FUN_180033580`, which supplies the current Note and lyric context.
-`FUN_1800335E0` calls `FUN_180034F10` to obtain the ordered language-ID
-list from the PhonemeService language-priority state at `+0x28`.
+`setLangPriority` (`FUN_180032AB0`) addresses the language-priority tree
+at PhonemeService `+0x28` by its 32-bit `param_2` key and updates the
+priority value stored in that entry. `FUN_1800335E0` calls
+`FUN_180034F10` to enumerate that priority state and copy the language-ID
+keys into its ordered candidate-generation list.
 
 For each listed ID, `FUN_1800335E0` calls `FUN_180035370` with that
 same ID. `FUN_180035370` searches the manager tree at PhonemeService
