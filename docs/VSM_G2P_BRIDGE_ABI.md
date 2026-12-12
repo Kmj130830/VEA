@@ -630,6 +630,25 @@ a whole. Android represents this as
 selects one candidate, then passes its inner array to the Note-cursor
 planner.
 
+### Language selector and language ID are separate unresolved domains
+
+The common `G2PAManager.dll` loader's selector chooses which language DLL
+is loaded (`0` selects JPN, `1` ENG, `2` KOR, `3` ESP, and `4` CHS).
+That selector is a module-selection key. Separately, the VSM
+`CandidateSyllableArray.langID(index)` getter returns a 32-bit value for
+each candidate, the PhonemeService language-specific handlers look up
+their manager by the requested language ID, and the G2PANote language-ID
+getter/setter read and write the 32-bit Note field at `+0xCC`.
+
+The available static reports do not yet prove that a candidate's 32-bit
+language ID is numerically identical to the common loader selector, nor
+do they establish the actual Japanese candidate/Note language ID used by
+the live VSM manager tree. In particular, the selector value `0` choosing
+the JPN DLL is not sufficient evidence that a Japanese candidate or Note
+must carry language ID `0`. Keep candidate and Note language IDs as
+opaque 32-bit values until that manager-registration and candidate-
+production path is traced end to end.
+
 ## G2PAMidiPart adapter
 
 RTTI resolves `Yamaha::VOCALOID::VSM::G2PAMidiPart` at vftable
