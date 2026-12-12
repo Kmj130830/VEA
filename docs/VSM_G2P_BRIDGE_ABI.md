@@ -511,6 +511,40 @@ pass. Android now exposes this predicate as
 `G2paJapaneseNasalContextResolver.isNasalCarrierLyric(lyric)`, with
 tests for all five aliases and negative cases.
 
+### Japanese G2PA pronunciation lookup tables
+
+A follow-up static-data export now walks the 11 pointer tables rooted at
+`0x180019b40` and records their UTF-16 key/replacement pairs in the
+`G2PAManager_JPN_RULE_TABLES.md` workflow artifact. The export reads the
+table data only; it does not execute the DLL.
+
+The recovered table roles are:
+
+| Table | Recovered purpose |
+|---:|---|
+| 0 | `fa` / `tsa` and small-`a` extension mora |
+| 1 | `wi`, `si`, `zi`, `tsi`, `ti`, `di`, `fi` |
+| 2 | `tu` / `du` and small-`u` extension mora |
+| 3 | `ye`, `kye`, `she`, `che`, `tse`, `tye`, etc. |
+| 4 | `tso` / `fo` and small-`o` extension mora |
+| 5–7 | `y)-series digraphs and their extended consonant variants |
+| 8 | Main kana, Katakana, and ordinary Roman spelling-to-phone table |
+| 9 | `ー`, `−`, and `-` all normalize to `-` |
+| 10 | Nasal carrier aliases `ん`, `ン`, `nn`, `n`, and `m`; replacements are null because the nasal tail pass handles them |
+
+The main table maps the small stop `っ` / `ッ` and the recovered
+Roman aliases `ltu`, `ltsu`, `xtu`, and `xtsu` to `Sil`.
+VEA's Japanese display-preview mapper now mirrors the recovered kana and
+special-mora phone strings, including the AI VoiceBank fixed nasal
+`N\\`, and has regression coverage for the gojūon, extension mora,
+Katakana, aliases, and long-vowel normalization.
+
+This app-side mapping remains a preview aid. The actual JPN manager
+still returns nested `SyllableSegArray` objects and performs its own
+context-dependent post-pass; full native G2PA invocation and complete
+JPN syllabification are not yet connected to the Android synthesis
+pipeline.
+
 
 ### Decoded next-lyric context key groups
 
