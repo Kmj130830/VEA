@@ -15,6 +15,8 @@ class G2paJapaneseSegmentAndTailProjectIntegrationTest {
         val positionTick = 960L
         val previousNasalId = "note-nasal"
         val segmentNoteId = "note-segment"
+        // Opaque 32-bit fixture; this is not a claim about the real JPN ID.
+        val languageIdFixture = 0x12345678
 
         val initialSnapshots = mapOf(
             previousNasalId to G2paNoteSnapshot(
@@ -22,14 +24,14 @@ class G2paJapaneseSegmentAndTailProjectIntegrationTest {
                 phonemes = "",
                 phonemeWriteBlocked = false,
                 phonemesValid = false,
-                languageId = 7
+                languageId = languageIdFixture
             ),
             segmentNoteId to G2paNoteSnapshot(
                 lyric = "き",
                 phonemes = "old",
                 phonemeWriteBlocked = false,
                 phonemesValid = false,
-                languageId = 7
+                languageId = languageIdFixture
             )
         )
 
@@ -89,7 +91,7 @@ class G2paJapaneseSegmentAndTailProjectIntegrationTest {
         val candidates = G2paCandidateSyllableArray(
             candidates = listOf(
                 G2paSyllableSegCandidate(
-                    languageId = 7,
+                    languageId = languageIdFixture,
                     syllableSegArray = G2paSyllableSegArray(
                         segments = listOf(G2paSyllableSegment("あ", "a"))
                     )
@@ -105,7 +107,7 @@ class G2paJapaneseSegmentAndTailProjectIntegrationTest {
                 phonemes = "a",
                 phonemeWriteBlocked = false,
                 phonemesValid = true,
-                languageId = 7
+                languageId = languageIdFixture
             )
         )
 
@@ -119,11 +121,11 @@ class G2paJapaneseSegmentAndTailProjectIntegrationTest {
             candidates = candidates,
             candidateIndex = 0,
             postSegmentSnapshotsByNoteId = postSegmentSnapshots,
-            managerLanguageId = 7
+            managerLanguageId = languageIdFixture
         )
 
         assertEquals(0, batch.candidateIndex)
-        assertEquals(7, batch.languageId)
+        assertEquals(languageIdFixture, batch.languageId)
         assertEquals(listOf(segmentNoteId), batch.segmentWrites.map { it.noteId })
         assertEquals(listOf(previousNasalId), batch.nasalTailWrites.map { it.noteId })
         assertEquals(
