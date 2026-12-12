@@ -26,7 +26,7 @@ class G2paJapaneseNoteWriteApplierTest {
                 phonemes = "",
                 phonemeWriteBlocked = false,
                 phonemesValid = false,
-                languageId = 7
+                languageId = G2paJapaneseManagerContract.LANGUAGE_ID
             ),
             positions = VsmNotePhonemePositionSnapshot(
                 originalRawU32 = listOf(0L, 120L, 240L, 360L),
@@ -46,7 +46,7 @@ class G2paJapaneseNoteWriteApplierTest {
         assertEquals("ン", final.snapshot.lyric)
         assertEquals("N'", final.snapshot.phonemes)
         assertTrue(final.snapshot.phonemesValid)
-        assertEquals(7, final.snapshot.languageId)
+        assertEquals(G2paJapaneseManagerContract.LANGUAGE_ID, final.snapshot.languageId)
         assertEquals(0, final.lastSetterResultCode)
         assertEquals(listOf(0, 0, 0), applied.writeResults.map { it.nativeReturnCode })
         assertEquals(
@@ -123,7 +123,7 @@ class G2paJapaneseNoteWriteApplierTest {
                 phonemes = "a",
                 phonemeWriteBlocked = false,
                 phonemesValid = true,
-                languageId = 7
+                languageId = G2paJapaneseManagerContract.LANGUAGE_ID
             )
         )
 
@@ -169,7 +169,7 @@ class G2paJapaneseNoteWriteApplierTest {
         partId = "part-1",
         positionTick = 960L,
         candidateIndex = 0,
-        languageId = 7,
+        languageId = G2paJapaneseManagerContract.LANGUAGE_ID,
         nextCursorNoteId = "next-note",
         segmentWrites = listOfNotNull(segment),
         nasalTailWrites = listOfNotNull(tail)
@@ -192,7 +192,7 @@ class G2paJapaneseNoteWriteApplierTest {
             G2paJapanesePhonemeWriteRequest(
                 phonemes = it,
                 phonemesValid = true,
-                languageId = 7,
+                languageId = G2paJapaneseManagerContract.LANGUAGE_ID,
                 nativeOptionFlags = 0x0F,
                 nativeMode = 0x26
             )
@@ -205,7 +205,7 @@ class G2paJapaneseNoteWriteApplierTest {
             phonemes = "",
             phonemeWriteBlocked = false,
             phonemesValid = false,
-            languageId = 7
+            languageId = G2paJapaneseManagerContract.LANGUAGE_ID
         ),
         positions: VsmNotePhonemePositionSnapshot =
             VsmNotePhonemePositionSnapshot(emptyList(), emptyList()),
