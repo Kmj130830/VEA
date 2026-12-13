@@ -584,9 +584,19 @@ processing.
   less-than branch and therefore counts as an outlier. This is evidence
   of a sine-shape classifier, not sufficient evidence to label the
   input as vibrato or another named parameter.
-- FUN_180099010 interpolates between scalar endpoints using a
-  finite-value path with sign-aware clamping, and a defined fallback path
-  for non-finite values.
+- FUN_180099010 interpolates scalar endpoints through distinct
+  IEEE-754 paths. When all three inputs are finite and both endpoints have
+  the same strict sign, it uses fmaf(fraction, end-start, start) and
+  applies the native direction-sensitive one-sided bound. Opposite-sign
+  or zero endpoints use the direct linear expression
+  (1-fraction)*start + end*fraction. With non-NaN endpoints but a
+  non-finite fraction, negative fractions return start-end, fractions
+  greater than one return end-start, infinite fractions return
+  (end-start)*fraction, and NaN follows the doubled-fraction fallback.
+  If either endpoint is NaN, the fallback is (start+end)+fraction.
+  The portable Android helper is S5MegpoidScalarSectionInterpolator.
+  It is kept standalone until its exact caller parameters are mapped to
+  the region event data structure.
 - FUN_180149330 allocates a destination float vector and memcpy-copies
   the source range. It does not calculate or rename the three lanes.
 
