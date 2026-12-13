@@ -21,12 +21,14 @@ class S5MegpoidRegionFrameStateBuilderTest {
     ): ByteArray = S5MegpoidRegionFrameStateBuilder.build(
         baseRecord = base,
         frameIndex = frameIndex,
-        perFramePitchContributionCents = pitchLane,
+        frameArrays = S5MegpoidRegionFrameContextArrays.snapshot(
+            pitchContributionCents = pitchLane,
+            laneAt60 = source60,
+            laneAt90Words = source90Bits,
+            laneAtA8 = sourceA8,
+            laneAtD8Words = sourceD8Bits
+        ),
         pitchOffsetCents = pitchOffset,
-        contextLaneAt60 = source60,
-        contextLaneAt90Bits = source90Bits,
-        contextLaneAtA8 = sourceA8,
-        contextLaneAtD8Bits = sourceD8Bits,
         renderMode = renderMode
     )
 
@@ -60,6 +62,42 @@ class S5MegpoidRegionFrameStateBuilderTest {
         assertArrayEquals(base.copyOfRange(0x10, 0x18), built.copyOfRange(0x10, 0x18))
         assertArrayEquals(base.copyOfRange(0x28, base.size), built.copyOfRange(0x28, base.size))
         assertArrayEquals(ByteArray(base.size) { 0x55 }, base)
+    }
+
+    @Test
+    fun frameContextSnapshotOwnsIndependentCopiesOfEveryNativeVector() {
+        val pitch = floatArrayOf(100f, 200f)
+        val lane60 = floatArrayOf(-0.5f, 0.25f)
+        val lane90 = intArrayOf(0x7fc01234, 0x12345678)
+        val laneA8 = floatArrayOf(1.25f, -1.25f)
+        val laneD8 = intArrayOf(0x7fc05678, 0x23456789)
+
+        val snapshot = S5MegpoidRegionFrameContextArrays.snapshot(
+            pitchContributionCents = pitch,
+            laneAt60 = lane60,
+            laneAt90Words = lane90,
+            laneAtA8 = laneA8,
+            laneAtD8Words = laneD8
+        )
+
+        // Mutating caller buffers after construction must not change the
+        // snapshot, just as FUN_18006A050 owns a memcpy'd destination vector.
+        pitch.fill(9000f)
+        lane60.fill(1f)
+        lane90.fill(0)
+        laneA8.fill(0f)
+        laneD8.fill(0)
+
+        assertEquals(2, snapshot.pitchFrameCount)
+        assertEquals(2, snapshot.lane60FrameCount)
+        assertEquals(2, snapshot.lane90FrameCount)
+        assertEquals(2, snapshot.laneA8FrameCount)
+        assertEquals(2, snapshot.laneD8FrameCount)
+        assertEquals(200f, snapshot.pitchContributionAt(1), 0f)
+        assertEquals(0.25f, snapshot.laneAt60(1), 0f)
+        assertEquals(0x12345678, snapshot.laneAt90Word(1))
+        assertEquals(-1.25f, snapshot.laneAtA8(1), 0f)
+        assertEquals(0x23456789, snapshot.laneAtD8Word(1))
     }
 
     @Test
