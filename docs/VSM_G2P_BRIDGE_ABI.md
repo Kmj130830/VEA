@@ -384,13 +384,13 @@ contract at the VSM ABI boundary:
 - `VIS_VSM_PhonemeService_setSyllableSegArrayByLangID` dispatches through
   PhonemeService slot `+0x70` to `FUN_1800343F0`. Its recovered
   implementation receives the selected inner `SyllableSegArray` as
-  `param_3`), the 32-bit language ID as `param_4`), and an output cursor
-  pointer as `param_5`). It obtains the starting G2PA Note cursor from
+  `param_3`, the 32-bit language ID as `param_4`, and an output cursor
+  pointer as `param_5`. It obtains the starting G2PA Note cursor from
   the input object's `+0x3A0` accessor, then calls internal service slot
   `+0x68` (`FUN_1800344B0`) with that cursor, the same segment array,
   and the same language ID.
 - `FUN_1800344B0` uses `param_4` as the lookup key in the manager tree
-  at PhonemeService `+0x18`), then invokes the selected manager's
+  at PhonemeService `+0x18`, then invokes the selected manager's
   `+0x38` `setSyllableSegArray` method. It returns the first
   unconsumed Note cursor through the output path.
 
