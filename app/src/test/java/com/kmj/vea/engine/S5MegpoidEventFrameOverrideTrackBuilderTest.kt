@@ -52,7 +52,7 @@ class S5MegpoidEventFrameOverrideTrackBuilderTest {
         )
 
         assertArrayEquals(
-            floatArrayOf(11f, 11f, 11f, 11f, DEFAULT_SENTINEL),
+            floatArrayOf(11f, 11f, 22f, DEFAULT_SENTINEL, DEFAULT_SENTINEL),
             result,
             0f
         )
@@ -70,7 +70,7 @@ class S5MegpoidEventFrameOverrideTrackBuilderTest {
         )
 
         assertArrayEquals(
-            floatArrayOf(4f, 4f, 8f, 8f, DEFAULT_SENTINEL),
+            floatArrayOf(4f, 4f, 8f, DEFAULT_SENTINEL, DEFAULT_SENTINEL),
             result,
             0f
         )
