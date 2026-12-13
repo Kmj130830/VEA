@@ -474,6 +474,53 @@ Evidence:
 - Parent/callback cents addition and clamp: `VSM_REGION_FRAME_STATE.md`
   from [VSM frame callback trace #49105677620](https://github.com/Kmj130830/VEA/actions/runs/49105677620).
 
+### Event outputs to the returned pitch-contribution vector
+
+The parent callsite and the `FUN_18009CD20` body now establish
+the producer-to-consumer chain for the callback's pitch contribution:
+
+1. `FUN_18009E3C0` passes its local three-pointer float-vector
+   header (`local_240`) as the first argument to
+   `FUN_18009CD20`. The parent later captures that vector's
+   begin/end range for the region callback.
+2. `FUN_18009CD20` iterates the 0x98-byte event records. For each
+   selected event, it calls `FUN_1801454A0` with the event's
+   `+0x48` 32-bit pitch index and the event's range/parameter
+   metadata. That helper returns a sequence of three-float values.
+3. The caller copies the three returned components into separate
+   frame-indexed working arrays. The second component (source record
+   offset `+0x04` in each 12-byte triple) is accumulated into the
+   working vector at local structure offset `+0x178`. The other
+   two components go to separate vectors at `+0x1F0` and
+   `+0xC0`; their application-level meanings remain unassigned.
+4. After event processing, `FUN_18009CD20` calls
+   `FUN_18007B170` on the `+0x178` working vector with
+   step `0x3F5C8000` (`0.861328125`). It then resizes the
+   result to the target frame count and moves its vector header into the
+   caller's `local_240` output argument.
+5. In the parent callback, the selected float at that returned vector's
+   frame index is added to the parent-computed
+   `1200 * log2(f / 440)` cents offset, then clamped to
+   `[-6900, 6200]` cents before it is written to S5API frame-state
+   `+0x08`.
+
+This is the recovered pitch path boundary: event pitch index and
+per-event metadata -> three-float event transform -> second-component
+working lane -> cubic frame resampling -> returned per-frame
+pitch-cent contribution -> parent A4-relative cents offset and clamp.
+It does not yet give semantic names to the other two event-result lanes,
+or fully reconstruct every interpolation/parameter input of
+`FUN_1801454A0`.
+
+Evidence:
+- `FUN_18009CD20` event loop, `FUN_1801454A0` call,
+  three destination vectors, and output-vector move:
+  [VSM pitch trace #49114771860](https://github.com/Kmj130830/VEA/actions/runs/49114771860).
+- Parent use of the returned vector and cents addition:
+  `FUN_18009E3C0` decompilation in the same report.
+- `FUN_18007B170` cubic resampling implementation and calls:
+  [VSM pitch trace #49114771860](https://github.com/Kmj130830/VEA/actions/runs/49114771860).
+
 ### Upstream context-population chain
 
 The worker-side setup helper `FUN_180082B80` creates a prepared local
