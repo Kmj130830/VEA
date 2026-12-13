@@ -290,15 +290,34 @@ The decompilation of `FUN_180083F60` shows:
 - a separately constructed Section vector at structure offset `+0x30`;
 - member-copy calls through `FUN_18006A050` at offsets
   `+0x48`, `+0x60`, `+0x78`, `+0x90`, `+0xA8`,
-  `+0xC0`, `+0xD8), and `+0xF0`.
+  `+0xC0`, `+0xD8`, and `+0xF0`.
 
-Thus the four callback source ranges `+0x60`, `+0x90`,
-`+0xA8`, and `+0xD8` are members copied as part of the prepared
-context structure; they are not independently fabricated in the callback.
-The precise C++ member/container type and the semantic names of these
-arrays remain unresolved. `FUN_180083DB0` is a separate copy of the
-nested `S5RendererParams` subrecord at outer-context offset `+0x110);
-it must not be conflated with the four source arrays above.
+The helper `FUN_18006A050` resolves the copy contract for each of these
+members. It zero-initializes the destination's three pointer fields, reads
+the source begin/end pointers, allocates a destination buffer for the
+source byte count, copies those bytes with `memcpy`, and advances the
+destination end pointer. Its overflow check divides the byte count by four;
+the callback's frame-indexed pointer-range checks also use a four-byte
+stride. The four region source members are therefore independently owned
+four-byte-element arrays in the copied context structure, not borrowed raw
+pointers. Their payload interpretation is lane-specific:
+
+- context `+0x60`: read as float32 for record `+0x0C`;
+- context `+0x90`: copied as a 32-bit word to record `+0x1C`, consumed later as float;
+- context `+0xA8`: read as float32 for mode-3 record `+0x20`;
+- context `+0xD8`: copied as a 32-bit word to mode-3 record `+0x24`, consumed later as float.
+
+This establishes element width and ownership/copy behavior without
+inventing the C++ member typedef or user-facing control names.
+`FUN_180083DB0` separately copies the nested `S5RendererParams`
+subrecord at outer-context offset `+0x110`; it must not be conflated
+with the four source arrays above.
+
+Producer evidence:
+- `FUN_180083F60` and `FUN_18006A050` decompilation in the focused
+  [VSM region context producer run #49110315186](https://github.com/Kmj130830/VEA/actions/runs/49110315186).
+- Frame callback element reads in
+  [VSM owner-slot trace run #49105677620](https://github.com/Kmj130830/VEA/actions/runs/49105677620).
 
 The existing `S5ApiFrameParameterHistory` /
 `S5ApiFrameHistoryInterpolator` path remains separate. Those helpers
