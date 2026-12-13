@@ -30,12 +30,17 @@ public class ExportVsmRegionContextProducer extends GhidraScript {
         "18000f580", // worker context preparation
         "18000f660", // alternate worker context preparation
         "180074d20", // region request descriptor
-        "1801294d0"  // render-context acquisition
+        "1801294d0", // render-context acquisition
+        "180083f60", // conditional render-context/frame-array population
+        "18009ae70", // builds local context source before the population call
+        "180083db0", // copies the nested S5RendererParams subrecord
+        "180083990"  // destroys the temporary source object
     };
 
     private static final String[] CALL_TARGETS = {
         "180082380", "180082b80", "18009e3c0", "18009cd20",
-        "18000f580", "18000f660", "180074d20", "1801294d0"
+        "18000f580", "18000f660", "180074d20", "1801294d0",
+        "180083f60", "18009ae70", "180083db0", "180083990"
     };
 
     private static final int[] CONTEXT_OFFSETS = {
