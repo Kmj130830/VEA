@@ -163,9 +163,19 @@ for the descriptor writer path. Do not use it as the live context for
 `Func_417eec3e`, and do not serialize a private VSM/S5API pointer-bearing
 record from the editor's note model.
 
-Next work should trace the Sequence render object's vtable and its
-asynchronous render/session handoff, then inspect the public G2P service
-and Note phoneme-position APIs as a separate upstream data path.
+VEA now has an evidence-backed `S5MegpoidFrameStatePitchSnapshot` for the
+region callback's frame-state float at `+0x08). It preserves the complete
+captured byte range, exposes only the confirmed pitch-cents scalar, and
+converts it with the selected Megpoid `pitch_range` bounds. The remaining
+frame-state fields stay opaque; this snapshot is not yet connected to the
+native block-handle lifecycle or the full render loop.
+
+Next work is to map the other fields written by
+`FUN_18009FEF0` into the 0x28-byte frame-state record, then establish how
+those frame-local values relate to the existing phone-feature, F0/gate,
+and model input matrices. Keep that work separate from the
+`VIS_VSM_WIVSMMidiPart_renderPartiallyAsync` callback path until a shared
+request/context identity is proven.
 
 ## Evidence
 
