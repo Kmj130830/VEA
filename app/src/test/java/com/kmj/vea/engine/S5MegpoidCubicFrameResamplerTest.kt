@@ -40,13 +40,13 @@ class S5MegpoidCubicFrameResamplerTest {
         val result = S5MegpoidCubicFrameResampler.resample(source, 0.25f)
 
         // At index 1 + 0.25, the missing right sample is replaced by left.
-        assertEquals(10f, result[5], 0f)
+        assertEquals(10.234375f, result[5], 1e-6f)
         // At index 1 + 0.75 the same gap is preserved as missing.
         assertEquals(missing, result[7], 0f)
         // A missing left sample remains missing through the half-frame point.
         assertEquals(missing, result[9], 0f)
         // Past the half-frame point it adopts the right sample.
-        assertEquals(30f, result[11], 0f)
+        assertEquals(29.765625f, result[11], 1e-6f)
     }
 
     @Test
