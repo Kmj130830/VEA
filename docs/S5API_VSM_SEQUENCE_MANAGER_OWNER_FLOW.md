@@ -218,7 +218,7 @@ consumer-side trace narrows several fields beyond the VSM writer-only map:
 | Record offset | Consumer evidence | Safe interpretation |
 |---|---|---|
 | `+0x08` | Read as float cents, converted to Hz, then clamped against the active render-root pitch bounds. | Pitch cents (confirmed). |
-| `+0x0C` | Loaded as float, copied into the frame cache, and also passed through the processing call path. | Float lane, source clamped by VSM to `[-1,1]`; higher-level name unresolved. |
+| `+0x0C` | Its 32-bit word is copied into the render-root frame cache at `+0x15730`; the consumer-side semantic operation is not resolved by this trace. | Float lane, source clamped by VSM to `[-1,1]`; higher-level name unresolved. |
 | `+0x18` | In the mode-2 side-input branch it is used as `weight * incoming + (1-weight) * previous`. | Side-input blend weight. The region callback writes `0.0` for every frame. |
 | `+0x1C` | Bit-copied into the render-root frame history and later read as a float. A non-near-zero value selects a nonlinear sample-remapping branch. | Float control lane used by a stateful remapping path; exact domain meaning/units unresolved. |
 | `+0x20` | Read as float and retained in a per-frame scalar history buffer. | Mode-3 normalized lane in `[-1,1]`; exact semantic name unresolved. |
