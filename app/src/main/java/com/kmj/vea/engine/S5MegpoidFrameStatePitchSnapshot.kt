@@ -4,13 +4,13 @@ import java.nio.ByteBuffer
 import java.nio.ByteOrder
 
 /**
- * Evidence-backed view of the pitch field in the S5API region-render
+ * Evidence-backed view of selected scalar fields in the S5API region-render
  * frame-state record passed to Func_92864e29.
  *
- * VSM's renderAsyncRegion callback writes the frame-state pitch value at
- * +0x08, and Func_92864e29 reads that float as pitch cents before converting
- * it to F0 in Hz. Other record fields remain opaque here; this snapshot does
- * not guess their types or serialize native pointers.
+ * VSM's renderAsyncRegion callback writes pitch cents at +0x08 and a
+ * saturated float lane at +0x0C. The producer meaning of the latter lane
+ * is not recovered, so it is deliberately exposed without a semantic name.
+ * All other record bytes remain opaque and are preserved byte-for-byte.
  */
 internal class S5MegpoidFrameStatePitchSnapshot(rawRecord: ByteArray) {
     private val bytes = rawRecord.copyOf()
@@ -24,15 +24,27 @@ internal class S5MegpoidFrameStatePitchSnapshot(rawRecord: ByteArray) {
         }
     }
 
-    /** Raw pitch scalar read as little-endian float32 from record +0x08. */
+    /** Pitch scalar read as little-endian float32 from record +0x08. */
     val pitchCents: Float
-        get() = ByteBuffer.wrap(
-            bytes,
-            PITCH_CENTS_OFFSET,
-            Float.SIZE_BYTES
-        ).order(ByteOrder.LITTLE_ENDIAN).float
+        get() = readFloat32(PITCH_CENTS_OFFSET)
 
-    /** Uses the supplied voicebank bounds; does not apply a guessed default. */
+    /**
+     * The callback writes this float at +0x0C after saturating its source
+     * value to [-1.0, 1.0]. Its higher-level parameter meaning is unknown.
+     */
+    val clampedLaneValue: Float
+        get() {
+            require(bytes.size >= CLAMPED_LANE_END_OFFSET) {
+                "Frame-state lane requires bytes through offset +0x0F."
+            }
+            val value = readFloat32(CLAMPED_LANE_OFFSET)
+            require(value.isFinite() && value in -1.0f..1.0f) {
+                "Frame-state lane must be finite and within [-1.0, 1.0]."
+            }
+            return value
+        }
+
+    /** Uses supplied voicebank bounds; does not apply a guessed default. */
     fun fundamentalFrequencyHz(bounds: S5MegpoidFramePitchBounds): Float =
         S5MegpoidFramePitchConverter.fromPitchCents(pitchCents, bounds)
 
@@ -47,8 +59,15 @@ internal class S5MegpoidFrameStatePitchSnapshot(rawRecord: ByteArray) {
         return bytes.copyOfRange(offset, offset + length)
     }
 
+    private fun readFloat32(offset: Int): Float =
+        ByteBuffer.wrap(bytes, offset, Float.SIZE_BYTES)
+            .order(ByteOrder.LITTLE_ENDIAN)
+            .float
+
     companion object {
         const val PITCH_CENTS_OFFSET = 0x08
         const val MIN_RECORD_PREFIX_BYTES = PITCH_CENTS_OFFSET + Float.SIZE_BYTES
+        const val CLAMPED_LANE_OFFSET = 0x0C
+        const val CLAMPED_LANE_END_OFFSET = CLAMPED_LANE_OFFSET + Float.SIZE_BYTES
     }
 }
