@@ -176,6 +176,38 @@ and model input matrices. Keep that work separate from the
 `VIS_VSM_WIVSMMidiPart_renderPartiallyAsync` callback path until a shared
 request/context identity is proven.
 
+## Region callback frame-state writer map
+
+The focused trace in `region/VSM_REGION_FRAME_STATE.md` confirms the
+following writes performed by `FUN_18009FEF0` through the frame-state
+pointer captured in the region callback. These are producer-side facts;
+they do not by themselves reveal the application-level names of the
+underlying lanes.
+
+| Record offset | Writer behavior | Current interpretation |
+|---|---|---|
+| `+0x08` | Reads a float sample, adds a captured pitch offset, handles NaN, and bounds the result to the recovered cents interval before storing float32. | Pitch cents; this is the only field currently mapped into the Android pitch converter. |
+| `+0x0C` | Reads the callback's `param_1[0x0B]` float lane and saturates it to `[-1.0, 1.0]`. | Confirmed normalized float lane; semantic source name is unresolved. |
+| `+0x18` | Writes a 32-bit zero for every processed frame. | Constant zero in this callback path; do not infer a flag name. |
+| `+0x1C` | Copies one 32-bit element from the callback's `param_1[0x0C]` lane. | Preserve as an opaque 32-bit word until its source and consumer semantics are recovered. |
+| `+0x20` | In mode `3`, reads the float lane at context-relative `+0xA8` and applies asymmetric normalization (positive divisor `1.5079365`, negative divisor `1.484375`), saturated to `[-1.0, 1.0]`; otherwise writes `0.0`. | Mode-dependent normalized float; semantic name remains unknown. |
+| `+0x24` | In mode `3`, copies a 32-bit element from context-relative `+0xD8`; otherwise writes zero. | Mode-dependent opaque 32-bit word. |
+
+The callback's record pointer is `param_1[6]`; `+0x24` is the
+highest confirmed write in this trace, so the observed prefix extends
+through byte `+0x27`. The source capture for `+0x0C` is the closure's
+`param_1[0x0B]` lane, and the `+0x1C` source is closure lane
+`param_1[0x0C]`. For the mode-dependent writes, the source context is
+closure capture `param_1[0x0D]`.
+
+Android now exposes the `+0x0C` value as `clampedLaneValue`, without
+claiming it is pan, gain, expression, or another named control. The
+snapshot validates its observed finite range and still preserves the
+complete raw record. The `+0x18`, `+0x1C`, `+0x20`, and `+0x24`
+fields remain untyped in Android until consumer-side dataflow establishes
+their meanings. This keeps the newly recovered layout information useful
+without importing speculative parameter labels into the synthesis model.
+
 ## Evidence
 
 - Ghidra artifact: `VEA-VSM-S5API-owner-slots`
