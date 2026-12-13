@@ -36,7 +36,10 @@ public class ExportVsmRegionPitchContribution extends GhidraScript {
         "18007b170", // frame-vector transform helper
         "180069c30", // vector allocation/initialization helper
         "180036930", // typed vector append helper
-        "180099010"  // section interpolation scalar helper
+        "180099010", // section interpolation scalar helper
+        "180099870", // builds the per-frame output descriptor/value
+        "18000e080", // appends the per-frame output descriptor/value
+        "1800a2ff0"  // appends Section/range interpolation state
     };
 
     @Override
