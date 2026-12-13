@@ -359,10 +359,19 @@ implement the `FUN_180076080` parameter-history convention
 
 ### Android frame-record builder
 
-`S5MegpoidRegionFrameStateBuilder` now assembles an owned 0x28-byte
-value snapshot from a caller-supplied base record and copied source arrays.
-It uses one frame index for the `FUN_18009CD20` pitch contribution,
-the four context arrays, and the mode selector:
+`S5MegpoidRegionFrameContextArrays.snapshot()` copies five input vectors
+into independent Kotlin-owned arrays: the per-frame pitch contribution
+plus the four `S5RendererContext` lanes. Their lengths are retained
+independently because the native callback validates each vector's end
+pointer separately; the mode-3-only `+0xA8` and `+0xD8` lanes may be
+empty in other render modes. This mirrors the native
+`FUN_18006A050` allocate-and-`memcpy` value-copy contract, while
+deliberately discarding native vector headers and pointers.
+
+`S5MegpoidRegionFrameStateBuilder` assembles an owned 0x28-byte value
+record from a caller-supplied base record and that snapshot. It uses one
+frame index for the `FUN_18009CD20` pitch contribution, the four context
+arrays, and the mode selector:
 
 - `+0x08`: adds the per-frame contribution and parent pitch offset;
   maps NaN to `-6900) cents, then clamps to `[-6900, 6200]);
