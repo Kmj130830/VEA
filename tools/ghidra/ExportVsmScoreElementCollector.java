@@ -34,13 +34,21 @@ public class ExportVsmScoreElementCollector extends GhidraScript {
         "180014e30", // alternate ScoreElement construction path
         "180014bf0", // companion group construction path
         "180014500", // companion group construction path
-        "180012da0", // ScoreElement aggregate owner path
-        "18000e470", // collector finalization caller
-        "18000e7f0", // collector finalization caller
+        "180012da0", // score-file load -> ScoreElement creation
+        "18000e470", // selected rendering-score list creation
+        "18000e7f0", // score-file writer
         "18000e040", // group-sequence cleanup caller
         "18000ea90", // group-sequence cleanup caller
         "18000f0e0", // group-sequence relocation caller
-        "180013d20"  // ScoreElement consumer/owner path
+        "180013d20", // score-file descriptor-list parser
+        "180013590", // writes one 0x50 score descriptor to file
+        "1800139d0", // score-file header parser
+        "180013850", // file reader/writer helper
+        "180014690", // retained score-list wrapper
+        "180014750", // selected score-list wrapper
+        "180012ae0", // constructs a range-sliced ScoreElement
+        "18000ecc0", // shared ScoreElement release helper
+        "180014d60"  // selected score-list range helper
     };
 
     @Override
