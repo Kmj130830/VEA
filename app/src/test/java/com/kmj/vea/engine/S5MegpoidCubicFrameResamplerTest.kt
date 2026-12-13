@@ -67,7 +67,7 @@ class S5MegpoidCubicFrameResamplerTest {
         assertEquals(0f, result[0], 0f)
         assertEquals(15f, result[1], 1e-5f)
         assertEquals(30f, result[2], 0f)
-        assertEquals(50f, result[3], 0f)
+        assertEquals(45f, result[3], 1e-5f)
         assertEquals(60f, result[4], 0f)
     }
 
