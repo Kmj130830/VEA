@@ -36,6 +36,11 @@ public class ExportVsmRegionContextProducer extends GhidraScript {
         "180083db0", // copies the nested S5RendererParams subrecord
         "180083990", // destroys the temporary source object
         "18006a050", // copies the context member pointer-range structure
+        "18009a100", // builds context +0x60 lane (property ID 0x10)
+        "180085440", // builds context +0xA8 lane (property ID 0x11)
+        "180085680", // builds context +0x90 lane (property ID 0x12)
+        "180085b60", // builds context +0xD8 lane (property ID 0x13)
+        "18009a660", // common property access/preparation helper
         "180084180", // initializes/copies an earlier context member
         "1800842b0"  // initializes S5RendererContext base state
     };
