@@ -106,7 +106,7 @@ class S5MegpoidRegionFrameStateBuilderTest {
             pitchContributionCents = floatArrayOf(100f, 200f),
             laneAt60 = floatArrayOf(-0.5f, 0.25f, 0.75f),
             laneAt90Words = intArrayOf(0x12345678),
-            laneAtA8 = floatArrayOf(1.5f, -1.5f, 0.25f, -0.25f),
+            laneAtA8 = floatArrayOf(2.0f, -1.5f, 0.25f, -0.25f),
             laneAtD8Words = intArrayOf(0x23456789, 0x3456789a)
         )
 
