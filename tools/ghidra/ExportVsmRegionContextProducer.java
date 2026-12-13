@@ -41,6 +41,10 @@ public class ExportVsmRegionContextProducer extends GhidraScript {
         "180085680", // builds context +0x90 lane (property ID 0x12)
         "180085b60", // builds context +0xD8 lane (property ID 0x13)
         "18009a660", // common property access/preparation helper
+        "180084a80", // maps bounded property values to float-curve controls
+        "180072cb0", // maps each source element through the selected curve
+        "180099010", // interpolates Section curve values
+        "180121450", // reads scalar settings selected by property ID
         "180084180", // initializes/copies an earlier context member
         "1800842b0"  // initializes S5RendererContext base state
     };
