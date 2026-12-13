@@ -86,17 +86,17 @@ internal object S5MegpoidCubicFrameResampler {
             // Centered endpoint tangents, followed by cubic Hermite basis.
             val tangentLeft = (right - previous) * 0.5f
             val tangentRight = (next - left) * 0.5f
-            val fractionSquared = fraction * fraction
-            val fractionCubed = fractionSquared * fraction
-
             val cubic = ((tangentRight - (right + right)) +
                 tangentLeft + left + left)
             val quadratic = ((right * 3.0f - tangentRight) -
                 (tangentLeft + tangentLeft) - left * 3.0f)
 
+            // Preserve the native left-associated float32 multiply order.
+            val cubicTerm = cubic * fraction * fraction * fraction
+            val quadraticTerm = quadratic * fraction * fraction
             output[outputIndex] =
-                cubic * fractionCubed +
-                quadratic * fractionSquared +
+                cubicTerm +
+                quadraticTerm +
                 tangentLeft * fraction +
                 left
         }
