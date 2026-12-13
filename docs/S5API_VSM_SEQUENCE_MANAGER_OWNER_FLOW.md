@@ -248,55 +248,64 @@ The parent `FUN_18009E3C0` is the recovered
 implementation. Its sixth argument is retained as `local_310`. Before
 constructing the callback closure, it captures:
 
-- closure slot `+0x60` (callback `param_1[0x0C]`) as
+- closure slot `+0x60` (callback `param_1[0x0B]`) as
   `local_310 + 0x60`;
-- closure slot `+0x68` (callback `param_1[0x0D]`) as
-  `local_310 + 0x90`.
+- closure slot `+0x68` (callback `param_1[0x0C]`) as
+  `local_310 + 0x90`;
+- closure slot `+0x70` (callback `param_1[0x0D]`) as the
+  `local_310` context base.
 
-The callback uses the same frame index `uVar16` for the following
-pointer-range pairs. The second pointer is the end pointer and the callback
-checks that the requested frame index is within the range before reading:
+The callback uses the same frame index `uVar16` for each selected
+pointer-range pair. The end pointer is checked before the indexed element
+is read. The corrected absolute offsets are:
 
-| Frame-state destination | S5RendererContext source range | Producer read |
+| Frame-state destination | S5RendererContext source range | Producer behavior |
 |---|---|---|
-| `+0x1C` | begin at context `+0x60`, end at context `+0x68` | Copies the selected 32-bit word unchanged. The consumer later reads the bits as float. |
-| `+0x20` | begin at context `+0x138`, end at context `+0x140` | Mode 3 only: reads float32, applies the asymmetric positive/negative normalization, and clamps to `[-1,1]`; other modes write zero. |
-| `+0x24` | begin at context `+0x168`, end at context `+0x170` | Mode 3 only: copies the selected 32-bit word unchanged; other modes write zero. The S5API consumer interprets it as float32. |
+| `+0x0C` | `+0x60` begin / `+0x68` end | Reads float32, applies the callback's comparison-order clamp to `[-1,1]`, and stores float32. |
+| `+0x1C` | `+0x90` begin / `+0x98` end | Copies the selected 32-bit word unchanged. The S5API consumer later interprets it as float. |
+| `+0x20` | `+0xA8` begin / `+0xB0` end | Mode 3 only: reads float32, applies the asymmetric positive/negative normalization (divisors `1.5079365` and `1.484375`), and clamps to `[-1,1]`; other modes write zero. |
+| `+0x24` | `+0xD8` begin / `+0xE0` end | Mode 3 only: copies the selected 32-bit word unchanged; other modes write zero. The S5API consumer interprets it as float32. |
 
-The absolute offsets follow directly from the closure captures:
-`local_310 + 0x90 + 0xA8 = context + 0x138`, and
-`local_310 + 0x90 + 0xD8 = context + 0x168`.
-The matching end pointers are at `+0x140` and `+0x170`.
-The report establishes pointer ranges and their frame-indexed reads; it
-does not identify the owning C++ container type or the user-facing names
-of these controls.
+This replaces the earlier, incorrect context-base values `+0x138` and
+`+0x168`. Those were produced by adding the `+0x90` capture base twice.
+The callback's `param_1[0x0D]` is already the context base, so its member
+offsets `+0xA8` and `+0xD8` are used directly.
 
-This also distinguishes the source data from the existing
-`S5ApiFrameParameterHistory` / `S5ApiFrameHistoryInterpolator` path:
-those helpers implement the separate `FUN_180076080` parameter-history
-selection convention (`param_8` / `param_9`). They are not the
-`S5RendererContext` arrays feeding region-record offsets `+0x1C`,
-`+0x20`, and `+0x24`.
+The owning source container types and user-facing control names are not
+recovered. The producer/consumer evidence establishes element access and
+32-bit payload treatment only: `+0x60` and `+0xA8` are read as float32;
+`+0x90` and `+0xD8` are copied as raw 32-bit words and later consumed
+through float operations.
 
-### Upstream context-population candidate — not yet field-resolved
+### Upstream context-population chain
 
-The worker-side setup helper `FUN_180082B80` receives the outer context
-buffer as `param_2`. Its successful path calls
-`FUN_18009AE70(local_ae8, &local_7c8)`, then conditionally calls
-`FUN_180083F60(param_2, local_ae0)` when its local preparation flag
-`local_9d8` is nonzero. The helper subsequently calls
-`FUN_180083DB0(param_2 + 0x110, &local_7c8)` to copy the nested
-`S5RendererParams` subrecord.
+The worker-side setup helper `FUN_180082B80` creates a prepared local
+render-context source by calling `FUN_18009AE70`. In that helper,
+`FUN_180083F60(param_1 + 2, &local_3c8)` copies the prepared source
+structure into the temporary context object. The worker then conditionally
+calls `FUN_180083F60(param_2, local_ae0)` to copy the completed
+context-value structure into the outer `S5RendererContext` buffer.
 
-This establishes a concrete candidate producer chain for the outer
-`S5RendererContext` value buffer:
-`FUN_18009AE70` → conditional `FUN_180083F60` → nested
-`FUN_180083DB0`. It does **not** yet prove that `FUN_180083F60`
-writes any of the three frame-indexed ranges at `+0x60`,
-`+0x138), or `+0x168`; the exact helper bodies and their caller
-argument provenance are the next verification target. Keep the array
-source semantics unresolved until the focused report identifies the
-actual writes and extents.
+The decompilation of `FUN_180083F60` shows:
+- a separately constructed Section vector at structure offset `+0x30`;
+- member-copy calls through `FUN_18006A050` at offsets
+  `+0x48`, `+0x60`, `+0x78`, `+0x90`, `+0xA8`,
+  `+0xC0`, `+0xD8), and `+0xF0`.
+
+Thus the four callback source ranges `+0x60`, `+0x90`,
+`+0xA8`, and `+0xD8` are members copied as part of the prepared
+context structure; they are not independently fabricated in the callback.
+The precise C++ member/container type and the semantic names of these
+arrays remain unresolved. `FUN_180083DB0` is a separate copy of the
+nested `S5RendererParams` subrecord at outer-context offset `+0x110);
+it must not be conflated with the four source arrays above.
+
+The existing `S5ApiFrameParameterHistory` /
+`S5ApiFrameHistoryInterpolator` path remains separate. Those helpers
+implement the `FUN_180076080` parameter-history convention
+(`param_8` / `param_9`); they are not the
+`S5RendererContext` arrays feeding region-record offsets
+`+0x0C`, `+0x1C`, `+0x20), and `+0x24`.
 
 ### Android frame-record builder
 
