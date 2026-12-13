@@ -51,7 +51,16 @@ public class ExportVsmRegionPitchContribution extends GhidraScript {
         "18000f200", // commits collector allocation pointers
         "18000ed00", // appends a shared ScoreElement to its owner
         "1800129c0", // builds ScoreElement from the item sequence
-        "180012700"  // destroys one collector item
+        "180012700", // destroys one collector item
+        "1801451b0", // transforms event-parameter sequence used by pitch builder
+        "180146fe0", // classifies adjacent frame-index boundaries
+        "180149330", // finalizes the three-float output sequence
+        "180099010", // interpolates scalar values from Section metadata
+        "1801444a0", // exports ordered values from the internal boundary tree
+        "180148a60", // appends a float to a growable float sequence
+        "180148b40", // initializes a typed output structure
+        "180148da0", // grows a float buffer
+        "180148e60"  // appends an output structure with an owned float array
     };
 
     @Override
