@@ -17,9 +17,9 @@ internal object S5MegpoidRegionFrameStateBuilder {
      * Copies one callback frame into [baseRecord], replacing only fields
      * with a recovered writer contract.
      *
-     * +0x1C copies a raw float32 word from context +0x60 in every mode.
+     * +0x1C copies a raw 32-bit word from context +0x60 in every mode.
      * +0x20 normalizes the context +0x138 float only in mode 3.
-     * +0x24 copies the context +0x168 float32 word only in mode 3.
+     * +0x24 copies the context +0x168 32-bit word only in mode 3.
      */
     fun build(
         baseRecord: ByteArray,
