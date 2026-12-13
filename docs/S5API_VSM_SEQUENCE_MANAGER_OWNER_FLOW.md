@@ -283,12 +283,15 @@ selection convention (`param_8` / `param_9`). They are not the
 `S5MegpoidRegionFrameStateBuilder` now assembles an owned 0x28-byte
 value snapshot from a caller-supplied base record and copied lane arrays.
 It writes the already-prepared pitch and saturated `+0x0C) values, writes
-zero at `+0x18), copies the `S5RendererContext +0x60` source word to
+zero at `+0x18), copies the `S5RendererContext +0x60` raw 32-bit source word to
 `+0x1C), and applies the recovered asymmetric mode-3 normalization to
 the `+0x138` source before writing `+0x20). In mode 3 it copies the
 `+0x168` word to `+0x24); outside mode 3, both mode-gated destinations
 are zeroed.
 
+The `+0x60` and `+0x168` inputs are `IntArray` word snapshots, rather than
+float arrays: the producer copies their 32-bit payloads without numeric
+conversion even though the consumer later interprets them as float values.
 The builder uses one frame index across these value arrays and validates
 the corresponding bounds before reading them. It starts from the supplied
 record bytes so fields not yet recovered are preserved. It does not hold
