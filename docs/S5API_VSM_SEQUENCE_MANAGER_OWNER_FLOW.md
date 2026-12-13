@@ -606,6 +606,38 @@ Evidence: the `FUN_18009CD20` setup and callsite at `0x18009DC1F` in
 [VSM event pitch triple trace #49116370102](https://github.com/Kmj130830/VEA/actions/runs/49116370102).
 Static Ghidra analysis only; no vendor code was executed.
 
+### Remaining input fields used by FUN_1801454A0
+
+The callsite resolves further input provenance without requiring semantic
+parameter names:
+
+- Argument 6 is the float at the caller's context subrecord `+0xC8`.
+  In the normal path it multiplies the descriptor's float field at
+  descriptor `+0x08` before that amplitude is used by the periodic term.
+- Argument 7 points to the byte/word subrecord at context `+0xDC`.
+  The byte at `+0xDC` selects the early/alternate path; the 32-bit value
+  at `+0xE0` selects a branch within that path. When the byte is zero,
+  the regular descriptor/envelope processing path is used. The byte and
+  word are left unnamed.
+- Argument 8 points to the current 0x98-byte event record at `+0x50`.
+  The helper reads these float offsets from that base:
+  - `+0x00` (event record `+0x50`): transformed as
+    `(value - 0.5) * 200` and combined with the event pitch-index base.
+  - `+0x10` (event record `+0x60`): used as a scalar in the working
+    curve and boundary calculations.
+  - `+0x14` and `+0x18` (event record `+0x64/+0x68`): used in
+    integer frame-boundary and step calculations.
+  - `+0x28/+0x2C` (event record `+0x78/+0x7C`): used separately
+    for the two edge-envelope sides through `2*value - 1`.
+- Argument 9 is the local per-frame override vector described in the
+  previous section.
+
+The edge factor is squared after adding one, scaled by the event's
+integer field at `+0x14`, and further multiplied by an optional squared
+fade term. The phase term itself is `sin(2π * phaseIndex / period)`.
+These operations establish the numerical roles of the referenced fields,
+but not their editor-facing labels or intended units.
+
 ### Event-boundary helpers used by the triple builder
 
 - FUN_1801451B0 prepares an input vector for boundary processing when
