@@ -208,6 +208,48 @@ fields remain untyped in Android until consumer-side dataflow establishes
 their meanings. This keeps the newly recovered layout information useful
 without importing speculative parameter labels into the synthesis model.
 
+## S5API consumer-side frame-state reads
+
+The focused S5API export trace decompiled `Func_92864e29` at
+`0x1800925F0` (exact exported symbol name, PE image base
+`0x180000000`). Its second argument is the frame-state pointer. This
+consumer-side trace narrows several fields beyond the VSM writer-only map:
+
+| Record offset | Consumer evidence | Safe interpretation |
+|---|---|---|
+| `+0x08` | Read as float cents, converted to Hz, then clamped against the active render-root pitch bounds. | Pitch cents (confirmed). |
+| `+0x0C` | Loaded as float, copied into the frame cache, and also passed through the processing call path. | Float lane, source clamped by VSM to `[-1,1]`; higher-level name unresolved. |
+| `+0x18` | In the mode-2 side-input branch it is used as `weight * incoming + (1-weight) * previous`. | Side-input blend weight. The region callback writes `0.0` for every frame. |
+| `+0x1C` | Bit-copied into the render-root frame history and later read as a float. A non-near-zero value selects a nonlinear sample-remapping branch. | Float control lane used by a stateful remapping path; exact domain meaning/units unresolved. |
+| `+0x20` | Read as float and retained in a per-frame scalar history buffer. | Mode-3 normalized lane in `[-1,1]`; exact semantic name unresolved. |
+| `+0x24` | Read as float and used in interpolation expressions with coefficient `value + 1.0`. | Interpolation offset; no producer-side clamp was recovered. |
+
+The consumer's interpolation operation is directly visible in
+`Func_92864e29`: it calculates
+`(left - right) * (offset + 1.0) + right` for vector elements.
+This describes the arithmetic only; it does not establish a UI parameter
+name or a universal range for `+0x24`.
+
+The `+0x1C` evidence is similarly limited: the value is stored in a
+per-frame ring and the nonzero branch runs a nonlinear remapping over the
+current sample window. It is not yet safe to call it vibrato, phase, timing,
+or expression. Android therefore exposes this as `opaqueFloatLane1C`.
+The `+0x20` lane is exposed with the source-observed finite/range check,
+while `+0x24` is kept raw because the producer does not show a clamp.
+
+Android snapshot accessors now cover `+0x08`, `+0x0C`, `+0x18`,
+`+0x1C`, `+0x20`, and `+0x24`. The class still copies and returns the
+whole record unchanged and is not a native render context or handle.
+
+Evidence:
+- VSM writer report: `VSM_REGION_FRAME_STATE.md` in workflow
+  [#49105677620](https://github.com/Kmj130830/VEA/actions/runs/49105677620).
+- S5API consumer report: `S5API_FRAME_STATE_CONSUMER.md` in workflow
+  [#49106791027](https://github.com/Kmj130830/VEA/actions/runs/49106791027).
+- Android build of the consumer-trace workflow commit:
+  [#49106791045](https://github.com/Kmj130830/VEA/actions/runs/49106791045).
+- Static decompilation only; no vendor S5API/VSM code was executed.
+
 ## Evidence
 
 - Ghidra artifact: `VEA-VSM-S5API-owner-slots`
