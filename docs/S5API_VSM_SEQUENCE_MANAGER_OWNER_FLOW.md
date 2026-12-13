@@ -286,7 +286,7 @@ The parent also captures `&local_304) at closure slot `+0x58), where
 the scalar is computed as:
 
 ```text
-local_304 = logf(baseFrequencyHz / 440.0f) * 1200.0f / 0.6931472f
+local_304 = logf(*(float *)(local_2f8 + 0x28) / 440.0f) * 1200.0f / 0.6931472f
 ```
 
 For each frame, the callback reads
