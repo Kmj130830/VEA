@@ -26,7 +26,16 @@ public class ExportVsmEventPitchTriple extends GhidraScript {
         "180146fe0", // classifies adjacent boundaries
         "180149330", // finalizes the three-float output sequence
         "180099010", // scalar interpolation helper
-        "1801444a0"  // exports ordered values from the internal boundary tree
+        "1801444a0", // exports ordered values from the internal boundary tree
+        "180069c30", // typed frame-vector value initialization
+        "1800221f0", // typed float-vector allocation
+        "180022180", // typed float-vector destruction
+        "180036930", // append/copy one float into a typed vector
+        "180037f20", // vector storage commit/relocation
+        "180148a60", // float-vector append used by curve construction
+        "180148b40", // initializes a triple descriptor
+        "180148da0", // grows an owned float buffer
+        "180148e60"  // appends a descriptor with a float-array member
     };
 
     @Override
