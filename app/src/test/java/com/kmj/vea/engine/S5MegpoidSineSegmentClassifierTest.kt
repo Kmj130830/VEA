@@ -78,6 +78,18 @@ class S5MegpoidSineSegmentClassifierTest {
     }
 
     @Test
+    fun nanResidualsFollowTheNativeFalseLessThanComparisonBranch() {
+        val source = FloatArray(10) { 1f }
+        source[4] = Float.NaN
+
+        val result = S5MegpoidSineSegmentClassifier.classify(source, 0, 9)
+
+        assertFalse(result.accepted)
+        assertTrue(result.amplitudeRatio.isNaN())
+        assertTrue(result.referenceOrResidualSamples[4].isNaN())
+    }
+
+    @Test
     fun rejectsInvalidInclusiveRangeGeometry() {
         val source = FloatArray(10)
         org.junit.Assert.assertThrows(IllegalArgumentException::class.java) {
