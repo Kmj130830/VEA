@@ -338,6 +338,16 @@ Evidence: `FUN_18007B170` and its callsites in the
 [VSM region pitch trace #49113793071](https://github.com/Kmj130830/VEA/actions/runs/49113793071).
 Static decompilation only; no vendor code was executed.
 
+Keep this vector separate from the existing Kotlin
+`S5ApiFramePitchTrackBuilder` output. That builder follows the
+`FUN_1800782E0` piecewise-constant phone-event F0 path and feeds the
+Gaussian pitch-distribution/gate inputs used by the model-frame stages.
+The region vector recovered here is an additive A4-relative cents
+contribution used by `S5Renderer::renderAsyncRegion` before conversion
+to frame F0. Similar pitch-related names do not make the arrays
+interchangeable; do not merge their frame counts or values without a
+proven shared request/context identity.
+
 ### Per-frame descriptor versus the sampled float output
 
 The producer's intermediate 0x50-byte object is **not** the frame-major
