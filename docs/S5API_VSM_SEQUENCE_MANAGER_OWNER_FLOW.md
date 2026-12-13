@@ -278,6 +278,25 @@ selection convention (`param_8` / `param_9`). They are not the
 `S5RendererContext` arrays feeding region-record offsets `+0x1C`,
 `+0x20`, and `+0x24`.
 
+### Android frame-record builder
+
+`S5MegpoidRegionFrameStateBuilder` now assembles an owned 0x28-byte
+value snapshot from a caller-supplied base record and copied lane arrays.
+It writes the already-prepared pitch and saturated `+0x0C) values, writes
+zero at `+0x18), copies the `S5RendererContext +0x60` source word to
+`+0x1C), and applies the recovered asymmetric mode-3 normalization to
+the `+0x138` source before writing `+0x20). In mode 3 it copies the
+`+0x168` word to `+0x24); outside mode 3, both mode-gated destinations
+are zeroed.
+
+The builder uses one frame index across these value arrays and validates
+the corresponding bounds before reading them. It starts from the supplied
+record bytes so fields not yet recovered are preserved. It does not hold
+native pointers, create a S5API block handle, or connect to
+`SynthesisEngine.render()`; this is the portable frame-value assembly
+stage only. Unit tests cover the writer offsets, mode gate, asymmetric
+scales, bounds, and preservation of unclassified bytes.
+
 Evidence:
 - VSM writer report: `VSM_REGION_FRAME_STATE.md` in workflow
   [#49105677620](https://github.com/Kmj130830/VEA/actions/runs/49105677620).
