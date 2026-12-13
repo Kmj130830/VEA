@@ -67,6 +67,7 @@ class G2paCandidateSyllableArrayTest {
         assertEquals(G2paJapaneseManagerContract.LANGUAGE_ID, selected.languageId)
         assertEquals(japaneseSegments, selected.syllableSegArray)
         assertEquals("N\\", selected.syllableSegArray[0].phonemes)
+        assertEquals(0x005C, selected.syllableSegArray[0].phonemes[1].code)
     }
 
     @Test
