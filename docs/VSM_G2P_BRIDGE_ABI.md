@@ -415,13 +415,71 @@ successful Japanese ID-0 path, while
 `selectedCandidateCannotBeAppliedThroughAnotherLanguageManager`
 covers a mismatched manager.
 
-**Unrecovered host callsite:** Ghidra found no direct in-module call
-references to the exported candidate accessors or the exported
-`setSyllableSegArrayByLangID` wrapper. The VSM-side ABI and candidate
-producer/consumer data flow are established, but the external
-VOCALOID7 editor/managed caller that chooses index `i` and forwards
-`langID(i)` has not yet been located in the supplied VSM module. Do not
-describe that external callsite as directly verified.
+### Recovered VOCALOID7 managed/UI callsite
+
+The missing caller is present in the ILSpy decompilation of the supplied
+`VOCALOID7.dll` (CLR IL-only assembly), in
+`Yamaha.VOCALOID.MusicalEditor.FloatingInputField` and the VSM wrapper
+classes. This closes the host-side candidate-selection path.
+
+1. `OnNoticeTextChangeTimerTick` calls
+   `Note.CandidatePhonemes(lyrics)`. The note extension forwards this to
+   `App.PhonemeService.CandidatePhonemes(note, lyrics)`, which calls
+   `VIS_VSM_PhonemeService_candidatePhonemes` and materializes the
+   returned native candidate array.
+2. `WIVSMCandidateSyllableArray.CandidateSyllables` iterates the
+   candidate indices from `0) to `Size - 1`. For each identical index
+   `i), it constructs `CandidateSyllable(LangID(i), SyllableSegs(i))).
+   The wrapper reads the language ID and inner segment list from the same
+   native candidate index before disposing the native array wrapper.
+3. `FloatingInputField.UpdateListBox` displays each candidate's phoneme
+   strings and the language abbreviation derived from that candidate's
+   `LangID`. It retains the corresponding `CandidateSyllable` object
+   in `candidateSyllables`; the visible row and backing object therefore
+   share the same list index.
+4. The selected row reaches `SelectCandidatePhoneme()` through the
+   floating-input keyboard-confirmation path and the list-item
+   `OnPreviewMouseLeftButtonDown` path. The method uses
+   `xListBox.SelectedIndex` to retrieve that exact backing candidate:
+   `candidateSyllables[SelectedIndex]`.
+5. The selected object's `SyllableSegs` and `LangID) are passed together
+   to `Note.SetSyllables(candidateSyllable.SyllableSegs,
+   candidateSyllable.LangID)`. The note extension forwards both to
+   `WIVSMPhonemeService.SetSyllableSegsByLangID`.
+6. `SetSyllableSegsByLangID` builds a native
+   `G2PA5::SyllableSegArray` by appending every managed segment, then
+   calls `VIS_VSM_PhonemeService_setSyllableSegArrayByLangID` with the
+   original `langID` and an output pointer for the next Note handle.
+   The native wrapper returns that handle as a managed `WIVSMNote).
+7. On success, `SelectCandidatePhoneme()` passes the returned Note to
+   `Note.NormalizeRangedPhonemes(nextNote)` within the same VSM
+   transaction. The wrapper calls
+   `VIS_VSM_PhonemeService_normalizeRangedPhonemes(beginNote, endNote)`.
+
+This is direct static evidence of the host's candidate selection contract:
+
+```text
+lyrics changed
+  -> candidatePhonemes(note, lyrics)
+  -> CandidateSyllable[i] = (langID(i), syllableSegArray(i))
+  -> display row i / select row i
+  -> SetSyllables(candidate[i].SyllableSegs, candidate[i].LangID)
+  -> SetSyllableSegsByLangID(..., langID, out nextNote)
+  -> setSyllableSegArrayByLangID(..., langID, outCursor)
+  -> normalizeRangedPhonemes(startNote, nextNote)
+```
+
+The host therefore does **not** infer the manager ID from the selected
+voicebank, nor does it use a single global candidate-array language ID.
+It carries the selected candidate's stored `LangID` unchanged through
+the setter call. This independently confirms the VSM-side result that
+candidate language IDs are per-entry 32-bit manager keys.
+
+The earlier lack of direct call xrefs in VSM.dll is expected for this
+boundary: the caller is in the separate managed `VOCALOID7.dll`
+assembly, whose P/Invoke declaration names the exported VSM wrapper.
+The recovered UI callsite is static IL evidence; the proprietary editor
+and native DLLs were not executed.
 
 ### Cursor traversal is restricted to a same-key Note group
 
