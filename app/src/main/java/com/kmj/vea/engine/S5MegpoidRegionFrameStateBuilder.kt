@@ -26,9 +26,9 @@ internal object S5MegpoidRegionFrameStateBuilder {
         frameIndex: Int,
         pitchCents: Float,
         clampedLaneValue: Float,
-        contextLaneAt60: FloatArray,
+        contextLaneAt60Bits: IntArray,
         contextLaneAt138: FloatArray,
-        contextLaneAt168: FloatArray,
+        contextLaneAt168Bits: IntArray,
         renderMode: Int
     ): ByteArray {
         require(baseRecord.size >= RECORD_BYTES) {
@@ -43,7 +43,7 @@ internal object S5MegpoidRegionFrameStateBuilder {
         require(clampedLaneValue.isFinite() && clampedLaneValue in -1.0f..1.0f) {
             "Frame-state +0x0C lane must be finite and within [-1.0, 1.0]."
         }
-        require(frameIndex < contextLaneAt60.size) {
+        require(frameIndex < contextLaneAt60Bits.size) {
             "S5RendererContext +0x60 lane does not contain the requested frame."
         }
 
@@ -52,7 +52,7 @@ internal object S5MegpoidRegionFrameStateBuilder {
             require(frameIndex < contextLaneAt138.size) {
                 "S5RendererContext +0x138 lane does not contain the requested frame."
             }
-            require(frameIndex < contextLaneAt168.size) {
+            require(frameIndex < contextLaneAt168Bits.size) {
                 "S5RendererContext +0x168 lane does not contain the requested frame."
             }
         }
@@ -62,14 +62,14 @@ internal object S5MegpoidRegionFrameStateBuilder {
         buffer.putFloat(PITCH_CENTS_OFFSET, pitchCents)
         buffer.putFloat(CLAMPED_LANE_OFFSET, clampedLaneValue)
         buffer.putInt(SIDE_INPUT_BLEND_WEIGHT_OFFSET, 0)
-        buffer.putInt(OPAQUE_FLOAT_LANE_1C_OFFSET, contextLaneAt60[frameIndex].toRawBits())
+        buffer.putInt(OPAQUE_FLOAT_LANE_1C_OFFSET, contextLaneAt60Bits[frameIndex])
         buffer.putFloat(
             NORMALIZED_LANE_20_OFFSET,
             if (mode3) normalizeMode3Lane(contextLaneAt138[frameIndex]) else 0.0f
         )
         buffer.putInt(
             INTERPOLATION_OFFSET_24,
-            if (mode3) contextLaneAt168[frameIndex].toRawBits() else 0
+            if (mode3) contextLaneAt168Bits[frameIndex] else 0
         )
         return output
     }
