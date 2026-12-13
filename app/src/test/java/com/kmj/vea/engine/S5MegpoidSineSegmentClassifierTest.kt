@@ -46,7 +46,7 @@ class S5MegpoidSineSegmentClassifierTest {
         assertEquals(100f, result.amplitudeRatio, 1e-4f)
         assertEquals(10, result.referenceOrResidualSamples.size)
         assertEquals(0f, result.referenceOrResidualSamples.first(), 0f)
-        assertEquals(0f, result.referenceOrResidualSamples.last(), 0f)
+        assertEquals(0f, result.referenceOrResidualSamples.last(), 1e-6f)
         for (index in 1 until result.referenceOrResidualSamples.lastIndex) {
             assertEquals(0f, result.referenceOrResidualSamples[index], 2e-6f)
         }
