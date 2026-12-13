@@ -381,6 +381,16 @@ rendering-score list:
   `FUN_1800129C0`, then stores the resulting shared `ScoreElement`
   in the retained list.
 
+The score-file path independently confirms this role:
+- `FUN_18000E7F0` writes each 0x50-byte descriptor in each retained
+  `ScoreElement` to a VSM score file through `FUN_180013590`.
+  The writer initializes a header with format value 3, sample rate
+  `0xAC44` (44,100 Hz), and frame/block value `0x100`.
+- `VIS_VSM_ScoreFile_load` calls `FUN_180012DA0`, which opens a score
+  file, parses the header through `FUN_1800139D0`, reads descriptor
+  groups through `FUN_180013D20`, and constructs a flattened
+  `ScoreElement` via `FUN_1800129C0`.
+
 These call paths establish `ScoreElement` as a score-list data object
 supporting aggregation and range selection. They do not show it being
 converted into the region callback's pitch vector. The parent separately
