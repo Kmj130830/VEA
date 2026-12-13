@@ -429,7 +429,7 @@ classes. This closes the host-side candidate-selection path.
    returned native candidate array.
 2. `WIVSMCandidateSyllableArray.CandidateSyllables` iterates the
    candidate indices from `0` to `Size - 1`. For each identical index
-   `i`, it constructs `CandidateSyllable(LangID(i), SyllableSegs(i)).
+   `i`, it constructs `CandidateSyllable(LangID(i), SyllableSegs(i))`.
    The wrapper reads the language ID and inner segment list from the same
    native candidate index before disposing the native array wrapper.
 3. `FloatingInputField.UpdateListBox` displays each candidate's phoneme
