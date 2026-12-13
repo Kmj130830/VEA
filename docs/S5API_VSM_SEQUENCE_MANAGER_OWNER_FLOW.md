@@ -99,6 +99,63 @@ covered call graph. It does not justify merging the
 `Func_5fd62874` descriptor context with the independent
 `Func_417eec3e` event-builder context.
 
+## Subsequent indirect render-provider path: slot 24
+
+The zero result above applies only to direct, register-proven calls to
+slots 6 and 10 within the bounded SequenceManager vtable walk. It does not
+cover a heap-captured provider pointer passed through the region-render
+worker and lambda closure. That separate path is now traced in
+`docs/VSM_REGION_PROVIDER_HANDOFF.md` and
+`docs/VSM_REGION_LAMBDA_CAPTURE_LAYOUT.md`.
+
+The confirmed flow is:
+
+```text
+FUN_180081310 worker
+  -> FUN_180082380 region coordinator
+  -> FUN_180082B80 builds S5RendererParams
+       params[0] = R12 + 0x150
+  -> FUN_18009E3C0 parent renderer
+       -> captures the provider pointer in renderAsyncRegion closure +0x78
+  -> FUN_18009FEF0 callback
+       -> provider[+0xB0] creates the opaque block handle
+       -> provider[+0xC0] queries the output extent
+       -> provider[+0xC8] processes a frame-state record
+       -> provider[+0xB8] releases the handle
+```
+
+The embedded table owner and offsets resolve as follows:
+
+- `R12` is obtained from the worker-owner pointer chain in
+  `FUN_180082B80`; it is distinct from the separately retained
+  MIDI-part/context argument `R14).
+- The first qword of `S5RendererParams` is `R12 + 0x150`. The
+  SequenceManager constructor/loader path stores the module handle at
+  owner `+0x150) and the resolved S5API pointers starting at owner
+  `+0x158).
+- Therefore provider-relative `+0xB0), `+0xB8), `+0xC0),
+  and `+0xC8) map to SequenceManager-relative `+0x200),
+  `+0x208), `+0x210), and `+0x218), respectively.
+- Those entries are `Func_6b47c126` (block creation),
+  `Func_0425ac3f` (release), `Func_a5e8ddbb` (extent query),
+  and `Func_92864e29` (per-frame block processing).
+
+This is positive owner-to-provider provenance through copied heap records
+and a callback capture, not a direct SequenceManager argument-register call.
+It explains why the earlier direct-call scanner returned zero for slots 6
+and 10 without invalidating this independently recovered slot-24 region
+render route. It does **not** establish that the separate
+`Func_5fd62874` / `Func_417eec3e` descriptor and event-preparation
+paths share the same object or are called by this region worker.
+
+The block processor receives an opaque handle, a frame-state record, and
+two contiguous 256-float output planes. VSM combines the planes into one
+32 kHz float stream and converts/resamples it to 44.1 kHz mono PCM16.
+The existing Android frame/model stages reproduce selected internal
+operations, but the actual VSM record construction, handle lifecycle,
+callback invocation and output stream are not connected to
+`SynthesisEngine.render()`.
+
 ## Android porting consequence
 
 Keep `S5ApiPhoneDescriptorWriterSource` as a standalone value snapshot
