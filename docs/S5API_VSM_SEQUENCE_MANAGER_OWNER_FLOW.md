@@ -300,6 +300,27 @@ native pointers, create a S5API block handle, or connect to
 stage only. Unit tests cover the writer offsets, mode gate, asymmetric
 scales, bounds, and preservation of unclassified bytes.
 
+### Separation from the existing Kotlin model-frame session
+
+The current `S5ApiFrameModelFrameSession` exposes the
+`FUN_18003e920`-style projected phone-frame route and the generic
+`FUN_180076080` / `FUN_180077520` model-frame stages. Its
+`parameterHistoryParam8` and `parameterHistoryParam9` inputs select or
+blend rows in the model-owned auxiliary parameter-history matrix.
+
+That pair is not the same control as the region record's `+0x24):
+`FUN_180076080` treats a negative `param8` as direct row selection and
+otherwise uses `param9` as a weight clamped to `[0,1]`. The region
+consumer instead evaluates the two sample vectors with
+`(left - right) * (record[+0x24] + 1.0) + right`. Their names and
+arithmetic are different, so the region offset must not be wired to
+`parameterHistoryParam8` or `parameterHistoryParam9`.
+
+Likewise, the region builder's three source arrays are currently explicit
+inputs; their population from VSM note/phone schedules or from the current
+Kotlin frame session has not been proven. Keep this value-builder boundary
+separate until the `S5RendererContext` field producers are traced.
+
 Evidence:
 - VSM writer report: `VSM_REGION_FRAME_STATE.md` in workflow
   [#49105677620](https://github.com/Kmj130830/VEA/actions/runs/49105677620).
