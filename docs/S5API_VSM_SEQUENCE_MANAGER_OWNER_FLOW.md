@@ -325,9 +325,26 @@ float vector consumed by the callback:
    parent-computed A4-relative pitch offset and clamped before being
    written to region state `+0x08`.
 
-This proves the two-layer boundary: a temporary 0x50-byte frame
-descriptor is submitted to the custom collector, and the result later
-sampled by the region callback is a float32-per-frame vector. The collector internals now have a structural layout:
+The parent callsite shows that the pitch-float vector and the
+ScoreElement collector are separate output paths:
+
+- `FUN_18009E3C0` passes `local_240` directly as the first argument to
+  `FUN_18009CD20`. That is the same `local_240) vector captured by the
+  region lambda and sampled by `FUN_18009FEF0` as float32-per-frame.
+- Separately, the parent invokes `FUN_1800999F0` with a sink object
+  obtained from its own render-state context. That function creates
+  0x50-byte descriptors and submits them through `FUN_18000E080) to the
+  ScoreElement collector described below.
+
+Therefore the available callsite evidence does not show the ScoreElement
+collection being converted into the callback's float vector. The current
+recovered boundary is that `FUN_18009CD20) produces the float-vector
+argument directly, while `FUN_1800999F0) builds a parallel descriptor /
+ScoreElement collection. Their higher-level relationship may be part of
+the broader renderer state, but no direct descriptor-to-float conversion
+edge has been proven.
+
+The collector internals now have a structural layout:
 
 - `FUN_18000DFE0` forwards a one-item request to the collector.
 - `FUN_18000EB20` appends one 16-byte group record. Its first qword is
