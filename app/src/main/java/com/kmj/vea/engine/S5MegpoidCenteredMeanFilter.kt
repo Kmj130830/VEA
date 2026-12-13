@@ -29,7 +29,7 @@ internal object S5MegpoidCenteredMeanFilter {
         var rollingSum = 0.0f
 
         for (frameIndex in source.indices) {
-            if (frameIndex < EDGE_WIDTH || frameIndex >= size - EDGE_WIDTH) {
+            if (frameIndex < PRIME_EDGE_FRAMES || frameIndex + EDGE_WIDTH >= size) {
                 val start = maxOf(0, frameIndex - EDGE_WIDTH)
                 val endExclusive = minOf(size, frameIndex + EDGE_WIDTH + 1)
                 var sum = 0.0f
@@ -55,4 +55,5 @@ internal object S5MegpoidCenteredMeanFilter {
 
     private const val WINDOW_SIZE = 5
     private const val EDGE_WIDTH = WINDOW_SIZE / 2
+    private const val PRIME_EDGE_FRAMES = EDGE_WIDTH + 1
 }
