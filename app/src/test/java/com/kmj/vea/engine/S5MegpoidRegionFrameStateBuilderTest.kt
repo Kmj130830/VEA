@@ -101,6 +101,39 @@ class S5MegpoidRegionFrameStateBuilderTest {
     }
 
     @Test
+    fun independentNativeVectorsKeepTheirOwnFrameCounts() {
+        val arrays = S5MegpoidRegionFrameContextArrays.snapshot(
+            pitchContributionCents = floatArrayOf(100f, 200f),
+            laneAt60 = floatArrayOf(-0.5f, 0.25f, 0.75f),
+            laneAt90Words = intArrayOf(0x12345678),
+            laneAtA8 = floatArrayOf(1.5f, -1.5f, 0.25f, -0.25f),
+            laneAtD8Words = intArrayOf(0x23456789, 0x3456789a)
+        )
+
+        assertEquals(2, arrays.pitchFrameCount)
+        assertEquals(3, arrays.lane60FrameCount)
+        assertEquals(1, arrays.lane90FrameCount)
+        assertEquals(4, arrays.laneA8FrameCount)
+        assertEquals(2, arrays.laneD8FrameCount)
+
+        // Frame zero exists in each independently sized vector, so this
+        // native-valid range combination remains processable.
+        val built = S5MegpoidRegionFrameStateBuilder.build(
+            baseRecord = ByteArray(S5MegpoidRegionFrameStateBuilder.RECORD_BYTES),
+            frameIndex = 0,
+            frameArrays = arrays,
+            pitchOffsetCents = 0f,
+            renderMode = 3
+        )
+        val buffer = ByteBuffer.wrap(built).order(ByteOrder.LITTLE_ENDIAN)
+        assertEquals(100f, buffer.getFloat(0x08), 0f)
+        assertEquals(-0.5f, buffer.getFloat(0x0C), 0f)
+        assertEquals(0x12345678, buffer.getInt(0x1C))
+        assertEquals(1f, buffer.getFloat(0x20), 0f)
+        assertEquals(0x23456789, buffer.getInt(0x24))
+    }
+
+    @Test
     fun nonModeThreeWritesZeroForModeGatedLanes() {
         val built = build(
             source60 = floatArrayOf(0.5f),
