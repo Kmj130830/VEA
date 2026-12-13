@@ -308,8 +308,9 @@ inside `FUN_18009CD20`. Its recovered behavior is:
 - Input frame count is `(end - begin) / 4`.
 - Output count is `llroundf(inputCount / step)`.
 - Output source position is `outputIndex * step`.
-- The first position and final three-source-frame boundary region are
-  copied directly (with the final index clamped to the last input sample).
+- Output positions whose floored source index is zero, and the final
+  three-source-frame boundary region, are copied directly (with the
+  final index clamped to the last input sample).
 - Interior positions use cubic Hermite interpolation. The two endpoint
   tangents are centered differences:
   `m0 = (right - previous) / 2`,
