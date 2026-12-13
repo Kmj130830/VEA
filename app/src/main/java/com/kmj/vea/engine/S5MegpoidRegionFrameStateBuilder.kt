@@ -7,28 +7,30 @@ import java.nio.ByteOrder
  * Portable writer for the frame-state lanes whose producer behavior has
  * been recovered from VSM::S5Renderer::renderAsyncRegion.
  *
- * The caller supplies the already-prepared record prefix so that fields
- * not yet recovered remain untouched. The three context arrays are value
- * snapshots of the frame-indexed ranges at S5RendererContext +0x60,
- * +0x138 and +0x168; this class never stores native pointers.
+ * The supplied context arrays are owned snapshots of the frame-indexed
+ * source ranges in the outer S5RendererContext value:
+ * +0x60 (clamped lane), +0x90 (raw word lane), +0xA8 (mode-3 normalized
+ * lane), and +0xD8 (mode-3 raw word lane). This class never stores native
+ * pointers or assumes an STL container layout.
  */
 internal object S5MegpoidRegionFrameStateBuilder {
     /**
      * Copies one callback frame into [baseRecord], replacing only fields
      * with a recovered writer contract.
      *
-     * +0x1C copies a raw 32-bit word from context +0x60 in every mode.
-     * +0x20 normalizes the context +0x138 float only in mode 3.
-     * +0x24 copies the context +0x168 32-bit word only in mode 3.
+     * +0x0C clamps the context +0x60 float to [-1,1].
+     * +0x1C copies the context +0x90 32-bit word unchanged.
+     * +0x20 normalizes the context +0xA8 float only in mode 3.
+     * +0x24 copies the context +0xD8 32-bit word only in mode 3.
      */
     fun build(
         baseRecord: ByteArray,
         frameIndex: Int,
         pitchCents: Float,
-        clampedLaneValue: Float,
-        contextLaneAt60Bits: IntArray,
-        contextLaneAt138: FloatArray,
-        contextLaneAt168Bits: IntArray,
+        contextLaneAt60: FloatArray,
+        contextLaneAt90Bits: IntArray,
+        contextLaneAtA8: FloatArray,
+        contextLaneAtD8Bits: IntArray,
         renderMode: Int
     ): ByteArray {
         require(baseRecord.size >= RECORD_BYTES) {
@@ -40,38 +42,48 @@ internal object S5MegpoidRegionFrameStateBuilder {
         require(pitchCents.isFinite()) {
             "Frame-state pitch cents must be finite."
         }
-        require(clampedLaneValue.isFinite() && clampedLaneValue in -1.0f..1.0f) {
-            "Frame-state +0x0C lane must be finite and within [-1.0, 1.0]."
-        }
-        require(frameIndex < contextLaneAt60Bits.size) {
+        require(frameIndex < contextLaneAt60.size) {
             "S5RendererContext +0x60 lane does not contain the requested frame."
+        }
+        require(frameIndex < contextLaneAt90Bits.size) {
+            "S5RendererContext +0x90 lane does not contain the requested frame."
         }
 
         val mode3 = renderMode == 3
         if (mode3) {
-            require(frameIndex < contextLaneAt138.size) {
-                "S5RendererContext +0x138 lane does not contain the requested frame."
+            require(frameIndex < contextLaneAtA8.size) {
+                "S5RendererContext +0xA8 lane does not contain the requested frame."
             }
-            require(frameIndex < contextLaneAt168Bits.size) {
-                "S5RendererContext +0x168 lane does not contain the requested frame."
+            require(frameIndex < contextLaneAtD8Bits.size) {
+                "S5RendererContext +0xD8 lane does not contain the requested frame."
             }
         }
 
         val output = baseRecord.copyOf()
         val buffer = ByteBuffer.wrap(output).order(ByteOrder.LITTLE_ENDIAN)
         buffer.putFloat(PITCH_CENTS_OFFSET, pitchCents)
-        buffer.putFloat(CLAMPED_LANE_OFFSET, clampedLaneValue)
+        buffer.putFloat(CLAMPED_LANE_OFFSET, clampModeIndependentLane(contextLaneAt60[frameIndex]))
         buffer.putInt(SIDE_INPUT_BLEND_WEIGHT_OFFSET, 0)
-        buffer.putInt(OPAQUE_FLOAT_LANE_1C_OFFSET, contextLaneAt60Bits[frameIndex])
+        buffer.putInt(OPAQUE_FLOAT_LANE_1C_OFFSET, contextLaneAt90Bits[frameIndex])
         buffer.putFloat(
             NORMALIZED_LANE_20_OFFSET,
-            if (mode3) normalizeMode3Lane(contextLaneAt138[frameIndex]) else 0.0f
+            if (mode3) normalizeMode3Lane(contextLaneAtA8[frameIndex]) else 0.0f
         )
         buffer.putInt(
             INTERPOLATION_OFFSET_24,
-            if (mode3) contextLaneAt168Bits[frameIndex] else 0
+            if (mode3) contextLaneAtD8Bits[frameIndex] else 0
         )
         return output
+    }
+
+    /**
+     * Mirrors the callback's comparison order for the +0x60 source lane.
+     * In particular, NaN follows the native false-comparison path and
+     * produces +1.0 rather than propagating NaN.
+     */
+    internal fun clampModeIndependentLane(value: Float): Float {
+        val lowerClamped = if (-1.0f <= value) value else -1.0f
+        return if (value <= 1.0f) lowerClamped else 1.0f
     }
 
     /**
