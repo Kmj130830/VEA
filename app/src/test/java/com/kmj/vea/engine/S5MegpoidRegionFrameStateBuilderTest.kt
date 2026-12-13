@@ -77,8 +77,8 @@ class S5MegpoidRegionFrameStateBuilderTest {
             0f
         )
         assertEquals(
-            2.0f / 1.5079365f,
-            S5MegpoidRegionFrameStateBuilder.normalizeMode3Lane(2.0f),
+            1.0f / 1.5079365f,
+            S5MegpoidRegionFrameStateBuilder.normalizeMode3Lane(1.0f),
             1e-6f
         )
         assertEquals(
