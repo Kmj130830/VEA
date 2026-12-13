@@ -278,6 +278,26 @@ selection convention (`param_8` / `param_9`). They are not the
 `S5RendererContext` arrays feeding region-record offsets `+0x1C`,
 `+0x20`, and `+0x24`.
 
+### Upstream context-population candidate — not yet field-resolved
+
+The worker-side setup helper `FUN_180082B80` receives the outer context
+buffer as `param_2`. Its successful path calls
+`FUN_18009AE70(local_ae8, &local_7c8)`, then conditionally calls
+`FUN_180083F60(param_2, local_ae0)` when its local preparation flag
+`local_9d8` is nonzero. The helper subsequently calls
+`FUN_180083DB0(param_2 + 0x110, &local_7c8)` to copy the nested
+`S5RendererParams` subrecord.
+
+This establishes a concrete candidate producer chain for the outer
+`S5RendererContext` value buffer:
+`FUN_18009AE70` → conditional `FUN_180083F60` → nested
+`FUN_180083DB0`. It does **not** yet prove that `FUN_180083F60`
+writes any of the three frame-indexed ranges at `+0x60`,
+`+0x138), or `+0x168`; the exact helper bodies and their caller
+argument provenance are the next verification target. Keep the array
+source semantics unresolved until the focused report identifies the
+actual writes and extents.
+
 ### Android frame-record builder
 
 `S5MegpoidRegionFrameStateBuilder` now assembles an owned 0x28-byte
