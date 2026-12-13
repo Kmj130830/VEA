@@ -103,7 +103,7 @@ class S5MegpoidRegionFrameStateBuilderTest {
                 clampedLaneValue = 0f,
                 contextLaneAt60Bits = intArrayOf(0f.toRawBits()),
                 contextLaneAt138 = floatArrayOf(),
-                contextLaneAt168 = floatArrayOf(),
+                contextLaneAt168Bits = intArrayOf(),
                 renderMode = 0
             )
         }
@@ -113,9 +113,9 @@ class S5MegpoidRegionFrameStateBuilderTest {
                 frameIndex = 1,
                 pitchCents = 0f,
                 clampedLaneValue = 0f,
-                contextLaneAt60 = floatArrayOf(0f),
+                contextLaneAt60Bits = intArrayOf(0f.toRawBits()),
                 contextLaneAt138 = floatArrayOf(),
-                contextLaneAt168 = floatArrayOf(),
+                contextLaneAt168Bits = intArrayOf(),
                 renderMode = 0
             )
         }
@@ -125,9 +125,9 @@ class S5MegpoidRegionFrameStateBuilderTest {
                 frameIndex = 0,
                 pitchCents = 0f,
                 clampedLaneValue = 1.01f,
-                contextLaneAt60 = floatArrayOf(0f),
+                contextLaneAt60Bits = intArrayOf(0f.toRawBits()),
                 contextLaneAt138 = floatArrayOf(),
-                contextLaneAt168 = floatArrayOf(),
+                contextLaneAt168Bits = intArrayOf(),
                 renderMode = 0
             )
         }
@@ -141,7 +141,7 @@ class S5MegpoidRegionFrameStateBuilderTest {
                 frameIndex = 0,
                 pitchCents = 0f,
                 clampedLaneValue = 0f,
-                contextLaneAt60 = floatArrayOf(0f),
+                contextLaneAt60Bits = intArrayOf(0f.toRawBits()),
                 contextLaneAt138 = floatArrayOf(),
                 contextLaneAt168Bits = intArrayOf(0f.toRawBits()),
                 renderMode = 3
