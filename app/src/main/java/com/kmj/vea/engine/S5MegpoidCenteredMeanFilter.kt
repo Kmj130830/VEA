@@ -6,7 +6,7 @@ package com.kmj.vea.engine
  * Empty input stays empty. For fewer than five samples, the native helper
  * fills the output with the arithmetic mean of the complete input. For
  * five or more samples, it applies a centered five-sample moving average;
- * the first/last two frames use only the in-range neighbors.
+ * the first three and final two frames use clipped windows.
  *
  * This is a generic event-boundary preprocessing helper, not the final
  * frame pitch track and not an F0/Gaussian distribution operation.
