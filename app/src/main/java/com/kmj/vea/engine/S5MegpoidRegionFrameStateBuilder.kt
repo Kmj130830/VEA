@@ -23,12 +23,8 @@ internal object S5MegpoidRegionFrameStateBuilder {
     fun build(
         baseRecord: ByteArray,
         frameIndex: Int,
-        perFramePitchContributionCents: FloatArray,
+        frameArrays: S5MegpoidRegionFrameContextArrays,
         pitchOffsetCents: Float,
-        contextLaneAt60: FloatArray,
-        contextLaneAt90Bits: IntArray,
-        contextLaneAtA8: FloatArray,
-        contextLaneAtD8Bits: IntArray,
         renderMode: Int
     ): ByteArray {
         require(baseRecord.size >= RECORD_BYTES) {
@@ -37,43 +33,28 @@ internal object S5MegpoidRegionFrameStateBuilder {
         require(frameIndex >= 0) {
             "Frame index must be non-negative."
         }
-        require(frameIndex < perFramePitchContributionCents.size) {
-            "Per-frame pitch contribution does not contain the requested frame."
-        }
-        require(frameIndex < contextLaneAt60.size) {
-            "S5RendererContext +0x60 lane does not contain the requested frame."
-        }
-        require(frameIndex < contextLaneAt90Bits.size) {
-            "S5RendererContext +0x90 lane does not contain the requested frame."
-        }
-
         val mode3 = renderMode == 3
-        if (mode3) {
-            require(frameIndex < contextLaneAtA8.size) {
-                "S5RendererContext +0xA8 lane does not contain the requested frame."
-            }
-            require(frameIndex < contextLaneAtD8Bits.size) {
-                "S5RendererContext +0xD8 lane does not contain the requested frame."
-            }
-        }
 
         val pitchCents = clampPitchCents(
-            perFramePitchContributionCents[frameIndex] + pitchOffsetCents
+            frameArrays.pitchContributionAt(frameIndex) + pitchOffsetCents
         )
+        val lane60 = frameArrays.laneAt60(frameIndex)
+        val lane90Word = frameArrays.laneAt90Word(frameIndex)
+        val lane20 = if (mode3) {
+            normalizeMode3Lane(frameArrays.laneAtA8(frameIndex))
+        } else {
+            0.0f
+        }
+        val lane24Word = if (mode3) frameArrays.laneAtD8Word(frameIndex) else 0
+
         val output = baseRecord.copyOf()
         val buffer = ByteBuffer.wrap(output).order(ByteOrder.LITTLE_ENDIAN)
         buffer.putFloat(PITCH_CENTS_OFFSET, pitchCents)
-        buffer.putFloat(CLAMPED_LANE_OFFSET, clampModeIndependentLane(contextLaneAt60[frameIndex]))
+        buffer.putFloat(CLAMPED_LANE_OFFSET, clampModeIndependentLane(lane60))
         buffer.putInt(SIDE_INPUT_BLEND_WEIGHT_OFFSET, 0)
-        buffer.putInt(OPAQUE_FLOAT_LANE_1C_OFFSET, contextLaneAt90Bits[frameIndex])
-        buffer.putFloat(
-            NORMALIZED_LANE_20_OFFSET,
-            if (mode3) normalizeMode3Lane(contextLaneAtA8[frameIndex]) else 0.0f
-        )
-        buffer.putInt(
-            INTERPOLATION_OFFSET_24,
-            if (mode3) contextLaneAtD8Bits[frameIndex] else 0
-        )
+        buffer.putInt(OPAQUE_FLOAT_LANE_1C_OFFSET, lane90Word)
+        buffer.putFloat(NORMALIZED_LANE_20_OFFSET, lane20)
+        buffer.putInt(INTERPOLATION_OFFSET_24, lane24Word)
         return output
     }
 
