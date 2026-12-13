@@ -43,7 +43,7 @@ class G2paCandidateSyllableArrayTest {
     @Test
     fun selectKeepsLanguageIdAndSegmentsFromTheSameCandidateIndex() {
         val japaneseSegments = G2paSyllableSegArray(
-            listOf(G2paSyllableSegment("ん", "N\\\\"))
+            listOf(G2paSyllableSegment("ん", "N\\"))
         )
         val otherLanguageSegments = G2paSyllableSegArray(
             listOf(G2paSyllableSegment("가", "k a"))
@@ -66,7 +66,7 @@ class G2paCandidateSyllableArrayTest {
         assertEquals(0, selected.candidateIndex)
         assertEquals(G2paJapaneseManagerContract.LANGUAGE_ID, selected.languageId)
         assertEquals(japaneseSegments, selected.syllableSegArray)
-        assertEquals("N\\\\", selected.syllableSegArray[0].phonemes)
+        assertEquals("N\\", selected.syllableSegArray[0].phonemes)
     }
 
     @Test
