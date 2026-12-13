@@ -566,6 +566,46 @@ nonzero: the helper sends the initialized three-lane sequence directly
 to FUN_180149330 and returns before the later segment/envelope
 processing.
 
+### Source of the event-specific frame override input
+
+The expanded parent call window resolves the ninth argument passed to
+`FUN_1801454A0`: it is the pointer to the local float vector at
+`RSP+0xD8` in `FUN_18009CD20`. That vector is constructed immediately
+before the helper call from the current 0x98-byte event record's embedded
+descriptor array:
+
+- The event record's `+0x80/+0x88` pair supplies the begin/end range of
+  16-byte descriptor entries.
+- Each entry's first 32-bit word is used as a frame start index, its
+  second word is used as the following frame boundary, and its third
+  32-bit word is copied into the frame-value vector.
+- For each adjacent pair, the current entry's third word is written over
+  the preceding frame interval up to (but not including) the next entry's
+  start index. The final current value is written at its terminal index.
+- The resulting float vector is passed as argument 9. In
+  `FUN_1801454A0`, its `-FLT_MAX` value is the sentinel that selects the
+  descriptor-based periodic accumulation branch; non-sentinel values
+  instead replace the working curve value with the explicit override
+  plus the A4-relative event pitch-index offset.
+
+The fourth 32-bit word of each 16-byte entry is not read by this vector
+expansion loop, so it remains unclassified here. This establishes the
+override vector's event-record source and piecewise frame expansion; it
+does not establish the user-facing name or editor control that generated
+the descriptor entries.
+
+The callsite also passes separate inputs: argument 3 is the event's
+32-bit field at `+0x48), argument 4 points to event record `+0x38),
+argument 6 is the float at the render context `+0xC8), argument 7
+points to context `+0xDC), and argument 8 points to event record
+`+0x50). Argument 5 is the caller's retained section/context pointer.
+Keep these independent rather than collapsing them into the frame-value
+vector.
+
+Evidence: the `FUN_18009CD20` setup and callsite at `0x18009DC1F` in
+[VSM event pitch triple trace #49116370102](https://github.com/Kmj130830/VEA/actions/runs/49116370102).
+Static Ghidra analysis only; no vendor code was executed.
+
 ### Event-boundary helpers used by the triple builder
 
 - FUN_1801451B0 prepares an input vector for boundary processing when
