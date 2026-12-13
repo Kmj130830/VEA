@@ -329,17 +329,17 @@ The parent callsite shows that the pitch-float vector and the
 ScoreElement collector are separate output paths:
 
 - `FUN_18009E3C0` passes `local_240` directly as the first argument to
-  `FUN_18009CD20`. That is the same `local_240) vector captured by the
+  `FUN_18009CD20`. That is the same `local_240` vector captured by the
   region lambda and sampled by `FUN_18009FEF0` as float32-per-frame.
 - Separately, the parent invokes `FUN_1800999F0` with a sink object
   obtained from its own render-state context. That function creates
-  0x50-byte descriptors and submits them through `FUN_18000E080) to the
+  0x50-byte descriptors and submits them through `FUN_18000E080` to the
   ScoreElement collector described below.
 
 Therefore the available callsite evidence does not show the ScoreElement
 collection being converted into the callback's float vector. The current
-recovered boundary is that `FUN_18009CD20) produces the float-vector
-argument directly, while `FUN_1800999F0) builds a parallel descriptor /
+recovered boundary is that `FUN_18009CD20` produces the float-vector
+argument directly, while `FUN_1800999F0` builds a parallel descriptor /
 ScoreElement collection. Their higher-level relationship may be part of
 the broader renderer state, but no direct descriptor-to-float conversion
 edge has been proven.
@@ -366,10 +366,32 @@ So the collector's 16-byte sequence element is a **group header**
 `(count, descriptor-array pointer)`, not a pitch scalar. The
 `ScoreElement` owns a flattened collection of the 0x50-byte descriptors.
 The descriptors, group headers, `ScoreElement`, and callback's final
-float32-per-frame vector are distinct boundaries. The exact operation
-that evaluates the `ScoreElement` collection into the callback's float
-vector remains to be traced. Do not invent semantic names for the
-descriptor's string or flag fields.
+float32-per-frame vector are distinct boundaries.
+
+The focused consumer trace ties `ScoreElement` to the retained
+rendering-score list:
+- `FUN_180014E30` aggregates incoming shared `ScoreElement` entries
+  into a new flattened element and is called directly by
+  `VIS_VSM_WIVSMMidiPart_retainedRenderingScoreListHandle`.
+- `FUN_180014940` selects a requested descriptor range from an existing
+  element list, deep-copies the selected 0x50-byte descriptors, and
+  constructs a new value through `FUN_180012AE0`.
+- `FUN_180012DA0` is called by `VIS_VSM_ScoreFile_load`; it parses
+  score-file records with `FUN_180013D20`, flattens them through
+  `FUN_1800129C0`, then stores the resulting shared `ScoreElement`
+  in the retained list.
+
+These call paths establish `ScoreElement` as a score-list data object
+supporting aggregation and range selection. They do not show it being
+converted into the region callback's pitch vector. The parent separately
+passes `local_240` to `FUN_18009CD20` as the vector later sampled by
+`FUN_18009FEF0`. Do not invent semantic names for the descriptor's
+string or flag fields.
+
+Evidence: focused Ghidra report from
+[VSM ScoreElement collector trace #49114186203](https://github.com/Kmj130830/VEA/actions/runs/49114186203),
+including the direct callers of `FUN_180014E30` and
+`FUN_180012DA0). Static analysis only; no vendor code was executed.
 
 ### Event pitch-index basis inside the per-frame contribution builder
 
