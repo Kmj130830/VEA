@@ -83,7 +83,9 @@ internal object S5MegpoidSineSegmentClassifier {
         for (index in 1 until span) {
             val residual = source[startFrame + index] / ratio - reference[index]
             reference[index] = residual
-            if (abs(residual) >= 1.0f) {
+            // Native code increments unless abs(residual) < 1.0f.
+            // Keep the same comparison so NaN is counted as an outlier.
+            if (!(abs(residual) < 1.0f)) {
                 outlierCount++
             }
         }
