@@ -309,6 +309,22 @@ pointers. Their payload interpretation is lane-specific:
 
 This establishes element width and ownership/copy behavior without
 inventing the C++ member typedef or user-facing control names.
+The local-context builder `FUN_18009AE70` also associates these
+four source vectors with distinct property IDs before the context clone:
+
+| S5RendererContext member | Property ID | Local builder call |
+|---|---:|---|
+| `+0x60` | `0x10` | `FUN_18009A100` |
+| `+0xA8` | `0x11` | `FUN_180085440` |
+| `+0x90` | `0x12` | `FUN_180085680` |
+| `+0xD8` | `0x13` | `FUN_180085B60` |
+
+The order is intentionally not sorted by structure offset: property ID
+`0x11` fills context `+0xA8), while ID `0x12` fills `+0x90).
+These are the selector IDs and helper routes observed in
+`FUN_18009AE70); the underlying property labels and payload semantics
+remain unresolved pending the helper-body trace.
+
 `FUN_180083DB0` separately copies the nested `S5RendererParams`
 subrecord at outer-context offset `+0x110`; it must not be conflated
 with the four source arrays above.
