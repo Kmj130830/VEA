@@ -45,7 +45,13 @@ public class ExportVsmRegionPitchContribution extends GhidraScript {
         "18000dfe0", // appends an owned 0x50-byte value to its destination collection
         "1800125b0", // copies the 0x50-byte per-frame value payload
         "18000eb20", // sink operation called by the custom output collector
-        "18000e370"  // collector growth/reallocation helper
+        "18000e370", // finalizes the ScoreElement holder
+        "18000ef80", // constructs/moves one 16-byte collector item
+        "18000f050", // relocates 16-byte collector items
+        "18000f200", // commits collector allocation pointers
+        "18000ed00", // appends a shared ScoreElement to its owner
+        "1800129c0", // builds ScoreElement from the item sequence
+        "180012700"  // destroys one collector item
     };
 
     @Override
