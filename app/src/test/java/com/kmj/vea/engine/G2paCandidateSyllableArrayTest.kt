@@ -41,6 +41,35 @@ class G2paCandidateSyllableArrayTest {
     }
 
     @Test
+    fun selectKeepsLanguageIdAndSegmentsFromTheSameCandidateIndex() {
+        val japaneseSegments = G2paSyllableSegArray(
+            listOf(G2paSyllableSegment("ん", "N\\\\"))
+        )
+        val otherLanguageSegments = G2paSyllableSegArray(
+            listOf(G2paSyllableSegment("가", "k a"))
+        )
+        val result = G2paCandidateSyllableArray(
+            candidates = listOf(
+                G2paSyllableSegCandidate(
+                    languageId = G2paJapaneseManagerContract.LANGUAGE_ID,
+                    syllableSegArray = japaneseSegments
+                ),
+                G2paSyllableSegCandidate(
+                    languageId = 2,
+                    syllableSegArray = otherLanguageSegments
+                )
+            )
+        )
+
+        val selected = result.select(0)
+
+        assertEquals(0, selected.candidateIndex)
+        assertEquals(G2paJapaneseManagerContract.LANGUAGE_ID, selected.languageId)
+        assertEquals(japaneseSegments, selected.syllableSegArray)
+        assertEquals("N\\\\", selected.syllableSegArray[0].phonemes)
+    }
+
+    @Test
     fun allowsAnEmptyCandidateCollection() {
         val result = G2paCandidateSyllableArray(emptyList())
 
