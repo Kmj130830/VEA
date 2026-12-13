@@ -17,7 +17,7 @@ package com.kmj.vea.engine
  */
 internal object S5MegpoidEventFrameOverrideTrackBuilder {
     const val DESCRIPTOR_BYTES = 0x10
-    const val DEFAULT_SENTINEL_BITS: Int = 0xFF7FFFFF
+    const val DEFAULT_SENTINEL_BITS: Int = -8388609
     val DEFAULT_SENTINEL: Float = Float.fromBits(DEFAULT_SENTINEL_BITS)
 
     data class Descriptor(
