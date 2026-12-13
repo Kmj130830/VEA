@@ -568,42 +568,60 @@ processing.
 
 ### Source of the event-specific frame override input
 
-The expanded parent call window resolves the ninth argument passed to
-`FUN_1801454A0`: it is the pointer to the local float vector at
-`RSP+0xD8` in `FUN_18009CD20`. That vector is constructed immediately
-before the helper call from the current 0x98-byte event record's embedded
-descriptor array:
+The expanded caller body and the memory read of `DAT_180351FC8` resolve
+the local float vector passed as argument 9 to `FUN_1801454A0`:
 
-- The event record's `+0x80/+0x88` pair supplies the begin/end range of
-  16-byte descriptor entries.
-- Each entry's first 32-bit word is used as a frame start index, its
-  second word is used as the following frame boundary, and its third
-  32-bit word is copied into the frame-value vector.
-- For each adjacent pair, the current entry's third word is written over
-  the preceding frame interval up to (but not including) the next entry's
-  start index. The final current value is written at its terminal index.
-- The resulting float vector is passed as argument 9. In
-  `FUN_1801454A0`, its `-FLT_MAX` value is the sentinel that selects the
-  descriptor-based periodic accumulation branch; non-sentinel values
-  instead replace the working curve value with the explicit override
-  plus the A4-relative event pitch-index offset.
+- The vector is allocated for the event's frame count by
+  `FUN_1800221F0`, then initialized by `FUN_180069C30` using
+  `DAT_180351FC8`.
+- `DAT_180351FC8` is exactly `0xFF7FFFFF` (little-endian bytes
+  `FF FF 7F FF`), which reinterprets as IEEE-754 `-FLT_MAX`.
+  Therefore every unassigned frame begins as the native missing/override
+  sentinel, not zero.
+- The event record's `+0x80/+0x88` pair supplies the begin/end range
+  of 16-byte descriptor entries.
+- Each entry has this recovered layout:
 
-The fourth 32-bit word of each 16-byte entry is not read by this vector
-expansion loop, so it remains unclassified here. This establishes the
-override vector's event-record source and piecewise frame expansion; it
-does not establish the user-facing name or editor control that generated
-the descriptor entries.
+| Descriptor offset | Storage | Observed use |
+|---|---|---|
+| `+0x00` | signed 64-bit integer | Frame index used as the interval boundary. |
+| `+0x08` | 32-bit word | Copied unchanged into the float vector; later interpreted as float32. |
+| `+0x0C` | 32-bit word | Not read by the visible expansion loop; remains opaque. |
+
+For every adjacent pair, the current entry's value word fills the
+half-open frame interval from its signed 64-bit frame index up to, but
+excluding, the next entry's frame index, after adding the event's
+computed signed frame offset. A translated negative frame index writes
+slot zero. If an intermediate interval reaches a positive index outside
+the allocated vector, the native code exits the descriptor-fill loop.
+After all intervals complete, the final descriptor writes one terminal
+point at its own translated frame index (it does not fill the remaining
+tail). A terminal point beyond the vector is skipped.
+
+The resulting float vector is passed as argument 9. In
+`FUN_1801454A0`, its `-FLT_MAX` value selects the descriptor-based
+periodic accumulation branch; non-sentinel values instead replace the
+working curve value with the explicit override plus the A4-relative
+event pitch-index offset.
+
+VEA now has `S5MegpoidEventFrameOverrideTrackBuilder`, which preserves
+the descriptor's raw value word and opaque final word, initializes the
+vector to the proven `-FLT_MAX` bit pattern, expands adjacent half-open
+intervals, handles negative translated frame positions, and preserves
+the final point-write behavior. It remains a standalone input-stage
+utility; it is not yet wired into the complete event pitch triple builder.
 
 The callsite also passes separate inputs: argument 3 is the event's
-32-bit field at `+0x48), argument 4 points to event record `+0x38),
+32-bit field at `+0x48`, argument 4 points to event record `+0x38),
 argument 6 is the float at the render context `+0xC8), argument 7
 points to context `+0xDC), and argument 8 points to event record
 `+0x50). Argument 5 is the caller's retained section/context pointer.
 Keep these independent rather than collapsing them into the frame-value
 vector.
 
-Evidence: the `FUN_18009CD20` setup and callsite at `0x18009DC1F` in
-[VSM event pitch triple trace #49116370102](https://github.com/Kmj130830/VEA/actions/runs/49116370102).
+Evidence: `FUN_18009CD20` allocations and descriptor expansion, plus
+the actual fill-value memory bytes and direct data references, in
+[VSM event pitch triple trace #49118612711](https://github.com/Kmj130830/VEA/actions/runs/49118612711).
 Static Ghidra analysis only; no vendor code was executed.
 
 ### Remaining input fields used by FUN_1801454A0
