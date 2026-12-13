@@ -428,8 +428,8 @@ classes. This closes the host-side candidate-selection path.
    `VIS_VSM_PhonemeService_candidatePhonemes` and materializes the
    returned native candidate array.
 2. `WIVSMCandidateSyllableArray.CandidateSyllables` iterates the
-   candidate indices from `0) to `Size - 1`. For each identical index
-   `i), it constructs `CandidateSyllable(LangID(i), SyllableSegs(i))).
+   candidate indices from `0` to `Size - 1`. For each identical index
+   `i`, it constructs `CandidateSyllable(LangID(i), SyllableSegs(i))).
    The wrapper reads the language ID and inner segment list from the same
    native candidate index before disposing the native array wrapper.
 3. `FloatingInputField.UpdateListBox` displays each candidate's phoneme
@@ -442,7 +442,7 @@ classes. This closes the host-side candidate-selection path.
    `OnPreviewMouseLeftButtonDown` path. The method uses
    `xListBox.SelectedIndex` to retrieve that exact backing candidate:
    `candidateSyllables[SelectedIndex]`.
-5. The selected object's `SyllableSegs` and `LangID) are passed together
+5. The selected object's `SyllableSegs` and `LangID` are passed together
    to `Note.SetSyllables(candidateSyllable.SyllableSegs,
    candidateSyllable.LangID)`. The note extension forwards both to
    `WIVSMPhonemeService.SetSyllableSegsByLangID`.
@@ -450,7 +450,7 @@ classes. This closes the host-side candidate-selection path.
    `G2PA5::SyllableSegArray` by appending every managed segment, then
    calls `VIS_VSM_PhonemeService_setSyllableSegArrayByLangID` with the
    original `langID` and an output pointer for the next Note handle.
-   The native wrapper returns that handle as a managed `WIVSMNote).
+   The native wrapper returns that handle as a managed `WIVSMNote`.
 7. On success, `SelectCandidatePhoneme()` passes the returned Note to
    `Note.NormalizeRangedPhonemes(nextNote)` within the same VSM
    transaction. The wrapper calls
