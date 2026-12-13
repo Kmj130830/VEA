@@ -9,6 +9,7 @@ on:
       - "tools/ghidra/ExportVsmSequenceManagerOwnerFlow.java"
       - "tools/ghidra/ExportVsmG2PBridge.java"
       - "tools/ghidra/ExportVsmRegionFrameState.java"
+      - "tools/ghidra/ExportVsmRegionContextProducer.java"
       - ".github/workflows/vsm-s5api-owner-slots.yml"
 
 permissions:
@@ -88,6 +89,18 @@ jobs:
             -postScript ExportVsmRegionFrameState.java "$PWD/build/vsm-owner-slots/region/VSM_REGION_FRAME_STATE.md" \
             -analysisTimeoutPerFile 600 -deleteProject
           test -s build/vsm-owner-slots/region/VSM_REGION_FRAME_STATE.md
+
+      - name: Trace S5RendererContext frame-array producers
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p build/vsm-owner-slots/region build/vsm-owner-slots/project
+          "$GHIDRA_HEADLESS" "$PWD/build/vsm-owner-slots/project" VEA_VSM_REGION_CONTEXT_PRODUCER \
+            -import "$PWD/build/editor-package/modules/VSM.dll" \
+            -scriptPath "$PWD/tools/ghidra" \
+            -postScript ExportVsmRegionContextProducer.java "$PWD/build/vsm-owner-slots/region/VSM_REGION_CONTEXT_PRODUCERS.md" \
+            -analysisTimeoutPerFile 600 -deleteProject
+          test -s build/vsm-owner-slots/region/VSM_REGION_CONTEXT_PRODUCERS.md
 
       - name: Record static-only scope
         run: |
