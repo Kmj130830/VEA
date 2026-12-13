@@ -1,5 +1,8 @@
 package com.kmj.vea.engine
 
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
+
 /**
  * Expands the per-event 16-byte frame override descriptors used by
  * FUN_18009CD20 before it calls FUN_1801454A0.
@@ -24,6 +27,48 @@ internal object S5MegpoidEventFrameOverrideTrackBuilder {
         val frameIndex: Long,
         val valueBits: Int,
         val opaqueWordAt0C: Int = 0
+    )
+
+    /**
+     * Decodes an owned copy of the native contiguous descriptor range.
+     *
+     * The target is Windows x64, so each 16-byte row is read little-endian.
+     * The +0x08 value remains an Int bit pattern rather than being converted
+     * to Float; this preserves NaN payloads and the native sentinel exactly.
+     */
+    fun decodeDescriptors(littleEndianBytes: ByteArray): List<Descriptor> {
+        require(littleEndianBytes.size % DESCRIPTOR_BYTES == 0) {
+            "Descriptor bytes must contain complete 0x10-byte rows."
+        }
+        if (littleEndianBytes.isEmpty()) return emptyList()
+
+        val source = ByteBuffer.wrap(littleEndianBytes).order(ByteOrder.LITTLE_ENDIAN)
+        val count = littleEndianBytes.size / DESCRIPTOR_BYTES
+        return List(count) { index ->
+            val offset = index * DESCRIPTOR_BYTES
+            Descriptor(
+                frameIndex = source.getLong(offset),
+                valueBits = source.getInt(offset + 0x08),
+                opaqueWordAt0C = source.getInt(offset + 0x0C)
+            )
+        }
+    }
+
+    /**
+     * Binary-input convenience boundary. The byte array must be a copied
+     * contiguous range of 16-byte native descriptors; raw native pointers
+     * and begin/end ownership are deliberately handled by the caller.
+     */
+    fun buildFromRawDescriptors(
+        frameCount: Int,
+        frameBaseOffset: Long,
+        littleEndianDescriptorBytes: ByteArray,
+        initialValueBits: Int = DEFAULT_SENTINEL_BITS
+    ): FloatArray = build(
+        frameCount = frameCount,
+        frameBaseOffset = frameBaseOffset,
+        descriptors = decodeDescriptors(littleEndianDescriptorBytes),
+        initialValueBits = initialValueBits
     )
 
     /**
