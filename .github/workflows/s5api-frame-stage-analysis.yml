@@ -7,6 +7,7 @@ on:
       - "Editor.zip"
       - "tools/inspect_editor_zip.py"
       - "tools/ghidra/ExportS5FrameStageTrace.java"
+      - "tools/ghidra/ExportS5FrameStateConsumer.java"
       - ".github/workflows/s5api-frame-stage-analysis.yml"
 
 permissions:
@@ -53,10 +54,22 @@ jobs:
             -analysisTimeoutPerFile 600 -deleteProject
           test -s build/frame-stage-analysis/S5API_FRAME_STAGE_TRACE.md
 
+      - name: Trace Func_92864e29 frame-state consumer
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p build/frame-stage-analysis build/ghidra-frame-state-consumer
+          "$GHIDRA_HEADLESS" "$PWD/build/ghidra-frame-state-consumer" VEA_S5API_FRAME_STATE_CONSUMER \
+            -import "$PWD/build/editor-package/modules/S5API.dll" \
+            -scriptPath "$PWD/tools/ghidra" \
+            -postScript ExportS5FrameStateConsumer.java "$PWD/build/frame-stage-analysis/S5API_FRAME_STATE_CONSUMER.md" \
+            -analysisTimeoutPerFile 600 -deleteProject
+          test -s build/frame-stage-analysis/S5API_FRAME_STATE_CONSUMER.md
+
       - name: Upload focused frame-stage report
         uses: actions/upload-artifact@v4
         with:
           name: VEA-S5API-frame-stage-analysis
-          path: build/frame-stage-analysis/S5API_FRAME_STAGE_TRACE.md
+          path: build/frame-stage-analysis/
           if-no-files-found: error
           retention-days: 30
