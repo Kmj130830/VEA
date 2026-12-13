@@ -1,9 +1,11 @@
 package com.kmj.vea.engine
 
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
 import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class S5MegpoidEventFrameOverrideTrackBuilderTest {
@@ -119,18 +121,86 @@ class S5MegpoidEventFrameOverrideTrackBuilderTest {
                 S5MegpoidEventFrameOverrideTrackBuilder.Descriptor(
                     frameIndex = 0,
                     valueBits = unusualNanBits,
-                    opaqueWordAt0C = 0xDEADBEEF
+                    opaqueWordAt0C = 0xDEADBEEF.toInt()
                 ),
                 S5MegpoidEventFrameOverrideTrackBuilder.Descriptor(
                     frameIndex = 1,
                     valueBits = 0x3F800000,
-                    opaqueWordAt0C = 0xCAFEBABE
+                    opaqueWordAt0C = 0xCAFEBABE.toInt()
                 )
             )
         )
 
         assertEquals(unusualNanBits, result[0].toRawBits())
         assertEquals(0x3F800000, result[1].toRawBits())
+    }
+
+    @Test
+    fun decoderReadsSignedFrameIndexAndBothWordsFromLittleEndianRows() {
+        val bytes = ByteBuffer.allocate(2 * S5MegpoidEventFrameOverrideTrackBuilder.DESCRIPTOR_BYTES)
+            .order(ByteOrder.LITTLE_ENDIAN)
+            .putLong(-7L)
+            .putInt(0x7FC01234)
+            .putInt(0xDEADBEEF.toInt())
+            .putLong(0x0102030405060708L)
+            .putInt(0xFF7FFFFF.toInt())
+            .putInt(0xCAFEBABE.toInt())
+            .array()
+
+        val decoded = S5MegpoidEventFrameOverrideTrackBuilder.decodeDescriptors(bytes)
+
+        assertEquals(2, decoded.size)
+        assertEquals(-7L, decoded[0].frameIndex)
+        assertEquals(0x7FC01234, decoded[0].valueBits)
+        assertEquals(0xDEADBEEF.toInt(), decoded[0].opaqueWordAt0C)
+        assertEquals(0x0102030405060708L, decoded[1].frameIndex)
+        assertEquals(0xFF7FFFFF.toInt(), decoded[1].valueBits)
+        assertEquals(0xCAFEBABE.toInt(), decoded[1].opaqueWordAt0C)
+    }
+
+    @Test
+    fun rawDescriptorPathMatchesTypedDescriptorExpansion() {
+        val descriptors = listOf(
+            S5MegpoidEventFrameOverrideTrackBuilder.Descriptor(
+                frameIndex = 0,
+                valueBits = 10f.toRawBits(),
+                opaqueWordAt0C = 0xDEADBEEF.toInt()
+            ),
+            S5MegpoidEventFrameOverrideTrackBuilder.Descriptor(
+                frameIndex = 3,
+                valueBits = 20f.toRawBits(),
+                opaqueWordAt0C = 0xCAFEBABE.toInt()
+            )
+        )
+        val bytes = ByteBuffer.allocate(
+            descriptors.size * S5MegpoidEventFrameOverrideTrackBuilder.DESCRIPTOR_BYTES
+        ).order(ByteOrder.LITTLE_ENDIAN).apply {
+            descriptors.forEach { descriptor ->
+                putLong(descriptor.frameIndex)
+                putInt(descriptor.valueBits)
+                putInt(descriptor.opaqueWordAt0C)
+            }
+        }.array()
+
+        val fromRaw = S5MegpoidEventFrameOverrideTrackBuilder.buildFromRawDescriptors(
+            frameCount = 4,
+            frameBaseOffset = 0,
+            littleEndianDescriptorBytes = bytes
+        )
+        val fromTyped = S5MegpoidEventFrameOverrideTrackBuilder.build(
+            frameCount = 4,
+            frameBaseOffset = 0,
+            descriptors = descriptors
+        )
+
+        assertArrayEquals(fromTyped, fromRaw, 0f)
+    }
+
+    @Test
+    fun decoderRejectsPartialDescriptorRows() {
+        assertThrows(IllegalArgumentException::class.java) {
+            S5MegpoidEventFrameOverrideTrackBuilder.decodeDescriptors(ByteArray(15))
+        }
     }
 
     @Test
