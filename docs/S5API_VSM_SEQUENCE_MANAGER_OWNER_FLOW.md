@@ -241,6 +241,43 @@ Android snapshot accessors now cover `+0x08`, `+0x0C`, `+0x18`,
 `+0x1C`, `+0x20`, and `+0x24`. The class still copies and returns the
 whole record unchanged and is not a native render context or handle.
 
+### Source arrays in S5RendererContext
+
+The parent `FUN_18009E3C0` is the recovered
+`S5Renderer::renderAsyncRegion(..., S5RendererContext const&)`
+implementation. Its sixth argument is retained as `local_310`. Before
+constructing the callback closure, it captures:
+
+- closure slot `+0x60` (callback `param_1[0x0C]`) as
+  `local_310 + 0x60`;
+- closure slot `+0x68` (callback `param_1[0x0D]`) as
+  `local_310 + 0x90`.
+
+The callback uses the same frame index `uVar16` for the following
+pointer-range pairs. The second pointer is the end pointer and the callback
+checks that the requested frame index is within the range before reading:
+
+| Frame-state destination | S5RendererContext source range | Producer read |
+|---|---|---|
+| `+0x1C` | begin at context `+0x60`, end at context `+0x68` | Copies the selected 32-bit word unchanged. The consumer later reads the bits as float. |
+| `+0x20` | begin at context `+0x138`, end at context `+0x140` | Mode 3 only: reads float32, applies the asymmetric positive/negative normalization, and clamps to `[-1,1]`; other modes write zero. |
+| `+0x24` | begin at context `+0x168`, end at context `+0x170` | Mode 3 only: copies the selected 32-bit word unchanged; other modes write zero. The S5API consumer interprets it as float32. |
+
+The absolute offsets follow directly from the closure captures:
+`local_310 + 0x90 + 0xA8 = context + 0x138`, and
+`local_310 + 0x90 + 0xD8 = context + 0x168`.
+The matching end pointers are at `+0x140` and `+0x170`.
+The report establishes pointer ranges and their frame-indexed reads; it
+does not identify the owning C++ container type or the user-facing names
+of these controls.
+
+This also distinguishes the source data from the existing
+`S5ApiFrameParameterHistory` / `S5ApiFrameHistoryInterpolator` path:
+those helpers implement the separate `FUN_180076080` parameter-history
+selection convention (`param_8` / `param_9`). They are not the
+`S5RendererContext` arrays feeding region-record offsets `+0x1C`,
+`+0x20`, and `+0x24`.
+
 Evidence:
 - VSM writer report: `VSM_REGION_FRAME_STATE.md` in workflow
   [#49105677620](https://github.com/Kmj130830/VEA/actions/runs/49105677620).
