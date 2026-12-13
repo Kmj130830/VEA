@@ -21,6 +21,7 @@ import java.util.Map;
 
 public class ExportVsmEventPitchTriple extends GhidraScript {
     private static final String[] SEEDS = {
+        "18009cd20", // constructs per-event frame override vectors and calls the triple builder
         "1801454a0", // creates the 3-float event result
         "1801451b0", // transforms the parameter vector used by the builder
         "180146fe0", // classifies adjacent boundaries
@@ -142,6 +143,56 @@ public class ExportVsmEventPitchTriple extends GhidraScript {
                 }
                 if (!found) out.println("No direct call reference was recovered.");
             }
+
+            out.println("## Event override fill-value data at 0x180351FC8");
+            out.println();
+            Address fillAddress = toAddr("180351fc8");
+            out.println("- Address: `" + fillAddress + "`");
+            ghidra.program.model.listing.Data data =
+                currentProgram.getListing().getDataAt(fillAddress);
+            out.println("- Listing data: " +
+                (data == null ? "undefined/untyped" :
+                    data.getDataType().getDisplayName() + " / " + data));
+            byte[] raw = new byte[16];
+            try {
+                currentProgram.getMemory().getBytes(fillAddress, raw);
+                StringBuilder bytes = new StringBuilder();
+                for (int i = 0; i < raw.length; i++) {
+                    if (i > 0) bytes.append(' ');
+                    bytes.append(String.format("%02X", raw[i] & 0xff));
+                }
+                java.nio.ByteBuffer littleEndian =
+                    java.nio.ByteBuffer.wrap(raw).order(java.nio.ByteOrder.LITTLE_ENDIAN);
+                out.println("- First 16 bytes (little endian): `" + bytes + "`");
+                out.println("- DWORD[0] decimal: " + littleEndian.getInt(0));
+                out.println("- DWORD[0] hex: `0x" +
+                    Integer.toHexString(littleEndian.getInt(0)) + "`");
+                out.println("- FLOAT[0]: " +
+                    Float.intBitsToFloat(littleEndian.getInt(0)));
+            } catch (Exception exception) {
+                out.println("- Memory read failed: " + exception.getMessage());
+            }
+            out.println("- Direct references to this address:");
+            out.println();
+            out.println("| From | Function | Reference type |");
+            out.println("|---:|---|---|");
+            ReferenceIterator fillRefs = currentProgram.getReferenceManager()
+                .getReferencesTo(fillAddress);
+            int fillRefCount = 0;
+            while (fillRefs.hasNext()) {
+                monitor.checkCancelled();
+                Reference reference = fillRefs.next();
+                Function owner = currentProgram.getFunctionManager()
+                    .getFunctionContaining(reference.getFromAddress());
+                out.printf("| `%s` | %s | %s |%n",
+                    reference.getFromAddress(),
+                    owner == null ? "unknown" :
+                        owner.getName() + " (" + owner.getEntryPoint() + ")",
+                    reference.getReferenceType());
+                fillRefCount++;
+            }
+            if (fillRefCount == 0) out.println("| - | none recovered | - |");
+            out.println();
 
             out.println("## Direct callers of selected helpers");
             out.println();
