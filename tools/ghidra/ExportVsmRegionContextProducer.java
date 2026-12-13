@@ -34,7 +34,10 @@ public class ExportVsmRegionContextProducer extends GhidraScript {
         "180083f60", // conditional render-context/frame-array population
         "18009ae70", // builds local context source before the population call
         "180083db0", // copies the nested S5RendererParams subrecord
-        "180083990"  // destroys the temporary source object
+        "180083990", // destroys the temporary source object
+        "18006a050", // copies the context member pointer-range structure
+        "180084180", // initializes/copies an earlier context member
+        "1800842b0"  // initializes S5RendererContext base state
     };
 
     private static final String[] CALL_TARGETS = {
