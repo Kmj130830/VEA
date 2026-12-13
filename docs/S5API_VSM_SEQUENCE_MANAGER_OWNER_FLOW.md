@@ -327,23 +327,32 @@ float vector consumed by the callback:
 
 This proves the two-layer boundary: a temporary 0x50-byte frame
 descriptor is submitted to the custom collector, and the result later
-sampled by the region callback is a float32-per-frame vector. The collector
-internals now have a narrower structural map:
+sampled by the region callback is a float32-per-frame vector. The collector internals now have a structural layout:
 
-- `FUN_18000DFE0` requests one item from the collector.
-- `FUN_18000EB20` appends a 16-byte item to its internal contiguous
-  sequence (the end pointer advances by `0x10`); on capacity exhaustion
-  it allocates a larger sequence and relocates the existing 16-byte items.
-- `FUN_18000E370` finalizes a non-empty sequence as a reference-counted
-  `Yamaha::VOCALOID::VSM::ScoreElement`, inserts that shared object into
-  the owning collection, and clears the temporary sequence.
+- `FUN_18000DFE0` forwards a one-item request to the collector.
+- `FUN_18000EB20` appends one 16-byte group record. Its first qword is
+  the number of 0x50-byte frame descriptors in that group; its second
+  qword points to the owned descriptor array.
+- `FUN_18000EF80` copies a group by allocating
+  `count * 0x50` bytes and deep-copying each descriptor with
+  `FUN_1800125B0`. `FUN_18000F050` relocates group records during
+  sequence growth, and `FUN_18000F200` destroys the nested descriptor
+  arrays before resetting the group sequence.
+- `FUN_18000E370` finalizes a non-empty group sequence as a
+  reference-counted `Yamaha::VOCALOID::VSM::ScoreElement`.
+  `FUN_1800129C0` sums the group counts, allocates one flat
+  `totalCount * 0x50` descriptor array, and deep-copies each group's
+  descriptors into that array. The shared object is then inserted into
+  the owning collection and the temporary group arrays are released.
 
-The 16-byte item meaning and the `ScoreElement` evaluation formula are
-still unresolved. The 0x50-byte descriptor, the collector's 16-byte
-items, the `ScoreElement` object, and the callback's final float32
-per-frame vector are distinct boundaries; do not collapse them into one
-record type. Do not invent semantic names for the descriptor's string or
-flag fields.
+So the collector's 16-byte sequence element is a **group header**
+`(count, descriptor-array pointer)`, not a pitch scalar. The
+`ScoreElement` owns a flattened collection of the 0x50-byte descriptors.
+The descriptors, group headers, `ScoreElement`, and callback's final
+float32-per-frame vector are distinct boundaries. The exact operation
+that evaluates the `ScoreElement` collection into the callback's float
+vector remains to be traced. Do not invent semantic names for the
+descriptor's string or flag fields.
 
 ### Event pitch-index basis inside the per-frame contribution builder
 
