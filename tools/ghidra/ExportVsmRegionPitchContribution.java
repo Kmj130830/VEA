@@ -39,7 +39,11 @@ public class ExportVsmRegionPitchContribution extends GhidraScript {
         "180099010", // section interpolation scalar helper
         "180099870", // builds the per-frame output descriptor/value
         "18000e080", // appends the per-frame output descriptor/value
-        "1800a2ff0"  // appends Section/range interpolation state
+        "1800a2ff0", // appends Section/range interpolation state
+        "18009fef0", // consumes the captured output collection in the region callback
+        "1800a3550", // invokes the region callback closure
+        "18000dfe0", // appends an owned 0x50-byte value to its destination collection
+        "1800125b0"  // copies the 0x50-byte per-frame value payload
     };
 
     @Override
