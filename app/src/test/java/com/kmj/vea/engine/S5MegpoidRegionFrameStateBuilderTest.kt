@@ -46,6 +46,26 @@ class S5MegpoidRegionFrameStateBuilderTest {
     }
 
     @Test
+    fun opaqueSourceWordsPreservePayloadBitsExactly() {
+        val source60Bits = intArrayOf(0x7fc01234)
+        val source168Bits = intArrayOf(0x7fc05678)
+        val built = S5MegpoidRegionFrameStateBuilder.build(
+            baseRecord = ByteArray(S5MegpoidRegionFrameStateBuilder.RECORD_BYTES),
+            frameIndex = 0,
+            pitchCents = 0f,
+            clampedLaneValue = 0f,
+            contextLaneAt60Bits = source60Bits,
+            contextLaneAt138 = floatArrayOf(0f),
+            contextLaneAt168Bits = source168Bits,
+            renderMode = 3
+        )
+        val buffer = ByteBuffer.wrap(built).order(ByteOrder.LITTLE_ENDIAN)
+
+        assertEquals(0x7fc01234, buffer.getInt(0x1C))
+        assertEquals(0x7fc05678, buffer.getInt(0x24))
+    }
+
+    @Test
     fun nonModeThreeWritesZeroForModeGatedLanesWithoutRequiringThoseSources() {
         val base = ByteArray(S5MegpoidRegionFrameStateBuilder.RECORD_BYTES)
         val built = S5MegpoidRegionFrameStateBuilder.build(
