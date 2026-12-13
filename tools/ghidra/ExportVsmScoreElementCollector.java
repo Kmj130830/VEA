@@ -23,13 +23,24 @@ public class ExportVsmScoreElementCollector extends GhidraScript {
         "18000eb20", // 16-byte item append
         "18000e370", // ScoreElement finalization
         "1800129c0", // ScoreElement construction/copy
-        "180012700", // ScoreElement item destruction
-        "18000ef80", // 16-byte item construction
-        "18000f050", // item relocation
-        "18000f200", // collector storage commit
+        "180012700", // descriptor-group destruction
+        "18000ef80", // descriptor-group deep copy
+        "18000f050", // 16-byte group relocation
+        "18000f200", // group sequence reset/destruction
         "18000ed00", // shared ScoreElement owner append
         "18000e080", // temporary descriptor wrapper
-        "1800125b0"  // 0x50-byte descriptor copy
+        "1800125b0", // 0x50-byte descriptor copy
+        "180014940", // another 16-byte group producer
+        "180014e30", // alternate ScoreElement construction path
+        "180014bf0", // companion group construction path
+        "180014500", // companion group construction path
+        "180012da0", // ScoreElement aggregate owner path
+        "18000e470", // collector finalization caller
+        "18000e7f0", // collector finalization caller
+        "18000e040", // group-sequence cleanup caller
+        "18000ea90", // group-sequence cleanup caller
+        "18000f0e0", // group-sequence relocation caller
+        "180013d20"  // ScoreElement consumer/owner path
     };
 
     @Override
