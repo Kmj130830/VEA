@@ -555,11 +555,11 @@ middleLane += (sin(2π * phase / period) + interpolatedSectionValue)
 
 The sine phase, interpolation and envelope are built from Section
 metadata, the descriptor's float at +0x08, event/frame indices,
-and the two edge controls passed through param_8. The actual
-code also applies a squared edge envelope and an optional fade factor.
-This formula is a narrow description of the observed accumulation only;
-the descriptor amplitude and hashed/context inputs are not assigned
-higher-level control names.
+and the two edge controls passed through param_8. The actual code
+also applies a squared edge envelope and an optional fade factor.
+The descriptor amplitude and hashed/context inputs remain unnamed.
+The normal-branch term is only added for the -FLT_MAX override case;
+non-sentinel frames instead take the explicit param_9 + baseCents path.
 
 There is a separate fast path when the byte at param_7[0] is
 nonzero: the helper sends the initialized three-lane sequence directly
@@ -568,18 +568,22 @@ processing.
 
 ### Event-boundary helpers used by the triple builder
 
-- FUN_1801451B0 prepares an input vector for boundary processing.
-  For fewer than five values it fills the output with the whole-vector
-  arithmetic mean. For five or more it produces a centered five-sample
-  moving average, with truncated windows at the first and last two
-  frames. The recovered Android utility is
-  S5MegpoidCenteredMeanFilter.
-- FUN_180146FE0 examines an indexed range. It builds a sine reference
-  over that range, computes an absolute-amplitude ratio, then measures
-  normalized residuals. It sets the output flag only for ranges
-  whose span and residual count pass the observed thresholds. This is
-  evidence of a sine-shape classifier, not sufficient evidence to label
-  the input as vibrato or another named parameter.
+- FUN_1801451B0 prepares an input vector for boundary processing when
+  param_4[2] is nonzero. For fewer than five values it fills the output
+  with the whole-vector arithmetic mean. For five or more it produces
+  a centered five-sample moving average: the first three and final two
+  frames use clipped windows, while interior frames use a rolling sum.
+  The recovered Android utility is S5MegpoidCenteredMeanFilter.
+- FUN_180146FE0 examines an inclusive indexed range with span 9..144.
+  It builds a sine reference sin(2π*i/span), then computes
+  sum(abs(source))/sum(abs(sine)). Ratios outside [6,600] reject the
+  segment. For ratios in range, interior sine samples are replaced by
+  source/ratio - sine residuals; an outlier is counted unless
+  abs(residual) < 1.0. The native flag is accepted when the outlier
+  count is no more than half the span. NaN follows the false
+  less-than branch and therefore counts as an outlier. This is evidence
+  of a sine-shape classifier, not sufficient evidence to label the
+  input as vibrato or another named parameter.
 - FUN_180099010 interpolates between scalar endpoints using a
   finite-value path with sign-aware clamping, and a defined fallback path
   for non-finite values.
