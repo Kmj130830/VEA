@@ -531,6 +531,67 @@ Evidence:
 - `FUN_18007B170` cubic resampling implementation and calls:
   [VSM pitch trace #49114771860](https://github.com/Kmj130830/VEA/actions/runs/49114771860).
 
+### Three float lanes returned by FUN_1801454A0
+
+The helper report separates the 12-byte result records into three float32
+lanes. Their storage behavior is recoverable without assigning UI names:
+
+| Result lane | Initial value | Further operation in the normal branch | FUN_18009CD20 destination |
+|---|---|---|---|
+| +0x00 | The per-frame value in the helper's working curve (local_258). | No later per-frame write was found in this helper after initialization. | Working vector +0x1F0. |
+| +0x04 | The same local_258 value. | For frames whose separate override input equals -FLT_MAX, an additional section-shaped term is accumulated. | Working vector +0x178; this is the lane later resampled into the returned region pitch-cent vector. |
+| +0x08 | Copies the separate per-frame input at param_9[frame] unchanged. | Used as the sentinel/override discriminator; the helper preserves it in the output record. | Working vector +0xC0. |
+
+Before the three-lane output is assembled, a non-sentinel
+param_9[frame] value replaces the working curve value with
+param_9[frame] + (eventPitchIndex - 0x45) * 100. For a
+-FLT_MAX input frame, the working curve value remains in place
+and the normal branch may add a separate periodic term to lane +0x04:
+
+```text
+middleLane += (sin(2π * phase / period) + interpolatedSectionValue)
+              * descriptorAmplitude * edgeEnvelope
+```
+
+The sine phase, interpolation and envelope are built from Section
+metadata, the descriptor's float at +0x08, event/frame indices,
+and the two edge controls passed through param_8. The actual
+code also applies a squared edge envelope and an optional fade factor.
+This formula is a narrow description of the observed accumulation only;
+the descriptor amplitude and hashed/context inputs are not assigned
+higher-level control names.
+
+There is a separate fast path when the byte at param_7[0] is
+nonzero: the helper sends the initialized three-lane sequence directly
+to FUN_180149330 and returns before the later segment/envelope
+processing.
+
+### Event-boundary helpers used by the triple builder
+
+- FUN_1801451B0 prepares an input vector for boundary processing.
+  For fewer than five values it fills the output with the whole-vector
+  arithmetic mean. For five or more it produces a centered five-sample
+  moving average, with truncated windows at the first and last two
+  frames. The recovered Android utility is
+  S5MegpoidCenteredMeanFilter.
+- FUN_180146FE0 examines an indexed range. It builds a sine reference
+  over that range, computes an absolute-amplitude ratio, then measures
+  normalized residuals. It sets the output flag only for ranges
+  whose span and residual count pass the observed thresholds. This is
+  evidence of a sine-shape classifier, not sufficient evidence to label
+  the input as vibrato or another named parameter.
+- FUN_180099010 interpolates between scalar endpoints using a
+  finite-value path with sign-aware clamping, and a defined fallback path
+  for non-finite values.
+- FUN_180149330 allocates a destination float vector and memcpy-copies
+  the source range. It does not calculate or rename the three lanes.
+
+Evidence: decompilations and the expanded FUN_18009CD20 call window in
+[VSM event pitch triple helper trace #49116370102](https://github.com/Kmj130830/VEA/actions/runs/49116370102).
+The Windows x64 callsite also shows five stack arguments at caller
+RSP+0x20 through RSP+0x40; preserve those separate input
+channels when extending the Kotlin port.
+
 ### Upstream context-population chain
 
 The worker-side setup helper `FUN_180082B80` creates a prepared local
