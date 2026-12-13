@@ -164,8 +164,7 @@ for the descriptor writer path. Do not use it as the live context for
 record from the editor's note model.
 
 VEA now has an evidence-backed `S5MegpoidFrameStatePitchSnapshot` for the
-region callback's frame-state float at `+0x08). It preserves the complete
-captured byte range, exposes only the confirmed pitch-cents scalar, and
+region callback's frame-state float at `+0x08`. It preserves every byte supplied to the snapshot, exposes only the confirmed pitch-cents scalar, and
 converts it with the selected Megpoid `pitch_range` bounds. The remaining
 frame-state fields stay opaque; this snapshot is not yet connected to the
 native block-handle lifecycle or the full render loop.
