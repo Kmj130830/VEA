@@ -132,7 +132,7 @@ The embedded table owner and offsets resolve as follows:
 - The first qword of `S5RendererParams` is `R12 + 0x150`. The
   SequenceManager constructor/loader path stores the module handle at
   owner `+0x150` and the resolved S5API pointers starting at owner
-  `+0x158).
+  `+0x158`.
 - Therefore provider-relative `+0xB0`, `+0xB8`, `+0xC0`,
   and `+0xC8` map to SequenceManager-relative `+0x200`,
   `+0x208`, `+0x210`, and `+0x218`, respectively.
