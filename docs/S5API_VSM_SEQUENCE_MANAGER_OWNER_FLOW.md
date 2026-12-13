@@ -318,7 +318,7 @@ float vector consumed by the callback:
    descriptor and both copied strings after the call returns.
 4. The parent renderer's output object, `local_240`, is a separate
    float-vector value. The region lambda captures its begin/end range in
-   closure slots `+0x50/+0x58). In callback
+   closure slots `+0x50/+0x58`. In callback
    `FUN_18009FEF0` (parameter `param_1[9]`), the code bounds-checks the
    current frame index and reads
    `*(float *)(begin + frameIndex * 4)`. That float is then added to the
@@ -327,12 +327,23 @@ float vector consumed by the callback:
 
 This proves the two-layer boundary: a temporary 0x50-byte frame
 descriptor is submitted to the custom collector, and the result later
-sampled by the region callback is a float32-per-frame vector. The internal
-collector operations in `FUN_18000DFE0` call `FUN_18000EB20` and may
-grow through `FUN_18000E370`; their exact interpolation/aggregation
-formula is still under analysis. Do not port the 0x50-byte descriptor as
-though it were itself a frame's pitch-float record, and do not invent
-semantic names for its string or flag fields.
+sampled by the region callback is a float32-per-frame vector. The collector
+internals now have a narrower structural map:
+
+- `FUN_18000DFE0` requests one item from the collector.
+- `FUN_18000EB20` appends a 16-byte item to its internal contiguous
+  sequence (the end pointer advances by `0x10`); on capacity exhaustion
+  it allocates a larger sequence and relocates the existing 16-byte items.
+- `FUN_18000E370` finalizes a non-empty sequence as a reference-counted
+  `Yamaha::VOCALOID::VSM::ScoreElement`, inserts that shared object into
+  the owning collection, and clears the temporary sequence.
+
+The 16-byte item meaning and the `ScoreElement` evaluation formula are
+still unresolved. The 0x50-byte descriptor, the collector's 16-byte
+items, the `ScoreElement` object, and the callback's final float32
+per-frame vector are distinct boundaries; do not collapse them into one
+record type. Do not invent semantic names for the descriptor's string or
+flag fields.
 
 ### Event pitch-index basis inside the per-frame contribution builder
 
