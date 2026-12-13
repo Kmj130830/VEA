@@ -43,7 +43,9 @@ public class ExportVsmRegionPitchContribution extends GhidraScript {
         "18009fef0", // consumes the captured output collection in the region callback
         "1800a3550", // invokes the region callback closure
         "18000dfe0", // appends an owned 0x50-byte value to its destination collection
-        "1800125b0"  // copies the 0x50-byte per-frame value payload
+        "1800125b0", // copies the 0x50-byte per-frame value payload
+        "18000eb20", // sink operation called by the custom output collector
+        "18000e370"  // collector growth/reallocation helper
     };
 
     @Override
