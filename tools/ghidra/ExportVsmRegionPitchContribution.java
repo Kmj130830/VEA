@@ -136,6 +136,11 @@ public class ExportVsmRegionPitchContribution extends GhidraScript {
             printAllCallWindows(out, "18009cd20", 10, 6);
             out.println();
 
+            out.println("## Section-interpolator call windows inside the event helper");
+            out.println();
+            printCallWindows(out, "1801454a0", "180099010", 12, 10);
+            out.println();
+
             out.println("## Direct callers of each seeded helper");
             out.println();
             out.println("| Target | Caller | Call site |");
