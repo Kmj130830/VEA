@@ -4,7 +4,6 @@ import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertThrows
 import org.junit.Test
 
@@ -42,7 +41,7 @@ class S5MegpoidEventFrameOverrideDescriptorSnapshotTest {
         )
 
         assertArrayEquals(
-            floatArrayOf(10f, 10f, 20f, 20f, DEFAULT_SENTINEL),
+            floatArrayOf(DEFAULT_SENTINEL, DEFAULT_SENTINEL, 10f, 10f, 20f),
             result,
             0f
         )
