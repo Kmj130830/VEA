@@ -72,6 +72,36 @@ internal object S5MegpoidEventFrameOverrideTrackBuilder {
     )
 
     /**
+     * Builds one event's override track using the two signed 64-bit fields
+     * consumed by FUN_18009CD20:
+     *
+     *   descriptorFrameBaseOffset = eventRecord[+0x08] - eventRecord[+0x18]
+     *
+     * +0x18 is the event's inclusive start-frame index used by the event
+     * loop. +0x08 is retained as a raw source value; this method does not
+     * assign it a UI-facing semantic name. The +0x80/+0x88 descriptor
+     * pointer range must already have been copied to [littleEndianDescriptorBytes].
+     */
+    fun buildFromEventRecordFields(
+        frameCount: Int,
+        eventRecordOffset08Value: Long,
+        eventStartFrameAt18: Long,
+        littleEndianDescriptorBytes: ByteArray,
+        initialValueBits: Int = DEFAULT_SENTINEL_BITS
+    ): FloatArray {
+        val frameBaseOffset = Math.subtractExact(
+            eventRecordOffset08Value,
+            eventStartFrameAt18
+        )
+        return buildFromRawDescriptors(
+            frameCount = frameCount,
+            frameBaseOffset = frameBaseOffset,
+            littleEndianDescriptorBytes = littleEndianDescriptorBytes,
+            initialValueBits = initialValueBits
+        )
+    }
+
+    /**
      * Mirrors the native piecewise fill.
      *
      * For intermediate intervals, negative translated indices write slot
