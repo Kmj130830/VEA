@@ -608,8 +608,19 @@ VEA now has `S5MegpoidEventFrameOverrideTrackBuilder`, which preserves
 the descriptor's raw value word and opaque final word, initializes the
 vector to the proven `-FLT_MAX` bit pattern, expands adjacent half-open
 intervals, handles negative translated frame positions, and preserves
-the final point-write behavior. It remains a standalone input-stage
-utility; it is not yet wired into the complete event pitch triple builder.
+the final point-write behavior. The Android boundary accepts a copied
+little-endian byte range and decodes exactly 0x10 bytes per descriptor;
+it does not retain or dereference the native begin/end pointers.
+
+The event loop also computes the descriptor frame-base offset from the
+64-bit event fields as `event[+0x08] - event[+0x18]`, then adds that
+offset to each descriptor frame index. The portable
+`buildFromEventRecordFields` entry point now performs this subtraction
+with checked signed-64-bit arithmetic before decoding and expanding the
+copied descriptor bytes. The meaning of the source field at `+0x08`
+remains unnamed; only its arithmetic role at this call site is recorded.
+This is still an input utility and is not yet wired into the complete
+event pitch triple builder.
 
 The callsite also passes separate inputs: argument 3 is the event's
 32-bit field at `+0x48`, argument 4 points to event record `+0x38),
