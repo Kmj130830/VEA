@@ -1,72 +1,102 @@
 package com.kmj.vea.engine
 
 /**
- * Packs the three float32 lanes produced by VSM's FUN_1801454A0 helper.
+ * Builds the frame-major three-float records returned by VSM's
+ * FUN_1801454A0 helper.
  *
- * The recovered output loop writes:
- * - lane 0: the helper's adjusted scalar value;
- * - lane 1: the same adjusted scalar value;
- * - lane 2: the event override input (including the native -FLT_MAX sentinel).
+ * The output lanes are kept ordinal because their user-facing meanings
+ * have not been established:
+ * - lane 0: base curve, or the explicit non-sentinel event override;
+ * - lane 1: lane 0 plus the Section contribution on sentinel frames only;
+ * - lane 2: the original event override word interpreted as float32.
  *
- * Lane names are intentionally ordinal: the native trace does not establish
- * stable user-facing parameter names for these three outputs.
+ * The caller supplies the base curve and the already computed Section
+ * contribution separately. This class does not fabricate Section metadata,
+ * envelopes, interpolation values, or sine phase.
  */
 internal object S5MegpoidEventPitchTripleFrameTrackBuilder {
     const val LANE_COUNT = 3
     const val FRAME_STRIDE_BYTES = 0x0C
 
     /**
-     * Builds frame-major [frame][lane] float32 values from the already
-     * adjusted primary lane and the separately prepared event override lane.
+     * Reproduces the final native per-frame selection and packing step.
      *
-     * Both source arrays are copied into the result. Non-finite values and
-     * sentinel bit patterns are preserved rather than normalized here.
+     * [baseCurveLaneByFrame] is the working curve after the helper's earlier
+     * curve/section interpolation stages but before param_9 overrides.
+     * [middleLaneSectionContributionByFrame] is the already computed
+     * additive term for lane 1; it is applied only where param_9 is exactly
+     * the native -FLT_MAX sentinel.
+     * [eventOverrideLaneByFrame] is the expanded param_9 vector.
+     *
+     * The native base offset is (param_3 - 0x45) * 100, with the subtraction
+     * performed as signed 32-bit integer arithmetic before float conversion.
      */
     fun build(
-        adjustedPrimaryLaneByFrame: FloatArray,
-        eventOverrideLaneByFrame: FloatArray
+        baseCurveLaneByFrame: FloatArray,
+        middleLaneSectionContributionByFrame: FloatArray,
+        eventOverrideLaneByFrame: FloatArray,
+        nativeParam3: Int
     ): FloatArray {
-        require(adjustedPrimaryLaneByFrame.size == eventOverrideLaneByFrame.size) {
-            "The adjusted and event-override lanes must have identical frame counts."
+        val frameCount = baseCurveLaneByFrame.size
+        require(middleLaneSectionContributionByFrame.size == frameCount) {
+            "The base curve and Section contribution must have identical frame counts."
         }
-        require(adjustedPrimaryLaneByFrame.size.toLong() * LANE_COUNT <= Int.MAX_VALUE) {
+        require(eventOverrideLaneByFrame.size == frameCount) {
+            "The base curve and event override must have identical frame counts."
+        }
+        require(frameCount.toLong() * LANE_COUNT <= Int.MAX_VALUE) {
             "Three-lane event pitch output exceeds the Kotlin array limit."
         }
 
-        val output = FloatArray(adjustedPrimaryLaneByFrame.size * LANE_COUNT)
-        for (frameIndex in adjustedPrimaryLaneByFrame.indices) {
+        val nativeBaseOffset = (nativeParam3 - 0x45).toFloat() * 100.0f
+        val output = FloatArray(frameCount * LANE_COUNT)
+        for (frameIndex in 0 until frameCount) {
             val outputOffset = frameIndex * LANE_COUNT
-            val adjustedValue = adjustedPrimaryLaneByFrame[frameIndex]
-            output[outputOffset] = adjustedValue
-            output[outputOffset + 1] = adjustedValue
-            output[outputOffset + 2] = eventOverrideLaneByFrame[frameIndex]
+            val baseCurveValue = baseCurveLaneByFrame[frameIndex]
+            val sectionContribution =
+                middleLaneSectionContributionByFrame[frameIndex]
+            val eventOverride = eventOverrideLaneByFrame[frameIndex]
+
+            if (eventOverride == S5MegpoidEventFrameOverrideTrackBuilder.DEFAULT_SENTINEL) {
+                output[outputOffset] = baseCurveValue
+                output[outputOffset + 1] = baseCurveValue + sectionContribution
+            } else {
+                val replacement = eventOverride + nativeBaseOffset
+                output[outputOffset] = replacement
+                output[outputOffset + 1] = replacement
+            }
+            output[outputOffset + 2] = eventOverride
         }
         return output
     }
 
     /**
-     * Feeds an owned event-descriptor snapshot through the already recovered
-     * native frame-offset expansion, then packs its result as lane 2.
+     * Expands the owned native event descriptors into param_9, then applies
+     * the exact final override/sentinel selection before packing the triple.
      *
-     * [adjustedPrimaryLaneByFrame] must come from the preceding scalar/section
-     * preparation stage; this method deliberately does not fabricate it.
+     * The base curve and Section contribution are upstream results and must
+     * be supplied by their own preparation stages.
      */
     fun buildFromDescriptorSnapshot(
-        adjustedPrimaryLaneByFrame: FloatArray,
+        baseCurveLaneByFrame: FloatArray,
+        middleLaneSectionContributionByFrame: FloatArray,
         descriptorSnapshot: S5MegpoidEventFrameOverrideDescriptorSnapshot,
         eventRecordOffset08Value: Long,
         eventStartFrameAt18: Long,
+        nativeParam3: Int,
         initialValueBits: Int = S5MegpoidEventFrameOverrideTrackBuilder.DEFAULT_SENTINEL_BITS
     ): FloatArray {
         val eventOverrideLane = descriptorSnapshot.buildTrack(
-            frameCount = adjustedPrimaryLaneByFrame.size,
+            frameCount = baseCurveLaneByFrame.size,
             eventRecordOffset08Value = eventRecordOffset08Value,
             eventStartFrameAt18 = eventStartFrameAt18,
             initialValueBits = initialValueBits
         )
         return build(
-            adjustedPrimaryLaneByFrame = adjustedPrimaryLaneByFrame,
-            eventOverrideLaneByFrame = eventOverrideLane
+            baseCurveLaneByFrame = baseCurveLaneByFrame,
+            middleLaneSectionContributionByFrame = middleLaneSectionContributionByFrame,
+            eventOverrideLaneByFrame = eventOverrideLane,
+            nativeParam3 = nativeParam3
         )
     }
 }

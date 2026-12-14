@@ -9,20 +9,22 @@ import org.junit.Test
 
 class S5MegpoidEventPitchTripleFrameTrackBuilderTest {
     @Test
-    fun duplicatesAdjustedValueIntoFirstTwoLanesAndCopiesOverrideLane() {
-        val adjusted = floatArrayOf(100f, -250f)
-        val override = floatArrayOf(-Float.MAX_VALUE, 75f)
-
+    fun sentinelFramesKeepBaseInLaneZeroAndAddSectionOnlyToLaneOne() {
         val result = S5MegpoidEventPitchTripleFrameTrackBuilder.build(
-            adjustedPrimaryLaneByFrame = adjusted,
-            eventOverrideLaneByFrame = override
+            baseCurveLaneByFrame = floatArrayOf(10f, 20f, 30f),
+            middleLaneSectionContributionByFrame = floatArrayOf(1.5f, 2.5f, 3.5f),
+            eventOverrideLaneByFrame = floatArrayOf(
+                -Float.MAX_VALUE, 75f, -Float.MAX_VALUE
+            ),
+            nativeParam3 = 72
         )
 
-        assertEquals(6, result.size)
+        // param_3 = 72 -> (72 - 0x45) * 100 = +300 cents.
         assertArrayEquals(
             floatArrayOf(
-                100f, 100f, -Float.MAX_VALUE,
-                -250f, -250f, 75f
+                10f, 11.5f, -Float.MAX_VALUE,
+                375f, 375f, 75f,
+                30f, 33.5f, -Float.MAX_VALUE
             ),
             result,
             0f
@@ -30,21 +32,7 @@ class S5MegpoidEventPitchTripleFrameTrackBuilderTest {
     }
 
     @Test
-    fun preservesNonFiniteAndNanPayloadBitsAcrossAllOutputLanes() {
-        val adjustedNan = Float.fromBits(0x7FC01234)
-        val overrideNan = Float.fromBits(0x7FC05678)
-        val result = S5MegpoidEventPitchTripleFrameTrackBuilder.build(
-            adjustedPrimaryLaneByFrame = floatArrayOf(adjustedNan),
-            eventOverrideLaneByFrame = floatArrayOf(overrideNan)
-        )
-
-        assertEquals(0x7FC01234, result[0].toRawBits())
-        assertEquals(0x7FC01234, result[1].toRawBits())
-        assertEquals(0x7FC05678, result[2].toRawBits())
-    }
-
-    @Test
-    fun descriptorSnapshotFeedsNativeOverrideTrackIntoThirdLane() {
+    fun descriptorSnapshotFeedsOverrideAndNativeParam3IntoFirstTwoLanes() {
         val descriptorBytes = ByteBuffer.allocate(
             2 * S5MegpoidEventFrameOverrideTrackBuilder.DESCRIPTOR_BYTES
         ).order(ByteOrder.LITTLE_ENDIAN)
@@ -58,17 +46,21 @@ class S5MegpoidEventPitchTripleFrameTrackBuilderTest {
         val snapshot = S5MegpoidEventFrameOverrideDescriptorSnapshot(descriptorBytes)
 
         val result = S5MegpoidEventPitchTripleFrameTrackBuilder.buildFromDescriptorSnapshot(
-            adjustedPrimaryLaneByFrame = floatArrayOf(10f, 20f, 30f),
+            baseCurveLaneByFrame = floatArrayOf(10f, 20f, 30f),
+            middleLaneSectionContributionByFrame = floatArrayOf(4f, 5f, 6f),
             descriptorSnapshot = snapshot,
             eventRecordOffset08Value = 0L,
-            eventStartFrameAt18 = 0L
+            eventStartFrameAt18 = 0L,
+            nativeParam3 = 72
         )
 
+        // All descriptor-covered frames are non-sentinel. The Section
+        // contribution is not applied; each primary lane is override + 300.
         assertArrayEquals(
             floatArrayOf(
-                10f, 10f, 120f,
-                20f, 20f, 120f,
-                30f, 30f, 240f
+                420f, 420f, 120f,
+                420f, 420f, 120f,
+                540f, 540f, 240f
             ),
             result,
             0f
@@ -76,19 +68,21 @@ class S5MegpoidEventPitchTripleFrameTrackBuilderTest {
     }
 
     @Test
-    fun emptyDescriptorSnapshotPreservesMissingSentinelInThirdLane() {
+    fun emptyDescriptorSnapshotLeavesSentinelAndUsesSectionContribution() {
         val snapshot = S5MegpoidEventFrameOverrideDescriptorSnapshot(ByteArray(0))
         val result = S5MegpoidEventPitchTripleFrameTrackBuilder.buildFromDescriptorSnapshot(
-            adjustedPrimaryLaneByFrame = floatArrayOf(11f, 22f),
+            baseCurveLaneByFrame = floatArrayOf(11f, 22f),
+            middleLaneSectionContributionByFrame = floatArrayOf(0.25f, -0.5f),
             descriptorSnapshot = snapshot,
             eventRecordOffset08Value = 0L,
-            eventStartFrameAt18 = 0L
+            eventStartFrameAt18 = 0L,
+            nativeParam3 = 69
         )
 
         assertArrayEquals(
             floatArrayOf(
-                11f, 11f, -Float.MAX_VALUE,
-                22f, 22f, -Float.MAX_VALUE
+                11f, 11.25f, -Float.MAX_VALUE,
+                22f, 21.5f, -Float.MAX_VALUE
             ),
             result,
             0f
@@ -100,11 +94,28 @@ class S5MegpoidEventPitchTripleFrameTrackBuilderTest {
     }
 
     @Test
-    fun rejectsDifferentInputFrameCounts() {
+    fun preservesOverrideNanPayloadInThirdLaneAndUsesItAsNonSentinel() {
+        val overrideNan = Float.fromBits(0x7FC05678)
+        val result = S5MegpoidEventPitchTripleFrameTrackBuilder.build(
+            baseCurveLaneByFrame = floatArrayOf(5f),
+            middleLaneSectionContributionByFrame = floatArrayOf(3f),
+            eventOverrideLaneByFrame = floatArrayOf(overrideNan),
+            nativeParam3 = 69
+        )
+
+        assertEquals(true, result[0].isNaN())
+        assertEquals(true, result[1].isNaN())
+        assertEquals(0x7FC05678, result[2].toRawBits())
+    }
+
+    @Test
+    fun rejectsMismatchedInputFrameCounts() {
         assertThrows(IllegalArgumentException::class.java) {
             S5MegpoidEventPitchTripleFrameTrackBuilder.build(
-                adjustedPrimaryLaneByFrame = floatArrayOf(1f, 2f),
-                eventOverrideLaneByFrame = floatArrayOf(3f)
+                baseCurveLaneByFrame = floatArrayOf(1f, 2f),
+                middleLaneSectionContributionByFrame = floatArrayOf(3f),
+                eventOverrideLaneByFrame = floatArrayOf(4f, 5f),
+                nativeParam3 = 69
             )
         }
     }

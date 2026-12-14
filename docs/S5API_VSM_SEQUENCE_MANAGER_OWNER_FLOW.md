@@ -865,3 +865,28 @@ the independent `S5ApiFramePitchInputs` F0/gate/Gaussian matrix.
 Evidence: `VEA-VSM-event-pitch-triple`, workflow run
 [49116370102](https://github.com/Kmj130830/VEA/actions/runs/49116370102).
 Static decompilation only; no vendor VSM code was executed.
+
+### Corrected Android final-lane selection
+
+A closer read of the full `FUN_1801454A0` decompilation shows that the
+three slots are not always identical in their first two positions. The
+final per-frame operation is:
+
+- If `param_9[frame]` is not exactly `-FLT_MAX`, both lane 0 and lane 1
+  are replaced by `param_9[frame] + (param_3 - 0x45) * 100`.
+- If `param_9[frame]` is `-FLT_MAX`, lane 0 keeps the working curve value;
+  lane 1 receives the separate Section-derived additive term. The third
+  lane always preserves the original `param_9[frame]` value.
+- The Section-derived additive term is formed upstream from the sine,
+  scalar interpolation, descriptor amplitude, and edge/fade envelope.
+  VEA's final packer accepts that computed value as an input; it does not
+  approximate the Section algorithm.
+
+The Android `S5MegpoidEventPitchTripleFrameTrackBuilder` now reproduces
+this final sentinel/non-sentinel selection. Its three inputs are the
+pre-override working curve, the already computed middle-lane Section
+contribution, and the expanded descriptor override vector, plus raw
+native argument 3. This fixes the earlier incomplete packer that copied
+the same value into lanes 0 and 1 unconditionally. The independent
+`S5ApiFramePitchInputs` F0/gate/Gaussian phone-event matrix remains a
+separate path.
