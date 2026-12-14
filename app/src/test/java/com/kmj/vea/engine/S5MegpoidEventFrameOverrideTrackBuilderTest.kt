@@ -16,10 +16,10 @@ class S5MegpoidEventFrameOverrideTrackBuilderTest {
             descriptors = emptyList()
         )
 
-        assertEquals(0xFF7FFFFF, result[0].toRawBits())
-        assertEquals(0xFF7FFFFF, result[1].toRawBits())
-        assertEquals(0xFF7FFFFF, result[2].toRawBits())
-        assertEquals(0xFF7FFFFF, result[3].toRawBits())
+        assertEquals(-8388609, result[0].toRawBits())
+        assertEquals(-8388609, result[1].toRawBits())
+        assertEquals(-8388609, result[2].toRawBits())
+        assertEquals(-8388609, result[3].toRawBits())
     }
 
     @Test
