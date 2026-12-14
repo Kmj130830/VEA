@@ -196,6 +196,52 @@ class S5MegpoidEventFrameOverrideTrackBuilderTest {
     }
 
     @Test
+    fun eventRecordFieldsDeriveTheNativeDescriptorFrameOffset() {
+        val bytes = ByteBuffer.allocate(
+            3 * S5MegpoidEventFrameOverrideTrackBuilder.DESCRIPTOR_BYTES
+        ).order(ByteOrder.LITTLE_ENDIAN).apply {
+            putLong(0L)
+            putInt(10f.toRawBits())
+            putInt(0)
+            putLong(2L)
+            putInt(20f.toRawBits())
+            putInt(0)
+            putLong(4L)
+            putInt(30f.toRawBits())
+            putInt(0)
+        }.array()
+
+        // Native event offset: +0x08 - +0x18 = 12 - 10 = +2.
+        val result = S5MegpoidEventFrameOverrideTrackBuilder.buildFromEventRecordFields(
+            frameCount = 8,
+            eventRecordOffset08Value = 12L,
+            eventStartFrameAt18 = 10L,
+            littleEndianDescriptorBytes = bytes
+        )
+
+        assertArrayEquals(
+            floatArrayOf(
+                DEFAULT_SENTINEL, DEFAULT_SENTINEL,
+                10f, 10f, 20f, 20f, 30f, DEFAULT_SENTINEL
+            ),
+            result,
+            0f
+        )
+    }
+
+    @Test
+    fun eventRecordOffsetSubtractionFailsClosedOnSignedOverflow() {
+        assertThrows(ArithmeticException::class.java) {
+            S5MegpoidEventFrameOverrideTrackBuilder.buildFromEventRecordFields(
+                frameCount = 2,
+                eventRecordOffset08Value = Long.MIN_VALUE,
+                eventStartFrameAt18 = 1L,
+                littleEndianDescriptorBytes = ByteArray(0)
+            )
+        }
+    }
+
+    @Test
     fun decoderRejectsPartialDescriptorRows() {
         assertThrows(IllegalArgumentException::class.java) {
             S5MegpoidEventFrameOverrideTrackBuilder.decodeDescriptors(ByteArray(15))
