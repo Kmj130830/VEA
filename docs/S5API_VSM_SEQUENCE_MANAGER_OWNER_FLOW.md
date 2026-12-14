@@ -834,3 +834,34 @@ Evidence:
 - Artifact SHA-256: `fc1cd1983361a886b94163a5dbeaf1c4724c26e6c083c7620c498ee865671adb`
 - Branch: `work/megpoid-runtime-integration`
 - Static decompilation only; no VSM or S5API native code was executed.
+
+## Android event pitch triple packing boundary
+
+The focused static trace of `FUN_1801454A0` resolves the final frame-major
+output record to three float32 lanes (12 bytes per frame). The helper's
+packing loop writes the same adjusted scalar to offsets `+0x00` and
+`+0x04`, then copies the per-frame event-override value to `+0x08`.
+The override lane is not discarded after it has been used to alter the
+adjusted scalar: its original value, including the exact `-FLT_MAX`
+missing-value sentinel, remains in the third output lane.
+
+At the call site inside `FUN_18009CD20`, the previously expanded scratch
+vector at caller stack `+0xD8` is passed as the ninth argument
+(`param_9`) to `FUN_1801454A0`. The Kotlin
+`S5MegpoidEventFrameOverrideDescriptorSnapshot` owns the copied descriptor
+bytes, and `S5MegpoidEventFrameOverrideTrackBuilder` expands those bytes
+with the event frame bias. The new
+`S5MegpoidEventPitchTripleFrameTrackBuilder` uses that expanded vector as
+lane 2 and accepts the already adjusted primary scalar vector as its
+separate input.
+
+This is deliberately only the final packing boundary. The scalar/section
+preparation that produces the adjusted primary lane remains a separate
+stage; the Kotlin packer does not pretend to implement the complete
+`FUN_1801454A0` algorithm. Lane labels remain ordinal because the trace
+does not establish user-facing parameter names. This triple is also not
+the independent `S5ApiFramePitchInputs` F0/gate/Gaussian matrix.
+
+Evidence: `VEA-VSM-event-pitch-triple`, workflow run
+[49116370102](https://github.com/Kmj130830/VEA/actions/runs/49116370102).
+Static decompilation only; no vendor VSM code was executed.
