@@ -667,6 +667,51 @@ fade term. The phase term itself is `sin(2π * phaseIndex / period)`.
 These operations establish the numerical roles of the referenced fields,
 but not their editor-facing labels or intended units.
 
+### Section sample interpolation inputs
+
+The added instruction windows in
+[VSM region pitch contribution trace #49316720732](https://github.com/Kmj130830/VEA/actions/runs/49316720732)
+resolve the call at `0x180146c6d` without relying on Ghidra's pseudo-argument
+rendering:
+
+- The current 0x28-byte Section descriptor row contains a raw byte at
+  `+0x00), a signed integer at `+0x04`, a float at `+0x08`, and an
+  owned float-vector member beginning at `+0x10). The vector is copied
+  into the local Section sample buffer with `FUN_18006A050`.
+- The integer at descriptor `+0x04` is the multiplier named
+  `sectionPositionScale` in Android. It is not renamed to sample count:
+  the native expression uses it as a scalar multiplier for normalized
+  frame position.
+- The float at descriptor `+0x08` is multiplied by argument 6
+  (render-context `+0xC8`) before the descriptor is consumed. The
+  resulting value is retained as the effective descriptor amplitude.
+- The local frame index is reset when the active Section descriptor
+  changes. The loop uses its adjusted segment-frame count as the divisor.
+  The sample coordinate is evaluated in float32 order as
+  `(frameIndexWithinSegment / segmentFrameCount) * sectionPositionScale`.
+- Native `CVTTSS2SI` truncates that coordinate toward zero to obtain
+  the sample index. The residual coordinate is then passed as the
+  interpolation fraction.
+
+At the call instruction, the machine-code loads are unambiguous:
+
+| Register | Value |
+|---|---|
+| XMM0 | `sectionSamples[index]` |
+| XMM1 | `sectionSamples[index + 1]` |
+| XMM2 | `sectionPosition - float(index)` |
+
+This confirms the argument order for
+`S5MegpoidScalarSectionInterpolator.interpolate(start, end, fraction)`.
+Android now represents one owned descriptor as
+`S5MegpoidSectionSampleDescriptorSnapshot`; it copies the sample array,
+preserves the descriptor's raw flag byte and effective-amplitude bits,
+and computes this interpolation step with the same float32 operation
+order. It deliberately does not yet combine the value with the sine
+phase, edge/fade envelope, or final pitch triple.
+
+Static Windows x64 disassembly only; no vendor code was executed.
+
 ### Event-boundary helpers used by the triple builder
 
 - FUN_1801451B0 prepares an input vector for boundary processing when
@@ -696,8 +741,8 @@ but not their editor-facing labels or intended units.
   (end-start)*fraction, and NaN follows the doubled-fraction fallback.
   If either endpoint is NaN, the fallback is (start+end)+fraction.
   The portable Android helper is S5MegpoidScalarSectionInterpolator.
-  It is kept standalone until its exact caller parameters are mapped to
-  the region event data structure.
+  The confirmed caller mapping is documented in
+  "Section sample interpolation inputs" below.
 - FUN_180149330 allocates a destination float vector and memcpy-copies
   the source range. It does not calculate or rename the three lanes.
 
