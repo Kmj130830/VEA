@@ -626,7 +626,11 @@ The callsite also passes separate inputs: argument 3 is the event's
 32-bit field at `+0x48`, argument 4 points to event record `+0x38),
 argument 6 is the float at the render context `+0xC8), argument 7
 points to context `+0xDC), and argument 8 points to event record
-`+0x50). Argument 5 is the caller's retained section/context pointer.
+`+0x50). Argument 5 is a signed 64-bit frame-boundary/index value in
+this helper, not a pointer: the decompiled loop compares it with the
+source frame-vector extent, uses it as the initial frame cursor, and
+derives a half-span from the remaining vector length. Its caller-side
+producer and unit conversion still need a wider instruction window.
 Keep these independent rather than collapsing them into the frame-value
 vector.
 
