@@ -716,6 +716,37 @@ phase, edge/fade envelope, or final pitch triple.
 
 Static Windows x64 disassembly only; no vendor code was executed.
 
+### Per-frame Section contribution arithmetic
+
+The same per-frame loop then combines the interpolated sample with the
+periodic and envelope terms:
+
+- The sine period is the same adjusted segment-frame count stored in the
+  helper's double field before the frame loop. The phase expression is
+  `float((double(frameIndexWithinSegment) * 2π) / segmentFrameCount)`,
+  passed to `sinf`.
+- The raw edge coordinate is selected from one of two segment halves.
+  Before the midpoint it uses event-row float `+0x78); at/after the
+  midpoint it uses event-row float `+0x7C). Each control is transformed
+  by `2*value - 1`, then multiplied by the corresponding normalized
+  distance to the midpoint.
+- The edge envelope is `(rawEdgeCoordinate + 1)^2 * eventScale / 64`,
+  where `eventScale` is the signed 32-bit value dereferenced from
+  argument 4.
+- When the tail-fade branch is active, the edge envelope is further
+  multiplied by `fadeAccumulator^2`. The accumulator is decremented
+  after applying the multiplier.
+- The final additive term is
+  `(sinePhase + interpolatedSection) * effectiveAmplitude * edgeEnvelope`.
+  It is added only when the event override frame equals exact `-FLT_MAX`.
+
+VEA now has `S5MegpoidSectionContributionMath` for this arithmetic. It
+requires the already selected raw edge coordinate and optional fade
+accumulator as explicit inputs; it does not yet infer segment boundaries
+or activate the fade branch. This keeps the native arithmetic separate
+from the still-being-traced caller-side boundary scheduler.
+
+
 ### Event-boundary helpers used by the triple builder
 
 - FUN_1801451B0 prepares an input vector for boundary processing when
