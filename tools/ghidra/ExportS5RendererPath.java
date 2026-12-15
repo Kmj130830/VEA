@@ -575,7 +575,7 @@ public class ExportS5RendererPath extends GhidraScript {
 
             out.println("## Transform-state vector members and count-field access scan");
             out.println();
-            out.println("The transform-state copy helper FUN_18012AC30 treats +0x1400, +0x1418, +0x1450 and +0x1480 as adjacent 24-byte vector-like members. This scan finds every function with a non-stack memory operand at any of those offsets, then lists accesses to those members and +0x40 in the same functions. READ/WRITE labels are instruction-level candidates only; the base register still requires pointer-provenance review.");
+            out.println("The transform-state copy helper FUN_18012AC30 treats +0x1400, +0x1418, +0x1450, +0x1468 and +0x1480 as adjacent 24-byte vector-like members. This scan finds every function with a non-stack memory operand at any of those offsets, then lists accesses to those members and +0x40 in the same functions. READ/WRITE labels are instruction-level candidates only; the base register still requires pointer-provenance review.");
             out.println();
             out.println("| Address | Function | Entry | Access | Displacement | Operand | Instruction |");
             out.println("|---:|---|---:|---|---:|---|---|");
@@ -592,7 +592,7 @@ public class ExportS5RendererPath extends GhidraScript {
                     String operand = rawOperand.toLowerCase();
                     if (!operand.contains("[") ||
                         operand.contains("[rsp") || operand.contains("[rbp")) continue;
-                    if (operand.matches(".*\\+\\s*(0x1400|0x1418|0x1450|0x1480)(?![0-9a-f]).*")) {
+                    if (operand.matches(".*\\+\\s*(0x1400|0x1418|0x1450|0x1468|0x1480)(?![0-9a-f]).*")) {
                         transformFieldOwners.put(containing.getEntryPoint(), containing);
                     }
                 }
@@ -622,6 +622,8 @@ public class ExportS5RendererPath extends GhidraScript {
                             displacement = "+0x1418";
                         } else if (operand.matches(".*\\+\\s*0x1450(?![0-9a-f]).*")) {
                             displacement = "+0x1450";
+                        } else if (operand.matches(".*\\+\\s*0x1468(?![0-9a-f]).*")) {
+                            displacement = "+0x1468";
                         } else if (operand.matches(".*\\+\\s*0x1480(?![0-9a-f]).*")) {
                             displacement = "+0x1480";
                         } else if (operand.matches(".*\\+\\s*0x40(?![0-9a-f]).*")) {
