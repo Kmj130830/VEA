@@ -31,24 +31,53 @@ A third wrapper, FUN_180127330, forwards to FUN_1800aeea0, which writes a
 caller-supplied 32-bit value to engine-object offset +0x3678. This is a
 cursor/state update and is separate from copying either float buffer.
 
+## Confirmed producer for +0xB8
+
+The +0xB8 producer is now resolved by the per-frame S5API call path:
+
+1. `FUN_1800C7AD0` calls `FUN_18012B150` on the excitation-transform state.
+2. `FUN_18012B150` invokes `FUN_18012AD70`, which generates the current
+   excitation hop and writes its float32 samples to the transform-state
+   buffer at byte offset `+0x1480` (integer-word offset `+0x520`).
+3. `FUN_18012B450` copies `count * 4` bytes from that buffer into the
+   render object's `+0xB8) vector.
+4. The subsequent `FUN_180126D40` / `FUN_1800AEA60` accessor copies that
+   same vector to the caller.
+
+For the supplied AI Megpoid V7 setup, the count is 320. Thus the `+0xB8`
+buffer is **one 320-element float32 excitation block per render frame**.
+It is not the 1,024-sample FFT window, not the 513-bin complex spectrum,
+and not evidence of the final speaker waveform. The normal Megpoid FFT gate
+may skip excitation windowing/FFT while this hop is still generated and copied.
+
+## Remaining producer question for +0xA0
+
+The `+0xA0` accessor is separate and has the same declared element count.
+Its per-frame copy call is `FUN_18012B470`, issued from
+`FUN_1800C7AD0` alongside the excitation generation and `+0xB8) copy.
+The source buffer and signal-domain meaning of this second copy are still
+being traced. It must not yet be named as PCM, a carrier signal, or a stereo
+channel.
+
 ## What this does and does not establish
 
-The callsite proves that the higher-level renderer exposes two distinct
-float buffers of the same declared element count. The current static evidence
-does not prove that either buffer is already interleaved PCM, left/right audio,
-or the final speaker waveform. Their signal-domain meaning and scaling need
-to be established by tracing the producer writes to engine offsets +0xA0 and
-+0xB8 and the consumers after the accessor calls.
+The two accessors expose different per-frame float buffers, but that does
+not make them left/right channels. Only the `+0xB8` producer is currently
+identified as excitation samples. The `+0xA0` source remains unresolved.
+Neither buffer has been shown to be final interleaved PCM or the final
+speaker waveform.
 
-VEA therefore must not label these arrays as PCM yet. The Android renderer
-still needs the model forward graph, output-domain conversion, sample-rate
-handling, channel layout, and a verified WAV export stage.
+VEA therefore must keep these streams semantically separate. The Android
+renderer still needs the complete model-to-output mapping, a verified
+output-domain conversion, sample-rate handling, channel layout, and a
+verified WAV export path before an end-to-end vocal render can be claimed.
 
 ## Porting note
 
-The two source offsets and shared count are now part of the analysis record.
-A future Android callback bridge should preserve them as two named-but-neutral
-float streams until the producer/consumer dataflow proves their semantics.
+Preserve the accessor streams as two separately named float payloads.
+The `+0xB8` payload can be tagged as excitation; keep `+0xA0` neutral until
+its producer is resolved. Do not interleave them as audio channels merely
+because their element counts match.
 
 ## VSM sampling-rate boundary
 
