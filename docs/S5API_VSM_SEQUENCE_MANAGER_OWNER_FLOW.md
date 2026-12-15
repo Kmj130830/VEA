@@ -1028,32 +1028,40 @@ the final-boundary step setup at `0x180146bc4`, and the frame update at
 The state constructor also exposes `forFinalSection(pitchFrameCount, finalSectionStartFrame)`, which derives the native remaining span as `pitchFrameCount - finalSectionStartFrame`. It does not decide whether the boundary list is exhausted; that activation condition remains an explicit responsibility of the upstream scheduler.
 Static Windows AMD64 disassembly only; no vendor code was executed.
 
-### Post-preparation Section boundary vector consumption
+### Native Section boundary reverse-and-pop consumption
 
-After the event helper calls `FUN_1802bdb20(local_218, piStack_210)`,
-that helper reverses the boundary vector in place. Its implementation has
-AVX2 and 128-bit SIMD paths, followed by a scalar 32-bit-element reversal
-for any remaining entries. It is a reverse operation, not a sort or
-deduplication step.
+The event helper calls `FUN_1802bdb20` at `0x180146a2e`. Its
+implementation reverses the collected 32-bit boundary vector in place:
+it has an AVX2 path, a 128-bit vector path, and a scalar 32-bit-element
+remainder. This is a reverse operation, not a sort or deduplication step.
 
-The consumer then reads the final int at `end[-1]` and decrements the end
-pointer. Because the vector has been reversed, the combined reverse-then-
-pop sequence consumes the boundaries in their original append order. At
-each subsequent Section transition it repeats that tail-pop operation
-only when `begin != end`. Immediately after a pop, `begin == end` means
-the selected Section has no later pending boundary in that vector. In the
-native loop this check occurs during the Section-transition path; when
-true, the fade step is set to the reciprocal of the pitch track's
-remaining frame count from the current frame.
+Immediately afterward, the helper reads `end[-1]` and decrements the
+end pointer (`0x180146a33`–`0x180146a42`). At each later Section
+transition it checks whether begin and end differ (`0x180146ae8`–
+`0x180146aec`); only when an entry remains does it pop the next
+32-bit value. Because the vector was reversed first, reverse-then-pop
+consumes the original append order.
 
-Android represents the two native operations explicitly in
-`S5MegpoidSectionBoundaryCursor`: it copies the original append order,
-reverses the owned array once, and then pops from the final element. It
-does not reproduce the SIMD implementation because the observable result
-is the same 32-bit integer order. It also does not generate the vector or
-map boundary integers to Section descriptors. A final selection can
-create the stateful `S5MegpoidSectionFadeAccumulator` at the frame where
-that Section becomes active.
+After the selected Section descriptor is refreshed, the helper compares
+the same begin/end pointers again at `0x180146beb`–`0x180146bef`.
+Equality is the final-Section condition. Only on that branch does it
+compute the remaining pitch-frame count and set the fade step to
+`1.0f / remainingFrames` (`0x180146bf1`–`0x180146c29`).
+
+During each frame, the current fade accumulator is squared and multiplied
+into the edge envelope (`powf` at `0x180146d22`, multiply at
+`0x180146d2a`); the accumulator is then reduced by the fade step at
+`0x180146d2e`. This confirms the order applied by
+`S5MegpoidSectionFadeAccumulator`: square, multiply, then float32
+subtraction.
+
+Android represents the observable sequence in
+`S5MegpoidSectionBoundaryCursor`: copy the original append order,
+reverse the owned array once, and pop from its final element. It preserves
+duplicates and does not map the integer values to Section descriptors.
+A final selection can create the stateful fade at the frame where that
+Section becomes active. This remains a value-level port; it does not
+connect the native boundary producer to `SynthesisEngine.render()`.
 
 Evidence: `FUN_1801454A0`, reads at `0x180146a33` and `0x180146bc4`,
 followed by the `local_218 == piStack_210` comparison and fade-step setup in

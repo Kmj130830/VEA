@@ -38,6 +38,17 @@ class S5MegpoidSectionBoundaryCursorTest {
     }
 
     @Test
+    fun reverseAndPopPreservesDuplicateEntriesWithoutSorting() {
+        val cursor = S5MegpoidSectionBoundaryCursor(intArrayOf(4, 1, 4, 3))
+
+        assertEquals(4, cursor.popLast()!!.boundaryIndex)
+        assertEquals(1, cursor.popLast()!!.boundaryIndex)
+        assertEquals(4, cursor.popLast()!!.boundaryIndex)
+        assertEquals(3, cursor.popLast()!!.boundaryIndex)
+        assertNull(cursor.popLast())
+    }
+
+    @Test
     fun ownsPreparedBoundaryIndices() {
         val source = intArrayOf(1, 4)
         val cursor = S5MegpoidSectionBoundaryCursor(source)
