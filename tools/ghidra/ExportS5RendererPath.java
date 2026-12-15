@@ -573,6 +573,86 @@ public class ExportS5RendererPath extends GhidraScript {
             }
             out.println();
 
+            out.println("## Excitation-state +0x1400 buffer and +0x40 count field scan");
+            out.println();
+            out.println("FUN_18012B470 copies from state +0x1400 for the float count stored at state +0x40. This scan first finds every function with a non-stack memory operand at +0x1400, then lists both +0x1400 and +0x40 accesses inside those functions. READ/WRITE labels are instruction-level candidates only; the base register still requires pointer-provenance review.");
+            out.println();
+            out.println("| Address | Function | Entry | Access | Displacement | Operand | Instruction |");
+            out.println("|---:|---|---:|---|---:|---|---|");
+            LinkedHashMap<Address, Function> transformFieldOwners = new LinkedHashMap<>();
+            InstructionIterator transformFieldScan =
+                currentProgram.getListing().getInstructions(true);
+            while (transformFieldScan.hasNext()) {
+                monitor.checkCancelled();
+                Instruction ins = transformFieldScan.next();
+                Function containing = currentProgram.getFunctionManager()
+                    .getFunctionContaining(ins.getAddress());
+                if (containing == null) continue;
+                for (String rawOperand : ins.toString().split(",")) {
+                    String operand = rawOperand.toLowerCase();
+                    if (!operand.contains("[") ||
+                        operand.contains("[rsp") || operand.contains("[rbp")) continue;
+                    if (operand.matches(".*\\+\\s*0x1400(?![0-9a-f]).*")) {
+                        transformFieldOwners.put(containing.getEntryPoint(), containing);
+                    }
+                }
+            }
+            int transformFieldAccessCount = 0;
+            for (Function owner : transformFieldOwners.values()) {
+                InstructionIterator ownerInstructions =
+                    currentProgram.getListing().getInstructions(owner.getBody(), true);
+                while (ownerInstructions.hasNext()) {
+                    monitor.checkCancelled();
+                    Instruction ins = ownerInstructions.next();
+                    String assembly = ins.toString();
+                    String lowerAssembly = assembly.toLowerCase();
+                    int firstSpace = lowerAssembly.indexOf(' ');
+                    String mnemonic = firstSpace >= 0
+                        ? lowerAssembly.substring(0, firstSpace)
+                        : lowerAssembly;
+                    String[] operands = assembly.split(",");
+                    for (int operandIndex = 0; operandIndex < operands.length; operandIndex++) {
+                        String operand = operands[operandIndex].toLowerCase();
+                        if (!operand.contains("[") ||
+                            operand.contains("[rsp") || operand.contains("[rbp")) continue;
+                        String displacement = null;
+                        if (operand.matches(".*\\+\\s*0x1400(?![0-9a-f]).*")) {
+                            displacement = "+0x1400";
+                        } else if (operand.matches(".*\\+\\s*0x40(?![0-9a-f]).*")) {
+                            displacement = "+0x40";
+                        }
+                        if (displacement == null) continue;
+                        String access;
+                        if ("lea".equals(mnemonic)) {
+                            access = "ADDRESS";
+                        } else if (operandIndex > 0 ||
+                            mnemonic.startsWith("cmp") || mnemonic.startsWith("test") ||
+                            mnemonic.startsWith("bt")) {
+                            access = "READ";
+                        } else if (mnemonic.startsWith("mov") || mnemonic.startsWith("stos") ||
+                            mnemonic.startsWith("xchg")) {
+                            access = "WRITE";
+                        } else {
+                            access = "READ/WRITE?";
+                        }
+                        transformFieldAccessCount++;
+                        if (transformFieldAccessCount <= 2000) {
+                            out.printf("| %s | %s | %s | %s | %s | %s | %s |%n",
+                                ins.getAddress(), owner.getName(), owner.getEntryPoint(),
+                                access, displacement, operands[operandIndex].replace("|", "\\\\|"),
+                                assembly.replace("|", "\\\\|"));
+                        }
+                    }
+                }
+            }
+            out.println();
+            out.println("- Functions with a +0x1400 access: " + transformFieldOwners.size());
+            out.println("- +0x1400 / same-function +0x40 candidate accesses: " + transformFieldAccessCount);
+            if (transformFieldAccessCount > 2000) {
+                out.println("- Only the first 2000 candidate accesses are listed.");
+            }
+            out.println();
+
             out.println("## Render-context and sequence-to-frame owner callsite windows");
             out.println();
             out.println("The following callers surround the native render-context entry and S5API forward path. These instruction windows preserve Win64 register/stack argument setup and buffer-pointer arithmetic so the phone-sequence position grid can be distinguished from the 513-bin spectral grid.");
