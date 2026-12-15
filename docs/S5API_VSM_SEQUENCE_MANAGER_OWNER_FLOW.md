@@ -1030,8 +1030,8 @@ Static Windows AMD64 disassembly only; no vendor code was executed.
 
 ### Post-preparation Section boundary vector consumption
 
-After the event helper has prepared its Section transition vector and
-passed the vector's begin/end pointers through `FUN_1802bdb20`, the
+After the event helper calls `FUN_1802bdb20(local_218, piStack_210)` on
+its Section transition vector, the
 consumer reads the final int at `end[-1]` and decrements the end pointer.
 At each subsequent Section transition it repeats that tail-pop operation
 only when `begin != end`. Immediately after a pop, `begin == end` means
@@ -1048,7 +1048,7 @@ Section descriptor mapping. A final selection can create the stateful
 `S5MegpoidSectionFadeAccumulator` at the frame where that Section begins.
 
 Evidence: `FUN_1801454A0`, reads at `0x180146a33` and `0x180146bc4`,
-followed by the `local_218 == piStack_210` check at `0x180146c??` in
+followed by the `local_218 == piStack_210` comparison and fade-step setup in
 `VEA-VSM-region-pitch-contribution`, workflow
 [#49318628293](https://github.com/Kmj130830/VEA/actions/runs/49318628293).
 Static Windows AMD64 decompilation only; no vendor code was executed.

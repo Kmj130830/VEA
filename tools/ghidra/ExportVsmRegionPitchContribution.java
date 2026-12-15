@@ -146,6 +146,13 @@ public class ExportVsmRegionPitchContribution extends GhidraScript {
             printCallWindows(out, "1801454a0", "180099010", 28, 42);
             out.println();
 
+            out.println("## Section boundary and fade transition instruction windows");
+            out.println();
+            printAddressWindow(out, "1801454a0", "180146a79", 18, 34);
+            printAddressWindow(out, "1801454a0", "180146bc4", 18, 30);
+            printAddressWindow(out, "1801454a0", "180146d0d", 18, 24);
+            out.println();
+
             out.println("## Direct callers of each seeded helper");
             out.println();
             out.println("| Target | Caller | Call site |");
@@ -228,6 +235,29 @@ public class ExportVsmRegionPitchContribution extends GhidraScript {
             out.println();
             printWindow(out, instructions, i, before, after);
         }
+    }
+
+    private void printAddressWindow(PrintWriter out, String functionSeed,
+                                     String instructionAddress,
+                                     int before, int after) {
+        Function function = functionAt(functionSeed);
+        if (function == null) {
+            out.println("Function for address window could not be resolved.");
+            return;
+        }
+        List<Instruction> functionInstructions = instructions(function);
+        Address requested = toAddr(instructionAddress);
+        for (int i = 0; i < functionInstructions.size(); i++) {
+            if (functionInstructions.get(i).getAddress().equals(requested)) {
+                out.println("### " + function.getName() + " around `" +
+                    requested + "`");
+                out.println();
+                printWindow(out, functionInstructions, i, before, after);
+                return;
+            }
+        }
+        out.println("No instruction found at `" + requested + "`.");
+        out.println();
     }
 
     private void printWindow(PrintWriter out, List<Instruction> instructions,
