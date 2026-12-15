@@ -69,17 +69,27 @@ At the callsite, `stateHandle` is the root's `+0x78` handle and
 constructed at that same byte offset; its constructor receives the native
 hop count. For the supplied AI Megpoid V7 setup, that count is 320.
 
-This resolves the copy source field and length, but not who populates the
-pointer stored at state `+0x1400`, what samples it contains, or its
-signal-domain meaning. It must not yet be named as PCM, a carrier signal,
-or a stereo channel. A targeted whole-module access scan is being added
-to find the field's writers and the related count-field accesses.
+The `+0x1400` address is the start of a 24-byte dynamic-array member
+in this transform-state object. This is supported by the copy routine
+`FUN_18012AC30`: it passes source and destination addresses at
+`+0x1400` to `FUN_18001A840`, whose implementation copies 4-byte
+elements using the three-pointer begin/end/capacity layout of an
+MSVC-style vector. The same copy routine handles adjacent vector-like
+members at `+0x1418`, `+0x1450`, and `+0x1480`.
+
+This resolves the member's container type and the accessor's element count,
+but not which routine fills the `+0x1400` vector, the values it contains,
+or its signal-domain meaning. It must not yet be named as PCM, a carrier
+signal, or a stereo channel. The scan's `FUN_180128A50` write of
+`0xFFFFFFFF` at the same numeric offset belongs to a different
+0x1418-byte object and is not the vector initializer for this
+0x14A0-byte transform state.
 
 ## What this does and does not establish
 
 The two accessors expose different per-frame float buffers, but that does
 not make them left/right channels. Only the `+0xB8` producer is currently
-identified as excitation samples. The `+0xA0` source remains unresolved.
+identified as excitation samples. The `+0xA0` vector's element type/layout is now identified as float32, but its producer and signal meaning remain unresolved.
 Neither buffer has been shown to be final interleaved PCM or the final
 speaker waveform.
 
@@ -91,8 +101,8 @@ verified WAV export path before an end-to-end vocal render can be claimed.
 ## Porting note
 
 Preserve the accessor streams as two separately named float payloads.
-The `+0xB8` payload can be tagged as excitation; keep `+0xA0` neutral until
-its producer is resolved. Do not interleave them as audio channels merely
+The `+0xB8` payload can be tagged as excitation; keep `+0xA0` as an opaque float32 feature vector until
+its producer and signal meaning are resolved. Do not interleave them as audio channels merely
 because their element counts match.
 
 ## VSM sampling-rate boundary
