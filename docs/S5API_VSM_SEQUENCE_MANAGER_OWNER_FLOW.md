@@ -970,3 +970,28 @@ native argument 3. This fixes the earlier incomplete packer that copied
 the same value into lanes 0 and 1 unconditionally. The independent
 `S5ApiFramePitchInputs` F0/gate/Gaussian phone-event matrix remains a
 separate path.
+
+### Section edge-coordinate half-segment transform
+
+The `FUN_1801454A0` per-frame loop selects one of two edge controls around
+the half-segment boundary. With the frame index expressed relative to the
+selected segment start and the native half-segment divisor supplied by the
+upstream boundary scheduler, the raw coordinate is:
+
+- At or before the midpoint:
+  `(2 * firstHalfControl - 1) * (1 - frameIndex / halfSegmentFrameCount)`
+- After the midpoint:
+  `(2 * secondHalfControl - 1) * ((frameIndex - halfSegmentFrameCount) / halfSegmentFrameCount)`
+
+The split is strict: a frame exactly at the midpoint stays in the first
+branch and yields zero. The native instructions use float32 additions,
+subtractions, divisions, and multiplication in that order. The Android
+`S5MegpoidSectionEdgeCoordinateBuilder` ports only this arithmetic.
+It deliberately accepts the already selected half-segment divisor and
+does not derive that divisor or section start from event scheduling.
+
+Evidence: `FUN_1801454A0`, decompilation around `0x180146c9a` through
+`0x180146d0d`, and the corresponding instruction window in
+`VEA-VSM-region-pitch-contribution`, workflow
+[#49318628293](https://github.com/Kmj130830/VEA/actions/runs/49318628293).
+Static Windows AMD64 disassembly only; no vendor code was executed.
