@@ -77,6 +77,15 @@ elements using the three-pointer begin/end/capacity layout of an
 MSVC-style vector. The same copy routine handles adjacent vector-like
 members at `+0x1418`, `+0x1450`, and `+0x1480`.
 
+The constructor `FUN_180128C40` explicitly zeroes the three pointer words
+of the `+0x1450`, `+0x1468` and `+0x1480` members. The access scan
+therefore also tracks `+0x1468` as an auxiliary vector-layout candidate.
+Unlike the other four offsets, `+0x1468` is not copied by
+`FUN_18012AC30`; its producer and purpose remain open. The constructor
+does not directly initialize `+0x1400` or `+0x1418` in the examined
+instruction range, so their initialization must be traced through another
+owner or setup path.
+
 This resolves the member's container type and the accessor's element count,
 but not which routine fills the `+0x1400` vector, the values it contains,
 or its signal-domain meaning. It must not yet be named as PCM, a carrier
