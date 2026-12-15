@@ -174,7 +174,7 @@ public class ExportS5RendererPath extends GhidraScript {
                 "1800c1a30", "1800ccdb0", "1800ccafd",
                 "180127720", "180127a40",
                 "18012b470", "18012b450", "18012c730", "1800c7ad0",
-                "180128c40", "180129240", "1800d8940", "1800bca40", "1800af170",
+                "180128c40", "180129240", "180129760", "1800d8940", "1800bca40", "1800af170",
                 "1800af230", "180126940", "180127220", "180127630",
                 // The output overlap descriptor is built by the render-state
                 // configuration helper chain; retain every constructor and
