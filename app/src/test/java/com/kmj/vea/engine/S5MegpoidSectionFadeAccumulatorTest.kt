@@ -6,6 +6,26 @@ import org.junit.Test
 
 class S5MegpoidSectionFadeAccumulatorTest {
     @Test
+    fun finalSectionFactoryUsesTheRemainingPitchTrackFrameRange() {
+        val fade = S5MegpoidSectionFadeAccumulator.forFinalSection(
+            pitchFrameCount = 10,
+            finalSectionStartFrame = 6
+        )
+
+        assertEquals(4, fade.remainingFrames)
+        assertEquals(1.0f, fade.applyToEdgeEnvelope(1.0f), 0f)
+        assertEquals(0.5625f, fade.applyToEdgeEnvelope(1.0f), 0f)
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun finalSectionFactoryRejectsAStartAtOrBeyondTheEnd() {
+        S5MegpoidSectionFadeAccumulator.forFinalSection(
+            pitchFrameCount = 10,
+            finalSectionStartFrame = 10
+        )
+    }
+
+    @Test
     fun appliesCurrentSquareBeforeFloat32Decrement() {
         val fade = S5MegpoidSectionFadeAccumulator(remainingFrameCount = 4)
 

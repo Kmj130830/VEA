@@ -1024,4 +1024,6 @@ the final-boundary step setup at `0x180146bc4`, and the frame update at
 `0x180146d0d`–`0x180146d27` in Ghidra artifact
 `VEA-VSM-region-pitch-contribution`, workflow
 [#49318628293](https://github.com/Kmj130830/VEA/actions/runs/49318628293).
+
+The state constructor also exposes `forFinalSection(pitchFrameCount, finalSectionStartFrame)`, which derives the native remaining span as `pitchFrameCount - finalSectionStartFrame`. It does not decide whether the boundary list is exhausted; that activation condition remains an explicit responsibility of the upstream scheduler.
 Static Windows AMD64 disassembly only; no vendor code was executed.

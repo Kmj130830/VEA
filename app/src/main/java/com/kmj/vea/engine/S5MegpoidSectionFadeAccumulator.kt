@@ -13,15 +13,36 @@ package com.kmj.vea.engine
 internal class S5MegpoidSectionFadeAccumulator(
     remainingFrameCount: Int
 ) {
-    private val totalFrameCount = remainingFrameCount
-    private val decrement = 1.0f / remainingFrameCount.toFloat()
+    private val totalFrameCount = remainingFrameCount.also {
+        require(it > 0) {
+            "The native tail fade requires at least one remaining frame."
+        }
+    }
+    private val decrement = 1.0f / totalFrameCount.toFloat()
 
     private var currentValue = 1.0f
     private var processedFrameCount = 0
 
-    init {
-        require(remainingFrameCount > 0) {
-            "The native tail fade requires at least one remaining frame."
+    companion object {
+        /**
+         * Creates the fade state at the beginning of the final Section tail.
+         *
+         * Native sets fadeStep to 1 / (pitchFrameCount - currentFrameIndex)
+         * when the prepared Section-boundary list is exhausted.
+         */
+        fun forFinalSection(
+            pitchFrameCount: Int,
+            finalSectionStartFrame: Int
+        ): S5MegpoidSectionFadeAccumulator {
+            require(pitchFrameCount > 0) {
+                "The native pitch frame count must be positive."
+            }
+            require(finalSectionStartFrame in 0 until pitchFrameCount) {
+                "The final Section start must belong to the pitch frame range."
+            }
+            return S5MegpoidSectionFadeAccumulator(
+                remainingFrameCount = pitchFrameCount - finalSectionStartFrame
+            )
         }
     }
 
