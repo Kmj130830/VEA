@@ -86,6 +86,15 @@ does not directly initialize `+0x1400` or `+0x1418` in the examined
 instruction range, so their initialization must be traced through another
 owner or setup path.
 
+Ownership is not established for the `+0x1400` and `+0x1418` slots.
+The paired destructor path `FUN_180129A50` -> `FUN_180129760` releases
+the three vector allocations at `+0x1450`, `+0x1468` and `+0x1480`,
+but does not release either `+0x1400` or `+0x1418`. The copy helper
+proves a three-pointer, 4-byte-element range layout, not that these two
+ranges are normally owned by this object. Treat them as opaque,
+possibly externally managed vector-like views until the initializer and
+lifetime owner are found.
+
 This resolves the member's container type and the accessor's element count,
 but not which routine fills the `+0x1400` vector, the values it contains,
 or its signal-domain meaning. It must not yet be named as PCM, a carrier
