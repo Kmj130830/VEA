@@ -15,6 +15,13 @@ import kotlin.math.sqrt
  * threshold. Their physical units are not yet confirmed; do not infer Hz from
  * the field names or model tensor dimensions.
  */
+internal data class S5MegpoidExcitationFrameSamples(
+    /** Per-sample cumulative phase copied by the native render root +0xA0 path. */
+    val phaseTrajectorySamples: FloatArray,
+    /** Generated periodic/noise excitation hop copied by the native +0xB8 path. */
+    val excitationSamples: FloatArray
+)
+
 internal class S5MegpoidExcitationGenerator(
     private val phaseScale: Float,
     private val periodScale: Float,
@@ -45,7 +52,23 @@ internal class S5MegpoidExcitationGenerator(
         targetF0: Float,
         targetNoiseGain: Float,
         targetHarmonicGain: Float
-    ): FloatArray {
+    ): FloatArray = generateFrame(
+        sampleCount = sampleCount,
+        targetF0 = targetF0,
+        targetNoiseGain = targetNoiseGain,
+        targetHarmonicGain = targetHarmonicGain
+    ).excitationSamples
+
+    /**
+     * Returns both native per-hop payloads from FUN_18012AD70:
+     * the cumulative phase trajectory and the generated excitation samples.
+     */
+    fun generateFrame(
+        sampleCount: Int,
+        targetF0: Float,
+        targetNoiseGain: Float,
+        targetHarmonicGain: Float
+    ): S5MegpoidExcitationFrameSamples {
         require(sampleCount > 0)
         val inverseCount = if (sampleCount < 2) 0f else 1f / sampleCount
         val f0Step = (targetF0 - previousF0) * inverseCount
@@ -97,7 +120,10 @@ internal class S5MegpoidExcitationGenerator(
             val noise = gaussianNoise() * noiseGain
             output[i] = periodic + noise
         }
-        return output
+        return S5MegpoidExcitationFrameSamples(
+            phaseTrajectorySamples = phases,
+            excitationSamples = output
+        )
     }
 
     internal val phaseForTesting: Float
