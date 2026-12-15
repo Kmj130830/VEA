@@ -374,7 +374,7 @@ public class ExportS5RendererPath extends GhidraScript {
             out.println("- FUN_18005a980 / FUN_180032750: upstream config and category-map callers");
             out.println();
 
-            out.println("## Multi-part modulation dispatcher callsites");
+            out.println("## Multi-part modulation and per-frame buffer callsites");
             out.println();
             out.println("| Target | Caller | Call site |");
             out.println("|---:|---|---:|");
@@ -409,7 +409,13 @@ public class ExportS5RendererPath extends GhidraScript {
             Function modulationCaller =
                 currentProgram.getFunctionManager().getFunctionAt(toAddr("1800c7ad0"));
             if (modulationCaller != null) {
-                String[] modulationCallTargets = {"1800c3930", "1800c39f0", "1800c4080"};
+                // Keep the excitation write and both provider-copy callsites
+                // beside the output-head calls. These windows recover the
+                // caller-owned destination pointers for the two float vectors.
+                String[] modulationCallTargets = {
+                    "1800c3930", "1800c39f0", "1800c4080",
+                    "18012b150", "18012b470", "18012b450"
+                };
                 for (String targetHex : modulationCallTargets) {
                     Address targetAddress = toAddr(targetHex);
                     out.println("### FUN_1800c7ad0 call instruction to " + targetAddress);
@@ -634,7 +640,7 @@ public class ExportS5RendererPath extends GhidraScript {
 
             out.println("## Active multipart output-head and carrier callsite argument windows");
             out.println();
-            out.println("These instruction windows retain the Win64 register/stack setup and pointer arithmetic immediately before the active output-head calls. They are intended to recover the per-part feature pointers, modulation-table strides, carrier Dense inputs and the order of complex accumulation.");
+            out.println("These instruction windows retain the Win64 register/stack setup and pointer arithmetic before the output-head and excitation/provider-copy calls. They recover per-part feature pointers, modulation-table strides, carrier Dense inputs, generated excitation, and the destinations of the two provider float vectors.");
             out.println();
 
             String[][] outputHeadTargets = {
