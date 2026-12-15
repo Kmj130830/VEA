@@ -162,7 +162,7 @@ public class ExportS5RendererPath extends GhidraScript {
                 // Explicitly trace the output transform descriptor and its
                 // construction path; do not infer its fields from matching
                 // offsets in unrelated render-state objects.
-                "18012c740", "180040630", "18012b150", "18012ad70",
+                "18012c740", "180040630", "18012b150", "18012ad70", "18012ac30",
                 "18012b140", "18012b320", "18012b330",
                 "18012b4a0", "18012b620", "18012bb30",
                 "180129190", "180129450", "180128a50", "1800db6c0",
