@@ -40,7 +40,7 @@ The +0xB8 producer is now resolved by the per-frame S5API call path:
    excitation hop and writes its float32 samples to the transform-state
    buffer at byte offset `+0x1480` (integer-word offset `+0x520`).
 3. `FUN_18012B450` copies `count * 4` bytes from that buffer into the
-   render object's `+0xB8) vector.
+   render object's `+0xB8` vector.
 4. The subsequent `FUN_180126D40` / `FUN_1800AEA60` accessor copies that
    same vector to the caller.
 
@@ -54,7 +54,7 @@ may skip excitation windowing/FFT while this hop is still generated and copied.
 
 The `+0xA0` accessor is separate and has the same declared element count.
 Its per-frame copy call is `FUN_18012B470`, issued from
-`FUN_1800C7AD0` alongside the excitation generation and `+0xB8) copy.
+`FUN_1800C7AD0` alongside the excitation generation and `+0xB8` copy.
 The source buffer and signal-domain meaning of this second copy are still
 being traced. It must not yet be named as PCM, a carrier signal, or a stereo
 channel.
