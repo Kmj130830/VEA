@@ -61,7 +61,7 @@ public class ExportVsmRegionPitchContribution extends GhidraScript {
         "180148b40", // initializes a typed output structure
         "180148da0", // grows a float buffer
         "180148e60", // appends an output structure with an owned float array
-        "1802bdb20"  // prepares/adjusts the Section boundary vector before tail-pop consumption
+        "1802bdb20"  // reverses the 32-bit Section boundary vector in place
     };
 
     @Override

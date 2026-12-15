@@ -8,8 +8,8 @@ import org.junit.Test
 
 class S5MegpoidSectionBoundaryCursorTest {
     @Test
-    fun consumesPreparedBoundariesFromTheFinalElement() {
-        val cursor = S5MegpoidSectionBoundaryCursor(intArrayOf(2, 5, 8))
+    fun reversesCollectedVectorThenConsumesOriginalAppendOrder() {
+        val cursor = S5MegpoidSectionBoundaryCursor(intArrayOf(8, 2, 5))
 
         val first = cursor.popLast()!!
         assertEquals(8, first.boundaryIndex)
@@ -17,12 +17,12 @@ class S5MegpoidSectionBoundaryCursorTest {
         assertFalse(first.isFinalPendingBoundary)
 
         val second = cursor.popLast()!!
-        assertEquals(5, second.boundaryIndex)
+        assertEquals(2, second.boundaryIndex)
         assertEquals(1, second.pendingBoundaryCount)
         assertFalse(second.isFinalPendingBoundary)
 
         val last = cursor.popLast()!!
-        assertEquals(2, last.boundaryIndex)
+        assertEquals(5, last.boundaryIndex)
         assertEquals(0, last.pendingBoundaryCount)
         assertTrue(last.isFinalPendingBoundary)
 
@@ -41,8 +41,10 @@ class S5MegpoidSectionBoundaryCursorTest {
     fun ownsPreparedBoundaryIndices() {
         val source = intArrayOf(1, 4)
         val cursor = S5MegpoidSectionBoundaryCursor(source)
+        source[0] = 99
         source[1] = 99
 
+        assertEquals(1, cursor.popLast()!!.boundaryIndex)
         assertEquals(4, cursor.popLast()!!.boundaryIndex)
     }
 
@@ -52,6 +54,8 @@ class S5MegpoidSectionBoundaryCursorTest {
         val penultimate = cursor.popLast()!!
         val final = cursor.popLast()!!
 
+        assertEquals(3, penultimate.boundaryIndex)
+        assertEquals(7, final.boundaryIndex)
         assertNull(penultimate.createTailFadeIfFinal(12, 8))
         val fade = final.createTailFadeIfFinal(12, 8)!!
 

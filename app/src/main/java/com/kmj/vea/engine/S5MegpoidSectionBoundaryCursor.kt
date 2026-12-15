@@ -3,16 +3,19 @@ package com.kmj.vea.engine
 /**
  * Cursor over the already-prepared native Section boundary vector.
  *
- * VSM consumes this vector from its end: it reads end[-1], then decrements
- * the end pointer. The constructor therefore accepts the vector in its
- * post-preparation storage order and makes an owned copy.
+ * VSM first reverses the collected 32-bit boundary vector in place through
+ * FUN_1802bdb20, then consumes it from its end (end[-1], followed by an end
+ * decrement). Together those operations consume the original append order.
  *
- * This class does not generate, sort, or reinterpret the boundary indices.
+ * The constructor copies the original append order and performs the same
+ * reversal once. It does not generate or reinterpret boundary indices.
  */
 internal class S5MegpoidSectionBoundaryCursor(
-    preparedBoundaryIndices: IntArray
+    appendedBoundaryIndices: IntArray
 ) {
-    private val ownedBoundaryIndices = preparedBoundaryIndices.copyOf()
+    private val ownedBoundaryIndices = appendedBoundaryIndices.copyOf().apply {
+        reverse()
+    }
     private var endExclusive = ownedBoundaryIndices.size
 
     val pendingBoundaryCount: Int

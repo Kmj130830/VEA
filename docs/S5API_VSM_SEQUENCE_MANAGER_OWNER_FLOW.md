@@ -1030,22 +1030,30 @@ Static Windows AMD64 disassembly only; no vendor code was executed.
 
 ### Post-preparation Section boundary vector consumption
 
-After the event helper calls `FUN_1802bdb20(local_218, piStack_210)` on
-its Section transition vector, the
-consumer reads the final int at `end[-1]` and decrements the end pointer.
-At each subsequent Section transition it repeats that tail-pop operation
-only when `begin != end`. Immediately after a pop, `begin == end` means
-the selected Section has no later pending boundary in that prepared
-vector. The final-tail fade step is enabled at that Section transition,
-using the pitch track's remaining frame count from the current frame.
+After the event helper calls `FUN_1802bdb20(local_218, piStack_210)`,
+that helper reverses the boundary vector in place. Its implementation has
+AVX2 and 128-bit SIMD paths, followed by a scalar 32-bit-element reversal
+for any remaining entries. It is a reverse operation, not a sort or
+deduplication step.
 
-Android now represents only this already-prepared vector behavior in
-`S5MegpoidSectionBoundaryCursor`. The input is explicitly the post-native-
-preparation order; the cursor copies it and pops from the final element,
-then reports whether any pending boundary remains. It does not reproduce
-the vector producer, `FUN_1802bdb20` ordering semantics, or the upstream
-Section descriptor mapping. A final selection can create the stateful
-`S5MegpoidSectionFadeAccumulator` at the frame where that Section begins.
+The consumer then reads the final int at `end[-1]` and decrements the end
+pointer. Because the vector has been reversed, the combined reverse-then-
+pop sequence consumes the boundaries in their original append order. At
+each subsequent Section transition it repeats that tail-pop operation
+only when `begin != end`. Immediately after a pop, `begin == end` means
+the selected Section has no later pending boundary in that vector. In the
+native loop this check occurs during the Section-transition path; when
+true, the fade step is set to the reciprocal of the pitch track's
+remaining frame count from the current frame.
+
+Android represents the two native operations explicitly in
+`S5MegpoidSectionBoundaryCursor`: it copies the original append order,
+reverses the owned array once, and then pops from the final element. It
+does not reproduce the SIMD implementation because the observable result
+is the same 32-bit integer order. It also does not generate the vector or
+map boundary integers to Section descriptors. A final selection can
+create the stateful `S5MegpoidSectionFadeAccumulator` at the frame where
+that Section becomes active.
 
 Evidence: `FUN_1801454A0`, reads at `0x180146a33` and `0x180146bc4`,
 followed by the `local_218 == piStack_210` comparison and fade-step setup in
