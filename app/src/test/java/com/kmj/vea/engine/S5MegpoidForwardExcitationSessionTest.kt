@@ -516,8 +516,18 @@ class S5MegpoidForwardExcitationSessionTest {
         assertTrue(skippedFrame.excitationFftSkipped)
         assertEquals(null, skippedFrame.interleavedSpectrum)
         assertArrayEquals(
+            referenceFrame.phaseTrajectorySamples,
+            skippedFrame.phaseTrajectorySamples,
+            0f
+        )
+        assertArrayEquals(
             referenceFrame.providerExcitationSamples,
             skippedFrame.providerExcitationSamples,
+            0f
+        )
+        assertArrayEquals(
+            fullFft.copyLastPhaseTrajectorySamples(),
+            skipped.copyLastPhaseTrajectorySamples(),
             0f
         )
         assertArrayEquals(
