@@ -341,6 +341,36 @@ class S5MegpoidForwardExcitationSessionTest {
     }
 
     @Test
+    fun nativeProviderFrameExposesPhaseTrajectorySeparatelyFromExcitationHop() {
+        val session = S5MegpoidForwardExcitationSession(
+            excitationGenerator = generator(),
+            fftSize = 8,
+            hopSamples = 3,
+            frameWindow = FloatArray(8) { 1f },
+            nativeHistoryAlignment = true
+        )
+
+        val frame = session.processNativeProviderFrame(targetF0 = 1_000f)
+
+        assertEquals(3, frame.phaseTrajectorySamples.size)
+        assertEquals(3, frame.providerExcitationSamples.size)
+        assertEquals(0f, frame.phaseTrajectorySamples[0], 0f)
+        assertTrue(frame.phaseTrajectorySamples[1] > frame.phaseTrajectorySamples[0])
+        assertTrue(frame.phaseTrajectorySamples[2] > frame.phaseTrajectorySamples[1])
+        assertArrayEquals(
+            frame.phaseTrajectorySamples,
+            session.copyLastPhaseTrajectorySamples(),
+            0f
+        )
+
+        frame.phaseTrajectorySamples[1] = -1f
+        assertTrue(session.copyLastPhaseTrajectorySamples()[1] > 0f)
+
+        session.reset()
+        assertArrayEquals(FloatArray(3), session.copyLastPhaseTrajectorySamples(), 0f)
+    }
+
+    @Test
     fun nativeProviderFrameCanStartFromTheVsmPitchCentsValue() {
         val fromCents = S5MegpoidForwardExcitationSession(
             excitationGenerator = generator { 0.5f },
