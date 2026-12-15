@@ -995,3 +995,33 @@ Evidence: `FUN_1801454A0`, decompilation around `0x180146c9a` through
 `VEA-VSM-region-pitch-contribution`, workflow
 [#49318628293](https://github.com/Kmj130830/VEA/actions/runs/49318628293).
 Static Windows AMD64 disassembly only; no vendor code was executed.
+
+### Final-tail Section fade accumulator
+
+In `FUN_1801454A0`, the per-frame Section loop initializes the fade state
+to `1.0f` and its step to `0.0f`. When the selected Section is the final
+one in the prepared boundary list, the step becomes
+`1.0f / (pitchFrameCount - currentFrameIndex)`. On each remaining frame,
+the native order is:
+
+1. `fadeSquare = powf(fadeState, 2.0f)`;
+2. `edgeEnvelope = fadeSquare * edgeEnvelope`;
+3. `fadeState = fadeState - fadeStep`.
+
+The fade is therefore a repeated float32 subtraction, not a closed-form
+`1 - frameIndex / remainingFrames` expression. The first contribution
+uses 1.0; the final contribution uses the last positive remainder before
+the final subtraction. The branch is activated only after the last
+prepared Section boundary has been selected. Android's
+`S5MegpoidSectionFadeAccumulator` stores the state and applies the square
+to the edge envelope before advancing it. It is a frame-loop primitive;
+the caller-side condition that identifies the final descriptor remains
+separate until its boundary-list identity is wired into the renderer.
+
+Evidence: `FUN_1801454A0`, decompilation around `0x180146a33` through
+`0x180146d72`, particularly the state initialization at `0x180146a79`,
+the final-boundary step setup at `0x180146bc4`, and the frame update at
+`0x180146d0d`–`0x180146d27` in Ghidra artifact
+`VEA-VSM-region-pitch-contribution`, workflow
+[#49318628293](https://github.com/Kmj130830/VEA/actions/runs/49318628293).
+Static Windows AMD64 disassembly only; no vendor code was executed.

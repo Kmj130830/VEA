@@ -35,6 +35,58 @@ internal object S5MegpoidSectionContributionMath {
      * [eventSegmentStartFrame] independently drive the two-half edge
      * envelope used by the native event helper.
      */
+    /**
+     * Range-aware Section contribution for the native final-tail fade branch.
+     *
+     * The fade state applies its square to the edge envelope before its
+     * float32 decrement, matching the native per-frame operation order.
+     */
+    fun buildFrameContributionForFrameRangeWithFadeState(
+        section: S5MegpoidSectionSampleDescriptorSnapshot,
+        frameIndexWithinInterpolationSegment: Int,
+        interpolationSegmentFrameCount: Int,
+        frameIndexInPitchTrack: Int,
+        pitchTrackFrameCount: Int,
+        eventSegmentStartFrame: Int,
+        firstHalfControl: Float,
+        secondHalfControl: Float,
+        eventScale: Int,
+        fadeState: S5MegpoidSectionFadeAccumulator
+    ): Float {
+        val rawEdgeCoordinate = S5MegpoidSectionEdgeCoordinateBuilder.buildForFrame(
+            frameIndex = frameIndexInPitchTrack,
+            frameCount = pitchTrackFrameCount,
+            segmentStartFrame = eventSegmentStartFrame,
+            firstHalfControl = firstHalfControl,
+            secondHalfControl = secondHalfControl
+        )
+        return buildFrameContributionWithFadeState(
+            section = section,
+            frameIndexWithinSegment = frameIndexWithinInterpolationSegment,
+            segmentFrameCount = interpolationSegmentFrameCount,
+            rawEdgeCoordinate = rawEdgeCoordinate,
+            eventScale = eventScale,
+            fadeState = fadeState
+        )
+    }
+
+    fun buildFrameContributionWithFadeState(
+        section: S5MegpoidSectionSampleDescriptorSnapshot,
+        frameIndexWithinSegment: Int,
+        segmentFrameCount: Int,
+        rawEdgeCoordinate: Float,
+        eventScale: Int,
+        fadeState: S5MegpoidSectionFadeAccumulator
+    ): Float = buildFrameContributionInternal(
+        section = section,
+        frameIndexWithinSegment = frameIndexWithinSegment,
+        segmentFrameCount = segmentFrameCount,
+        rawEdgeCoordinate = rawEdgeCoordinate,
+        eventScale = eventScale,
+        fadeAccumulator = null,
+        fadeState = fadeState
+    )
+
     fun buildFrameContributionForFrameRange(
         section: S5MegpoidSectionSampleDescriptorSnapshot,
         frameIndexWithinInterpolationSegment: Int,
@@ -71,7 +123,28 @@ internal object S5MegpoidSectionContributionMath {
         rawEdgeCoordinate: Float,
         eventScale: Int,
         fadeAccumulator: Float? = null
+    ): Float = buildFrameContributionInternal(
+        section = section,
+        frameIndexWithinSegment = frameIndexWithinSegment,
+        segmentFrameCount = segmentFrameCount,
+        rawEdgeCoordinate = rawEdgeCoordinate,
+        eventScale = eventScale,
+        fadeAccumulator = fadeAccumulator,
+        fadeState = null
+    )
+
+    private fun buildFrameContributionInternal(
+        section: S5MegpoidSectionSampleDescriptorSnapshot,
+        frameIndexWithinSegment: Int,
+        segmentFrameCount: Int,
+        rawEdgeCoordinate: Float,
+        eventScale: Int,
+        fadeAccumulator: Float?,
+        fadeState: S5MegpoidSectionFadeAccumulator?
     ): Float {
+        require(fadeAccumulator == null || fadeState == null) {
+            "Use either the scalar fade input or the stateful native fade, not both."
+        }
         val interpolatedSection = section.interpolateAtSegmentFrame(
             frameIndexWithinSegment = frameIndexWithinSegment,
             segmentFrameCount = segmentFrameCount
@@ -90,9 +163,14 @@ internal object S5MegpoidSectionContributionMath {
         edgeEnvelope = edgeEnvelope * eventScale.toFloat()
         edgeEnvelope = edgeEnvelope * EDGE_SCALE
 
-        val activeFade = fadeAccumulator
-        if (activeFade != null) {
-            edgeEnvelope = (activeFade * activeFade) * edgeEnvelope
+        val activeFadeState = fadeState
+        if (activeFadeState != null) {
+            edgeEnvelope = activeFadeState.applyToEdgeEnvelope(edgeEnvelope)
+        } else {
+            val activeFade = fadeAccumulator
+            if (activeFade != null) {
+                edgeEnvelope = (activeFade * activeFade) * edgeEnvelope
+            }
         }
 
         return (sinePhase + interpolatedSection) *

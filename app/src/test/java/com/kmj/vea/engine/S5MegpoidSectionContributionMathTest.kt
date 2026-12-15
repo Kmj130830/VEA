@@ -5,6 +5,35 @@ import org.junit.Test
 
 class S5MegpoidSectionContributionMathTest {
     @Test
+    fun rangeAwareFadeAppliesCurrentSquareThenDecrementsEachFrame() {
+        val section = S5MegpoidSectionSampleDescriptorSnapshot(
+            nativeFlagByte = 0,
+            sectionPositionScale = 0,
+            effectiveAmplitude = 1f,
+            sectionSamples = floatArrayOf(0.5f, 0.5f)
+        )
+        val fade = S5MegpoidSectionFadeAccumulator(remainingFrameCount = 4)
+
+        val contributions = (0 until 4).map { frame ->
+            S5MegpoidSectionContributionMath.buildFrameContributionForFrameRangeWithFadeState(
+                section = section,
+                frameIndexWithinInterpolationSegment = 0,
+                interpolationSegmentFrameCount = 4,
+                frameIndexInPitchTrack = frame,
+                pitchTrackFrameCount = 8,
+                eventSegmentStartFrame = 0,
+                firstHalfControl = 0.5f,
+                secondHalfControl = 0.5f,
+                eventScale = 64,
+                fadeState = fade
+            )
+        }
+
+        assertEquals(listOf(0.5f, 0.28125f, 0.125f, 0.03125f), contributions)
+        assertEquals(0, fade.remainingFrames)
+    }
+
+    @Test
     fun rangeAwareBuilderUsesNativeFirstHalfEdgeControl() {
         val section = S5MegpoidSectionSampleDescriptorSnapshot(
             nativeFlagByte = 0,
