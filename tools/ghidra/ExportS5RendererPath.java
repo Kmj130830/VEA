@@ -174,7 +174,7 @@ public class ExportS5RendererPath extends GhidraScript {
                 "1800c1a30", "1800ccdb0", "1800ccafd",
                 "180127720", "180127a40",
                 "18012b470", "18012b450", "18012c730", "1800c7ad0",
-                "180128c40", "180129240", "1800bca40", "1800af170",
+                "180128c40", "180129240", "1800d8940", "1800bca40", "1800af170",
                 "1800af230", "180126940", "180127220", "180127630",
                 // The output overlap descriptor is built by the render-state
                 // configuration helper chain; retain every constructor and
@@ -573,9 +573,9 @@ public class ExportS5RendererPath extends GhidraScript {
             }
             out.println();
 
-            out.println("## Excitation-state +0x1400 buffer and +0x40 count field scan");
+            out.println("## Transform-state vector members and count-field access scan");
             out.println();
-            out.println("FUN_18012B470 copies from state +0x1400 for the float count stored at state +0x40. This scan first finds every function with a non-stack memory operand at +0x1400, then lists both +0x1400 and +0x40 accesses inside those functions. READ/WRITE labels are instruction-level candidates only; the base register still requires pointer-provenance review.");
+            out.println("The transform-state copy helper FUN_18012AC30 treats +0x1400, +0x1418, +0x1450 and +0x1480 as adjacent 24-byte vector-like members. This scan finds every function with a non-stack memory operand at any of those offsets, then lists accesses to those members and +0x40 in the same functions. READ/WRITE labels are instruction-level candidates only; the base register still requires pointer-provenance review.");
             out.println();
             out.println("| Address | Function | Entry | Access | Displacement | Operand | Instruction |");
             out.println("|---:|---|---:|---|---:|---|---|");
@@ -592,7 +592,7 @@ public class ExportS5RendererPath extends GhidraScript {
                     String operand = rawOperand.toLowerCase();
                     if (!operand.contains("[") ||
                         operand.contains("[rsp") || operand.contains("[rbp")) continue;
-                    if (operand.matches(".*\\+\\s*0x1400(?![0-9a-f]).*")) {
+                    if (operand.matches(".*\\+\\s*(0x1400|0x1418|0x1450|0x1480)(?![0-9a-f]).*")) {
                         transformFieldOwners.put(containing.getEntryPoint(), containing);
                     }
                 }
@@ -618,6 +618,12 @@ public class ExportS5RendererPath extends GhidraScript {
                         String displacement = null;
                         if (operand.matches(".*\\+\\s*0x1400(?![0-9a-f]).*")) {
                             displacement = "+0x1400";
+                        } else if (operand.matches(".*\\+\\s*0x1418(?![0-9a-f]).*")) {
+                            displacement = "+0x1418";
+                        } else if (operand.matches(".*\\+\\s*0x1450(?![0-9a-f]).*")) {
+                            displacement = "+0x1450";
+                        } else if (operand.matches(".*\\+\\s*0x1480(?![0-9a-f]).*")) {
+                            displacement = "+0x1480";
                         } else if (operand.matches(".*\\+\\s*0x40(?![0-9a-f]).*")) {
                             displacement = "+0x40";
                         }
@@ -636,7 +642,7 @@ public class ExportS5RendererPath extends GhidraScript {
                             access = "READ/WRITE?";
                         }
                         transformFieldAccessCount++;
-                        if (transformFieldAccessCount <= 2000) {
+                        if (transformFieldAccessCount <= 3000) {
                             out.printf("| %s | %s | %s | %s | %s | %s | %s |%n",
                                 ins.getAddress(), owner.getName(), owner.getEntryPoint(),
                                 access, displacement, operands[operandIndex].replace("|", "\\|"),
@@ -646,10 +652,10 @@ public class ExportS5RendererPath extends GhidraScript {
                 }
             }
             out.println();
-            out.println("- Functions with a +0x1400 access: " + transformFieldOwners.size());
-            out.println("- +0x1400 / same-function +0x40 candidate accesses: " + transformFieldAccessCount);
-            if (transformFieldAccessCount > 2000) {
-                out.println("- Only the first 2000 candidate accesses are listed.");
+            out.println("- Functions with a vector-member access: " + transformFieldOwners.size());
+            out.println("- Vector-member / same-function +0x40 candidate accesses: " + transformFieldAccessCount);
+            if (transformFieldAccessCount > 3000) {
+                out.println("- Only the first 3000 candidate accesses are listed.");
             }
             out.println();
 
