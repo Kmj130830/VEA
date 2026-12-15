@@ -5,10 +5,10 @@ import kotlin.math.sin
 /**
  * Computes the Section-derived additive pitch lane for one frame.
  *
- * Inputs that depend on event/segment boundary selection are explicit:
- * [rawEdgeCoordinate] is the value before the native "+ 1" and square
- * operation. The exact caller-side boundary producer is being traced
- * separately; this helper does not invent those coordinates.
+ * The low-level entry point accepts a raw edge coordinate. The range-aware
+ * entry point derives it from the native frame range and the two controls
+ * copied from the event row. The interpolation segment and edge half-span
+ * are separate native quantities and remain separate parameters.
  */
 internal object S5MegpoidSectionContributionMath {
     private const val EDGE_SCALE = 0.015625f
@@ -26,6 +26,44 @@ internal object S5MegpoidSectionContributionMath {
      * fade multiplier is not active. A non-null value represents the
      * branch where it is squared and applied.
      */
+    /**
+     * Range-aware form of the native Section contribution calculation.
+     *
+     * [frameIndexWithinInterpolationSegment] and
+     * [interpolationSegmentFrameCount] drive sample interpolation and sine
+     * phase. [frameIndexInPitchTrack], [pitchTrackFrameCount], and
+     * [eventSegmentStartFrame] independently drive the two-half edge
+     * envelope used by the native event helper.
+     */
+    fun buildFrameContributionForFrameRange(
+        section: S5MegpoidSectionSampleDescriptorSnapshot,
+        frameIndexWithinInterpolationSegment: Int,
+        interpolationSegmentFrameCount: Int,
+        frameIndexInPitchTrack: Int,
+        pitchTrackFrameCount: Int,
+        eventSegmentStartFrame: Int,
+        firstHalfControl: Float,
+        secondHalfControl: Float,
+        eventScale: Int,
+        fadeAccumulator: Float? = null
+    ): Float {
+        val rawEdgeCoordinate = S5MegpoidSectionEdgeCoordinateBuilder.buildForFrame(
+            frameIndex = frameIndexInPitchTrack,
+            frameCount = pitchTrackFrameCount,
+            segmentStartFrame = eventSegmentStartFrame,
+            firstHalfControl = firstHalfControl,
+            secondHalfControl = secondHalfControl
+        )
+        return buildFrameContribution(
+            section = section,
+            frameIndexWithinSegment = frameIndexWithinInterpolationSegment,
+            segmentFrameCount = interpolationSegmentFrameCount,
+            rawEdgeCoordinate = rawEdgeCoordinate,
+            eventScale = eventScale,
+            fadeAccumulator = fadeAccumulator
+        )
+    }
+
     fun buildFrameContribution(
         section: S5MegpoidSectionSampleDescriptorSnapshot,
         frameIndexWithinSegment: Int,
