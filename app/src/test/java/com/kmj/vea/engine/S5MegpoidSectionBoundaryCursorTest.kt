@@ -73,6 +73,43 @@ class S5MegpoidSectionBoundaryCursorTest {
         assertEquals(4, fade.remainingFrames)
     }
 
+    @Test
+    fun finalBoundarySelectionFeedsItsFadeIntoSectionContributionMath() {
+        val cursor = S5MegpoidSectionBoundaryCursor(intArrayOf(2, 7))
+        val earlierSection = cursor.popLast()!!
+        val finalSection = cursor.popLast()!!
+
+        assertNull(earlierSection.createTailFadeIfFinal(8, 4))
+        val fade = finalSection.createTailFadeIfFinal(
+            pitchFrameCount = 8,
+            sectionStartFrame = 4
+        )!!
+
+        val section = S5MegpoidSectionSampleDescriptorSnapshot(
+            nativeFlagByte = 0,
+            sectionPositionScale = 0,
+            effectiveAmplitude = 1.0f,
+            sectionSamples = floatArrayOf(0.5f, 0.5f)
+        )
+        val contributions = (0 until 4).map { relativeFrame ->
+            S5MegpoidSectionContributionMath.buildFrameContributionForFrameRangeWithFadeState(
+                section = section,
+                frameIndexWithinInterpolationSegment = 0,
+                interpolationSegmentFrameCount = 4,
+                frameIndexInPitchTrack = 4 + relativeFrame,
+                pitchTrackFrameCount = 8,
+                eventSegmentStartFrame = 4,
+                firstHalfControl = 0.5f,
+                secondHalfControl = 0.5f,
+                eventScale = 64,
+                fadeState = fade
+            )
+        }
+
+        assertEquals(listOf(0.5f, 0.28125f, 0.125f, 0.03125f), contributions)
+        assertEquals(0, fade.remainingFrames)
+    }
+
     @Test(expected = IllegalArgumentException::class)
     fun finalFadeCreationValidatesItsCurrentPitchFrame() {
         val selection = S5MegpoidSectionBoundaryCursor(intArrayOf(1))
