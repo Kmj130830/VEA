@@ -1,5 +1,6 @@
 package com.kmj.vea.engine
 
+import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -37,6 +38,38 @@ class S5MegpoidExcitationGeneratorTest {
         assertEquals(0.2f, output[1], 1e-6f)
         assertEquals(0.4f, output[2], 1e-6f)
         assertEquals(0.6f, output[3], 1e-6f)
+    }
+
+    @Test
+    fun generateFrameReturnsTheCumulativePerSamplePhaseTrajectory() {
+        val generator = S5MegpoidExcitationGenerator(
+            phaseScale = 32_000f,
+            periodScale = 32_000f,
+            sineDenominatorThreshold = 0.1f,
+            wrapPhase = false,
+            gaussianNoise = { 0f }
+        )
+
+        val frame = generator.generateFrame(
+            sampleCount = 4,
+            targetF0 = 1_000f,
+            targetNoiseGain = 0f,
+            targetHarmonicGain = 0.1f
+        )
+
+        val phaseUnit = S5MegpoidExcitationGenerator.TWO_PI / 32_000f
+        assertArrayEquals(
+            floatArrayOf(
+                0f,
+                250f * phaseUnit,
+                750f * phaseUnit,
+                1_500f * phaseUnit
+            ),
+            frame.phaseTrajectorySamples,
+            1e-6f
+        )
+        assertEquals(4, frame.excitationSamples.size)
+        assertEquals(frame.phaseTrajectorySamples.last(), generator.phaseForTesting, 1e-6f)
     }
 
     @Test
