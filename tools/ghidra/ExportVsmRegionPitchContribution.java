@@ -60,7 +60,8 @@ public class ExportVsmRegionPitchContribution extends GhidraScript {
         "180148a60", // appends a float to a growable float sequence
         "180148b40", // initializes a typed output structure
         "180148da0", // grows a float buffer
-        "180148e60"  // appends an output structure with an owned float array
+        "180148e60", // appends an output structure with an owned float array
+        "1802bdb20"  // prepares/adjusts the Section boundary vector before tail-pop consumption
     };
 
     @Override

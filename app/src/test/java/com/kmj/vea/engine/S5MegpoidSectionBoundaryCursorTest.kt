@@ -1,0 +1,70 @@
+package com.kmj.vea.engine
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class S5MegpoidSectionBoundaryCursorTest {
+    @Test
+    fun consumesPreparedBoundariesFromTheFinalElement() {
+        val cursor = S5MegpoidSectionBoundaryCursor(intArrayOf(2, 5, 8))
+
+        val first = cursor.popLast()!!
+        assertEquals(8, first.boundaryIndex)
+        assertEquals(2, first.pendingBoundaryCount)
+        assertFalse(first.isFinalPendingBoundary)
+
+        val second = cursor.popLast()!!
+        assertEquals(5, second.boundaryIndex)
+        assertEquals(1, second.pendingBoundaryCount)
+        assertFalse(second.isFinalPendingBoundary)
+
+        val last = cursor.popLast()!!
+        assertEquals(2, last.boundaryIndex)
+        assertEquals(0, last.pendingBoundaryCount)
+        assertTrue(last.isFinalPendingBoundary)
+
+        assertEquals(0, cursor.pendingBoundaryCount)
+        assertNull(cursor.popLast())
+    }
+
+    @Test
+    fun emptyPreparedVectorHasNoSelectionAndCannotTriggerFade() {
+        val cursor = S5MegpoidSectionBoundaryCursor(intArrayOf())
+        assertEquals(0, cursor.pendingBoundaryCount)
+        assertNull(cursor.popLast())
+    }
+
+    @Test
+    fun ownsPreparedBoundaryIndices() {
+        val source = intArrayOf(1, 4)
+        val cursor = S5MegpoidSectionBoundaryCursor(source)
+        source[1] = 99
+
+        assertEquals(4, cursor.popLast()!!.boundaryIndex)
+    }
+
+    @Test
+    fun onlyTheFinalSelectionCreatesATailFadeState() {
+        val cursor = S5MegpoidSectionBoundaryCursor(intArrayOf(3, 7))
+        val penultimate = cursor.popLast()!!
+        val final = cursor.popLast()!!
+
+        assertNull(penultimate.createTailFadeIfFinal(12, 8))
+        val fade = final.createTailFadeIfFinal(12, 8)!!
+
+        assertEquals(4, fade.remainingFrames)
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun finalFadeCreationValidatesItsCurrentPitchFrame() {
+        val selection = S5MegpoidSectionBoundaryCursor(intArrayOf(1))
+            .popLast()!!
+        selection.createTailFadeIfFinal(
+            pitchFrameCount = 12,
+            sectionStartFrame = 12
+        )
+    }
+}

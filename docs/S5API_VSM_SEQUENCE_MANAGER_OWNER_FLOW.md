@@ -1027,3 +1027,28 @@ the final-boundary step setup at `0x180146bc4`, and the frame update at
 
 The state constructor also exposes `forFinalSection(pitchFrameCount, finalSectionStartFrame)`, which derives the native remaining span as `pitchFrameCount - finalSectionStartFrame`. It does not decide whether the boundary list is exhausted; that activation condition remains an explicit responsibility of the upstream scheduler.
 Static Windows AMD64 disassembly only; no vendor code was executed.
+
+### Post-preparation Section boundary vector consumption
+
+After the event helper has prepared its Section transition vector and
+passed the vector's begin/end pointers through `FUN_1802bdb20`, the
+consumer reads the final int at `end[-1]` and decrements the end pointer.
+At each subsequent Section transition it repeats that tail-pop operation
+only when `begin != end`. Immediately after a pop, `begin == end` means
+the selected Section has no later pending boundary in that prepared
+vector. The final-tail fade step is enabled at that Section transition,
+using the pitch track's remaining frame count from the current frame.
+
+Android now represents only this already-prepared vector behavior in
+`S5MegpoidSectionBoundaryCursor`. The input is explicitly the post-native-
+preparation order; the cursor copies it and pops from the final element,
+then reports whether any pending boundary remains. It does not reproduce
+the vector producer, `FUN_1802bdb20` ordering semantics, or the upstream
+Section descriptor mapping. A final selection can create the stateful
+`S5MegpoidSectionFadeAccumulator` at the frame where that Section begins.
+
+Evidence: `FUN_1801454A0`, reads at `0x180146a33` and `0x180146bc4`,
+followed by the `local_218 == piStack_210` check at `0x180146c??` in
+`VEA-VSM-region-pitch-contribution`, workflow
+[#49318628293](https://github.com/Kmj130830/VEA/actions/runs/49318628293).
+Static Windows AMD64 decompilation only; no vendor code was executed.
