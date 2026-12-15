@@ -109,6 +109,63 @@ class S5MegpoidEventPitchTripleFrameTrackBuilderTest {
     }
 
     @Test
+    fun finalSectionFadeFeedsTripleOnlyOnSentinelFrames() {
+        val boundaryCursor = S5MegpoidSectionBoundaryCursor(intArrayOf(0, 1))
+        val previousSection = boundaryCursor.popLast()!!
+        val finalSection = boundaryCursor.popLast()!!
+
+        assertEquals(false, previousSection.isFinalPendingBoundary)
+        assertEquals(true, finalSection.isFinalPendingBoundary)
+        val fade = finalSection.createTailFadeIfFinal(
+            pitchFrameCount = 4,
+            sectionStartFrame = 0
+        )!!
+
+        val section = S5MegpoidSectionSampleDescriptorSnapshot(
+            nativeFlagByte = 0,
+            sectionPositionScale = 0,
+            effectiveAmplitude = 1.0f,
+            sectionSamples = floatArrayOf(0.5f, 0.5f)
+        )
+        val sectionContribution = FloatArray(4) { frame ->
+            S5MegpoidSectionContributionMath.buildFrameContributionForFrameRangeWithFadeState(
+                section = section,
+                frameIndexWithinInterpolationSegment = frame,
+                interpolationSegmentFrameCount = 4,
+                frameIndexInPitchTrack = frame,
+                pitchTrackFrameCount = 4,
+                eventSegmentStartFrame = 0,
+                firstHalfControl = 0.5f,
+                secondHalfControl = 0.5f,
+                eventScale = 64,
+                fadeState = fade
+            )
+        }
+
+        assertEquals(0, fade.remainingFrames)
+
+        val result = S5MegpoidEventPitchTripleFrameTrackBuilder.build(
+            baseCurveLaneByFrame = floatArrayOf(10f, 20f, 30f, 40f),
+            middleLaneSectionContributionByFrame = sectionContribution,
+            eventOverrideLaneByFrame = floatArrayOf(
+                -Float.MAX_VALUE, 75f, -Float.MAX_VALUE, 75f
+            ),
+            nativeParam3 = 72
+        )
+
+        assertArrayEquals(
+            floatArrayOf(
+                10f, 10.5f, -Float.MAX_VALUE,
+                375f, 375f, 75f,
+                30f, 30.125f, -Float.MAX_VALUE,
+                375f, 375f, 75f
+            ),
+            result,
+            0.000001f
+        )
+    }
+
+    @Test
     fun rejectsMismatchedInputFrameCounts() {
         assertThrows(IllegalArgumentException::class.java) {
             S5MegpoidEventPitchTripleFrameTrackBuilder.build(
