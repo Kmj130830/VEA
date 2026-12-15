@@ -173,7 +173,7 @@ public class ExportS5RendererPath extends GhidraScript {
                 "1800aed70", "1800aef40", "1800aeb10",
                 "1800c1a30", "1800ccdb0", "1800ccafd",
                 "180127720", "180127a40",
-                "18012b470", "18012b450", "18012c730", "1800c7ad0",
+                "18012b470", "18012b450", "18012c730", "18001a840", "180129a50", "180129540", "1800c7ad0",
                 "180128c40", "180129240", "180129760", "1800d8940", "1800bca40", "1800af170",
                 "1800af230", "180126940", "180127220", "180127630",
                 // The output overlap descriptor is built by the render-state
@@ -269,6 +269,7 @@ public class ExportS5RendererPath extends GhidraScript {
                 {"180129190", "noise generator state constructor"},
                 {"180129450", "noise generator state destructor"},
                 {"1800db6c0", "render-state carrier frame buffer allocator"},
+                {"18012ac30", "transform-state copy assignment"},
                 {"18012b470", "render-state transform feature copy A"},
                 {"18012b450", "render-state transform feature copy B"},
                 {"18004e580", "FFT plan builder"},
