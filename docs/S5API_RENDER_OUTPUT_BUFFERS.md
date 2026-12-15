@@ -50,12 +50,12 @@ It is not the 1,024-sample FFT window, not the 513-bin complex spectrum,
 and not evidence of the final speaker waveform. The normal Megpoid FFT gate
 may skip excitation windowing/FFT while this hop is still generated and copied.
 
-## Remaining producer question for +0xA0
+## Confirmed producer and signal meaning for +0xA0
 
-The `+0xA0` accessor is separate and has the same declared element count.
-Its per-frame copy call is `FUN_18012B470`, issued from
-`FUN_1800C7AD0` alongside the excitation generation and `+0xB8` copy.
-The recovered helper body is:
+The `+0xA0` accessor copies a second float array from the same transform
+state as the `+0xB8` excitation output. Its per-frame copy call is
+`FUN_18012B470`, issued by `FUN_1800C7AD0` after the excitation transform
+call. The recovered helper body is:
 
 ```c
 memcpy(destination,
@@ -65,51 +65,57 @@ memcpy(destination,
 
 At the callsite, `stateHandle` is the root's `+0x78` handle and
 `destination` is the root's `+0xA0` vector. The count at state
-`+0x40` is the first integer of the nested excitation generator state
-constructed at that same byte offset; its constructor receives the native
-hop count. For the supplied AI Megpoid V7 setup, that count is 320.
+`+0x40` is the hop count of the nested excitation-generator state. For
+the supplied AI Megpoid V7 setup, that count is 320.
 
-The `+0x1400` address is the start of a 24-byte dynamic-array member
-in this transform-state object. This is supported by the copy routine
-`FUN_18012AC30`: it passes source and destination addresses at
-`+0x1400` to `FUN_18001A840`, whose implementation copies 4-byte
-elements using the three-pointer begin/end/capacity layout of an
-MSVC-style vector. The same copy routine handles adjacent vector-like
-members at `+0x1418`, `+0x1450`, and `+0x1480`.
+The producer and meaning of `+0x1400` are now resolved:
 
-The constructor `FUN_180128C40` explicitly zeroes the three pointer words
-of the `+0x1450`, `+0x1468` and `+0x1480` members. The access scan
-therefore also tracks `+0x1468` as an auxiliary vector-layout candidate.
-Unlike the other four offsets, `+0x1468` is not copied by
-`FUN_18012AC30`; its producer and purpose remain open. The constructor
-does not directly initialize `+0x1400` or `+0x1418` in the examined
-instruction range, so their initialization must be traced through another
-owner or setup path.
+1. `FUN_180128C40` invokes `FUN_180127A40` with the nested-state address
+   `transformState + 0x40`. Inside `FUN_180127A40`, the member at nested
+   offset `+0x4F0` is therefore transform-state offset `+0x1400`.
+2. `FUN_180127A40` prepares a three-pointer float-array allocation at
+   `+0x1400`, allocates `hopCount * 4` bytes through
+   `FUN_18007A3C0`, and zero-fills that allocation. It prepares a second
+   same-sized array at `+0x1418`.
+3. `FUN_18012AD70` receives the nested state and writes one cumulative
+   phase value per sample into the `+0x1400` array. It then reads those
+   phase values to calculate the current excitation samples in its output
+   argument.
+4. `FUN_18012B150` calls `FUN_18012AD70` with a frame-local output
+   buffer, then copies the generated excitation samples into the separate
+   state array at `+0x1480`.
+5. `FUN_18012B470` copies the phase array at `+0x1400` to render-root
+   `+0xA0`; `FUN_18012B450` copies the generated excitation hop at
+   `+0x1480` to render-root `+0xB8`.
 
-Ownership is not established for the `+0x1400` and `+0x1418` slots.
-The paired destructor path `FUN_180129A50` -> `FUN_180129760` releases
-the three vector allocations at `+0x1450`, `+0x1468` and `+0x1480`,
-but does not release either `+0x1400` or `+0x1418`. The copy helper
-proves a three-pointer, 4-byte-element range layout, not that these two
-ranges are normally owned by this object. Treat them as opaque,
-possibly externally managed vector-like views until the initializer and
-lifetime owner are found.
+Thus the two public buffers are now distinguished:
 
-This resolves the member's container type and the accessor's element count,
-but not which routine fills the `+0x1400` vector, the values it contains,
-or its signal-domain meaning. It must not yet be named as PCM, a carrier
-signal, or a stereo channel. The scan's `FUN_180128A50` write of
-`0xFFFFFFFF` at the same numeric offset belongs to a different
-0x1418-byte object and is not the vector initializer for this
-0x14A0-byte transform state.
+| Render-root offset | Content | Default length |
+|---|---|---:|
+| `+0xA0` | Per-sample cumulative phase trajectory (float32) | 320 |
+| `+0xB8` | Generated excitation waveform hop (float32) | 320 |
+
+The `+0xA0` payload is **not PCM and not the generated excitation
+waveform**. It is the phase trajectory used to generate that waveform.
+The `+0x1480` buffer is the generated excitation hop; it is still not the
+final neural spectrum or speaker waveform.
+
+The adjacent `+0x1418` allocation is also initialized to
+`hopCount * 4` zero bytes by `FUN_180127A40`, but the inspected
+`FUN_18012AD70` path does not read or write it. Its purpose remains open.
+The destructor `FUN_180129760` delegates cleanup of the nested state at
+`+0x40` to `FUN_180129540`; that nested destructor's exact member-by-member
+cleanup remains to be verified. Do not confuse the `+0x1400` field in
+the separate `FUN_180128A50` carrier-state object, where it is initialized
+to `0xFFFFFFFF`, with this transform-state phase array.
 
 ## What this does and does not establish
 
 The two accessors expose different per-frame float buffers, but that does
-not make them left/right channels. Only the `+0xB8` producer is currently
-identified as excitation samples. The `+0xA0` vector's element type/layout is now identified as float32, but its producer and signal meaning remain unresolved.
-Neither buffer has been shown to be final interleaved PCM or the final
-speaker waveform.
+not make them left/right channels. The `+0xA0` payload is the phase
+trajectory; the `+0xB8` payload is the generated excitation hop. Neither
+buffer has been shown to be final interleaved PCM or the final speaker
+waveform.
 
 VEA therefore must keep these streams semantically separate. The Android
 renderer still needs the complete model-to-output mapping, a verified
@@ -118,10 +124,11 @@ verified WAV export path before an end-to-end vocal render can be claimed.
 
 ## Porting note
 
-Preserve the accessor streams as two separately named float payloads.
-The `+0xB8` payload can be tagged as excitation; keep `+0xA0` as an opaque float32 feature vector until
-its producer and signal meaning are resolved. Do not interleave them as audio channels merely
-because their element counts match.
+Preserve the accessor streams as two separately named float payloads:
+`phaseTrajectory` for `+0xA0`, and `excitationHop` for `+0xB8`.
+Do not interleave them as audio channels or substitute one for the other.
+The auxiliary `+0x1418` allocation must remain separate until its use is
+identified.
 
 ## VSM sampling-rate boundary
 
