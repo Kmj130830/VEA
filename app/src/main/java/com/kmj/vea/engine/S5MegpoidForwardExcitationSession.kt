@@ -17,15 +17,17 @@ package com.kmj.vea.engine
  * its ring before frame processing.
  */
 /**
- * The two outputs produced by one native excitation frame.
+ * The native per-frame phase, waveform, and transform outputs.
  *
- * [providerExcitationSamples] is the exact hop copied into the provider's
- * companion +0xB8 vector. [interleavedSpectrum] is the one-sided complex
- * excitation FFT when the native gate allows it; null means the native
- * excitation hop was generated but the FFT stage was skipped. This is never
- * the final neural model spectrum or rendered PCM.
+ * [phaseTrajectorySamples] is the exact 320-sample phase payload copied to
+ * render-root +0xA0. [providerExcitationSamples] is the generated excitation
+ * hop copied to +0xB8. [interleavedSpectrum] is the one-sided complex
+ * excitation FFT when the native gate allows it; null means the hop and
+ * phase trajectory were generated but the FFT stage was skipped. None of
+ * these values is the final neural model spectrum or rendered PCM.
  */
 data class S5MegpoidNativeExcitationFrameOutput(
+    val phaseTrajectorySamples: FloatArray,
     val providerExcitationSamples: FloatArray,
     val interleavedSpectrum: FloatArray?
 ) {
@@ -59,6 +61,7 @@ class S5MegpoidForwardExcitationSession internal constructor(
         0L
     }
     private var processedFrameCountValue = 0L
+    private var lastPhaseTrajectorySamples = FloatArray(hopSamples)
     private var lastExcitationSamples = FloatArray(hopSamples)
 
     internal val historyCapacityForTesting: Int
@@ -137,6 +140,7 @@ class S5MegpoidForwardExcitationSession internal constructor(
             computeSpectrum = nativeFftGateState?.skipsExcitationFft != true
         )
         return S5MegpoidNativeExcitationFrameOutput(
+            phaseTrajectorySamples = copyLastPhaseTrajectorySamples(),
             providerExcitationSamples = copyLastExcitationSamples(),
             interleavedSpectrum = spectrum
         )
@@ -245,13 +249,16 @@ class S5MegpoidForwardExcitationSession internal constructor(
             check(nativeReadCursor <= Long.MAX_VALUE - hopSamples.toLong())
         }
 
-        val chunk = excitationGenerator.generate(
+        val generated = excitationGenerator.generateFrame(
             sampleCount = hopSamples,
             targetF0 = targetF0,
             targetNoiseGain = targetNoiseGain,
             targetHarmonicGain = targetHarmonicGain
         )
-        // Native FUN_18012B450 copies this exact hop into provider +0xB8.
+        lastPhaseTrajectorySamples = generated.phaseTrajectorySamples
+        val chunk = generated.excitationSamples
+        // Native FUN_18012B470 copies the phase trajectory into +0xA0.
+        // Native FUN_18012B450 copies this exact excitation hop into +0xB8.
         lastExcitationSamples = chunk
         for (sample in chunk) {
             history[writeCursor.toInt() and historyMask] = sample
@@ -277,6 +284,14 @@ class S5MegpoidForwardExcitationSession internal constructor(
         }
         return fft.transform(windowedFrame)
     }
+
+    /**
+     * Returns the last generated cumulative phase trajectory, matching the
+     * count*4 payload copied by FUN_18012B470 into the provider's +0xA0 vector.
+     */
+    @Synchronized
+    fun copyLastPhaseTrajectorySamples(): FloatArray =
+        lastPhaseTrajectorySamples.copyOf()
 
     /**
      * Returns the last generated excitation hop, matching the count*4 payload
@@ -310,6 +325,7 @@ class S5MegpoidForwardExcitationSession internal constructor(
         }
 
         excitationGenerator.reset(initialPhase)
+        lastPhaseTrajectorySamples = FloatArray(hopSamples)
         lastExcitationSamples = FloatArray(hopSamples)
         history.fill(0f)
         if (!nativeHistoryAlignment) initialHistory.copyInto(history)
