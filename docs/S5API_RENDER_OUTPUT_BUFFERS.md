@@ -55,9 +55,25 @@ may skip excitation windowing/FFT while this hop is still generated and copied.
 The `+0xA0` accessor is separate and has the same declared element count.
 Its per-frame copy call is `FUN_18012B470`, issued from
 `FUN_1800C7AD0` alongside the excitation generation and `+0xB8` copy.
-The source buffer and signal-domain meaning of this second copy are still
-being traced. It must not yet be named as PCM, a carrier signal, or a stereo
-channel.
+The recovered helper body is:
+
+```c
+memcpy(destination,
+       *(void **)(*stateHandle + 0x1400),
+       (longlong)*(int *)(*stateHandle + 0x40) << 2);
+```
+
+At the callsite, `stateHandle` is the root's `+0x78` handle and
+`destination` is the root's `+0xA0` vector. The count at state
+`+0x40` is the first integer of the nested excitation generator state
+constructed at that same byte offset; its constructor receives the native
+hop count. For the supplied AI Megpoid V7 setup, that count is 320.
+
+This resolves the copy source field and length, but not who populates the
+pointer stored at state `+0x1400`, what samples it contains, or its
+signal-domain meaning. It must not yet be named as PCM, a carrier signal,
+or a stereo channel. A targeted whole-module access scan is being added
+to find the field's writers and the related count-field accesses.
 
 ## What this does and does not establish
 
