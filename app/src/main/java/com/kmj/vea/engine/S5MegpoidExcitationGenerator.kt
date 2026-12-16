@@ -35,12 +35,21 @@ internal class S5MegpoidExcitationGenerator(
     private var phase = 0f
 
     init {
-        require(phaseScale > 0f)
-        require(periodScale > 0f)
-        require(sineDenominatorThreshold >= 0f)
+        require(phaseScale.isFinite() && phaseScale > 0f) {
+            "Phase scale must be finite and positive."
+        }
+        require(periodScale.isFinite() && periodScale > 0f) {
+            "Period scale must be finite and positive."
+        }
+        require(sineDenominatorThreshold.isFinite() && sineDenominatorThreshold >= 0f) {
+            "Sine denominator threshold must be finite and non-negative."
+        }
     }
 
     fun reset(initialPhase: Float = 0f) {
+        require(initialPhase.isFinite()) {
+            "Initial excitation phase must be finite."
+        }
         previousF0 = 0f
         previousNoiseGain = 0f
         previousHarmonicGain = 0f
@@ -70,12 +79,21 @@ internal class S5MegpoidExcitationGenerator(
         targetHarmonicGain: Float
     ): S5MegpoidExcitationFrameSamples {
         require(sampleCount > 0)
+        require(targetF0.isFinite() && targetF0 >= 0f) {
+            "Target F0 must be finite and non-negative."
+        }
+        require(targetNoiseGain.isFinite() && targetHarmonicGain.isFinite()) {
+            "Excitation gains must be finite."
+        }
         val inverseCount = if (sampleCount < 2) 0f else 1f / sampleCount
         val f0Step = (targetF0 - previousF0) * inverseCount
         val oldF0 = previousF0
         val oldNoiseGain = previousNoiseGain
         val oldHarmonicGain = previousHarmonicGain
         val phaseStepScale = TWO_PI / phaseScale
+        require(phaseStepScale.isFinite()) {
+            "Excitation phase increment scale overflowed float32."
+        }
         val phases = FloatArray(sampleCount)
 
         var nextPhase = phase
@@ -85,13 +103,11 @@ internal class S5MegpoidExcitationGenerator(
                 nextPhase %= TWO_PI
                 if (nextPhase < 0f) nextPhase += TWO_PI
             }
+            require(nextPhase.isFinite()) {
+                "Excitation phase trajectory contains a non-finite sample."
+            }
             phases[i] = nextPhase
         }
-
-        phase = nextPhase
-        previousF0 = targetF0
-        previousNoiseGain = targetNoiseGain
-        previousHarmonicGain = targetHarmonicGain
 
         val output = FloatArray(sampleCount)
         for (i in 0 until sampleCount) {
@@ -100,6 +116,9 @@ internal class S5MegpoidExcitationGenerator(
             val safeF0 = max(f0, MIN_F0)
             var period = floor(periodScale / safeF0)
             if (period <= 1f) period = 1f
+            require(period.isFinite()) {
+                "Excitation period overflowed float32."
+            }
 
             val currentPhase = phases[i]
             val halfPhase = currentPhase * 0.5f
@@ -117,9 +136,25 @@ internal class S5MegpoidExcitationGenerator(
             val voicedGate = if (f0 > 0f) 1f else 0f
 
             val periodic = periodicScale * harmonicGain * periodicShape * voicedGate
-            val noise = gaussianNoise() * noiseGain
-            output[i] = periodic + noise
+            val noiseSample = gaussianNoise()
+            require(noiseSample.isFinite()) {
+                "Gaussian excitation source returned a non-finite sample."
+            }
+            val noise = noiseSample * noiseGain
+            val sample = periodic + noise
+            require(sample.isFinite()) {
+                "Generated excitation contains a non-finite sample."
+            }
+            output[i] = sample
         }
+
+        // Commit frame state only after both native output payloads pass
+        // validation. Invalid inputs/float overflow must not poison the next hop.
+        phase = nextPhase
+        previousF0 = targetF0
+        previousNoiseGain = targetNoiseGain
+        previousHarmonicGain = targetHarmonicGain
+
         return S5MegpoidExcitationFrameSamples(
             phaseTrajectorySamples = phases,
             excitationSamples = output
