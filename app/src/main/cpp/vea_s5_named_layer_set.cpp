@@ -152,17 +152,19 @@ extern "C" VeaS5TensorStatus vea_s5_named_layer_parameter_set_create(
             return VEA_S5_TENSOR_STATUS_INVALID_ARGUMENT;
         }
 
+        // Validate all size-derived descriptor and arena bounds before reading
+        // caller buffers; malformed oversized lengths must never trigger a scan.
+        if (!AddLayerArenaSize(
+                axis0_counts[layer], axis1_counts[layer], matrix_counts[layer],
+                &arena_capacity)) {
+            return VEA_S5_TENSOR_STATUS_SIZE_OVERFLOW;
+        }
+
         // Neural model parameters must be finite before they enter the persistent
         // arena; this also protects callers that bypass the Kotlin decoder.
         if (!HasOnlyFiniteValues(weight_sources[layer], expected_weights) ||
             !HasOnlyFiniteValues(bias_sources[layer], bias_source_counts[layer])) {
             return VEA_S5_TENSOR_STATUS_MALFORMED_DATA;
-        }
-
-        if (!AddLayerArenaSize(
-                axis0_counts[layer], axis1_counts[layer], matrix_counts[layer],
-                &arena_capacity)) {
-            return VEA_S5_TENSOR_STATUS_SIZE_OVERFLOW;
         }
     }
 
