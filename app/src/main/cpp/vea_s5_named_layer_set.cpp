@@ -4,6 +4,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
+#include <cmath>
 #include <limits>
 #include <new>
 
@@ -50,6 +51,14 @@ bool AddArenaAllocation(size_t logical_bytes, size_t* total) {
     size_t reserved = 0;
     return AlignUp(logical_bytes, kAlignment, &reserved) &&
         !AddOverflow(*total, reserved, total);
+}
+
+bool HasOnlyFiniteValues(const float* values, size_t count) {
+    if (values == nullptr) return false;
+    for (size_t index = 0; index < count; ++index) {
+        if (!std::isfinite(values[index])) return false;
+    }
+    return true;
 }
 
 bool AddLayerArenaSize(
@@ -141,6 +150,13 @@ extern "C" VeaS5TensorStatus vea_s5_named_layer_parameter_set_create(
         if (weight_source_counts[layer] != expected_weights ||
             bias_source_counts[layer] != axis0_counts[layer]) {
             return VEA_S5_TENSOR_STATUS_INVALID_ARGUMENT;
+        }
+
+        // Neural model parameters must be finite before they enter the persistent
+        // arena; this also protects callers that bypass the Kotlin decoder.
+        if (!HasOnlyFiniteValues(weight_sources[layer], expected_weights) ||
+            !HasOnlyFiniteValues(bias_sources[layer], bias_source_counts[layer])) {
+            return VEA_S5_TENSOR_STATUS_MALFORMED_DATA;
         }
 
         if (!AddLayerArenaSize(
