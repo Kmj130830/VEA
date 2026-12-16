@@ -41,6 +41,9 @@ class S5MegpoidNamedLayerTensorReference internal constructor(
         check(decoded.size == elementCount) {
             "Decoded tensor '$propertyName' does not match its indexed element count."
         }
+        require(decoded.all { it.isFinite() }) {
+            "Decoded tensor '$propertyName' contains a non-finite value."
+        }
         return decoded
     }
 }
