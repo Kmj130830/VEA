@@ -8,6 +8,32 @@ import java.util.Base64
 
 class S5MegpoidNamedLayerTensorIndexTest {
     @Test
+    fun namedLayerIndexGeometryMatchesVtmgGraphCatalogForAllNineLayers() {
+        val index = S5MegpoidNamedLayerTensorIndex.build(modelTree(), ::lookupKey)
+        val specsByName = S5VtmgGraphTensorCatalog.layers.associateBy { it.layerName }
+
+        assertEquals(
+            S5MegpoidNamedLayer.entries.map { it.modelName },
+            S5VtmgGraphTensorCatalog.layers.map { it.layerName }
+        )
+        assertEquals(S5MegpoidNamedLayer.entries.size, specsByName.size)
+
+        S5MegpoidNamedLayer.entries.forEachIndexed { indexInFactory, layerId ->
+            val spec = requireNotNull(specsByName[layerId.modelName])
+            val parameters = index.requireLayer(layerId)
+            val shape = requireNotNull(parameters.shapeOrNull())
+
+            assertEquals(spec.weightRowCount, shape.axis0Count)
+            assertEquals(spec.weightColumnCount, shape.axis1Count)
+            assertEquals(spec.weightMatrixCount, shape.matrixCount)
+            assertEquals(spec.biasElementCount, shape.biasElementCount)
+            assertEquals(spec.weightKey, parameters.weight.lookupKey)
+            assertEquals(spec.biasKey, parameters.bias.lookupKey)
+            assertEquals(0x20 + indexInFactory * 0x10, layerId.descriptorPairOffsetBytes)
+        }
+    }
+
+    @Test
     fun indexesAllNineNamedLayersFromSharedModelTree() {
         val tree = modelTree()
         val index = S5MegpoidNamedLayerTensorIndex.build(tree, ::lookupKey)
