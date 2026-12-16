@@ -241,4 +241,60 @@ class S5ApiFrameModelFrameExecutorTest {
         assertEquals(1L, workspace.cursor(1))
     }
 
+
+    @Test
+    fun rejectsTerminalModeMismatchBeforeAdvancingEitherHistoryRing() {
+        val model = model()
+        val layout = layout()
+        val workspace = layout.createWorkspace()
+        val operators = S5ApiFrameInitialOperatorBankLoader.load(
+            model, 2, 1, 1, S5ApiBlockMatrixStoragePrecision.FLOAT32
+        )
+        val plan = stagePlan(model, layout)
+
+        assertThrows(IllegalArgumentException::class.java) {
+            S5ApiFrameModelFrameExecutor.execute(
+                modelTree = model,
+                workspace = workspace,
+                layout = layout,
+                inputFrame = floatArrayOf(5f, 7f),
+                initialOperators = operators,
+                stagePlans = listOf(plan),
+                nativeMode = 0,
+                finalActivationSelector = 1,
+                initialTerminalOutput = floatArrayOf(0f, 0f)
+            )
+        }
+
+        assertArrayEquals(longArrayOf(0L, 0L), workspace.copyCursors())
+    }
+
+    @Test
+    fun rejectsBadSideInputSelectorCountBeforeAdvancingHistory() {
+        val model = model()
+        val layout = layout()
+        val workspace = layout.createWorkspace()
+        val operators = S5ApiFrameInitialOperatorBankLoader.load(
+            model, 2, 1, 1, S5ApiBlockMatrixStoragePrecision.FLOAT32
+        )
+        val plan = stagePlan(model, layout)
+
+        assertThrows(IllegalArgumentException::class.java) {
+            S5ApiFrameModelFrameExecutor.execute(
+                modelTree = model,
+                workspace = workspace,
+                layout = layout,
+                inputFrame = floatArrayOf(5f, 7f),
+                initialOperators = operators,
+                stagePlans = listOf(plan),
+                nativeMode = 1,
+                finalActivationSelector = 1,
+                initialTerminalOutput = floatArrayOf(0f, 0f),
+                sideInputRowIndicesByStage = listOf(intArrayOf(0))
+            )
+        }
+
+        assertArrayEquals(longArrayOf(0L, 0L), workspace.copyCursors())
+    }
+
 }
