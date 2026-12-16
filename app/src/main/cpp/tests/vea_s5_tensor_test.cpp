@@ -204,6 +204,37 @@ int main() {
         VEA_S5_TENSOR_STATUS_INVALID_ARGUMENT);
     assert(rejected_set == nullptr);
 
+    // The native C ABI independently rejects NaN and both infinities in
+    // every source class before allocating the persistent parameter arena.
+    const float original_weight = layer_weights[0][0];
+    const float original_bias = layer_biases[0][0];
+    const std::array<float, 3> non_finite_values = {
+        std::numeric_limits<float>::quiet_NaN(),
+        std::numeric_limits<float>::infinity(),
+        -std::numeric_limits<float>::infinity()
+    };
+    for (float invalid_value : non_finite_values) {
+        layer_weights[0][0] = invalid_value;
+        assert(vea_s5_named_layer_parameter_set_create(
+            layer_weight_ptrs.data(), layer_weight_counts.data(),
+            layer_bias_ptrs.data(), layer_bias_counts.data(),
+            layer_axis0.data(), layer_axis1.data(), layer_banks.data(),
+            layer_offsets.data(), kLayerCount, &rejected_set) ==
+            VEA_S5_TENSOR_STATUS_MALFORMED_DATA);
+        assert(rejected_set == nullptr);
+        layer_weights[0][0] = original_weight;
+
+        layer_biases[0][0] = invalid_value;
+        assert(vea_s5_named_layer_parameter_set_create(
+            layer_weight_ptrs.data(), layer_weight_counts.data(),
+            layer_bias_ptrs.data(), layer_bias_counts.data(),
+            layer_axis0.data(), layer_axis1.data(), layer_banks.data(),
+            layer_offsets.data(), kLayerCount, &rejected_set) ==
+            VEA_S5_TENSOR_STATUS_MALFORMED_DATA);
+        assert(rejected_set == nullptr);
+        layer_biases[0][0] = original_bias;
+    }
+
     // The descriptor stores padded_axis0 as uint32_t. The largest
     // unpadded count rounds to 2^32, so reject it before arena allocation
     // rather than narrowing the padded count to zero.
