@@ -204,6 +204,29 @@ int main() {
         VEA_S5_TENSOR_STATUS_INVALID_ARGUMENT);
     assert(rejected_set == nullptr);
 
+    // The descriptor stores padded_axis0 as uint32_t. The largest
+    // unpadded count rounds to 2^32, so reject it before arena allocation
+    // rather than narrowing the padded count to zero.
+    auto unrepresentable_padding_axis0 = layer_axis0;
+    auto unrepresentable_padding_axis1 = layer_axis1;
+    auto unrepresentable_padding_banks = layer_banks;
+    auto unrepresentable_padding_weight_counts = layer_weight_counts;
+    auto unrepresentable_padding_bias_counts = layer_bias_counts;
+    unrepresentable_padding_axis0[0] = std::numeric_limits<uint32_t>::max();
+    unrepresentable_padding_axis1[0] = 1u;
+    unrepresentable_padding_banks[0] = 1u;
+    unrepresentable_padding_weight_counts[0] =
+        static_cast<size_t>(std::numeric_limits<uint32_t>::max());
+    unrepresentable_padding_bias_counts[0] =
+        static_cast<size_t>(std::numeric_limits<uint32_t>::max());
+    assert(vea_s5_named_layer_parameter_set_create(
+        layer_weight_ptrs.data(), unrepresentable_padding_weight_counts.data(),
+        layer_bias_ptrs.data(), unrepresentable_padding_bias_counts.data(),
+        unrepresentable_padding_axis0.data(), unrepresentable_padding_axis1.data(),
+        unrepresentable_padding_banks.data(), layer_offsets.data(),
+        kLayerCount, &rejected_set) == VEA_S5_TENSOR_STATUS_SIZE_OVERFLOW);
+    assert(rejected_set == nullptr);
+
     vea_s5_named_layer_parameter_set_destroy(named_layer_set);
 
     VeaS5Arena* arena = nullptr;
