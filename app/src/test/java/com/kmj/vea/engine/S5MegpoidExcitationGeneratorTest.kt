@@ -2,6 +2,7 @@ package com.kmj.vea.engine
 
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -158,6 +159,64 @@ class S5MegpoidExcitationGeneratorTest {
             targetHarmonicGain = 0f
         )
         assertEquals(expectedSecondGaussian * 0.5f, output[1], 1e-6f)
+    }
+
+
+    @Test
+    fun rejectsNonFiniteFrameInputsWithoutAdvancingGeneratorState() {
+        var noiseCalls = 0
+        val generator = S5MegpoidExcitationGenerator(
+            phaseScale = 32_000f,
+            periodScale = 16_000f,
+            sineDenominatorThreshold = 1e-6f,
+            wrapPhase = true,
+            gaussianNoise = {
+                noiseCalls++
+                0.25f
+            }
+        )
+
+        assertThrows(IllegalArgumentException::class.java) {
+            generator.generateFrame(
+                sampleCount = 4,
+                targetF0 = Float.NaN,
+                targetNoiseGain = 0.1f,
+                targetHarmonicGain = 0.1f
+            )
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            generator.generateFrame(
+                sampleCount = 4,
+                targetF0 = 220f,
+                targetNoiseGain = Float.POSITIVE_INFINITY,
+                targetHarmonicGain = 0.1f
+            )
+        }
+
+        assertEquals(0, noiseCalls)
+        assertEquals(0f, generator.phaseForTesting, 0f)
+    }
+
+    @Test
+    fun rejectsNonFiniteGaussianOutputWithoutCommittingFrameState() {
+        val generator = S5MegpoidExcitationGenerator(
+            phaseScale = 32_000f,
+            periodScale = 16_000f,
+            sineDenominatorThreshold = 1e-6f,
+            wrapPhase = true,
+            gaussianNoise = { Float.NaN }
+        )
+
+        assertThrows(IllegalArgumentException::class.java) {
+            generator.generateFrame(
+                sampleCount = 4,
+                targetF0 = 220f,
+                targetNoiseGain = 0.1f,
+                targetHarmonicGain = 0.1f
+            )
+        }
+
+        assertEquals(0f, generator.phaseForTesting, 0f)
     }
 
 }
