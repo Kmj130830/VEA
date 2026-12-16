@@ -269,6 +269,34 @@ class S5MegpoidForwardExcitationSessionTest {
     }
 
     @Test
+    fun nativeMegpoidHopExposes320PhaseAndExcitationSamples() {
+        val session = S5MegpoidForwardExcitationSession(
+            excitationGenerator = generator(),
+            fftSize = 1024,
+            hopSamples = 320,
+            frameWindow = FloatArray(1024) { 1f },
+            nativeHistoryAlignment = true
+        )
+
+        val frame = session.processNativeProviderFrame(targetF0 = 220f)
+
+        assertEquals(320, frame.phaseTrajectorySamples.size)
+        assertEquals(320, frame.providerExcitationSamples.size)
+        assertArrayEquals(
+            frame.phaseTrajectorySamples,
+            session.copyLastPhaseTrajectorySamples(),
+            0f
+        )
+        assertArrayEquals(
+            frame.providerExcitationSamples,
+            session.copyLastExcitationSamples(),
+            0f
+        )
+        assertTrue(frame.phaseTrajectorySamples.all { it.isFinite() })
+        assertTrue(frame.providerExcitationSamples.all { it.isFinite() })
+    }
+
+    @Test
     fun nativeFramePitchCentsUseA440AndRendererFrequencyBounds() {
         val converter = S5MegpoidFramePitchConverter
 
