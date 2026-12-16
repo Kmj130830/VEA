@@ -85,6 +85,13 @@ class S5ApiFrameStageSideInput(
         return rows[rowIndex * rowStrideElements + featureIndex]
     }
 
+    /** Validates the row selector without touching a frame scratch buffer. */
+    internal fun validateRowIndex(rowIndex: Int) {
+        require(rowIndex in 0 until rowCount) {
+            "Frame side-input row index must be within 0 until $rowCount."
+        }
+    }
+
     /** Accumulates the row selected for this frame by the outer param_5 array. */
     internal fun addTo(scratch: FloatArray, rowIndex: Int) {
         require(scratch.size == featureWidth) {
@@ -337,6 +344,16 @@ class S5ApiFrameStageScratchPlan(
 
     internal fun addSideInputToScratch(index: Int, scratch: FloatArray, rowIndex: Int) {
         sideInputList[index].addTo(scratch, rowIndex)
+    }
+
+    /** Validates all frame-local row selectors before any persistent ring advances. */
+    internal fun validateSideInputRowIndices(rowIndices: IntArray) {
+        require(rowIndices.size == sideInputList.size) {
+            "Expected $sideInputCount frame side-input row indices, got ${rowIndices.size}."
+        }
+        sideInputList.forEachIndexed { index, sideInput ->
+            sideInput.validateRowIndex(rowIndices[index])
+        }
     }
 }
 
