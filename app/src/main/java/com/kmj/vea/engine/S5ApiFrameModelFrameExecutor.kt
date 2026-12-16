@@ -137,7 +137,7 @@ object S5ApiFrameModelFrameExecutor {
             require(sideInputRowIndicesByStage.size == layout.stageCount) {
                 "Expected side-input row selectors for all ${layout.stageCount} stages."
             }
-            sideInputRowIndicesByStage.map(IntArray::copyOf)
+            sideInputRowIndicesByStage.map { it.copyOf() }
         }
         stagePlans.forEachIndexed { index, plan ->
             plan.scratchPlan.validateSideInputRowIndices(sideRows[index])
