@@ -62,7 +62,13 @@ bool AddLayerArenaSize(
     }
     const uint64_t padded_axis0 =
         (static_cast<uint64_t>(axis0) + 7u) & ~static_cast<uint64_t>(7u);
-    if (padded_axis0 > std::numeric_limits<size_t>::max()) return false;
+    // The native descriptor stores padded_axis0 in a uint32_t field.
+    // Reject a valid uint64_t alignment result that cannot be represented
+    // before allocating buffers or narrowing it into the persistent record.
+    if (padded_axis0 > std::numeric_limits<uint32_t>::max() ||
+        padded_axis0 > std::numeric_limits<size_t>::max()) {
+        return false;
+    }
 
     size_t descriptor_bytes = 0;
     size_t matrix_elements = 0;
