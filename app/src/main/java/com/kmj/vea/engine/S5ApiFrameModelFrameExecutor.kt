@@ -72,6 +72,77 @@ object S5ApiFrameModelFrameExecutor {
         require(initialTerminalOutput.size == modelTree.finalOutputVectorWidth) {
             "Initial terminal output must match the model tree's final output width."
         }
+        require(initialTerminalOutput.all { it.isFinite() }) {
+            "Initial terminal output contains a non-finite value."
+        }
+
+        // Validate every caller-controlled frame selector and terminal
+        // contract before the initial input executor advances ring zero.
+        // Otherwise a late terminal-mode/side-input error can leave the
+        // persistent history one frame ahead even though processFrame failed.
+        require(layout.stageCount > 0) {
+            "The native frame state has no nested stages."
+        }
+        require(workspace.ringCount == layout.ringSpecs.size) {
+            "Workspace ring count does not match the native frame-state layout."
+        }
+        require(inputFrame.size == layout.ringSpecs[0].elementCount &&
+            inputFrame.all { it.isFinite() }) {
+            "Initial input frame must match native ring zero and contain only finite values."
+        }
+        require(initialResidual == null ||
+            (initialResidual.size == layout.ringSpecs[1].elementCount &&
+                initialResidual.all { it.isFinite() })) {
+            "Initial residual must match the first stage width and contain only finite values."
+        }
+        initialOperators.forEachIndexed { index, operator ->
+            require(operator.inputFeatures == inputFrame.size &&
+                operator.outputFeatures == layout.ringSpecs[1].elementCount) {
+                "Initial operator $index geometry does not match the native history rings."
+            }
+        }
+
+        val expectedDispatch = S5ApiFrameStageTerminalDispatchMode.fromNativeMode(nativeMode)
+        val firstTerminal = stagePlans.first().terminalOperator
+        require(firstTerminal.dispatchMode == expectedDispatch) {
+            "Terminal operator dispatch mode does not match native mode $nativeMode."
+        }
+        stagePlans.forEachIndexed { index, plan ->
+            val inputRing = layout.historyRingIndexForStage(index)
+            require(plan.stageIndex == index &&
+                plan.scratchPlan.historyRingIndex == inputRing &&
+                plan.scratchPlan.channels == layout.ringSpecs[inputRing].elementCount &&
+                plan.scratchPlan.delayStep == layout.stageDelayStep(index) &&
+                plan.scratchPlan.innerOperatorCount == layout.stageInnerOperatorCount) {
+                "Stage runtime plan $index does not match the native history layout."
+            }
+            val terminal = plan.terminalOperator
+            require(terminal.dispatchMode == expectedDispatch) {
+                "Terminal operator $index uses a different native dispatch mode."
+            }
+            require(terminal.inputFeatures.toLong() * 2L ==
+                plan.scratchPlan.scratchWidth.toLong()) {
+                "Terminal operator $index input width does not match its stage scratch."
+            }
+            require(terminal.outputFeatures == modelTree.finalOutputVectorWidth &&
+                terminal.outputFeatures == firstTerminal.outputFeatures &&
+                terminal.paddedOutputFeatures == firstTerminal.paddedOutputFeatures) {
+                "Stage terminal $index output geometry does not match the model tree."
+            }
+        }
+
+        val sideRows = if (sideInputRowIndicesByStage.isEmpty()) {
+            List(layout.stageCount) { IntArray(0) }
+        } else {
+            require(sideInputRowIndicesByStage.size == layout.stageCount) {
+                "Expected side-input row selectors for all ${layout.stageCount} stages."
+            }
+            sideInputRowIndicesByStage.map(IntArray::copyOf)
+        }
+        stagePlans.forEachIndexed { index, plan ->
+            plan.scratchPlan.validateSideInputRowIndices(sideRows[index])
+        }
+
         val preStageContribution = if (modelTree.preStageEnabled) {
             val projection = requireNotNull(preStageProjection) {
                 "The model enables pre-stage projection but no prepared pre-stage operator was supplied."
@@ -113,16 +184,6 @@ object S5ApiFrameModelFrameExecutor {
             }
             null
         }
-        stagePlans.forEachIndexed { index, plan ->
-            require(plan.stageIndex == index) {
-                "Stage runtime plans must be in model-tree order; expected stage " +
-                    index + ", got " + plan.stageIndex + "."
-            }
-            require(plan.terminalOperator.outputFeatures == modelTree.finalOutputVectorWidth) {
-                "Stage terminal output width does not match the model tree."
-            }
-        }
-
         val initialStageFrame = S5ApiFrameInitialInputExecutor.execute(
             workspace = workspace,
             layout = layout,
@@ -135,7 +196,7 @@ object S5ApiFrameModelFrameExecutor {
             layout = layout,
             preparedStageFrame = initialStageFrame,
             stagePlans = stagePlans.map { it.scratchPlan },
-            sideInputRowIndicesByStage = sideInputRowIndicesByStage
+            sideInputRowIndicesByStage = sideRows
         )
         val terminalSequence = S5ApiFrameTerminalSequenceExecutor.execute(
             stageSequence = stageSequence,
