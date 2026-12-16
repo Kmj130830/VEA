@@ -100,14 +100,21 @@ waveform**. It is the phase trajectory used to generate that waveform.
 The `+0x1480` buffer is the generated excitation hop; it is still not the
 final neural spectrum or speaker waveform.
 
-The adjacent `+0x1418` allocation is also initialized to
-`hopCount * 4` zero bytes by `FUN_180127A40`, but the inspected
-`FUN_18012AD70` path does not read or write it. Its purpose remains open.
-The destructor `FUN_180129760` delegates cleanup of the nested state at
-`+0x40` to `FUN_180129540`; that nested destructor's exact member-by-member
-cleanup remains to be verified. Do not confuse the `+0x1400` field in
-the separate `FUN_180128A50` carrier-state object, where it is initialized
-to `0xFFFFFFFF`, with this transform-state phase array.
+The adjacent `+0x1418` allocation is initialized to
+`hopCount * 4` zero bytes by `FUN_180127A40`. In nested-state-relative
+byte offsets it is the vector at `+0x13D8`; `+0x1400` is the vector at
+`+0x13C0`. The nested destructor `FUN_180129540` frees both allocations,
+clearing their begin/end/capacity pointers. Thus both arrays are owned by
+the nested excitation state.
+
+The inspected `FUN_18012AD70` generator accesses only the phase vector at
+`+0x13C0`, not the auxiliary vector at `+0x13D8`. A scan that looked
+only for absolute transform-state `+0x1418` references missed code that
+uses a nested-state base pointer and accesses `+0x13D8`. That member's
+other consumers remain to be identified by a nested-base-relative scan.
+Do not confuse the `+0x1400` field in the separate
+`FUN_180128A50` carrier-state object, where it is initialized to
+`0xFFFFFFFF`, with this transform-state phase array.
 
 ## What this does and does not establish
 
