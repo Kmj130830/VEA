@@ -107,11 +107,32 @@ byte offsets it is the vector at `+0x13D8`; `+0x1400` is the vector at
 clearing their begin/end/capacity pointers. Thus both arrays are owned by
 the nested excitation state.
 
-The inspected `FUN_18012AD70` generator accesses only the phase vector at
-`+0x13C0`, not the auxiliary vector at `+0x13D8`. A scan that looked
-only for absolute transform-state `+0x1418` references missed code that
-uses a nested-state base pointer and accesses `+0x13D8`. That member's
-other consumers remain to be identified by a nested-base-relative scan.
+The follow-up whole-module scan now checks nested-state-relative
+operands at `+0x13C0/+0x13C8/+0x13D0` and
+`+0x13D8/+0x13E0/+0x13E8`, rather than relying only on absolute
+transform-root offsets. In the excitation-state functions, it confirms:
+
+- `FUN_180127A40` initializes both three-pointer vector descriptors,
+  allocating and zero-filling `hopCount * 4` bytes for each.
+- `FUN_18012AD70` takes the address of the first vector at nested
+  `+0x13C0` and writes/reads its cumulative phase samples. It has no
+  corresponding reference to the second vector at `+0x13D8`.
+- `FUN_180129540` reads, frees, and clears both vector descriptors.
+- The state copy helper `FUN_18012AC30` copies both vector ranges through
+  the generic float-vector copy helper `FUN_18001A840`.
+
+The complete scan found no excitation-generator read/write of the second
+vector's data pointer or elements. The copy operation proves that the vector
+participates in state copying, but does not establish what produces or
+consumes its sample values. Keep it classified as an owned, hop-sized
+auxiliary float vector with unresolved semantics; do not alias it to the
+phase trajectory or excitation waveform.
+
+The scan also reports similarly shaped offsets in unrelated functions
+`FUN_180013410` and `FUN_180018F00`. Those hits are not evidence that
+those functions operate on the nested excitation state; the object base
+must be confirmed at each callsite before assigning ownership or meaning.
+
 Do not confuse the `+0x1400` field in the separate
 `FUN_180128A50` carrier-state object, where it is initialized to
 `0xFFFFFFFF`, with this transform-state phase array.
