@@ -662,6 +662,96 @@ public class ExportS5RendererPath extends GhidraScript {
             }
             out.println();
 
+            out.println("## Nested excitation-state vector-relative access scan");
+            out.println();
+            out.println("The nested excitation state is passed to FUN_180127A40/FUN_18012AD70 at transform-root +0x40. Its owned vectors are therefore addressed as nested byte offsets +0x13C0/+0x13D8, not absolute root offsets +0x1400/+0x1418. This whole-module scan lists every non-stack instruction operand at the six words forming those two three-pointer ranges. READ/WRITE labels are instruction-level candidates; distinguish base pointers by following each function's incoming object argument.");
+            out.println();
+            out.println("| Address | Function | Entry | Access | Nested displacement | Operand | Instruction |");
+            out.println("|---:|---|---:|---|---:|---|---|");
+            String[] nestedVectorOffsets = {
+                "+0x13c0", "+0x13c8", "+0x13d0",
+                "+0x13d8", "+0x13e0", "+0x13e8"
+            };
+            LinkedHashMap<Address, Function> nestedVectorOwners = new LinkedHashMap<>();
+            InstructionIterator nestedVectorScan =
+                currentProgram.getListing().getInstructions(true);
+            while (nestedVectorScan.hasNext()) {
+                monitor.checkCancelled();
+                Instruction ins = nestedVectorScan.next();
+                Function containing = currentProgram.getFunctionManager()
+                    .getFunctionContaining(ins.getAddress());
+                if (containing == null) continue;
+                for (String rawOperand : ins.toString().split(",")) {
+                    String operand = rawOperand.toLowerCase();
+                    if (!operand.contains("[") ||
+                        operand.contains("[rsp") || operand.contains("[rbp")) continue;
+                    for (String offset : nestedVectorOffsets) {
+                        String hex = offset.substring(1);
+                        if (operand.matches(".*\\+\\s*" + hex + "(?![0-9a-f]).*")) {
+                            nestedVectorOwners.put(containing.getEntryPoint(), containing);
+                            break;
+                        }
+                    }
+                }
+            }
+            int nestedVectorAccessCount = 0;
+            for (Function owner : nestedVectorOwners.values()) {
+                InstructionIterator ownerInstructions =
+                    currentProgram.getListing().getInstructions(owner.getBody(), true);
+                while (ownerInstructions.hasNext()) {
+                    monitor.checkCancelled();
+                    Instruction ins = ownerInstructions.next();
+                    String assembly = ins.toString();
+                    String lowerAssembly = assembly.toLowerCase();
+                    int firstSpace = lowerAssembly.indexOf(' ');
+                    String mnemonic = firstSpace >= 0
+                        ? lowerAssembly.substring(0, firstSpace)
+                        : lowerAssembly;
+                    String[] operands = assembly.split(",");
+                    for (int operandIndex = 0; operandIndex < operands.length; operandIndex++) {
+                        String operand = operands[operandIndex].toLowerCase();
+                        if (!operand.contains("[") ||
+                            operand.contains("[rsp") || operand.contains("[rbp")) continue;
+                        String displacement = null;
+                        for (String offset : nestedVectorOffsets) {
+                            String hex = offset.substring(1);
+                            if (operand.matches(".*\\+\\s*" + hex + "(?![0-9a-f]).*")) {
+                                displacement = offset;
+                                break;
+                            }
+                        }
+                        if (displacement == null) continue;
+                        String access;
+                        if ("lea".equals(mnemonic)) {
+                            access = "ADDRESS";
+                        } else if (operandIndex > 0 ||
+                            mnemonic.startsWith("cmp") || mnemonic.startsWith("test") ||
+                            mnemonic.startsWith("bt")) {
+                            access = "READ";
+                        } else if (mnemonic.startsWith("mov") || mnemonic.startsWith("stos") ||
+                            mnemonic.startsWith("xchg")) {
+                            access = "WRITE";
+                        } else {
+                            access = "READ/WRITE?";
+                        }
+                        nestedVectorAccessCount++;
+                        if (nestedVectorAccessCount <= 3000) {
+                            out.printf("| %s | %s | %s | %s | %s | %s | %s |%n",
+                                ins.getAddress(), owner.getName(), owner.getEntryPoint(),
+                                access, displacement, operands[operandIndex].replace("|", "\\|"),
+                                assembly.replace("|", "\\|"));
+                        }
+                    }
+                }
+            }
+            out.println();
+            out.println("- Functions with a nested vector-slot access: " + nestedVectorOwners.size());
+            out.println("- Nested vector-slot candidate accesses: " + nestedVectorAccessCount);
+            if (nestedVectorAccessCount > 3000) {
+                out.println("- Only the first 3000 candidate accesses are listed.");
+            }
+            out.println();
+
             out.println("## Render-context and sequence-to-frame owner callsite windows");
             out.println();
             out.println("The following callers surround the native render-context entry and S5API forward path. These instruction windows preserve Win64 register/stack argument setup and buffer-pointer arithmetic so the phone-sequence position grid can be distinguished from the 513-bin spectral grid.");
