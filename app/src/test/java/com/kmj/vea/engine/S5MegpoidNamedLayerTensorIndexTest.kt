@@ -1,6 +1,7 @@
 package com.kmj.vea.engine
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -176,6 +177,29 @@ class S5MegpoidNamedLayerTensorIndexTest {
         assertEquals(64, inputs.biasArrays[2].size)
         assertEquals(96, inputs.weightArrays[8].size)
         assertEquals(3, inputs.biasArrays[8].size)
+    }
+
+    @Test
+    fun rejectsNonFiniteDecodedNamedLayerValues() {
+        val weight = S5MegpoidNamedLayerTensorIndex.build(modelTree(), ::lookupKey)
+            .requireLayer(S5MegpoidNamedLayer.PRE1)
+            .weight
+        val error = assertThrows(IllegalArgumentException::class.java) {
+            weight.decodeFloatArray(object : S5TypedTensorDecoder {
+                override fun decodeFloatArray(encoded: String): FloatArray {
+                    val bytes = Base64.getDecoder().decode(encoded.substring(4))
+                    return FloatArray(bytes.size / 4) { index ->
+                        if (index == 7) Float.NaN else 0f
+                    }
+                }
+
+                override fun decodeInt32Array(encoded: String): IntArray =
+                    error("No integer tensor is expected in this test.")
+            })
+        }
+
+        assertTrue(error.message.orEmpty().contains("pre1.weight"))
+        assertTrue(error.message.orEmpty().contains("non-finite"))
     }
 
     @Test
