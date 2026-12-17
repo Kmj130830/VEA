@@ -205,3 +205,30 @@ but it does not yet prove that VEA's integer `PitchPoint.cents` values can
 be copied without conversion or that its current editing semantics match
 the vendor setter/update path. The next trace targets the public getter and
 range-clear methods plus the Note-side write path.
+
+
+### Native DirectPitches frame coordinate
+
+The new `VsmNoteDirectPitchFrameIndexBuilder` ports the coordinate expression
+visible in `FUN_180147F00` and `FUN_180148610`:
+
+```text
+elapsed = timeBetween(frameOriginTick,
+                      frameOriginTick + notePositionTick + directPitchTick)
+
+samplePosition = floor((elapsed + 0.5 seconds) * 44100 + 0.5)
+frameIndex = llround(samplePosition / 256)
+```
+
+The two rounding stages are kept separate. The 0.5-second render lead-in,
+44.1 kHz sample rate and 256-sample frame stride are taken from the caller's
+initialized locals; the fill value at `DAT_180358BB4` is confirmed as
+`0xFF7FFFFF` (`-Float.MAX_VALUE`). The DirectPitches snapshot now exposes
+`expandNoteToFrames()`, which applies this timebase and then performs the
+native piecewise-constant frame expansion. A frame-origin tick remains an
+explicit input so the same code can serve a full-sequence render and a
+region-render window without silently assuming both origins are zero.
+
+The mapping is tested against the default 120 BPM tempo, a tempo change,
+negative-time rounding and a nonzero origin. These are Kotlin reference tests;
+native numeric parity still requires authorized captured output vectors.

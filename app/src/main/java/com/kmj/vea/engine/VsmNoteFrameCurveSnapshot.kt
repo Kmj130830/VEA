@@ -76,7 +76,7 @@ class VsmNoteFrameCurveSnapshot(rawRecords: ByteArray) {
     fun expandToFrames(
         frameStartIndex: Long,
         frameCount: Int,
-        initialValueBits: Int,
+        initialValueBits: Int = NATIVE_FRAME_FILL_SENTINEL_BITS,
         frameIndexForTick: (Int) -> Long
     ): FloatArray {
         require(frameStartIndex >= 0L) {
@@ -154,6 +154,33 @@ class VsmNoteFrameCurveSnapshot(rawRecords: ByteArray) {
         return output
     }
 
+    /**
+     * Expands this DirectPitches vector using the VSM render timebase.
+     *
+     * [frameOriginTick] is the tick passed as the lower bound to the native
+     * time integrator. [notePositionTick] is the Note-relative position added
+     * to that origin by VSM. For a full-sequence render, callers normally use
+     * origin zero and the scheduled note's absolute sequence tick.
+     */
+    fun expandNoteToFrames(
+        frameStartIndex: Long,
+        frameCount: Int,
+        tempoMap: VsmTempoMap,
+        frameOriginTick: Long,
+        notePositionTick: Long
+    ): FloatArray = expandToFrames(
+        frameStartIndex = frameStartIndex,
+        frameCount = frameCount,
+        frameIndexForTick = { directPitchTickOffset ->
+            VsmNoteDirectPitchFrameIndexBuilder.frameIndexForNoteTick(
+                tempoMap = tempoMap,
+                frameOriginTick = frameOriginTick,
+                notePositionTick = notePositionTick,
+                directPitchTickOffset = directPitchTickOffset
+            )
+        }
+    )
+
     /** Returns an independent byte-for-byte copy of the native value rows. */
     fun copyRawRecords(): ByteArray = ownedRecords.copyOf()
 
@@ -161,6 +188,7 @@ class VsmNoteFrameCurveSnapshot(rawRecords: ByteArray) {
         const val RECORD_BYTES = 8
         const val MIN_DIRECT_PITCH_CENTS = -12_800
         const val MAX_DIRECT_PITCH_CENTS = 12_800
+        const val NATIVE_FRAME_FILL_SENTINEL_BITS: Int = -8_388_609
 
         /**
          * Converts VEA's scheduled note-relative cents points into the exact

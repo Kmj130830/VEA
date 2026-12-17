@@ -182,6 +182,35 @@ class VsmNoteFrameCurveSnapshotTest {
     }
 
     @Test
+    fun expandsDirectPitchesWithRecoveredVsmTempoAndFrameCoordinates() {
+        val snapshot = VsmNoteFrameCurveSnapshot.fromScheduledPitchPoints(
+            listOf(
+                VsmScheduledPitchPoint(0, 0, 100),
+                VsmScheduledPitchPoint(480, 44_100, -250)
+            )
+        )
+
+        val frames = snapshot.expandNoteToFrames(
+            frameStartIndex = 86,
+            frameCount = 173,
+            tempoMap = VsmTempoMap(),
+            frameOriginTick = 0,
+            notePositionTick = 0
+        )
+
+        assertEquals(100f, frames.first(), 0f)
+        assertEquals(-250f, frames.last(), 0f)
+        assertEquals(
+            VsmNoteFrameCurveSnapshot.NATIVE_FRAME_FILL_SENTINEL_BITS,
+            VsmNoteFrameCurveSnapshot(ByteArray(0)).expandToFrames(
+                frameStartIndex = 0,
+                frameCount = 1,
+                frameIndexForTick = { it.toLong() }
+            )[0].toRawBits()
+        )
+    }
+
+    @Test
     fun rejectsDecreasingTickToFrameMapping() {
         val snapshot = VsmNoteFrameCurveSnapshot.fromScheduledPitchPoints(
             listOf(
