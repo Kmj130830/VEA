@@ -53,6 +53,9 @@ public class ExportS5F16CallbackTrace extends GhidraScript {
         "180060270", // caller which passes its model context as converter receiver
         "18001e360", // caller which passes its context's first pointer as converter receiver
         "180056d60", // constructs the parent model state and supplies two parser subcontexts
+        "180012530", // allocates/initializes the top-level model-state object
+        "180012240", // initializes the embedded model state at parent +0x288
+        "180012b40", // initializes a related aligned-buffer/context object
         "180056f40", // adjacent optional model-state setup path
         "180057880", // alternate caller of the typed-array setup path
         "1800873a0", // exported model parser that also reaches the context setup
