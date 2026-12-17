@@ -30,6 +30,10 @@ VeaS5TensorStatus TestF16Callback(
     return VEA_S5_TENSOR_STATUS_OK;
 }
 
+float TestDirectF16Converter(uint16_t encoded_value) {
+    return static_cast<float>(encoded_value) * 0.25f + 1.0f;
+}
+
 bool IsAligned(const void* pointer, uintptr_t alignment) {
     return pointer != nullptr &&
         (reinterpret_cast<uintptr_t>(pointer) & (alignment - 1u)) == 0;
@@ -642,6 +646,27 @@ int main() {
     assert(decoded_f16_custom_count == 2 && custom_f16_context.calls == 2);
     assert(decoded_f16_custom[0] == 0x3c00 + 0.5f);
     assert(decoded_f16_custom[1] == 0xc000 + 0.5f);
+
+    // Direct converter uses the recovered S5API float(uint16_t) call shape.
+    float* decoded_f16_direct = nullptr;
+    size_t decoded_f16_direct_count = 0;
+    assert(vea_s5_decode_typed_float_array_with_f16_converter(
+        arena, f16_encoded, sizeof(f16_encoded) - 1,
+        TestDirectF16Converter,
+        &decoded_f16_direct, &decoded_f16_direct_count) == VEA_S5_TENSOR_STATUS_OK);
+    assert(decoded_f16_direct_count == 2);
+    assert(decoded_f16_direct[0] == 0x3c00 * 0.25f + 1.0f);
+    assert(decoded_f16_direct[1] == 0xc000 * 0.25f + 1.0f);
+
+    // A null direct converter retains the standard IEEE fallback.
+    float* decoded_f16_fallback = nullptr;
+    size_t decoded_f16_fallback_count = 0;
+    assert(vea_s5_decode_typed_float_array_with_f16_converter(
+        arena, f16_encoded, sizeof(f16_encoded) - 1,
+        nullptr, &decoded_f16_fallback, &decoded_f16_fallback_count) ==
+        VEA_S5_TENSOR_STATUS_OK);
+    assert(decoded_f16_fallback_count == 2);
+    assert(decoded_f16_fallback[0] == 1.0f && decoded_f16_fallback[1] == -2.0f);
 
     // F32 must bypass the F16 callback.
     const char f32_for_callback[] = "*F32AACAPwAAAEA=";
