@@ -56,6 +56,7 @@ public class ExportS5F16CallbackTrace extends GhidraScript {
         "180012530", // allocates/initializes the top-level model-state object
         "180012240", // initializes the embedded model state at parent +0x288
         "180012b40", // initializes a related aligned-buffer/context object
+        "1800697f0", // model-state population immediately before parser contexts are used
         "180056f40", // adjacent optional model-state setup path
         "180057880", // alternate caller of the typed-array setup path
         "1800873a0", // exported model parser that also reaches the context setup
@@ -249,6 +250,7 @@ public class ExportS5F16CallbackTrace extends GhidraScript {
             out.println();
             writeFunctionAssembly(out, "180012530", 220);
             writeFunctionAssembly(out, "180012240", 180);
+            writeFunctionAssembly(out, "1800697f0", 220);
             writeFunctionAssembly(out, "180056d60", 180);
             writeFunctionAssembly(out, "180013c00", 180);
             writeFunctionAssembly(out, "1800bca40", 220);
@@ -256,6 +258,8 @@ public class ExportS5F16CallbackTrace extends GhidraScript {
             writeFunctionAssembly(out, "180012030", 100);
             writeCallWindowsForTarget(out, "1800873a0", "180012530", 30, 10,
                 "Func_47a12a73 -> FUN_180012530 (top-level model-state construction)");
+            writeCallWindowsForTarget(out, "1800873a0", "1800697f0", 32, 12,
+                "Func_47a12a73 -> FUN_1800697f0 (model-state population before parser initialization)");
             writeCallWindowsForTarget(out, "1800873a0", "180056d60", 32, 12,
                 "Func_47a12a73 -> FUN_180056d60 (embedded parser-state initialization)");
             writeCallWindowsForTarget(out, "180060270", "1800656e0", 36, 10,
