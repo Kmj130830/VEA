@@ -23,6 +23,7 @@ public class ExportVsmEventPitchTriple extends GhidraScript {
     private static final String[] SEEDS = {
         "18009cd20", // constructs per-event frame override vectors and calls the triple builder
         "1801454a0", // creates the 3-float event result
+        "1801477f0", // second caller: trace alternate pitch-triple input ownership
         "1801451b0", // transforms the parameter vector used by the builder
         "180146fe0", // classifies adjacent boundaries
         "180149330", // finalizes the three-float output sequence
@@ -143,6 +144,29 @@ public class ExportVsmEventPitchTriple extends GhidraScript {
                 }
                 if (!found) out.println("No direct call reference was recovered.");
             }
+
+            out.println("## Alternate caller setup for FUN_1801454A0");
+            out.println();
+            Function alternateCaller = functionAt("1801477f0");
+            if (alternateCaller == null) {
+                out.println("FUN_1801477F0 could not be resolved.");
+            } else {
+                List<Instruction> alternateInstructions = instructions(alternateCaller);
+                boolean foundAlternateCall = false;
+                for (int i = 0; i < alternateInstructions.size(); i++) {
+                    Instruction instruction = alternateInstructions.get(i);
+                    for (Reference reference : instruction.getReferencesFrom()) {
+                        if (!reference.getReferenceType().isCall() ||
+                                !reference.getToAddress().equals(toAddr("1801454a0"))) continue;
+                        foundAlternateCall = true;
+                        out.println("### Call at `" + instruction.getAddress() + "`");
+                        out.println();
+                        printWindow(out, alternateInstructions, i, 48, 12);
+                    }
+                }
+                if (!foundAlternateCall) out.println("No direct call reference was recovered.");
+            }
+            out.println();
 
             out.println("## Event override fill-value data at 0x180351FC8");
             out.println();
