@@ -135,18 +135,28 @@ public class ExportS5PhoneFeatureContext extends GhidraScript {
                 InstructionIterator iterator =
                     currentProgram.getListing().getInstructions(function.getBody(), true);
                 int instructionCount = 0;
-                while (iterator.hasNext() && instructionCount < 260) {
+                while (iterator.hasNext() && instructionCount < 360) {
                     monitor.checkCancelled();
                     Instruction instruction = iterator.next();
                     out.println(instruction.getAddress() + "  " + instruction);
                     instructionCount++;
                 }
                 if (iterator.hasNext()) {
-                    out.println("... instruction body truncated after 260 instructions ...");
+                    out.println("... instruction body truncated after 360 instructions ...");
                 }
                 out.println("~~~");
                 out.println();
             }
+
+            out.println("## Exact strings in FUN_180074a50 pointer tables");
+            out.println();
+            out.println("These are read-only pointer tables referenced before the filtered-label fallback. Their contents determine whether a spelling reaches descriptor-tree lookup or the short-label return gate.");
+            out.println();
+            writePointerStringTable(out, "1801c3080", "1801c3238",
+                "PTR_DAT_1801c3080 to 0x1801c3238");
+            writePointerStringTable(out, "1801c3240", "1801c3328",
+                "PTR_DAT_1801c3240 to 0x1801c3328");
+            out.println();
 
             out.println("## Descriptor-field reference scan");
             out.println();
@@ -227,6 +237,49 @@ public class ExportS5PhoneFeatureContext extends GhidraScript {
             }
         }
         println("S5API phone-feature context report written: " + output.getAbsolutePath());
+    }
+
+    private void writePointerStringTable(
+        PrintWriter out,
+        String startHex,
+        String endHex,
+        String label
+    ) throws Exception {
+        Address cursor = toAddr(startHex);
+        Address end = toAddr(endHex);
+        out.println("### " + label);
+        out.println();
+        out.println("| Slot | Pointer | Exact C string |");
+        out.println("|---:|---:|---|");
+        int count = 0;
+        while (cursor.compareTo(end) < 0) {
+            monitor.checkCancelled();
+            long pointer = currentProgram.getMemory().getLong(cursor);
+            String value = pointer == 0L ? "<null>" : readAsciiCString(toAddr(pointer), 256);
+            out.printf("| %s | 0x%x | %s |%n",
+                cursor, pointer, escapeMarkdown(value));
+            count++;
+            cursor = cursor.add(8);
+        }
+        out.println();
+        out.println("- Pointer count: " + count);
+        out.println();
+    }
+
+    private String readAsciiCString(Address address, int maximumBytes) throws Exception {
+        StringBuilder value = new StringBuilder();
+        for (int i = 0; i < maximumBytes; i++) {
+            monitor.checkCancelled();
+            int next = currentProgram.getMemory().getByte(address.add(i)) & 0xff;
+            if (next == 0) return value.toString();
+            if (next >= 0x20 && next <= 0x7e) value.append((char) next);
+            else value.append(String.format("\\x%02x", next));
+        }
+        return value.append("...").toString();
+    }
+
+    private String escapeMarkdown(String value) {
+        return value.replace("\\", "\\\\").replace("|", "\\|");
     }
 
     private Function findFunctionAtAddress(String hex) {
