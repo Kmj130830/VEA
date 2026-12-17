@@ -85,10 +85,8 @@ class VsmNoteFrameCurveSnapshot(rawRecords: ByteArray) {
         require(frameCount > 0) {
             "DirectPitches frame-window length must be positive."
         }
-        val frameEndIndex = Math.addExact(
-            frameStartIndex,
-            frameCount.toLong() - 1L
-        )
+        val frameEndExclusive = Math.addExact(frameStartIndex, frameCount.toLong())
+        val frameEndIndex = frameEndExclusive - 1L
         val output = FloatArray(frameCount) { Float.fromBits(initialValueBits) }
         if (pointCount == 0) return output
 
@@ -122,7 +120,7 @@ class VsmNoteFrameCurveSnapshot(rawRecords: ByteArray) {
 
                 val firstWritable = maxOf(frameStartIndex, currentFrame)
                 val endExclusive = minOf(
-                    frameEndIndex + 1L,
+                    frameEndExclusive,
                     nextFrame
                 )
                 if (firstWritable < endExclusive) {
@@ -132,7 +130,7 @@ class VsmNoteFrameCurveSnapshot(rawRecords: ByteArray) {
                     }
                 }
 
-                if (nextFrame > frameEndIndex + 1L) {
+                if (nextFrame > frameEndExclusive) {
                     abortedByPositiveOutOfRange = true
                     break
                 }

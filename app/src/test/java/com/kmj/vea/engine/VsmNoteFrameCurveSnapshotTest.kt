@@ -154,7 +154,13 @@ class VsmNoteFrameCurveSnapshotTest {
             frameStartIndex = 0,
             frameCount = 4,
             initialValueBits = 0x7FC01234,
-            frameIndexForTick = { it.toLong() - 2L }
+            frameIndexForTick = { tick ->
+                when (tick) {
+                    0 -> -2L
+                    2 -> 2L
+                    else -> 5L
+                }
+            }
         )
 
         assertArrayEquals(floatArrayOf(11f, 11f, 22f, 22f), frames, 0f)
