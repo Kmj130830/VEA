@@ -1,5 +1,6 @@
 package com.kmj.vea.engine
 
+import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Assert.assertThrows
@@ -192,6 +193,22 @@ class PreparedMegpoidExplicitPhoneSequenceSessionTest {
         // them before the 513-bin acoustic output head is invoked.
         assertEquals(56, result.sequenceOutput.positions)
         assertTrue(frameAlignment.frameCount != result.sequenceOutput.positions)
+
+        // Prepare the independent native timed-phone input contract without
+        // treating the 56-position sequence output as the VTMG frame input.
+        val timedInput = result.buildNativeTimedFrameInputMatrix()
+        assertEquals(49, timedInput.frameCount)
+        assertEquals(33, timedInput.featureWidth) // 29 phone features + four native controls.
+        val firstFrame = timedInput.frame(0)
+        assertArrayEquals(
+            result.phoneFeatureMatrix.row(0),
+            firstFrame.copyOfRange(0, result.phoneFeatureMatrix.rowWidth),
+            0f
+        )
+        assertEquals(0f, firstFrame[29], 0f)
+        assertEquals(1f, firstFrame[30], 0f)
+        assertEquals(1f, firstFrame[31], 0f)
+        assertTrue(firstFrame[32] in 0.8f..1f)
     }
 
     @Test
@@ -206,6 +223,9 @@ class PreparedMegpoidExplicitPhoneSequenceSessionTest {
 
         assertTrue(result.frameAlignment == null)
         assertEquals(result.phoneFeatureMatrix.rowCount, result.featureEvents.size)
+        assertThrows(IllegalStateException::class.java) {
+            result.buildNativeTimedFrameInputMatrix()
+        }
     }
 
     @Test
