@@ -86,6 +86,9 @@ typedef enum VeaS5TensorStatus {
 typedef VeaS5TensorStatus (*VeaS5F16ToFloatCallback)(
     uint16_t encoded_value, void* user_context, float* out_value);
 
+/* Exact x64 converter call shape recovered from S5API: float(uint16_t). */
+typedef float (*VeaS5F16ScalarConverter)(uint16_t encoded_value);
+
 VEA_S5_TENSOR_API uint32_t vea_s5_tensor_abi_version(void);
 
 /*
@@ -217,6 +220,15 @@ VEA_S5_TENSOR_API VeaS5TensorStatus vea_s5_named_layer_parameter_set_get_layer(
 VEA_S5_TENSOR_API VeaS5TensorStatus vea_s5_decode_typed_float_array_with_f16_callback(
     VeaS5Arena* arena, const char* encoded, size_t encoded_size,
     VeaS5F16ToFloatCallback f16_callback, void* callback_context,
+    float** out_values, size_t* out_count);
+
+/*
+ * Exact S5API callback ABI adapter: invoke converter(raw_uint16) -> float.
+ * A null converter selects the IEEE binary16 fallback.
+ */
+VEA_S5_TENSOR_API VeaS5TensorStatus vea_s5_decode_typed_float_array_with_f16_converter(
+    VeaS5Arena* arena, const char* encoded, size_t encoded_size,
+    VeaS5F16ScalarConverter converter,
     float** out_values, size_t* out_count);
 
 /* Decode S5API tagged Base64 arrays: float32, float16 and signed int32 types. */
