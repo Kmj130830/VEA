@@ -768,10 +768,11 @@ data class PreparedMegpoidRuntime(
             carrierSpectrumSession.fftSize == spectralOutputSession.fftSize) {
             "Carrier generator, model and spectral output FFT sizes must match."
         }
-        require(sequenceOutput.channels == carrierWorkspace.geometry.inputFeatures &&
+        require(sequenceOutput.channels == 32 &&
+            sequenceOutput.channels == carrierWorkspace.geometry.inputFeatures &&
             sequenceOutput.positions >= spectralOutputSession.complexBinCount &&
             sequenceOutput.positions % 8 == 0) {
-            "Carrier generator input requires an eight-position-aligned sequence tensor with at least " +
+            "Carrier generator input requires the native 32-channel, eight-position-aligned sequence tensor with at least " +
                 "${spectralOutputSession.complexBinCount} positions."
         }
         require(carrierWorkspace.geometry.carrierPositions == sequenceOutput.positions &&
