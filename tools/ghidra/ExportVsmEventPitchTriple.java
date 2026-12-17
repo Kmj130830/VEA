@@ -24,6 +24,7 @@ public class ExportVsmEventPitchTriple extends GhidraScript {
         "18009cd20", // constructs per-event frame override vectors and calls the triple builder
         "1801454a0", // creates the 3-float event result
         "1801477f0", // second caller: trace alternate pitch-triple input ownership
+        "180147f00", // neighboring Note-position consumer for comparison
         "1801451b0", // transforms the parameter vector used by the builder
         "180146fe0", // classifies adjacent boundaries
         "180149330", // finalizes the three-float output sequence
@@ -165,6 +166,35 @@ public class ExportVsmEventPitchTriple extends GhidraScript {
                     }
                 }
                 if (!foundAlternateCall) out.println("No direct call reference was recovered.");
+            }
+            out.println();
+
+            out.println("## Neighboring Note-position consumer FUN_180147F00");
+            out.println();
+            Function notePositionConsumer = functionAt("180147f00");
+            if (notePositionConsumer == null) {
+                out.println("FUN_180147F00 could not be resolved.");
+            } else {
+                List<Instruction> noteInstructions = instructions(notePositionConsumer);
+                for (String targetHex : new String[] {"180135590", "1801356b0", "1801454a0"}) {
+                    boolean foundTarget = false;
+                    for (int i = 0; i < noteInstructions.size(); i++) {
+                        Instruction instruction = noteInstructions.get(i);
+                        for (Reference reference : instruction.getReferencesFrom()) {
+                            if (!reference.getReferenceType().isCall() ||
+                                    !reference.getToAddress().equals(toAddr(targetHex))) continue;
+                            foundTarget = true;
+                            out.println("### Call to `" + targetHex + "` at `" +
+                                instruction.getAddress() + "`");
+                            out.println();
+                            printWindow(out, noteInstructions, i, 36, 10);
+                        }
+                    }
+                    if (!foundTarget) {
+                        out.println("- No direct call to `" + targetHex + "` was recovered.");
+                        out.println();
+                    }
+                }
             }
             out.println();
 
