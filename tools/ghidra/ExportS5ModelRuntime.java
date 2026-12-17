@@ -173,6 +173,34 @@ public class ExportS5ModelRuntime extends GhidraScript {
                     out.println();
                 }
 
+            out.println("## Callsite instruction windows for VTMG named-tensor construction");
+            out.println();
+            out.println("These windows capture the owner-to-loader and loader-to-matrix-builder call boundaries. They preserve the nearby Win64 register/stack setup and a short post-call window; they do not assign semantic tensor axes or prove later forward-operator consumption.");
+            out.println();
+            Function vtmgOwner = currentProgram.getFunctionManager().getFunctionAt(toAddr("18008d470"));
+            Function vtmgLoader = currentProgram.getFunctionManager().getFunctionAt(toAddr("180068190"));
+            Function vtmgMatrixBuilder = currentProgram.getFunctionManager().getFunctionAt(toAddr("180064670"));
+            if (vtmgOwner == null) {
+                out.println("- Func_4cd84bb7 at 0x18008d470 was not recovered.");
+                out.println();
+            } else if (vtmgLoader == null) {
+                out.println("- FUN_180068190 was not recovered.");
+                out.println();
+            } else {
+                writeCallsiteInstructionWindows(out, vtmgOwner, vtmgLoader.getEntryPoint(),
+                    "Func_4cd84bb7 -> FUN_180068190 (owner, model object, selector, context)");
+            }
+            if (vtmgLoader == null) {
+                out.println("- FUN_180068190 was not recovered; matrix-builder callsites unavailable.");
+                out.println();
+            } else if (vtmgMatrixBuilder == null) {
+                out.println("- FUN_180064670 was not recovered; matrix-builder callsites unavailable.");
+                out.println();
+            } else {
+                writeCallsiteInstructionWindows(out, vtmgLoader, vtmgMatrixBuilder.getEntryPoint(),
+                    "FUN_180068190 -> FUN_180064670 (typed tensor payload and dimensions)");
+            }
+
             out.println("## Callsite instruction windows for the post-residual output path");
             out.println();
             out.println("The windows preserve Win64 register and stack setup immediately before each call. This supplements high-level decompilation, which can omit stack-passed arguments when wrappers are involved.");
@@ -233,5 +261,55 @@ public class ExportS5ModelRuntime extends GhidraScript {
             }
         }
         println("S5API model runtime report written: " + output.getAbsolutePath());
+    }
+
+    private void writeCallsiteInstructionWindows(
+        PrintWriter out,
+        Function caller,
+        Address targetAddress,
+        String description
+    ) {
+        out.println("### " + description);
+        out.println();
+        ArrayList<Instruction> instructions = new ArrayList<>();
+        InstructionIterator iterator =
+            currentProgram.getListing().getInstructions(caller.getBody(), true);
+        while (iterator.hasNext()) {
+            monitor.checkCancelled();
+            instructions.add(iterator.next());
+        }
+
+        int callCount = 0;
+        for (int index = 0; index < instructions.size(); index++) {
+            Instruction instruction = instructions.get(index);
+            boolean matches = false;
+            for (Reference reference : instruction.getReferencesFrom()) {
+                if (reference.getReferenceType().isCall() &&
+                    reference.getToAddress().equals(targetAddress)) {
+                    matches = true;
+                    break;
+                }
+            }
+            if (!matches) continue;
+
+            callCount++;
+            int start = Math.max(0, index - 28);
+            int end = Math.min(instructions.size() - 1, index + 8);
+            out.println("Callsite: " + instruction.getAddress());
+            out.println("~~~asm");
+            for (int windowIndex = start; windowIndex <= end; windowIndex++) {
+                Instruction windowInstruction = instructions.get(windowIndex);
+                String marker = windowIndex == index ? "  ; CALL" : "";
+                out.println(windowInstruction.getAddress() + "  " +
+                    windowInstruction.toString() + marker);
+            }
+            out.println("~~~");
+            out.println();
+        }
+
+        if (callCount == 0) {
+            out.println("- No direct call instruction recovered in " + caller.getName() + ".");
+            out.println();
+        }
     }
 }
