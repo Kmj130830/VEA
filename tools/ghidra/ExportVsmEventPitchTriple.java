@@ -26,6 +26,10 @@ public class ExportVsmEventPitchTriple extends GhidraScript {
         "1801477f0", // second caller: trace alternate pitch-triple input ownership
         "180147f00", // neighboring Note-position consumer for comparison
         "18012cab0", // owner that supplies both Note-position consumer paths
+        "18007b7c0", // per-frame vector builder used by FUN_180147F00
+        "180148610", // note-relative frame curve builder used by FUN_180147F00
+        "180134ff0", // per-note child/parameter iterator
+        "180139b70", // last phoneme-position endpoint helper
         "1801451b0", // transforms the parameter vector used by the builder
         "180146fe0", // classifies adjacent boundaries
         "180149330", // finalizes the three-float output sequence
@@ -218,6 +222,35 @@ public class ExportVsmEventPitchTriple extends GhidraScript {
                                 instruction.getAddress() + "`");
                             out.println();
                             printWindow(out, ownerInstructions, i, 52, 18);
+                        }
+                    }
+                    if (!foundTarget) {
+                        out.println("- No direct call to `" + targetHex + "` was recovered.");
+                        out.println();
+                    }
+                }
+            }
+            out.println();
+
+            out.println("## Per-frame source producers used by FUN_180147F00");
+            out.println();
+            Function pitchConsumer = functionAt("180147f00");
+            if (pitchConsumer == null) {
+                out.println("FUN_180147F00 could not be resolved.");
+            } else {
+                List<Instruction> pitchInstructions = instructions(pitchConsumer);
+                for (String targetHex : new String[] {"18007b7c0", "180148610", "180134ff0"}) {
+                    boolean foundTarget = false;
+                    for (int i = 0; i < pitchInstructions.size(); i++) {
+                        Instruction instruction = pitchInstructions.get(i);
+                        for (Reference reference : instruction.getReferencesFrom()) {
+                            if (!reference.getReferenceType().isCall() ||
+                                    !reference.getToAddress().equals(toAddr(targetHex))) continue;
+                            foundTarget = true;
+                            out.println("### Call to `" + targetHex + "` at `" +
+                                instruction.getAddress() + "`");
+                            out.println();
+                            printWindow(out, pitchInstructions, i, 40, 14);
                         }
                     }
                     if (!foundTarget) {
