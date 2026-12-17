@@ -25,6 +25,12 @@ object S5MegpoidFrameModelTreeSource {
     const val SELECTED_CONTEXT_OBJECT_KEY = "c688ac0ef614fc2004874245946c9580"
 
     /**
+     * Child object copied by FUN_18004be40 into the phone-category tree
+     * later passed as FUN_180074a50's active context map.
+     */
+    const val NATIVE_PHONE_CATEGORY_MAP_KEY = "edc2ce94290a3b18bc7f745276643253"
+
+    /**
      * Resolves the mode exactly as Func_47a12a73: read the string at the
      * direct root property and compare it with the three native mode tokens.
      * A missing property leaves the initialized native mode at zero.
