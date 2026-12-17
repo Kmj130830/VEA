@@ -43,7 +43,7 @@ class VsmNoteFrameCurveSnapshotTest {
 
         assertEquals(sentinelBits, snapshot.pointAt(0).valueFloatBits)
         assertEquals(nanBits, snapshot.pointAt(1).valueFloatBits)
-        assertEquals(true, snapshot.pointAt(0).valueFloat32.isInfinite())
+        assertEquals(-Float.MAX_VALUE, snapshot.pointAt(0).valueFloat32, 0f)
         assertEquals(true, snapshot.pointAt(1).valueFloat32.isNaN())
     }
 
