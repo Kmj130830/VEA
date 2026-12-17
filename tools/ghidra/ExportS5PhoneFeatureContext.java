@@ -26,14 +26,16 @@ public class ExportS5PhoneFeatureContext extends GhidraScript {
         "180012b40", "180013410", "180011680", "180013830",
         "180091610", "180097ff0", "180085d10", "180084040",
         "18004be40", "18004cb90", "18004d660",
-        "18004ef60", "180047cb0"
+        "18004ef60", "180047cb0", "180056d60", "180060270",
+        "180056f40", "18005cba0", "18004f660", "18008e350"
     };
     private static final String[] TARGETS = {
         "180050aa0", "1800591d0", "18005a980", "180059c90", "18004f2d0",
         "180091610", "180097ff0", "180085d10",
         "180012b40", "180013410", "180011680", "180013830", "180032750",
         "18006c720", "18006fdb0", "180074a50", "18006c520", "180084040",
-        "18004ef60", "180047cb0"
+        "18004ef60", "180047cb0", "180056d60", "180060270",
+        "180056f40", "18005cba0", "18004f660", "18008e350"
     };
 
     @Override
@@ -117,8 +119,14 @@ public class ExportS5PhoneFeatureContext extends GhidraScript {
                 "18005a980", // adjacent phone/context subobject constructor
                 "180059c90", // adjacent phone/context subobject constructor
                 "18004f2d0", // render-context setup helper
-                "18004ef60", // builds a context-local phone-label tree at owner +0x2c0/+0x44e
+                "18004ef60", // aligned workspace geometry and float-buffer initializer (not a category tree)
                 "180047cb0", // category-map maximum-index query helper
+                "18005cba0", // model-context workspace subobject initializer
+                "180056d60", // phone descriptor writer used by the VSM context owner
+                "180060270", // nested phone-descriptor subobject constructor
+                "180056f40", // nested typed model-property helper
+                "18004f660", // phone descriptor/feature-context owner helper
+                "18008e350", // Func_5fd62874 phone descriptor owner
                 "18006c520", // generic static phone-group map construction
                 "180074a50"  // active context label/category lookup
             };
