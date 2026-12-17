@@ -34,6 +34,12 @@ public class ExportVsmEventPitchTriple extends GhidraScript {
         "180020c60", // public Note API: clear DirectPitches outside a range
         "180020e10", // public Note API: DirectPitches count
         "180020e60", // public Note API: DirectPitches data view
+        "180020b30", // public Note API: set one DirectPitch point
+        "180020ba0", // public Note API: set DirectPitches from rendered pitches
+        "180020bf0", // public Note API: clear DirectPitches
+        "180020da0", // public Note API: shift DirectPitches
+        "180137010", // DirectPitches vector range erase/update helper
+        "180136840", // DirectPitches vector lower/upper-bound helper
         "1801371e0", // Note +0xF8 vector mutation candidate
         "180136d10", // Note vector/range consumer near DirectPitches
         "180136710", // Note +0xF8/+0x100 element count helper
