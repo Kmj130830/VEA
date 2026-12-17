@@ -58,8 +58,9 @@ object S5ApiDefaultPhoneFeatureMatrixBuilder {
 
         for (index in features.indices) {
             val feature = features[index]
-            require(feature.categoryIndex in 0 until S5ApiPhoneCategoryMap.CATEGORY_COUNT) {
-                "Phone feature at index $index has an invalid category index."
+            require(feature.categoryIndex in 0 until layout.categoryWidth) {
+                "Phone feature at index $index has category ${feature.categoryIndex}, " +
+                    "outside the descriptor width ${layout.categoryWidth}."
             }
             require(feature.normalizedDuration.isFinite()) {
                 "Phone feature at index $index has a non-finite duration scalar."
