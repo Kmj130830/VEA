@@ -27,7 +27,9 @@ public class ExportS5PhoneFeatureContext extends GhidraScript {
         "180091610", "180097ff0", "180085d10", "180084040",
         "18004be40", "18004cb90", "18004d660",
         "18004ef60", "180047cb0", "180056d60", "180060270",
-        "180056f40", "18005cba0", "18004f660", "18008e350"
+        "180056f40", "18005cba0", "18004f660", "18008e350",
+        "180023760", "1800417d0", "18004e1e0", "18004e3b0",
+        "18004c950", "18001acc0", "180083610", "180014f70"
     };
     private static final String[] TARGETS = {
         "180050aa0", "1800591d0", "18005a980", "180059c90", "18004f2d0",
@@ -35,7 +37,9 @@ public class ExportS5PhoneFeatureContext extends GhidraScript {
         "180012b40", "180013410", "180011680", "180013830", "180032750",
         "18006c720", "18006fdb0", "180074a50", "18006c520", "180084040",
         "18004ef60", "180047cb0", "180056d60", "180060270",
-        "180056f40", "18005cba0", "18004f660", "18008e350"
+        "180056f40", "18005cba0", "18004f660", "18008e350",
+        "180023760", "1800417d0", "18004e1e0", "18004e3b0",
+        "18004c950"
     };
 
     @Override
@@ -127,6 +131,11 @@ public class ExportS5PhoneFeatureContext extends GhidraScript {
                 "180056f40", // nested typed model-property helper
                 "18004f660", // phone descriptor/feature-context owner helper
                 "18008e350", // Func_5fd62874 phone descriptor owner
+                "180023760", // selects the model subobject used to populate local_198
+                "1800417d0", // packages the selected model object for the render context
+                "18004e1e0", // derives native context selector byte
+                "18004e3b0", // derives native alternate/context selector byte
+                "18004c950", // prepares adjacent context-owned category/config data
                 "18006c520", // generic static phone-group map construction
                 "180074a50"  // active context label/category lookup
             };
