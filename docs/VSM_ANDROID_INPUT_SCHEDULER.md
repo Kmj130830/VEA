@@ -154,3 +154,25 @@ Evidence: static Ghidra decompilation of VSM.dll functions
 `FUN_1801477f0`, `FUN_180135590`, `FUN_1801356b0` and
 `FUN_1801454a0`. No vendor code was executed; no native numeric parity or
 audio output is claimed.
+
+
+## Native Note-local frame-curve value snapshot
+
+The focused `FUN_180147F00` trace shows a second Note-owned vector at
+`Note +0xF8..+0x100`. `FUN_180148610` reads it as consecutive eight-byte
+records: the low DWORD is consumed as a signed note-relative tick offset,
+and the high DWORD is copied as a float32 value into a frame-expanded vector.
+The caller adds that per-Note float to the Note's MIDI-pitch baseline,
+`(Note[+0x34] * 100) - 6900`, together with a separate frame vector built
+from parameter selectors 2 and 4 by `FUN_18007B7C0`.
+
+Android now has `VsmNoteFrameCurveSnapshot`, a lossless owned snapshot of
+those packed eight-byte records. Tests cover signed tick offsets, raw float
+sentinel/NaN payload preservation, defensive copies and truncated input.
+
+This is not yet a converter from `VeaNote.pitchPoints`: the Note +0xF8
+writer/serialization path and the exact meaning of its float values still
+need confirmation. Tick-to-frame conversion also remains separate because
+the native tempo/frame helper's full return contract is not established by
+the current trace. The snapshot therefore preserves evidence without
+inventing the missing editor-to-native mapping.
