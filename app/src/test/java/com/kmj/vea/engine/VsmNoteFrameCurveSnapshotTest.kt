@@ -73,6 +73,50 @@ class VsmNoteFrameCurveSnapshotTest {
     }
 
     @Test
+    fun convertsScheduledCentsPointsToNativeDirectPitchRecords() {
+        val scheduled = listOf(
+            VsmScheduledPitchPoint(tick = 0, absoluteSample = 100, cents = 125),
+            VsmScheduledPitchPoint(tick = 240, absoluteSample = 22_150, cents = -320),
+            VsmScheduledPitchPoint(tick = 480, absoluteSample = 44_200, cents = 12_800)
+        )
+
+        val snapshot = VsmNoteFrameCurveSnapshot.fromScheduledPitchPoints(scheduled)
+
+        assertEquals(3, snapshot.pointCount)
+        assertEquals(0, snapshot.pointAt(0).tickOffset)
+        assertEquals(125f, snapshot.pointAt(0).valueFloat32, 0f)
+        assertEquals(240, snapshot.pointAt(1).tickOffset)
+        assertEquals(-320f, snapshot.pointAt(1).valueFloat32, 0f)
+        assertEquals(480, snapshot.pointAt(2).tickOffset)
+        assertEquals(12_800f, snapshot.pointAt(2).valueFloat32, 0f)
+    }
+
+    @Test
+    fun rejectsOutOfRangeValuesAndUnorderedTicksBeforeEncoding() {
+        assertThrows(IllegalArgumentException::class.java) {
+            VsmNoteFrameCurveSnapshot.fromScheduledPitchPoints(
+                listOf(VsmScheduledPitchPoint(0, 0, 12_801))
+            )
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            VsmNoteFrameCurveSnapshot.fromScheduledPitchPoints(
+                listOf(
+                    VsmScheduledPitchPoint(240, 1, 100),
+                    VsmScheduledPitchPoint(120, 2, 200)
+                )
+            )
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            VsmNoteFrameCurveSnapshot.fromScheduledPitchPoints(
+                listOf(
+                    VsmScheduledPitchPoint(120, 1, 100),
+                    VsmScheduledPitchPoint(120, 2, 200)
+                )
+            )
+        }
+    }
+
+    @Test
     fun rejectsPartialEightByteRecords() {
         assertThrows(IllegalArgumentException::class.java) {
             VsmNoteFrameCurveSnapshot(ByteArray(7))

@@ -170,12 +170,21 @@ Android now has `VsmNoteFrameCurveSnapshot`, a lossless owned snapshot of
 those packed eight-byte records. Tests cover signed tick offsets, raw float
 sentinel/NaN payload preservation, defensive copies and truncated input.
 
-This is not yet a converter from `VeaNote.pitchPoints`: the Note +0xF8
-writer/serialization path and the exact meaning of its float values still
-need confirmation. Tick-to-frame conversion also remains separate because
-the native tempo/frame helper's full return contract is not established by
-the current trace. The snapshot therefore preserves evidence without
-inventing the missing editor-to-native mapping.
+The public API trace now identifies the vector as **DirectPitches**.
+`VIS_VSM_WIVSMNote_setDirectPitch(note, tick, value)` passes a signed
+32-bit note-relative tick and a float32 cents value to the Note update path.
+That path keeps the vector sorted by tick, updates an existing point at the
+same tick, and validates values in the range `[-12800, 12800]` cents
+(`-FLT_MAX` is accepted as the native missing-value sentinel).
+
+`VsmNoteFrameCurveSnapshot.fromScheduledPitchPoints()` now performs the
+verified data conversion: VEA's integer `PitchPoint.cents` is converted
+exactly to float32, while the note-relative tick is copied unchanged. Tests
+cover the record layout, ordering and native value bounds. This closes the
+editor-point-to-DirectPitches **record** mapping; it does not yet run the
+native tick-to-frame expansion or connect the resulting curve to the VTB2
+spectral/PCM path. The complete frame-index calculation still needs its
+tempo-origin and half-second render-offset contract confirmed.
 
 
 ### DirectPitches API identity

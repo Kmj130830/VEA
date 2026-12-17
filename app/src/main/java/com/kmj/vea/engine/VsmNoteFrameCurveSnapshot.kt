@@ -62,5 +62,36 @@ class VsmNoteFrameCurveSnapshot(rawRecords: ByteArray) {
 
     companion object {
         const val RECORD_BYTES = 8
+        const val MIN_DIRECT_PITCH_CENTS = -12_800
+        const val MAX_DIRECT_PITCH_CENTS = 12_800
+
+        /**
+         * Converts VEA's scheduled note-relative cents points into the exact
+         * DirectPitches row layout accepted by VIS_VSM_WIVSMNote_setDirectPitch:
+         * signed int32 tick offset followed by float32 cents.
+         */
+        fun fromScheduledPitchPoints(
+            points: List<VsmScheduledPitchPoint>
+        ): VsmNoteFrameCurveSnapshot {
+            require(points.size.toLong() * RECORD_BYTES.toLong() <= Int.MAX_VALUE.toLong()) {
+                "DirectPitches records exceed the supported byte-array size."
+            }
+            require(points.zipWithNext().all { (left, right) -> left.tick < right.tick }) {
+                "DirectPitches points must be strictly ordered by note-relative tick."
+            }
+            require(points.all {
+                it.cents in MIN_DIRECT_PITCH_CENTS..MAX_DIRECT_PITCH_CENTS
+            }) {
+                "VSM DirectPitches values must be within -12800..12800 cents."
+            }
+
+            val output = ByteBuffer.allocate(points.size * RECORD_BYTES)
+                .order(ByteOrder.LITTLE_ENDIAN)
+            for (point in points) {
+                output.putInt(point.tick)
+                output.putFloat(point.cents.toFloat())
+            }
+            return VsmNoteFrameCurveSnapshot(output.array())
+        }
     }
 }
