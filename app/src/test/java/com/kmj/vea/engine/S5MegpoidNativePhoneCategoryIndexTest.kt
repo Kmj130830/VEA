@@ -92,6 +92,40 @@ class S5MegpoidNativePhoneCategoryIndexTest {
     }
 
     @Test
+    fun resolvesNativeLabelsInTheSameOrderAsTheVendorLookup() {
+        val index = S5MegpoidNativePhoneCategoryIndex.fromSelectedModelContext(
+            contextWithMap(
+                """{
+                    "sil":0,"br":1,"N":3,"sh":49,"h":25,"x":118,
+                    "i_n":88,"i\\":87,"ia+0":90,"s`":95,"4":130
+                }"""
+            )
+        )
+
+        // Direct-table labels keep their original key when it exists.
+        assertEquals(118, index.resolveNativeLabel("x"))
+        assertEquals(88, index.resolveNativeLabel("i_n"))
+        assertEquals(87, index.resolveNativeLabel("i\\"))
+        assertEquals(90, index.resolveNativeLabel("ia+0"))
+        assertEquals(95, index.resolveNativeLabel("s`"))
+
+        // Non-direct labels pass through the native ASCII filter.
+        assertEquals(3, index.resolveNativeLabel("N\\"))
+        assertEquals(49, index.resolveNativeLabel("!sh"))
+        assertEquals(130, index.resolveNativeLabel("4"))
+
+        // The short-label return gate is case-sensitive and separate from
+        // the model's lowercase sil/br entries.
+        assertEquals(0, index.resolveNativeLabel("SIL"))
+        assertEquals(0, index.resolveNativeLabel("Sil"))
+        assertEquals(1, index.resolveNativeLabel("BR"))
+        assertEquals(1, index.resolveNativeLabel("Br"))
+        assertEquals(0, index.resolveNativeLabel("sil"))
+        assertEquals(1, index.resolveNativeLabel("br"))
+        assertEquals(0, index.resolveNativeLabel("unknown"))
+    }
+
+    @Test
     fun returnedMapCopyCannotMutateTheIndex() {
         val index = S5MegpoidNativePhoneCategoryIndex.fromSelectedModelContext(
             contextWithMap("""{"sil":0,"br":1}""")
