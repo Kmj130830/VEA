@@ -105,6 +105,49 @@ public class ExportS5PhoneFeatureContext extends GhidraScript {
                 }
             }
 
+            out.println("## Raw constructor and category-map instruction bodies");
+            out.println();
+            out.println("> Full instruction bodies are included for the active-context initialization chain. Register bases are retained so a matching field displacement is not mistaken for a field in another object.");
+            out.println();
+            String[] constructorTraceTargets = {
+                "1800591d0", // caller preparing the active phone render context
+                "180050aa0", // nested active-context initializer
+                "18005a980", // adjacent phone/context subobject constructor
+                "180059c90", // adjacent phone/context subobject constructor
+                "18004f2d0", // render-context setup helper
+                "18006c520", // static phone-group map construction
+                "180074a50"  // active context label/category lookup
+            };
+            for (String hex : constructorTraceTargets) {
+                monitor.checkCancelled();
+                Function function = findFunctionAtAddress(hex);
+                out.println("### Instructions at 0x" + hex +
+                    (function == null ? " (not recovered)" : " — " + function.getName()));
+                out.println();
+                if (function == null) {
+                    out.println("- Function not recovered.");
+                    out.println();
+                    continue;
+                }
+                out.println("- Entry: " + function.getEntryPoint());
+                out.println("- Body bytes: " + function.getBody().getNumAddresses());
+                out.println("~~~asm");
+                InstructionIterator iterator =
+                    currentProgram.getListing().getInstructions(function.getBody(), true);
+                int instructionCount = 0;
+                while (iterator.hasNext() && instructionCount < 260) {
+                    monitor.checkCancelled();
+                    Instruction instruction = iterator.next();
+                    out.println(instruction.getAddress() + "  " + instruction);
+                    instructionCount++;
+                }
+                if (iterator.hasNext()) {
+                    out.println("... instruction body truncated after 260 instructions ...");
+                }
+                out.println("~~~");
+                out.println();
+            }
+
             out.println("## Descriptor-field reference scan");
             out.println();
             out.println("Operand-0 references to the phone descriptor fields are listed below. " +
