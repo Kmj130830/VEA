@@ -1,0 +1,212 @@
+package com.kmj.vea.engine
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertThrows
+import org.junit.Test
+
+class PreparedMegpoidRuntimeCarrierGeneratorTest {
+    private fun runtime(): PreparedMegpoidRuntime {
+        val options = S5MegpoidRuntimeOptionsDescriptor(
+            param0 = 217,
+            param1 = 8,
+            param2 = 5,
+            param3 = 4,
+            param4 = 32000,
+            param5 = 4,
+            param6 = 2,
+            param13 = false,
+            param14 = 0,
+            param15 = 1,
+            paramD00 = 4,
+            paramD01 = true,
+            paramD02 = 133.34,
+            paramD03 = 25.0,
+            paramD04 = true,
+            paramD05 = 0.01,
+            terminalSpectrumLogMagnitudePhase = true,
+            carrierFusionEnabled = true,
+            alternateTransitionEnabled = true,
+            multipartThresholdModeEnabled = true,
+            nearestPartMaskEnabled = false,
+            partModulationIdentifier = null
+        )
+        val modelPackage = S5VoicebankModelPackage(
+            voicebankId = "test",
+            componentId = "test",
+            models = S5ModelArchive(emptyMap())
+        )
+        return PreparedMegpoidRuntime(
+            modelPackage = modelPackage,
+            namedLayerParameters = emptyList(),
+            residualBlocks = emptyList(),
+            runtimeOptions = options,
+            inputSchedules = emptyList()
+        )
+    }
+
+    private fun projectionStage() = S5MegpoidActiveMultipartProjectionStage.build(
+        inputFeatures = 32,
+        outputFeatures = 8,
+        denseWeights = FloatArray(32 * 8),
+        denseBias = FloatArray(8),
+        inputScale = FloatArray(32) { 1f },
+        inputBias = FloatArray(32)
+    )
+
+    private fun spectralOutputSession() : PreparedMegpoidSpectralOutputSession {
+        val inputs = S5MegpoidOutputTransformInputs(
+            outputSamplesAtRoot0C = 4,
+            geometryAndFftSizeAtRoot04 = 8,
+            floatParameterAtRoot10 = 0f,
+            frameWindowCoreLengthAtRoot61C = 8,
+            alternatingBinSignAtRoot620 = false,
+            flagAtRoot1F74 = false,
+            frameWindowShapeModeAtRoot3418 = 0,
+            flagAtRoot1F75 = false
+        )
+        return PreparedMegpoidSpectralOutputSession(
+            spectrumShape = S5MegpoidSpectrumOutputShape(fftSize = 8, complexBinCount = 5),
+            outputSamples = 4,
+            overlapAdd = inputs.createSpectralOverlapAdd()
+        )
+    }
+
+    private fun carrierWorkspace() = S5MegpoidCarrierFusionWorkspace(
+        S5MegpoidCarrierFusionBufferGeometry(
+            inputFeatures = 32,
+            carrierPositions = 8,
+            spectrumBins = 5,
+            historySlotsFromRoot181 = 1,
+            historySlotsFromRoot182 = 0
+        )
+    )
+
+    private fun sequenceOutput() = S5MegpoidSequenceTransitionOutput(
+        features = FloatArray(32 * 8),
+        channels = 32,
+        positions = 8
+    )
+
+    @Test
+    fun rejectsWrongMultipartCountBeforeAdvancingCarrierGenerator() {
+        val runtime = runtime()
+        val sequence = sequenceOutput()
+        val modulation = S5MegpoidMultipartOutputModulation(
+            partCount = 3,
+            positionCount = 5,
+            phaseLocations = FloatArray(3 * 5),
+            distances = FloatArray(3 * 5),
+            gains = FloatArray(3 * 5) { 1f },
+            rotationReal = FloatArray(3 * 5),
+            nativeRotationSine = FloatArray(3 * 5)
+        )
+        val carrierWorkspace = carrierWorkspace()
+        val carrierSpectrumSession = S5MegpoidCarrierSpectrumSession(
+            fftSize = 8,
+            hopSamples = 2,
+            windowCoreLength = 8,
+            windowShapeMode = 0,
+            invertOddComplexBins = false
+        )
+        val spectralOutput = spectralOutputSession()
+
+        assertThrows(IllegalArgumentException::class.java) {
+            runtime.processActiveMultipartSequenceOutputFrameWithCarrierGeneratorToPcm(
+                sequenceOutput = sequence,
+                modulation = modulation,
+                spectralOutputSession = spectralOutput,
+                carrierWorkspace = carrierWorkspace,
+                carrierSpectrumSession = carrierSpectrumSession,
+                carrierScale = 1f,
+                carrierAmplitude = 1f,
+                projectionStage = projectionStage()
+            )
+        }
+
+        assertEquals(0L, carrierSpectrumSession.processedFrameCount)
+        assertEquals(0L, carrierSpectrumSession.logicalSampleCursor)
+        assertEquals(0L, spectralOutput.processedFrameCount)
+        assertEquals(0L, carrierWorkspace.historyFramesWritten)
+    }
+
+    @Test
+    fun rejectsMalformedSequenceFeaturesBeforeAdvancingCarrierGenerator() {
+        val runtime = runtime()
+        val sequence = S5MegpoidSequenceTransitionOutput(
+            features = FloatArray(32 * 8 - 1),
+            channels = 32,
+            positions = 8
+        )
+        val modulation = S5MegpoidMultipartOutputModulation(
+            partCount = 4,
+            positionCount = 5,
+            phaseLocations = FloatArray(4 * 5),
+            distances = FloatArray(4 * 5),
+            gains = FloatArray(4 * 5) { 1f },
+            rotationReal = FloatArray(4 * 5),
+            nativeRotationSine = FloatArray(4 * 5)
+        )
+        val carrierWorkspace = carrierWorkspace()
+        val carrierSpectrumSession = S5MegpoidCarrierSpectrumSession(
+            fftSize = 8,
+            hopSamples = 2,
+            windowCoreLength = 8,
+            windowShapeMode = 0,
+            invertOddComplexBins = false
+        )
+
+        assertThrows(IllegalArgumentException::class.java) {
+            runtime.processActiveMultipartSequenceOutputFrameWithCarrierGeneratorToPcm(
+                sequenceOutput = sequence,
+                modulation = modulation,
+                spectralOutputSession = spectralOutputSession(),
+                carrierWorkspace = carrierWorkspace,
+                carrierSpectrumSession = carrierSpectrumSession,
+                carrierScale = 1f,
+                carrierAmplitude = 1f,
+                projectionStage = projectionStage()
+            )
+        }
+
+        assertEquals(0L, carrierSpectrumSession.processedFrameCount)
+        assertEquals(0L, carrierSpectrumSession.logicalSampleCursor)
+        assertEquals(0L, carrierWorkspace.historyFramesWritten)
+    }
+
+    @Test
+    fun rejectsNonFiniteCarrierControlsBeforeAdvancingCarrierGenerator() {
+        val runtime = runtime()
+        val carrierSpectrumSession = S5MegpoidCarrierSpectrumSession(
+            fftSize = 8,
+            hopSamples = 2,
+            windowCoreLength = 8,
+            windowShapeMode = 0,
+            invertOddComplexBins = false
+        )
+        val modulation = S5MegpoidMultipartOutputModulation(
+            partCount = 4,
+            positionCount = 5,
+            phaseLocations = FloatArray(4 * 5),
+            distances = FloatArray(4 * 5),
+            gains = FloatArray(4 * 5) { 1f },
+            rotationReal = FloatArray(4 * 5),
+            nativeRotationSine = FloatArray(4 * 5)
+        )
+
+        assertThrows(IllegalArgumentException::class.java) {
+            runtime.processActiveMultipartSequenceOutputFrameWithCarrierGeneratorToPcm(
+                sequenceOutput = sequenceOutput(),
+                modulation = modulation,
+                spectralOutputSession = spectralOutputSession(),
+                carrierWorkspace = carrierWorkspace(),
+                carrierSpectrumSession = carrierSpectrumSession,
+                carrierScale = Float.NaN,
+                carrierAmplitude = 1f,
+                projectionStage = projectionStage()
+            )
+        }
+
+        assertEquals(0L, carrierSpectrumSession.processedFrameCount)
+        assertEquals(0L, carrierSpectrumSession.logicalSampleCursor)
+    }
+}
