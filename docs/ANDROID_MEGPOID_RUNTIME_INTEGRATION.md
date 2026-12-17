@@ -1086,3 +1086,28 @@ Temporal/Alternate/Residual sequence graph, the final acoustic output-domain
 conversion, or a verified WAV. The session's 128-wide terminal output remains
 a generic frame feature vector until that final conversion is traced and
 implemented. G2P remains paused.
+
+## Model-native phoneme category use in the scheduled-note session — 2026-12-18
+
+The PreparedMegpoidRuntime.createExplicitPhoneSequenceSession() factory
+now injects the category index parsed from the selected Megpoid VTB2 context
+into PreparedMegpoidExplicitPhoneSequenceSession. When present, that
+session uses the same S5MegpoidNativePhoneCategoryIndex for both event-level
+one-hot phone feature rows consumed by the Dense input stage and the timed-
+frame control gate, which tests whether the resolved native category ID is
+0 or 1.
+
+The generic standalone session constructor keeps its previous compatibility
+mapping when no model-native index is supplied. This avoids changing callers
+that are not bound to the Megpoid package.
+
+Regression tests cover a model-specific remapping (a to category 0) across
+both the Dense row and timed-frame control, plus preservation of the literal
+Japanese nasal label N-backslash through note parsing, feature preparation
+and frame alignment. The category resolver's native ASCII filtering maps
+that spelling through the model key N; the event label itself is not rewritten.
+
+This closes the category-table mismatch in the event-level explicit-phone
+sequence path. It does not connect the separate generic VTMG frame-model
+session to the VTB2 sequence output, nor prove a waveform/PCM route. G2P
+remains paused.

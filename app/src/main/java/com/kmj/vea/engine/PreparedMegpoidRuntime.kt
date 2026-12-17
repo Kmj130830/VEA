@@ -1152,7 +1152,8 @@ data class PreparedMegpoidRuntime(
             pipeline = createAlternateSequenceTransitionPipeline(
                 tensorDecoder = tensorDecoder,
                 firstInputWorkspace = firstInputWorkspace
-            )
+            ),
+            nativeCategoryIndex = modelPackage.nativePhoneCategoryIndex
         )
 
     /**

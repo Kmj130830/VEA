@@ -28,7 +28,9 @@ class PreparedMegpoidExplicitPhoneSequenceSessionTest {
         val calls: MutableList<BlockCall>
     )
 
-    private fun fixture(): Fixture {
+    private fun fixture(
+        nativeCategoryIndex: S5MegpoidNativePhoneCategoryIndex? = null
+    ): Fixture {
         val inputFeatures = 29
         val channels = 32
         val dense = S5MegpoidDenseNormalizationStage(
@@ -78,7 +80,13 @@ class PreparedMegpoidExplicitPhoneSequenceSessionTest {
             alternateStages = alternate,
             residualExecutor = residual
         )
-        return Fixture(PreparedMegpoidExplicitPhoneSequenceSession(pipeline), calls)
+        return Fixture(
+            PreparedMegpoidExplicitPhoneSequenceSession(
+                pipeline = pipeline,
+                nativeCategoryIndex = nativeCategoryIndex
+            ),
+            calls
+        )
     }
 
     private fun schedule(
@@ -137,6 +145,50 @@ class PreparedMegpoidExplicitPhoneSequenceSessionTest {
         layoutModeAt25 = layoutMode,
         framePeriodSecondsAt30 = framePeriodSeconds
     )
+
+    @Test
+    fun usesSelectedMegpoidCategoryIdsForBothDenseRowsAndFrameControl() {
+        val nativeIndex = S5MegpoidNativePhoneCategoryIndex.fromSelectedModelContext(
+            S5ModelObjectTree.parseUtf8(
+                """{"${S5MegpoidNativePhoneCategoryIndex.PROPERTY_KEY}":{"a":0,"N":5}}"""
+            )
+        )
+        val fixture = fixture(nativeCategoryIndex = nativeIndex)
+        val result = fixture.session.process(
+            schedule = schedule(),
+            descriptor = descriptor(framePeriodSeconds = 0.01f),
+            gemm = ReferenceS5MegpoidGemmKernel,
+            statistics = ReferenceS5MegpoidStatisticsKernel,
+            eventControlForCategories2To13 = 0.75f
+        )
+
+        val firstFeatureRow = result.phoneFeatureMatrix.row(0)
+        // Model maps "a" to category 0. The legacy editor map would put it at 2.
+        assertEquals(1f, firstFeatureRow[1], 0f)
+        assertEquals(0f, firstFeatureRow[3], 0f)
+        assertTrue(result.frameAlignment!!.eventControlByFrame.all { it == -1f })
+    }
+
+    @Test
+    fun preservesJapaneseNasalBackslashLabelThroughMegpoidSequencePreparation() {
+        val nativeIndex = S5MegpoidNativePhoneCategoryIndex.fromSelectedModelContext(
+            S5ModelObjectTree.parseUtf8(
+                """{"${S5MegpoidNativePhoneCategoryIndex.PROPERTY_KEY}":{"N":5}}"""
+            )
+        )
+        val fixture = fixture(nativeCategoryIndex = nativeIndex)
+        val result = fixture.session.process(
+            schedule = schedule(phonemeText = List(49) { "N\\" }.joinToString(" ")),
+            descriptor = descriptor(framePeriodSeconds = 0.01f),
+            gemm = ReferenceS5MegpoidGemmKernel,
+            statistics = ReferenceS5MegpoidStatisticsKernel,
+            eventControlForCategories2To13 = 0.75f
+        )
+
+        assertTrue(result.featureEvents.all { it.phoneLabel == "N\\" })
+        assertEquals(1f, result.phoneFeatureMatrix.row(0)[1 + 5], 0f)
+        assertTrue(result.frameAlignment!!.eventControlByFrame.all { it == 0.75f })
+    }
 
     @Test
     fun runsExplicitNotePhonesThroughDenseTemporalAlternateAndResidualStages() {

@@ -73,7 +73,12 @@ data class PreparedMegpoidExplicitPhoneSequenceResult(
  * not retain state from the previous singer phrase.
  */
 class PreparedMegpoidExplicitPhoneSequenceSession(
-    private val pipeline: S5MegpoidAlternateSequenceTransitionPipeline
+    private val pipeline: S5MegpoidAlternateSequenceTransitionPipeline,
+    /**
+     * Present for a voicebank-bound Megpoid session. The generic null path
+     * remains available to standalone tests/tools that use the compatibility map.
+     */
+    private val nativeCategoryIndex: S5MegpoidNativePhoneCategoryIndex? = null
 ) {
     val requiredPhoneFeatureWidth: Int
         get() = pipeline.inputFeatures
@@ -97,7 +102,14 @@ class PreparedMegpoidExplicitPhoneSequenceSession(
             "The schedule contains no timed phone events."
         }
 
-        val alignedFeatures = VsmAlignedPhoneFeaturePreparer.prepare(
+        val alignedFeatures = nativeCategoryIndex?.let { categoryIndex ->
+            VsmAlignedPhoneFeaturePreparer.prepareWithNativeCategoryIndex(
+                source = alignment.events,
+                minimumPhoneSeconds = descriptor.minimumPhoneSecondsAt14,
+                maximumPhoneSeconds = descriptor.maximumPhoneSecondsAt18,
+                nativeCategoryIndex = categoryIndex
+            )
+        } ?: VsmAlignedPhoneFeaturePreparer.prepare(
             source = alignment.events,
             minimumPhoneSeconds = descriptor.minimumPhoneSecondsAt14,
             maximumPhoneSeconds = descriptor.maximumPhoneSecondsAt18
@@ -108,7 +120,14 @@ class PreparedMegpoidExplicitPhoneSequenceSession(
             layout = layout
         )
         val frameAlignment = eventControlForCategories2To13?.let { eventControl ->
-            S5ApiTimedPhoneFrameAligner.align(
+            nativeCategoryIndex?.let { categoryIndex ->
+                S5ApiTimedPhoneFrameAligner.align(
+                    events = featureEvents,
+                    descriptor = descriptor,
+                    eventControlForCategories2To13 = eventControl,
+                    nativeCategoryIndex = categoryIndex
+                )
+            } ?: S5ApiTimedPhoneFrameAligner.align(
                 events = featureEvents,
                 descriptor = descriptor,
                 eventControlForCategories2To13 = eventControl
