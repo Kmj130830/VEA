@@ -70,6 +70,27 @@ class S5ApiDefaultPhoneFeatureMatrixBuilderTest {
     }
 
     @Test
+    fun supportsTheModelBackedMegpoidCategoryWidthBeyondTheStaticFourteenGroups() {
+        val nativeIndex = S5MegpoidNativePhoneCategoryIndex.fromSelectedModelContext(
+            S5ModelObjectTree.parseUtf8(
+                """{"${S5MegpoidNativePhoneCategoryIndex.PROPERTY_KEY}":{"sil":0,"a":4,"x":118,"4":130}}"""
+            )
+        )
+        val features = listOf(feature(0.0, "4", 130))
+        val layout = S5ApiDefaultPhoneFeatureLayout(
+            categoryWidth = nativeIndex.categoryWidth,
+            contextCountAt1C = 0,
+            contextCountAt20 = 0,
+            includeFlagPair = false
+        )
+        val matrix = S5ApiDefaultPhoneFeatureMatrixBuilder.build(features, layout)
+
+        assertEquals(131, nativeIndex.categoryWidth)
+        assertEquals(132, matrix.rowWidth)
+        assertEquals(1.0f, matrix.row(0)[131], 0.0f)
+    }
+
+    @Test
     fun transposesRowMajorPhoneRowsToFeatureMajorDenseInput() {
         val matrix = S5ApiDefaultPhoneFeatureMatrix(
             rowCount = 3,
