@@ -33,6 +33,20 @@ public class ExportS5F16CallbackTrace extends GhidraScript {
     private static final int WINDOW_AFTER = 8;
     private static final int MAX_DECOMPILED_FUNCTIONS = 84;
 
+    /*
+     * Parent-relative projections of the callback slot. These are arithmetic
+     * candidates only: the actual memory base must be validated at each site.
+     */
+    private static final String[][] PARENT_CONTEXT_OFFSETS = {
+        {"4c8", "Func_47a12a73 -> FUN_180056d60 child context at +0x38, then +0x208"},
+        {"878", "Func_47a12a73 -> FUN_180056d60 child context at +0x3e8, then +0x208"},
+        {"aa0", "Func_47a12a73 direct parser context at +0x898, then +0x208"},
+        {"ef0", "Func_47a12a73 direct parser context at +0xce8, then +0x208"},
+        {"cc8", "Func_47a12a73 alternate parser context at +0xac0, then +0x208"},
+        {"388", "Func_4e22ccf5 parser context at +0x180, then +0x208"},
+        {"cc0", "Func_5fd62874 parser context at +0xab8, then +0x208"}
+    };
+
     private static final String[] TARGETS = {
         "1800656e0", // typed *F32/*F16 tensor conversion
         "18005e120", // second typed-array conversion path using the same +0x208 slot
@@ -191,6 +205,41 @@ public class ExportS5F16CallbackTrace extends GhidraScript {
                 out.println();
             }
 
+            out.println("## Parent-relative projections of parser-context +0x208 slots");
+            out.println();
+            out.println("> These offsets are derived by adding +0x208 to parser-context bases observed in callers. They are search candidates, not proof that every projected field is the F16 callback.");
+            out.println();
+            for (String[] candidate : PARENT_CONTEXT_OFFSETS) {
+                monitor.checkCancelled();
+                out.println("### Parent offset +0x" + candidate[0] + " — " + candidate[1]);
+                int matches = 0;
+                for (int instructionIndex = 0; instructionIndex < instructions.size(); instructionIndex++) {
+                    Instruction instruction = instructions.get(instructionIndex);
+                    Function owner = currentProgram.getFunctionManager()
+                        .getFunctionContaining(instruction.getAddress());
+                    if (owner == null || !selected.containsKey(owner.getEntryPoint())) continue;
+                    if (!containsDisplacement(instruction, candidate[0])) continue;
+                    matches++;
+                    out.println("- " + instruction.getAddress() + " in " + owner.getName() +
+                        ": " + instruction);
+                    out.println("~~~asm");
+                    int start = Math.max(0, instructionIndex - 10);
+                    int end = Math.min(instructions.size() - 1, instructionIndex + 5);
+                    for (int nearbyIndex = start; nearbyIndex <= end; nearbyIndex++) {
+                        Instruction nearby = instructions.get(nearbyIndex);
+                        Function nearbyOwner = currentProgram.getFunctionManager()
+                            .getFunctionContaining(nearby.getAddress());
+                        if (nearbyOwner != null &&
+                            !owner.getEntryPoint().equals(nearbyOwner.getEntryPoint())) continue;
+                        out.println(nearby.getAddress() + "  " + nearby);
+                    }
+                    out.println("~~~");
+                }
+                if (matches == 0) out.println("- No matching instruction in the selected context functions.");
+                out.println("- Match count: " + matches);
+                out.println();
+            }
+
             out.println("## Bounded decompilation of converter and callback-owner functions");
             out.println();
             out.println("- Candidate functions: " + selected.size());
@@ -239,12 +288,16 @@ public class ExportS5F16CallbackTrace extends GhidraScript {
     }
 
     private boolean containsCallbackOffset(Instruction instruction) {
+        return containsDisplacement(instruction, "208");
+    }
+
+    private boolean containsDisplacement(Instruction instruction, String hexOffset) {
         String text = instruction.toString().toLowerCase(Locale.ROOT).replace(" ", "");
-        if (text.contains("208h") || text.contains("0x208")) return true;
+        if (text.contains(hexOffset + "h") || text.contains("0x" + hexOffset)) return true;
         for (int i = 0; i < instruction.getNumOperands(); i++) {
             String operand = instruction.getDefaultOperandRepresentation(i)
                 .toLowerCase(Locale.ROOT).replace(" ", "");
-            if (operand.contains("208h") || operand.contains("0x208")) return true;
+            if (operand.contains(hexOffset + "h") || operand.contains("0x" + hexOffset)) return true;
         }
         return false;
     }
