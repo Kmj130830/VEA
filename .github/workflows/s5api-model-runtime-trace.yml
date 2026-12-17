@@ -6,6 +6,7 @@ on:
     paths:
       - "Editor.zip"
       - "tools/ghidra/ExportS5ModelRuntime.java"
+      - "tools/ghidra/ExportS5F16CallbackTrace.java"
       - ".github/workflows/s5api-model-runtime-trace.yml"
 
 permissions:
@@ -52,8 +53,10 @@ jobs:
             -import "$PWD/build/editor-package/modules/S5API.dll" \
             -scriptPath "$PWD/tools/ghidra" \
             -postScript ExportS5ModelRuntime.java "$PWD/build/s5api-model-runtime/S5API_MODEL_RUNTIME.md" \
+            -postScript ExportS5F16CallbackTrace.java "$PWD/build/s5api-model-runtime/S5API_F16_CALLBACK_TRACE.md" \
             -analysisTimeoutPerFile 600 -deleteProject
           test -s build/s5api-model-runtime/S5API_MODEL_RUNTIME.md
+          test -s build/s5api-model-runtime/S5API_F16_CALLBACK_TRACE.md
 
       - name: Add static-analysis scope note
         run: |
