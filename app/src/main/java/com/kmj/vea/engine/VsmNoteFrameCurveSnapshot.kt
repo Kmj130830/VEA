@@ -57,6 +57,105 @@ class VsmNoteFrameCurveSnapshot(rawRecords: ByteArray) {
     fun copyPoints(): List<VsmNoteFrameCurvePoint> =
         List(pointCount, ::pointAt)
 
+    /**
+     * Expands this Note-local DirectPitches vector onto a caller-selected
+     * native frame window.
+     *
+     * [frameIndexForTick] must be supplied by the render-context owner after
+     * applying the verified tempo map, sample rate and frame-origin policy.
+     * This class deliberately does not invent that conversion or the native
+     * initial fill constant: both are explicit inputs.
+     *
+     * Consecutive DirectPitch points fill the half-open frame interval
+     * [currentFrame, nextFrame) with the current point's float value. The
+     * final point is written at its mapped frame only. Values mapped before
+     * [frameStartIndex] collapse into output slot zero. The native loop stops
+     * processing later points when a positive frame index runs past the end
+     * of the requested window.
+     */
+    fun expandToFrames(
+        frameStartIndex: Long,
+        frameCount: Int,
+        initialValueBits: Int,
+        frameIndexForTick: (Int) -> Long
+    ): FloatArray {
+        require(frameStartIndex >= 0L) {
+            "DirectPitches frame-window start must be non-negative."
+        }
+        require(frameCount > 0) {
+            "DirectPitches frame-window length must be positive."
+        }
+        val frameEndIndex = Math.addExact(
+            frameStartIndex,
+            frameCount.toLong() - 1L
+        )
+        val output = FloatArray(frameCount) { Float.fromBits(initialValueBits) }
+        if (pointCount == 0) return output
+
+        val mappedFrames = LongArray(pointCount)
+        for (index in 0 until pointCount) {
+            mappedFrames[index] = frameIndexForTick(pointAt(index).tickOffset)
+            if (index > 0) {
+                require(mappedFrames[index] >= mappedFrames[index - 1]) {
+                    "DirectPitches tick-to-frame mapping must be non-decreasing."
+                }
+            }
+        }
+
+        var currentPoint = pointAt(0)
+        var currentFrame = mappedFrames[0]
+        var abortedByPositiveOutOfRange = false
+
+        for (pointIndex in 1 until pointCount) {
+            val nextPoint = pointAt(pointIndex)
+            val nextFrame = mappedFrames[pointIndex]
+
+            if (currentFrame < nextFrame) {
+                if (currentFrame < frameStartIndex) {
+                    output[0] = Float.fromBits(currentPoint.valueFloatBits)
+                }
+
+                if (currentFrame > frameEndIndex) {
+                    abortedByPositiveOutOfRange = true
+                    break
+                }
+
+                val firstWritable = maxOf(frameStartIndex, currentFrame)
+                val endExclusive = minOf(
+                    frameEndIndex + 1L,
+                    nextFrame
+                )
+                if (firstWritable < endExclusive) {
+                    val value = Float.fromBits(currentPoint.valueFloatBits)
+                    for (frame in firstWritable until endExclusive) {
+                        output[(frame - frameStartIndex).toInt()] = value
+                    }
+                }
+
+                if (nextFrame > frameEndIndex + 1L) {
+                    abortedByPositiveOutOfRange = true
+                    break
+                }
+            }
+
+            currentPoint = nextPoint
+            currentFrame = nextFrame
+        }
+
+        if (!abortedByPositiveOutOfRange) {
+            when {
+                currentFrame < frameStartIndex ->
+                    output[0] = Float.fromBits(currentPoint.valueFloatBits)
+                currentFrame <= frameEndIndex ->
+                    output[(currentFrame - frameStartIndex).toInt()] =
+                        Float.fromBits(currentPoint.valueFloatBits)
+                // A terminal point outside the requested window is skipped.
+            }
+        }
+
+        return output
+    }
+
     /** Returns an independent byte-for-byte copy of the native value rows. */
     fun copyRawRecords(): ByteArray = ownedRecords.copyOf()
 

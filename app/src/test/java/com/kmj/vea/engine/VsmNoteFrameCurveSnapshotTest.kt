@@ -117,6 +117,84 @@ class VsmNoteFrameCurveSnapshotTest {
     }
 
     @Test
+    fun expandsPiecewiseConstantDirectPitchValuesAndFinalPoint() {
+        val snapshot = VsmNoteFrameCurveSnapshot.fromScheduledPitchPoints(
+            listOf(
+                VsmScheduledPitchPoint(0, 0, 10),
+                VsmScheduledPitchPoint(2, 2, 20),
+                VsmScheduledPitchPoint(5, 5, 30)
+            )
+        )
+
+        val frames = snapshot.expandToFrames(
+            frameStartIndex = 0,
+            frameCount = 6,
+            initialValueBits = (-Float.MAX_VALUE).toRawBits(),
+            frameIndexForTick = { it.toLong() }
+        )
+
+        assertArrayEquals(
+            floatArrayOf(10f, 10f, 20f, 20f, 20f, 30f),
+            frames,
+            0f
+        )
+    }
+
+    @Test
+    fun clipsPreWindowValuesToSlotZeroAndStopsAfterPositiveOverrun() {
+        val snapshot = VsmNoteFrameCurveSnapshot.fromScheduledPitchPoints(
+            listOf(
+                VsmScheduledPitchPoint(0, 0, 11),
+                VsmScheduledPitchPoint(2, 2, 22),
+                VsmScheduledPitchPoint(5, 5, 33)
+            )
+        )
+
+        val frames = snapshot.expandToFrames(
+            frameStartIndex = 0,
+            frameCount = 4,
+            initialValueBits = 0x7FC01234,
+            frameIndexForTick = { it.toLong() - 2L }
+        )
+
+        assertArrayEquals(floatArrayOf(11f, 11f, 22f, 22f), frames, 0f)
+    }
+
+    @Test
+    fun emptySnapshotRetainsCallerSuppliedNativeFillBits() {
+        val fillBits = 0x7FC01234
+        val frames = VsmNoteFrameCurveSnapshot(ByteArray(0)).expandToFrames(
+            frameStartIndex = 12,
+            frameCount = 3,
+            initialValueBits = fillBits,
+            frameIndexForTick = { it.toLong() }
+        )
+
+        assertEquals(fillBits, frames[0].toRawBits())
+        assertEquals(fillBits, frames[1].toRawBits())
+        assertEquals(fillBits, frames[2].toRawBits())
+    }
+
+    @Test
+    fun rejectsDecreasingTickToFrameMapping() {
+        val snapshot = VsmNoteFrameCurveSnapshot.fromScheduledPitchPoints(
+            listOf(
+                VsmScheduledPitchPoint(0, 0, 10),
+                VsmScheduledPitchPoint(1, 1, 20)
+            )
+        )
+
+        assertThrows(IllegalArgumentException::class.java) {
+            snapshot.expandToFrames(
+                frameStartIndex = 0,
+                frameCount = 4,
+                initialValueBits = 0,
+                frameIndexForTick = { tick -> if (tick == 0) 2L else 1L }
+            )
+        }
+    }
+
+    @Test
     fun rejectsPartialEightByteRecords() {
         assertThrows(IllegalArgumentException::class.java) {
             VsmNoteFrameCurveSnapshot(ByteArray(7))
