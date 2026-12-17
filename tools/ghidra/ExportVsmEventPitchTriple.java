@@ -25,6 +25,7 @@ public class ExportVsmEventPitchTriple extends GhidraScript {
         "1801454a0", // creates the 3-float event result
         "1801477f0", // second caller: trace alternate pitch-triple input ownership
         "180147f00", // neighboring Note-position consumer for comparison
+        "18012cab0", // owner that supplies both Note-position consumer paths
         "1801451b0", // transforms the parameter vector used by the builder
         "180146fe0", // classifies adjacent boundaries
         "180149330", // finalizes the three-float output sequence
@@ -188,6 +189,35 @@ public class ExportVsmEventPitchTriple extends GhidraScript {
                                 instruction.getAddress() + "`");
                             out.println();
                             printWindow(out, noteInstructions, i, 36, 10);
+                        }
+                    }
+                    if (!foundTarget) {
+                        out.println("- No direct call to `" + targetHex + "` was recovered.");
+                        out.println();
+                    }
+                }
+            }
+            out.println();
+
+            out.println("## Shared owner FUN_18012CAB0 call-site setup");
+            out.println();
+            Function sharedOwner = functionAt("18012cab0");
+            if (sharedOwner == null) {
+                out.println("FUN_18012CAB0 could not be resolved.");
+            } else {
+                List<Instruction> ownerInstructions = instructions(sharedOwner);
+                for (String targetHex : new String[] {"1801477f0", "180147f00"}) {
+                    boolean foundTarget = false;
+                    for (int i = 0; i < ownerInstructions.size(); i++) {
+                        Instruction instruction = ownerInstructions.get(i);
+                        for (Reference reference : instruction.getReferencesFrom()) {
+                            if (!reference.getReferenceType().isCall() ||
+                                    !reference.getToAddress().equals(toAddr(targetHex))) continue;
+                            foundTarget = true;
+                            out.println("### Call to `" + targetHex + "` at `" +
+                                instruction.getAddress() + "`");
+                            out.println();
+                            printWindow(out, ownerInstructions, i, 52, 18);
                         }
                     }
                     if (!foundTarget) {
