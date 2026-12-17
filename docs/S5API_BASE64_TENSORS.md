@@ -10,7 +10,19 @@ Disassembly at FUN_18000f5f0 shows it reserves output in groups of three bytes, 
 In the tensor parser:
 - FUN_1800656e0 checks the *F32 and *F16 prefix, decodes the remaining string via FUN_18000f5f0, then copies or converts the decoded payload to float32.
 - Another model-array routine checks *S32 and passes the decoded 4-byte values as signed integers.
-- *F16 decodes little-endian 16-bit values and calls a virtual converter at object offset +0x208 for float32 output.
+- The *F16 branch loads a function pointer directly from the supplied context at +0x208, passes one decoded little-endian uint16 value in ECX, calls the pointer, and stores the returned float from XMM0.
+- FUN_18005e120 contains a parallel typed-array path with the same context+0x208 call pattern.
+
+The callsite sequence in FUN_1800656e0 is equivalent to:
+
+```asm
+MOV RAX, qword ptr [context + 0x208]
+MOVZX ECX, word ptr [decoded + index * 2]
+CALL RAX
+MOVSS dword ptr [float_output], XMM0
+```
+
+This is a direct callback slot in the parser context, not a second-level vtable lookup. The recovered Windows x64 call shape is compatible with `float (*)(uint16_t)`. The concrete callback address, how the context is constructed/populated, nullability, and lifetime are still unresolved. The +0x208 displacement also appears in unrelated structures, so offsets alone are not sufficient to identify the callback.
 
 This establishes typed Base64 arrays inside the model object's JSON-like representation. It does not imply that the outer VTB2/VPIT/VHNV/VTMG binary container is itself Base64 or JSON.
 
@@ -26,6 +38,6 @@ All size arithmetic is checked before arena allocation. Data remains in the VEA-
 
 ## Tests
 
-Native tests cover F32 [1, 2], F16 [1, -2], a positive half-float subnormal, S32 [-123456, 42], unpadded Base64 input, malformed payload size, wrong type tag, and invalid alphabet.
+Native tests cover F32 [1, 2], F16 [1, -2], a positive half-float subnormal, S32 [-123456, 42], unpadded Base64 input, malformed payload size, wrong type tag, and invalid alphabet. A synthetic callback test verifies one callback invocation per *F16 scalar, confirms *F32 bypasses the callback, and checks that callback failure leaves arena capacity and output values unchanged. This tests the adapter contract only; it does not reproduce the unknown S5API converter.
 
-The half-to-float operation is implemented using the IEEE binary16 bit layout. It must still be compared against the exact vendor converter once the vtable target at +0x208 has been recovered.
+The existing JNI path still calls the compatibility API without a callback and therefore retains the provisional IEEE binary16 fallback. The recovered callback target must be identified and its output compared before that path can be called vendor-equivalent.
