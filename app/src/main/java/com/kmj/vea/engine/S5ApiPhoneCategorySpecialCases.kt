@@ -1,10 +1,11 @@
 package com.kmj.vea.engine
 
-/** Exact category overrides recovered from FUN_180074a50. */
+/** Exact short-label return cases recovered from FUN_180074a50. */
 object S5ApiPhoneCategorySpecialCases {
-    // SIL and Sil are also stored in group 0; these four native comparisons override to 1.
+    // The native fallback value is zero for SIL/Sil; only BR/Br set the value to one.
     fun fixedIndexOrNull(phoneLabel: String): Int? = when (phoneLabel) {
-        "SIL", "Sil", "Br", "BR" -> 1
+        "SIL", "Sil" -> 0
+        "Br", "BR" -> 1
         else -> null
     }
 
