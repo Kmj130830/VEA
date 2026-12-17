@@ -478,9 +478,19 @@ The machine-code branches at 0x180074d95–0x180074df1 send exact `SIL` and
 result. The `BR` / `Br` comparisons at 0x180074e03–0x180074e53 set the
 result to one. These comparisons are case-sensitive. Lowercase `sil` and
 `br` do not match these fixed branches and continue through the active
-context-tree lookup. Android now mirrors those four exact return cases in
-`S5ApiPhoneCategorySpecialCases.fixedIndexOrNull()`; other labels remain
-unresolved by this helper.
+context-tree lookup.
+
+Android keeps this final native lookup-miss behavior in the separate
+`S5ApiNativePhoneCategoryFallback.returnValueOrNullAfterLookupMiss()`
+helper. It must only be consulted after the alias tables, active context map,
+and global alias-to-canonical map have all missed. It is **not** the same as
+the editor-facing compatibility rule used by
+`S5ApiPhoneCategorySpecialCases` and `S5ApiPhoneCategoryMap.resolve()`,
+which continues to map the four editor labels `SIL`, `Sil`, `Br`, and
+`BR` to category 1 for the existing aligned-phone feature path. The raw
+static group lookup remains independently available through
+`resolveRawNativeGroup()`. Do not substitute one of these three results
+for another until the active render-context tree identity is proven.
 
 ## Feature-builder call-site parameter mapping — FUN_18003ab70
 
