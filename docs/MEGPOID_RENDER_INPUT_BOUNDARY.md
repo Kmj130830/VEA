@@ -443,13 +443,20 @@ map are therefore two distinct structures with different responsibilities.
 
 ### What remains unknown
 
-The classifier's lookup and return behavior are now confirmed, but the
-constructor/populator for the active context tree has not yet been
-recovered. The current trace shows `FUN_1800591d0` calling
-`FUN_180050aa0` while preparing the render context; the next focused
-analysis explicitly seeds that initializer and its adjacent subobject
-constructors. Until that population path is recovered, no numeric phone
-IDs are hardcoded in Android.
+The generic 14-group label map builder is now identified. `FUN_18006c520`
+allocates a fresh ordered tree, walks the 14 global string-vector groups
+starting at `DAT_1801c4160`, inserts each label, and stores the outer group
+ordinal in the node value field at `+0x40`. It is called from both
+`FUN_180003a90` and `FUN_180032750`.
+
+This proves how the static group-ordinal map is constructed, but it does not
+yet prove that either local map is the exact tree passed as `param_2` to
+`FUN_180074a50`. That active render-context tree is separate in the
+classifier's dataflow. The context constructor chain includes
+`FUN_1800591d0` -> `FUN_180050aa0`; the remaining trace target is the parent
+caller and the origin/lifetime of the tree pointer supplied to that chain.
+Until that object identity is proven, Android keeps the generic group map
+separate from voicebank-specific active-context category IDs.
 
 ### Exact fixed-category exceptions
 
