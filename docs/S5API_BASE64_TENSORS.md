@@ -55,6 +55,23 @@ The confirmed top-level candidate slots for the Megpoid parser contexts are ther
 
 This establishes typed Base64 arrays inside the model object's JSON-like representation. It does not imply that the outer VTB2/VPIT/VHNV/VTMG binary container is itself Base64 or JSON.
 
+## F16 usage in the supplied Megpoid/VOCALOID7 resources
+
+The offline resource inventory from the latest model-table inspection counted typed tensor encodings separately in all five supplied resources:
+
+| Resource | `*F32` | `*F16` | `*S32` |
+|---|---:|---:|---:|
+| `AI_Megpoid.vtb2` | 282 | 0 | 1 |
+| `AI_Megpoid.vpit` | 0 | 0 | 0 |
+| `COMMON7.vpit` | 0 | 0 | 0 |
+| `VOCALOID7.vhnv` | 46 | 0 | 0 |
+| `VOCALOID7.vtmg` | 18 | 0 | 0 |
+| **Total** | **346** | **0** | **1** |
+
+Therefore the observed `+0x208` F16 converter path is not exercised by the currently supplied AI Megpoid VTB2 or the shared VOCALOID7 VHN/VTMG assets. The native F16 callback APIs remain useful as future voicebank-compatibility infrastructure, but identifying and wiring the vendor converter is not a blocker for the built-in Megpoid model. Current Megpoid work should prioritize its F32 tensor path and the remaining model-to-audio graph.
+
+Source artifact: GitHub Actions workflow **Inspect Megpoid frame projection model tables**, run 50065726971. The report is a static resource inventory; it does not execute model inference.
+
 ## Native port
 
 vea_s5_typed_array.cpp now implements:
