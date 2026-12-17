@@ -54,4 +54,6 @@ All size arithmetic is checked before arena allocation. Data remains in the VEA-
 
 Native tests cover F32 [1, 2], F16 [1, -2], a positive half-float subnormal, S32 [-123456, 42], unpadded Base64 input, malformed payload size, wrong type tag, and invalid alphabet. A synthetic callback test verifies one callback invocation per *F16 scalar, confirms *F32 bypasses the callback, and checks that callback failure leaves arena capacity and output values unchanged. This tests the adapter contract only; it does not reproduce the unknown S5API converter.
 
+The native API exposes both the VEA status/context callback and a direct `float(uint16_t)` converter adapter matching the observed S5API call shape. Tests cover both adapters and the null-converter fallback. The direct converter test uses synthetic math only and does not reproduce the unknown vendor converter.
+
 The existing JNI path still calls the compatibility API without a callback and therefore retains the provisional IEEE binary16 fallback. The recovered callback target must be identified and its output compared before that path can be called vendor-equivalent.
