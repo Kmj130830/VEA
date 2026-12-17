@@ -32,7 +32,8 @@ class S5ApiPhoneCategoryMapTest {
                 // resolve to the canonical glide group (for example yE_r+1 -> y).
                 val canonical = VsmPhoneLabelCanonicalizer.canonicalize(label)
                 val expectedIndex = when (canonical) {
-                    "SIL", "Sil", "Br", "BR" -> 1
+                    "SIL", "Sil" -> 0
+                    "Br", "BR" -> 1
                     else -> (0 until S5ApiPhoneCategoryMap.FALLBACK_CATEGORY_INDEX)
                         .firstOrNull { canonical in S5ApiPhoneCategoryMap.labelsInCategory(it) }
                         ?: S5ApiPhoneCategoryMap.FALLBACK_CATEGORY_INDEX
@@ -49,8 +50,15 @@ class S5ApiPhoneCategoryMapTest {
     @Test
     fun preservesCaseSensitiveOverrides() {
         assertEquals(0, S5ApiPhoneCategoryMap.resolve("sil"))
-        listOf("SIL", "Sil", "Br", "BR", "br").forEach { label ->
-            assertEquals(label, 1, S5ApiPhoneCategoryMap.resolve(label))
+        val expected = mapOf(
+            "SIL" to 0,
+            "Sil" to 0,
+            "Br" to 1,
+            "BR" to 1,
+            "br" to 1
+        )
+        expected.forEach { (label, index) ->
+            assertEquals(label, index, S5ApiPhoneCategoryMap.resolve(label))
         }
     }
 
