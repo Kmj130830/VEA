@@ -6,6 +6,7 @@ import ghidra.app.decompiler.DecompileResults;
 import ghidra.app.script.GhidraScript;
 import ghidra.program.model.address.Address;
 import ghidra.program.model.listing.Function;
+import ghidra.program.model.listing.FunctionIterator;
 import ghidra.program.model.listing.Instruction;
 import ghidra.program.model.listing.InstructionIterator;
 import ghidra.program.model.symbol.Reference;
@@ -30,6 +31,9 @@ public class ExportVsmEventPitchTriple extends GhidraScript {
         "180148610", // note-relative frame curve builder used by FUN_180147F00
         "180134ff0", // per-note child/parameter iterator
         "180139b70", // last phoneme-position endpoint helper
+        "180020c60", // public Note API: clear DirectPitches outside a range
+        "180020e10", // public Note API: DirectPitches count
+        "180020e60", // public Note API: DirectPitches data view
         "1801451b0", // transforms the parameter vector used by the builder
         "180146fe0", // classifies adjacent boundaries
         "180149330", // finalizes the three-float output sequence
@@ -322,6 +326,28 @@ public class ExportVsmEventPitchTriple extends GhidraScript {
                 }
                 out.println();
             }
+
+            out.println("## Named VSM Note pitch/direct-pitch API inventory");
+            out.println();
+            out.println("| Function | Entry |");
+            out.println("|---|---:|");
+            FunctionIterator allFunctions = currentProgram.getFunctionManager().getFunctions(true);
+            int namedPitchFunctions = 0;
+            while (allFunctions.hasNext()) {
+                monitor.checkCancelled();
+                Function candidate = allFunctions.next();
+                String lowerName = candidate.getName().toLowerCase(java.util.Locale.ROOT);
+                if (candidate.getName().startsWith("VIS_VSM_WIVSMNote_") &&
+                        (lowerName.contains("pitch") || lowerName.contains("direct"))) {
+                    out.printf("| `%s` | `%s` |%n",
+                        candidate.getName(), candidate.getEntryPoint());
+                    namedPitchFunctions++;
+                }
+            }
+            if (namedPitchFunctions == 0) {
+                out.println("| - | no Note pitch-named functions recovered |");
+            }
+            out.println();
 
             out.println("## Event override fill-value data at 0x180351FC8");
             out.println();
