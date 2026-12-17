@@ -34,11 +34,20 @@ The caller chain is now partially recovered:
 - `Func_47a12a73` also calls `FUN_180056d60` with parent base `+0x288`. That routine invokes `FUN_180060270` with child-context pointers at its own `+0x38` and `+0x3e8`, producing further candidate parent slots `+0x4c8` and `+0x878`.
 - Other parser entry points pass contexts from different structures. Their corresponding projected slots are being inspected separately rather than assuming one common parent layout.
 
-The top-level model state is returned by `FUN_180012530`. Its constructor calls `FUN_180012240(param_1 + 0xa2)`, which initializes the embedded block at byte offset `+0x288`; the model loader later passes that block to `FUN_180056d60`. This gives a concrete constructor-to-parser path for the `+0x4c8` and `+0x878` projected slots.
+The top-level model state is returned by `FUN_180012530`. Its constructor calls `FUN_180012240(param_1 + 0xa2)`, initializing an embedded block at byte offset `+0x288). In `Func_47a12a73`, the same block is passed to `FUN_180056d60`. That routine calls `FUN_180060270` with two child-context bases:
 
-The projected-offset scan currently finds broad zero-initialization stores in `FUN_180013c00` and `FUN_1800bca40`, plus stack temporaries and unrelated buffer members. Those hits do not establish a nonzero code address being installed as the F16 converter. A superficially similar store in `FUN_1800537e0` writes a data-buffer pointer to a different object's `+0x208` field; its subsequent uses are buffer arithmetic, not the F16 conversion callback. The slot's numeric offset alone is not sufficient to classify a field.
+| Parser-context base (relative to top-level state) | Source |
+|---:|---|
+| `+0x2c0` | embedded block `+0x38` |
+| `+0x670` | embedded block `+0x3e8` |
+| `+0x898` | direct call from `Func_47a12a73` |
+| `+0xce8` | direct call from `Func_47a12a73` |
 
-The callback pointer's actual initialization site, nullability, and lifetime remain unresolved. The next trace adds the embedded-block initializer `FUN_180012240` and its callers to determine whether the converter is installed during construction or supplied by another owner.
+Because `FUN_180060270` passes its first argument unchanged to `FUN_1800656e0` and `FUN_18005e120`, the four corresponding callback-field *candidates* are top-level offsets `+0x4c8`, `+0x878`, `+0xaa0`, and `+0xef0`. These are address calculations, not proof that any of those locations contains a valid function pointer.
+
+The raw offset scan found several instructions using displacements such as `+0x208`, `+0x4c8`, and `+0x878`, but the owning base registers belong to different objects in multiple cases. For example, the matching stores in `FUN_180013c00`, `FUN_1800bca40`, and `FUN_180012240` must not be attributed to the parser contexts without tracing their actual base pointers. A superficially similar store in `FUN_1800537e0` is a data-buffer pointer followed by buffer arithmetic, not the F16 converter. Numeric displacement matches alone are insufficient.
+
+Immediately after `FUN_180012530` constructs the top-level model state, `Func_47a12a73` calls `FUN_1800697f0(lVar28, plVar29)` before invoking the parser paths. That model-state population routine is the next high-value target: it may initialize or replace the four callback-field candidates. The callback pointer's actual store, nullability, and lifetime remain unresolved.
 
 This establishes typed Base64 arrays inside the model object's JSON-like representation. It does not imply that the outer VTB2/VPIT/VHNV/VTMG binary container is itself Base64 or JSON.
 
