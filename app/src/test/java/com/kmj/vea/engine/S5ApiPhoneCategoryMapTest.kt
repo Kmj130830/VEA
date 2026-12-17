@@ -27,13 +27,11 @@ class S5ApiPhoneCategoryMapTest {
             val labels = S5ApiPhoneCategoryMap.labelsInCategory(categoryIndex)
             assertEquals("category=$categoryIndex", expectedSize, labels.size)
             labels.forEach { label ->
-                // The native resolver canonicalizes aliases before looking up
-                // the numeric group. Some original group-2 spellings therefore
-                // resolve to the canonical glide group (for example yE_r+1 -> y).
+                // The Android editor-facing resolver applies its separate
+                // compatibility override before falling back to static groups.
                 val canonical = VsmPhoneLabelCanonicalizer.canonicalize(label)
                 val expectedIndex = when (canonical) {
-                    "SIL", "Sil" -> 0
-                    "Br", "BR" -> 1
+                    "SIL", "Sil", "Br", "BR" -> 1
                     else -> (0 until S5ApiPhoneCategoryMap.FALLBACK_CATEGORY_INDEX)
                         .firstOrNull { canonical in S5ApiPhoneCategoryMap.labelsInCategory(it) }
                         ?: S5ApiPhoneCategoryMap.FALLBACK_CATEGORY_INDEX
@@ -48,11 +46,11 @@ class S5ApiPhoneCategoryMapTest {
     }
 
     @Test
-    fun preservesCaseSensitiveOverrides() {
+    fun preservesCaseSensitiveEditorCompatibilityOverrides() {
         assertEquals(0, S5ApiPhoneCategoryMap.resolve("sil"))
         val expected = mapOf(
-            "SIL" to 0,
-            "Sil" to 0,
+            "SIL" to 1,
+            "Sil" to 1,
             "Br" to 1,
             "BR" to 1,
             "br" to 1
