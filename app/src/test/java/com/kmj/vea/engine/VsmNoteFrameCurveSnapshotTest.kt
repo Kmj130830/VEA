@@ -186,13 +186,13 @@ class VsmNoteFrameCurveSnapshotTest {
         val snapshot = VsmNoteFrameCurveSnapshot.fromScheduledPitchPoints(
             listOf(
                 VsmScheduledPitchPoint(0, 0, 100),
-                VsmScheduledPitchPoint(480, 44_100, -250)
+                VsmScheduledPitchPoint(480, 22_050, -250)
             )
         )
 
         val frames = snapshot.expandNoteToFrames(
             frameStartIndex = 86,
-            frameCount = 173,
+            frameCount = 87,
             tempoMap = VsmTempoMap(),
             frameOriginTick = 0,
             notePositionTick = 0

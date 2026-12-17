@@ -18,7 +18,7 @@ class VsmNoteDirectPitchFrameIndexBuilderTest {
             )
         )
         assertEquals(
-            258L,
+            172L,
             VsmNoteDirectPitchFrameIndexBuilder.frameIndexForNoteTick(
                 tempoMap = tempo,
                 frameOriginTick = 0,
@@ -35,7 +35,7 @@ class VsmNoteDirectPitchFrameIndexBuilderTest {
         )
 
         assertEquals(
-            431L,
+            345L,
             VsmNoteDirectPitchFrameIndexBuilder.frameIndexForNoteTick(
                 tempoMap = tempo,
                 frameOriginTick = 0,
@@ -53,7 +53,7 @@ class VsmNoteDirectPitchFrameIndexBuilderTest {
                 tempoMap = VsmTempoMap(),
                 frameOriginTick = 0,
                 notePositionTick = 0,
-                directPitchTickOffset = -480
+                directPitchTickOffset = -960
             )
         )
     }
@@ -67,6 +67,6 @@ class VsmNoteDirectPitchFrameIndexBuilderTest {
             directPitchTickOffset = 240
         )
 
-        assertEquals(258L, actual)
+        assertEquals(215L, actual)
     }
 }
