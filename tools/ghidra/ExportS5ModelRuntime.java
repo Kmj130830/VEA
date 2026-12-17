@@ -12,6 +12,7 @@ import java.io.PrintWriter;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.ArrayDeque;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
@@ -268,7 +269,7 @@ public class ExportS5ModelRuntime extends GhidraScript {
         Function caller,
         Address targetAddress,
         String description
-    ) {
+    ) throws Exception {
         out.println("### " + description);
         out.println();
         ArrayList<Instruction> instructions = new ArrayList<>();
