@@ -34,6 +34,12 @@ public class ExportVsmEventPitchTriple extends GhidraScript {
         "180020c60", // public Note API: clear DirectPitches outside a range
         "180020e10", // public Note API: DirectPitches count
         "180020e60", // public Note API: DirectPitches data view
+        "1801371e0", // Note +0xF8 vector mutation candidate
+        "180136d10", // Note vector/range consumer near DirectPitches
+        "180136710", // Note +0xF8/+0x100 element count helper
+        "180136730", // Note DirectPitches data-range helper
+        "1801347d0", // constructor/move candidate for Note vector members
+        "180134bb0", // constructor/move candidate for Note vector members
         "1801451b0", // transforms the parameter vector used by the builder
         "180146fe0", // classifies adjacent boundaries
         "180149330", // finalizes the three-float output sequence
@@ -346,6 +352,36 @@ public class ExportVsmEventPitchTriple extends GhidraScript {
             }
             if (namedPitchFunctions == 0) {
                 out.println("| - | no Note pitch-named functions recovered |");
+            }
+            out.println();
+
+            out.println("## Note DirectPitches mutation candidate call sites");
+            out.println();
+            for (String targetHex : new String[] {"1801371e0", "180136d10", "180020c60"}) {
+                Function target = functionAt(targetHex);
+                if (target == null) continue;
+                ReferenceIterator references = currentProgram.getReferenceManager()
+                    .getReferencesTo(target.getEntryPoint());
+                while (references.hasNext()) {
+                    monitor.checkCancelled();
+                    Reference reference = references.next();
+                    if (!reference.getReferenceType().isCall()) continue;
+                    Function caller = currentProgram.getFunctionManager()
+                        .getFunctionContaining(reference.getFromAddress());
+                    if (caller == null) continue;
+                    List<Instruction> callerInstructions = instructions(caller);
+                    int callIndex = -1;
+                    for (int i = 0; i < callerInstructions.size(); i++) {
+                        if (callerInstructions.get(i).getAddress().equals(reference.getFromAddress())) {
+                            callIndex = i;
+                            break;
+                        }
+                    }
+                    out.println("### `" + targetHex + "` called by " +
+                        caller.getName() + " at `" + reference.getFromAddress() + "`");
+                    out.println();
+                    printWindow(out, callerInstructions, callIndex, 36, 12);
+                }
             }
             out.println();
 
