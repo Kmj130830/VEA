@@ -1,0 +1,233 @@
+import ghidra.app.decompiler.DecompInterface;
+import ghidra.app.decompiler.DecompileOptions;
+import ghidra.app.decompiler.DecompileResults;
+import ghidra.app.script.GhidraScript;
+import ghidra.program.model.address.Address;
+import ghidra.program.model.listing.Function;
+import ghidra.program.model.listing.Instruction;
+import ghidra.program.model.listing.InstructionIterator;
+import ghidra.program.model.symbol.Reference;
+import java.io.File;
+import java.io.PrintWriter;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.Locale;
+import java.util.Map;
+
+/**
+ * Static trace for the S5API model-context converter callback at byte offset +0x208.
+ *
+ * The script:
+ *  - resolves the known typed-array conversion functions and their direct callers;
+ *  - scans decoded x64 instructions for accesses to displacement 0x208;
+ *  - records indirect CALL instructions and nearby Win64 argument setup;
+ *  - decompiles only the bounded set of functions surrounding those accesses.
+ *
+ * It does not execute S5API.dll or invoke any callback.
+ */
+public class ExportS5F16CallbackTrace extends GhidraScript {
+    private static final int MAX_OFFSET_HITS = 400;
+    private static final int WINDOW_BEFORE = 18;
+    private static final int WINDOW_AFTER = 8;
+    private static final int MAX_DECOMPILED_FUNCTIONS = 48;
+
+    private static final String[] TARGETS = {
+        "1800656e0", // typed *F32/*F16 tensor conversion
+        "180006c80", // generic typed-node to float conversion
+        "18000f5f0", // Base64 payload decoder
+        "18000f6d0", // Base64 block decoder
+        "18000b100", // ordered model-object lookup
+        "18001b1f0", // salted parameter-key lookup path
+        "180010260"  // digest implementation used by lookup-key construction
+    };
+
+    @Override
+    public void run() throws Exception {
+        String[] args = getScriptArgs();
+        if (args.length < 1) {
+            throw new IllegalArgumentException(
+                "Usage: ExportS5F16CallbackTrace.java <output.md>");
+        }
+        File output = new File(args[0]);
+        if (output.getParentFile() != null) output.getParentFile().mkdirs();
+
+        LinkedHashMap<Address, Function> selected = new LinkedHashMap<>();
+        ArrayList<Instruction> instructions = new ArrayList<>();
+        ArrayList<Integer> offsetHitIndices = new ArrayList<>();
+
+        for (String hex : TARGETS) {
+            monitor.checkCancelled();
+            Address address = toAddr(hex);
+            Function function = currentProgram.getFunctionManager().getFunctionAt(address);
+            if (function == null) {
+                function = currentProgram.getFunctionManager().getFunctionContaining(address);
+            }
+            if (function == null) continue;
+            selected.put(function.getEntryPoint(), function);
+            for (Reference reference :
+                    currentProgram.getReferenceManager().getReferencesTo(function.getEntryPoint())) {
+                Function caller = currentProgram.getFunctionManager()
+                    .getFunctionContaining(reference.getFromAddress());
+                if (caller != null) selected.put(caller.getEntryPoint(), caller);
+            }
+        }
+
+        InstructionIterator iterator = currentProgram.getListing().getInstructions(true);
+        while (iterator.hasNext()) {
+            monitor.checkCancelled();
+            Instruction instruction = iterator.next();
+            instructions.add(instruction);
+            if (containsCallbackOffset(instruction)) {
+                offsetHitIndices.add(instructions.size() - 1);
+                Function owner = currentProgram.getFunctionManager()
+                    .getFunctionContaining(instruction.getAddress());
+                if (owner != null) selected.put(owner.getEntryPoint(), owner);
+            }
+        }
+
+        try (PrintWriter out = new PrintWriter(
+                Files.newBufferedWriter(output.toPath(), StandardCharsets.UTF_8))) {
+            out.println("# S5API +0x208 model-context F16 converter callback trace");
+            out.println();
+            out.println("> Ghidra offline static analysis only. S5API.dll is not executed.");
+            out.println();
+            out.println("- Program: " + currentProgram.getName());
+            out.println("- Architecture: " +
+                currentProgram.getLanguage().getLanguageID().getIdAsString());
+            out.println("- Image base: " + currentProgram.getImageBase());
+            out.println("- Typed conversion target: RVA 0x656e0");
+            out.println("- Callback context displacement: 0x208 bytes");
+            out.println();
+
+            out.println("## Direct references to typed conversion helpers");
+            out.println();
+            for (String hex : TARGETS) {
+                Address address = toAddr(hex);
+                Function target = currentProgram.getFunctionManager().getFunctionAt(address);
+                if (target == null) {
+                    target = currentProgram.getFunctionManager().getFunctionContaining(address);
+                }
+                out.println("### 0x" + hex + (target == null ? " (not recovered)" :
+                    " — " + target.getName() + " at " + target.getEntryPoint()));
+                if (target == null) {
+                    out.println();
+                    continue;
+                }
+                int count = 0;
+                for (Reference reference :
+                        currentProgram.getReferenceManager().getReferencesTo(target.getEntryPoint())) {
+                    Function caller = currentProgram.getFunctionManager()
+                        .getFunctionContaining(reference.getFromAddress());
+                    out.println("- " + reference.getFromAddress() + " [" +
+                        reference.getReferenceType() + "] from " +
+                        (caller == null ? "<unknown>" : caller.getName()));
+                    count++;
+                }
+                if (count == 0) out.println("- No direct references recovered.");
+                out.println();
+            }
+
+            out.println("## All decoded instruction references to displacement +0x208");
+            out.println();
+            out.println("- Total matching instructions: " + offsetHitIndices.size());
+            out.println("- Output cap: " + MAX_OFFSET_HITS);
+            out.println();
+
+            int emitted = 0;
+            for (int hitIndex : offsetHitIndices) {
+                monitor.checkCancelled();
+                if (emitted >= MAX_OFFSET_HITS) break;
+                Instruction hit = instructions.get(hitIndex);
+                Function owner = currentProgram.getFunctionManager()
+                    .getFunctionContaining(hit.getAddress());
+                boolean isCall = hit.getMnemonicString().toUpperCase(Locale.ROOT).startsWith("CALL");
+
+                out.println("### " + hit.getAddress() + (isCall ? " — INDIRECT/DIRECT CALL CANDIDATE" :
+                    " — FIELD ACCESS"));
+                out.println("- Function: " +
+                    (owner == null ? "<unknown>" : owner.getName() + " at " + owner.getEntryPoint()));
+                out.println("- Instruction: " + hit);
+                out.println();
+                out.println("~~~asm");
+                int start = Math.max(0, hitIndex - WINDOW_BEFORE);
+                int end = Math.min(instructions.size() - 1, hitIndex + WINDOW_AFTER);
+                for (int i = start; i <= end; i++) {
+                    Instruction nearby = instructions.get(i);
+                    Function nearbyOwner = currentProgram.getFunctionManager()
+                        .getFunctionContaining(nearby.getAddress());
+                    if (owner != null && nearbyOwner != null &&
+                        !owner.getEntryPoint().equals(nearbyOwner.getEntryPoint())) continue;
+                    out.println(nearby.getAddress() + "  " + nearby);
+                }
+                out.println("~~~");
+                out.println();
+                emitted++;
+            }
+            if (offsetHitIndices.isEmpty()) {
+                out.println("No decoded instruction operand explicitly rendered with displacement 0x208/208h.");
+                out.println();
+            } else if (offsetHitIndices.size() > MAX_OFFSET_HITS) {
+                out.println("Output truncated after " + MAX_OFFSET_HITS + " matching instructions.");
+                out.println();
+            }
+
+            out.println("## Bounded decompilation of converter and callback-owner functions");
+            out.println();
+            out.println("- Candidate functions: " + selected.size());
+            out.println("- Decompilation cap: " + MAX_DECOMPILED_FUNCTIONS);
+            out.println();
+
+            DecompInterface decompiler = new DecompInterface();
+            decompiler.setOptions(new DecompileOptions());
+            decompiler.openProgram(currentProgram);
+            try {
+                int emittedFunctions = 0;
+                for (Map.Entry<Address, Function> entry : selected.entrySet()) {
+                    monitor.checkCancelled();
+                    if (emittedFunctions >= MAX_DECOMPILED_FUNCTIONS) break;
+                    Function function = entry.getValue();
+                    out.println("### " + function.getName() + " at " + function.getEntryPoint());
+                    out.println("- Body bytes: " + function.getBody().getNumAddresses());
+                    DecompileResults result = decompiler.decompileFunction(function, 20, monitor);
+                    if (result != null && result.decompileCompleted() &&
+                        result.getDecompiledFunction() != null) {
+                        out.println();
+                        out.println("~~~c");
+                        out.println(result.getDecompiledFunction().getC());
+                        out.println("~~~");
+                    } else {
+                        out.println("- Decompilation unavailable: " +
+                            (result == null ? "no result" : result.getErrorMessage()));
+                    }
+                    out.println();
+                    emittedFunctions++;
+                }
+            } finally {
+                decompiler.dispose();
+            }
+
+            out.println("## Interpretation limits");
+            out.println();
+            out.println("- A memory access at +0x208 is not automatically the F16 converter call.");
+            out.println("- A CALL through a vtable slot must be tied to the typed-array path by data flow.");
+            out.println("- The callback's concrete target, calling convention, receiver type, and lifetime");
+            out.println("  remain unknown until the listed callsite and initialization paths agree.");
+            out.println("- IEEE-754 binary16 conversion remains only a fallback until compared with");
+            out.println("  the recovered per-model converter.");
+        }
+        println("S5API F16 callback trace written: " + output.getAbsolutePath());
+    }
+
+    private boolean containsCallbackOffset(Instruction instruction) {
+        String text = instruction.toString().toLowerCase(Locale.ROOT).replace(" ", "");
+        if (text.contains("208h") || text.contains("0x208")) return true;
+        for (int i = 0; i < instruction.getNumOperands(); i++) {
+            String operand = instruction.getDefaultOperandRepresentation(i)
+                .toLowerCase(Locale.ROOT).replace(" ", "");
+            if (operand.contains("208h") || operand.contains("0x208")) return true;
+        }
+        return false;
+    }
+}
