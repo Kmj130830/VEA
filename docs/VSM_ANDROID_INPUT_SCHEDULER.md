@@ -176,3 +176,23 @@ need confirmation. Tick-to-frame conversion also remains separate because
 the native tempo/frame helper's full return contract is not established by
 the current trace. The snapshot therefore preserves evidence without
 inventing the missing editor-to-native mapping.
+
+
+### DirectPitches API identity
+
+The memory-displacement inventory found three named public Note API functions
+touching this exact vector:
+
+- `VIS_VSM_WIVSMNote_numDirectPitches` reads the begin/end pair at
+  `Note +0xF8/+0x100` to report the point count.
+- `VIS_VSM_WIVSMNote_directPitchData` returns the vector's data view.
+- `VIS_VSM_WIVSMNote_clearOutsideDirectPitches` operates on the same pair.
+
+This confirms the vendor's API name for the vector: **DirectPitches**. The
+frame consumer additionally shows each record as a signed tick offset plus
+a float32 additive value used alongside the Note's MIDI-pitch cents base.
+The Kotlin snapshot therefore represents the correct native data member,
+but it does not yet prove that VEA's integer `PitchPoint.cents` values can
+be copied without conversion or that its current editing semantics match
+the vendor setter/update path. The next trace targets the public getter and
+range-clear methods plus the Note-side write path.

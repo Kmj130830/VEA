@@ -9,7 +9,7 @@ import java.nio.ByteOrder
  * FUN_180148610 reads the low DWORD as a signed note-relative tick offset
  * and copies the high DWORD as a float32 value into its frame-expanded
  * output. The caller later adds that float to the Note's MIDI-pitch cents
- * baseline. The UI/property identity of this vector is not assigned here.
+ * baseline. The vector is exposed by VSM's Note DirectPitches API; its write/rounding semantics are not assigned here.
  *
  * [valueFloatBits] is retained raw so sentinel and non-finite payloads are
  * not normalized or lost by a Float round-trip.
