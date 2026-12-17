@@ -474,10 +474,14 @@ class VocaloidAiEngineAdapter(
         epsilon: Float = S5MegpoidResidualBlockShape.DEFAULT_EPSILON
     ): List<PreparedMegpoidTrackSequenceOutput> {
         val runtime = prepareMegpoidRuntime(project, voicebank)
-        return runtime.processExplicitPhoneSequenceSchedules(
-            descriptor = descriptor,
-            epsilon = epsilon
-        )
+        return try {
+            runtime.processExplicitPhoneSequenceSchedules(
+                descriptor = descriptor,
+                epsilon = epsilon
+            )
+        } finally {
+            runtime.close()
+        }
     }
 
     /**
@@ -516,20 +520,24 @@ class VocaloidAiEngineAdapter(
         output: OutputStream
     ) {
         val prepared = prepareMegpoidRuntime(project, voicebank)
-        val scheduledNotes = prepared.scheduledNoteCount
-        val blocks = prepared.residualBlocks.size
-        val layers = prepared.namedLayerParameters.size
+        try {
+            val scheduledNotes = prepared.scheduledNoteCount
+            val blocks = prepared.residualBlocks.size
+            val layers = prepared.namedLayerParameters.size
 
-        throw UnsupportedOperationException(
-            "AI Megpoid V7 preparation succeeded: five verified model members, " +
-                "$layers shared neural layers, $blocks compiled residual blocks, and " +
-                "$scheduledNotes note events scheduled on the 44.1 kHz / 256-sample input grid. " +
-                "The Android reference output stage now includes recovered descriptor geometry, " +
-                "frame/output window construction, inverse real FFT, and stateful overlap-add. " +
-                "It is not yet connected to a complete note/phoneme feature-conditioning path or " +
-                "the full neural forward pass that produces model spectra. The native FFT plan " +
-                "parity, sample-rate conversion, and verified PCM/WAV export boundary also remain " +
-                "incomplete. No audio was written."
-        )
+            throw UnsupportedOperationException(
+                "AI Megpoid V7 preparation succeeded: five verified model members, " +
+                    "$layers shared neural layers, $blocks compiled residual blocks, and " +
+                    "$scheduledNotes note events scheduled on the 44.1 kHz / 256-sample input grid. " +
+                    "The Android reference output stage now includes recovered descriptor geometry, " +
+                    "frame/output window construction, inverse real FFT, and stateful overlap-add. " +
+                    "It is not yet connected to a complete note/phoneme feature-conditioning path or " +
+                    "the full neural forward pass that produces model spectra. The native FFT plan " +
+                    "parity, sample-rate conversion, and verified PCM/WAV export boundary also remain " +
+                    "incomplete. No audio was written."
+            )
+        } finally {
+            prepared.close()
+        }
     }
 }
