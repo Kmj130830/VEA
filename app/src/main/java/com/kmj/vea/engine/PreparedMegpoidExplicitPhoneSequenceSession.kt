@@ -31,6 +31,28 @@ data class PreparedMegpoidExplicitPhoneSequenceResult(
             )
         }
     }
+
+    /**
+     * Builds the separate FUN_18003ab70 timed-phone frame input:
+     * gathered event-feature rows followed by the four native timing controls.
+     *
+     * This is an input matrix only. It does not execute the stateful VTMG
+     * frame graph, consume [sequenceOutput], or produce an acoustic spectrum.
+     * The +0x30 frame period and event-control parameter must have been
+     * supplied when this result was prepared.
+     */
+    fun buildNativeTimedFrameInputMatrix(): S5ApiFrameAlignedPhoneFeatureMatrix {
+        val timing = requireNotNull(frameAlignment) {
+            "Native timed-frame input requires the captured phone descriptor +0x30 frame period."
+        }
+        require(featureEvents.size == phoneFeatureMatrix.rowCount) {
+            "Prepared phone events and event-feature rows must have the same count."
+        }
+        return S5ApiFrameAlignedPhoneFeatureMatrixBuilder.buildWithNativeTimingControlSuffix(
+            eventFeatures = phoneFeatureMatrix,
+            frameAlignment = timing
+        )
+    }
 }
 
 /**
