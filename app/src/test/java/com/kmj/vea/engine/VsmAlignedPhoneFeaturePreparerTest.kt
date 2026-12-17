@@ -40,6 +40,36 @@ class VsmAlignedPhoneFeaturePreparerTest {
     }
 
     @Test
+    fun buildsAlignedFeaturesWithTheModelBackedNativeCategoryMap() {
+        val nativeIndex = S5MegpoidNativePhoneCategoryIndex.fromSelectedModelContext(
+            S5ModelObjectTree.parseUtf8(
+                """{
+                    "${S5MegpoidNativePhoneCategoryIndex.PROPERTY_KEY}":{
+                        "sil":0,"br":1,"junk":2,"N":3,"h":25,"sh":49,"4":130
+                    }
+                }"""
+            )
+        )
+        val source = listOf(
+            VsmPhoneEvent(0.00, 0.05, "sil", 0),
+            VsmPhoneEvent(0.05, 0.10, "N\\", 1),
+            VsmPhoneEvent(0.10, 0.15, "!sh", 2),
+            VsmPhoneEvent(0.15, 0.20, "4", 3)
+        )
+
+        val prepared = VsmAlignedPhoneFeaturePreparer.prepareWithNativeCategoryIndex(
+            source = source,
+            minimumPhoneSeconds = 0.001f,
+            maximumPhoneSeconds = 0.1f,
+            nativeCategoryIndex = nativeIndex
+        )
+
+        assertEquals(listOf("sil", "N\\", "!sh", "4"), prepared.map { it.event.phoneLabel })
+        assertEquals(listOf(0, 3, 49, 130), prepared.map { it.categoryIndex })
+        assertEquals(listOf(false, false, true, false), prepared.map { it.hasLeadingBang })
+    }
+
+    @Test
     fun noPhoneEventsProducesNoFeatureRows() {
         assertTrue(
             VsmAlignedPhoneFeaturePreparer.prepare(
