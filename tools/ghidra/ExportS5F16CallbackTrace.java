@@ -31,10 +31,22 @@ public class ExportS5F16CallbackTrace extends GhidraScript {
     private static final int MAX_OFFSET_HITS = 400;
     private static final int WINDOW_BEFORE = 18;
     private static final int WINDOW_AFTER = 8;
-    private static final int MAX_DECOMPILED_FUNCTIONS = 48;
+    private static final int MAX_DECOMPILED_FUNCTIONS = 72;
 
     private static final String[] TARGETS = {
         "1800656e0", // typed *F32/*F16 tensor conversion
+        "18005e120", // second typed-array conversion path using the same +0x208 slot
+        "180060270", // caller which passes its model context as converter receiver
+        "18001e360", // caller which passes its context's first pointer as converter receiver
+        "1800537e0", // writes and subsequently reads a +0x208 object field
+        "18005c340", // nearby frame-model consumer; compare its +0x208 field use
+        "1800114b0", // candidate +0x208 field writer
+        "180012030", // candidate +0x208 field writer
+        "180012530", // candidate +0x208 field writer
+        "180013c00", // candidate +0x208 field writer
+        "180015d10", // candidate +0x208 field writer/reader
+        "1800bca40", // candidate +0x208 field writer
+        "18017a760", // candidate +0x208 field writer
         "180006c80", // generic typed-node to float conversion
         "18000f5f0", // Base64 payload decoder
         "18000f6d0", // Base64 block decoder
