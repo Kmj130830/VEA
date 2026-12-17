@@ -9,7 +9,8 @@ import java.nio.ByteOrder
  * FUN_180148610 reads the low DWORD as a signed note-relative tick offset
  * and copies the high DWORD as a float32 value into its frame-expanded
  * output. The caller later adds that float to the Note's MIDI-pitch cents
- * baseline. The vector is exposed by VSM's Note DirectPitches API; its write/rounding semantics are not assigned here.
+ * baseline. The vector is exposed by VSM's Note DirectPitches API; its values
+ * are cents offsets and its low word is a note-relative tick coordinate.
  *
  * [valueFloatBits] is retained raw so sentinel and non-finite payloads are
  * not normalized or lost by a Float round-trip.
@@ -27,8 +28,9 @@ data class VsmNoteFrameCurvePoint(
  * VSM Note +0xF8..+0x100.
  *
  * This is a value-only boundary: no native pointer, vector header or borrowed
- * array is retained. It does not yet convert ticks to frames or claim that
- * the source is identical to VEA's editable PitchPoint list.
+ * array is retained. fromScheduledPitchPoints() maps VEA's integer cents
+ * points to the vendor's float32 row layout, and expandNoteToFrames() applies
+ * the recovered tempo/sample/frame coordinate conversion.
  */
 class VsmNoteFrameCurveSnapshot(rawRecords: ByteArray) {
     private val ownedRecords = rawRecords.copyOf()
@@ -61,10 +63,9 @@ class VsmNoteFrameCurveSnapshot(rawRecords: ByteArray) {
      * Expands this Note-local DirectPitches vector onto a caller-selected
      * native frame window.
      *
-     * [frameIndexForTick] must be supplied by the render-context owner after
-     * applying the verified tempo map, sample rate and frame-origin policy.
-     * This class deliberately does not invent that conversion or the native
-     * initial fill constant: both are explicit inputs.
+     * [frameIndexForTick] may be supplied by a caller with an already-resolved
+     * frame map. The default initial value is the confirmed native
+     * DAT_180358BB4 sentinel; tests/tools may override its raw bits.
      *
      * Consecutive DirectPitch points fill the half-open frame interval
      * [currentFrame, nextFrame) with the current point's float value. The
