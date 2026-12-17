@@ -74,9 +74,9 @@ class S5VtmgColumnMajorMatrix(
     }
 
     /**
-     * Copies the logical [output-row][input-column] matrix into contiguous
-     * row-major storage for the portable SGEMM kernel. Native column padding
-     * is omitted; no weights are transposed or otherwise modified.
+     * Copies the logical [row][column] values into contiguous row-major
+     * storage for a caller that requires that layout. Native column padding
+     * is omitted; dimension order and numeric values are preserved.
      */
     fun copyRowMajorValues(): FloatArray {
         val result = FloatArray(rowCount * columnCount)
