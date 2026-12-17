@@ -64,14 +64,29 @@ data class S5ApiTimedPhoneFrameAlignment(
 object S5ApiTimedPhoneFrameAligner {
     /** Android-side allocation guard; the native format itself stores an Int frame count. */
     const val MAX_SUPPORTED_FRAME_COUNT = 2_000_000
+    /** Generic S5API path using the editor compatibility category table. */
     fun align(
         events: List<VsmPhoneEvent>,
         descriptor: S5ApiDefaultPhoneFeatureDescriptor,
         eventControlForCategories2To13: Float
-    ): S5ApiTimedPhoneFrameAlignment = align(
+    ): S5ApiTimedPhoneFrameAlignment = alignInternal(
         events = events,
         framePeriodSeconds = descriptor.requireFramePeriodSeconds(),
-        eventControlForCategories2To13 = eventControlForCategories2To13
+        eventControlForCategories2To13 = eventControlForCategories2To13,
+        categoryIndexForLabel = S5ApiPhoneCategoryMap::resolve
+    )
+
+    /** Megpoid path using the exact category IDs loaded from its selected VTB2 context. */
+    fun align(
+        events: List<VsmPhoneEvent>,
+        descriptor: S5ApiDefaultPhoneFeatureDescriptor,
+        eventControlForCategories2To13: Float,
+        nativeCategoryIndex: S5MegpoidNativePhoneCategoryIndex
+    ): S5ApiTimedPhoneFrameAlignment = alignInternal(
+        events = events,
+        framePeriodSeconds = descriptor.requireFramePeriodSeconds(),
+        eventControlForCategories2To13 = eventControlForCategories2To13,
+        categoryIndexForLabel = nativeCategoryIndex::resolveNativeLabel
     )
 
     fun align(
@@ -85,9 +100,47 @@ object S5ApiTimedPhoneFrameAligner {
     )
 
     fun align(
+        source: VsmNotePhoneAlignmentResult,
+        descriptor: S5ApiDefaultPhoneFeatureDescriptor,
+        eventControlForCategories2To13: Float,
+        nativeCategoryIndex: S5MegpoidNativePhoneCategoryIndex
+    ): S5ApiTimedPhoneFrameAlignment = align(
+        events = source.events,
+        descriptor = descriptor,
+        eventControlForCategories2To13 = eventControlForCategories2To13,
+        nativeCategoryIndex = nativeCategoryIndex
+    )
+
+    /** Generic timing-only overload retained for non-Megpoid callers. */
+    fun align(
         events: List<VsmPhoneEvent>,
         framePeriodSeconds: Float,
         eventControlForCategories2To13: Float
+    ): S5ApiTimedPhoneFrameAlignment = alignInternal(
+        events = events,
+        framePeriodSeconds = framePeriodSeconds,
+        eventControlForCategories2To13 = eventControlForCategories2To13,
+        categoryIndexForLabel = S5ApiPhoneCategoryMap::resolve
+    )
+
+    /** Timing-only overload for callers that already own the selected model's category map. */
+    fun align(
+        events: List<VsmPhoneEvent>,
+        framePeriodSeconds: Float,
+        eventControlForCategories2To13: Float,
+        nativeCategoryIndex: S5MegpoidNativePhoneCategoryIndex
+    ): S5ApiTimedPhoneFrameAlignment = alignInternal(
+        events = events,
+        framePeriodSeconds = framePeriodSeconds,
+        eventControlForCategories2To13 = eventControlForCategories2To13,
+        categoryIndexForLabel = nativeCategoryIndex::resolveNativeLabel
+    )
+
+    private fun alignInternal(
+        events: List<VsmPhoneEvent>,
+        framePeriodSeconds: Float,
+        eventControlForCategories2To13: Float,
+        categoryIndexForLabel: (String) -> Int
     ): S5ApiTimedPhoneFrameAlignment {
         require(framePeriodSeconds.isFinite() && framePeriodSeconds > 0f) {
             "Native phone frame period must be finite and positive."
@@ -144,7 +197,10 @@ object S5ApiTimedPhoneFrameAligner {
             val endFrame = minOf(frameCount.toLong(), ceilEndFrame).toInt()
 
             if (frameCursor < endFrame) {
-                val categoryIndex = S5ApiPhoneCategoryMap.resolve(event.phoneLabel)
+                val categoryIndex = categoryIndexForLabel(event.phoneLabel)
+                require(categoryIndex >= 0) {
+                    "Phone event $eventIndex resolved to a negative native category ID."
+                }
                 val eventControl = if (categoryIndex < 2) {
                     -1f
                 } else {

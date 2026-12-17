@@ -208,3 +208,24 @@ measured count of tree nodes. Android's typed snapshot names the source
 value `maximumPhoneCategoryIndex` and performs the +1 at descriptor
 construction. The active event-builder context's tree contents and pointer
 identity are still not established by this helper alone.
+
+## Megpoid model-native frame-control category IDs — 2026-12-18
+
+The Megpoid-specific input path now uses the selected VTB2 context's
+S5MegpoidNativePhoneCategoryIndex for both event one-hot feature rows and
+the timed-frame control gate. The generic S5ApiTimedPhoneFrameAligner
+overloads remain available and retain the 14-group compatibility mapping;
+Megpoid callers pass the model-backed index explicitly.
+
+This distinction matters because the frame path forces the control scalar to
+-1 only when the active native category ID is 0 or 1. A model label may have
+a category ID that differs from its editor-facing compatibility group.
+The new S5VoicebankModelPackage overload composes preprocessing, model-native
+category lookup, event feature-row construction, timed frame alignment and
+the existing 418-wide input validation in one call.
+
+Japanese ん is not transliterated or rewritten in the event payload. Its
+confirmed label spelling N\ is retained; the native category resolver
+performs the same ASCII-filtered lookup used by the recovered S5API path.
+G2P remains outside this stage: the caller still supplies explicit timed
+phone events.

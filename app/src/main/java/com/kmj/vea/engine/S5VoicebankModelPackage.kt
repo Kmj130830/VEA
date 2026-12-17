@@ -114,6 +114,43 @@ data class S5VoicebankModelPackage(
     }
 
     /**
+     * Builds complete AI Megpoid timed-phone model input from explicit,
+     * already aligned phone events. The same model-native category resolver
+     * drives both the one-hot event rows and the frame-control gate.
+     *
+     * This does not infer phones from lyrics or run Yamaha G2PA. Callers must
+     * provide the phone labels and intervals. A label such as N\ is retained
+     * in the event payload while native lookup applies its recovered filtering.
+     */
+    fun buildNativeTimedPhoneFrameInputs(
+        sourceEvents: List<VsmPhoneEvent>,
+        descriptor: S5ApiDefaultPhoneFeatureDescriptor,
+        eventControlForCategories2To13: Float
+    ): S5ApiFrameAlignedPhoneFeatureMatrix {
+        val features = VsmAlignedPhoneFeaturePreparer.prepareWithNativeCategoryIndex(
+            source = sourceEvents,
+            minimumPhoneSeconds = descriptor.minimumPhoneSecondsAt14,
+            maximumPhoneSeconds = descriptor.maximumPhoneSecondsAt18,
+            nativeCategoryIndex = nativePhoneCategoryIndex
+        )
+        require(features.isNotEmpty()) {
+            "AI Megpoid timed-phone input requires at least one retained phone event."
+        }
+
+        val eventFeatures = S5ApiDefaultPhoneFeatureMatrixBuilder.build(
+            features = features,
+            layout = descriptor.requireDefaultMode0()
+        )
+        val frameAlignment = S5ApiTimedPhoneFrameAligner.align(
+            events = features.map { it.event },
+            descriptor = descriptor,
+            eventControlForCategories2To13 = eventControlForCategories2To13,
+            nativeCategoryIndex = nativePhoneCategoryIndex
+        )
+        return buildNativeTimedPhoneFrameInputs(eventFeatures, frameAlignment)
+    }
+
+    /**
      * Decodes the actual initial, stage-inner and stage-terminal BlockMatrix
      * weights from the selected native frame object. Bias payloads remain
      * indexed separately and are not applied by this preparation step.

@@ -70,6 +70,45 @@ class S5ApiTimedPhoneFrameAlignerTest {
     }
 
     @Test
+    fun usesMegpoidModelCategoryIdsForFrameControlAndKeepsNasalBackslashSpelling() {
+        val event = event(0.0, 0.025, "N\\")
+        val genericResult = S5ApiTimedPhoneFrameAligner.align(
+            events = listOf(event),
+            framePeriodSeconds = 0.01f,
+            eventControlForCategories2To13 = 0.75f
+        )
+
+        val categoryOneIndex = S5MegpoidNativePhoneCategoryIndex.fromSelectedModelContext(
+            S5ModelObjectTree.parseUtf8(
+                """{"${S5MegpoidNativePhoneCategoryIndex.PROPERTY_KEY}":{"N":1}}"""
+            )
+        )
+        val nativeCategoryOneResult = S5ApiTimedPhoneFrameAligner.align(
+            events = listOf(event),
+            framePeriodSeconds = 0.01f,
+            eventControlForCategories2To13 = 0.75f,
+            nativeCategoryIndex = categoryOneIndex
+        )
+
+        val categoryTwoIndex = S5MegpoidNativePhoneCategoryIndex.fromSelectedModelContext(
+            S5ModelObjectTree.parseUtf8(
+                """{"${S5MegpoidNativePhoneCategoryIndex.PROPERTY_KEY}":{"N":2}}"""
+            )
+        )
+        val nativeCategoryTwoResult = S5ApiTimedPhoneFrameAligner.align(
+            events = listOf(event),
+            framePeriodSeconds = 0.01f,
+            eventControlForCategories2To13 = 0.75f,
+            nativeCategoryIndex = categoryTwoIndex
+        )
+
+        assertEquals("N\\", event.phoneLabel)
+        assertArrayEquals(floatArrayOf(0.75f, 0.75f), genericResult.copyEventControls(), 0f)
+        assertArrayEquals(floatArrayOf(-1f, -1f), nativeCategoryOneResult.copyEventControls(), 0f)
+        assertArrayEquals(floatArrayOf(0.75f, 0.75f), nativeCategoryTwoResult.copyEventControls(), 0f)
+    }
+
+    @Test
     fun obtainsFramePeriodFromDescriptorAndDoesNotGuessMissingValue() {
         val descriptor = S5ApiDefaultPhoneFeatureDescriptor(
             categoryWidthAt10 = 14,
