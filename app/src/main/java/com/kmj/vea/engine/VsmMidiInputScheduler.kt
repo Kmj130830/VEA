@@ -96,6 +96,15 @@ data class VsmScheduledNote(
             return VsmEventInterval(start, end)
         }
 
+    /**
+     * Creates the lossless native DirectPitches value view for this scheduled
+     * note. The returned snapshot retains note-relative ticks and float32
+     * cents values; frame expansion is performed later with an explicit
+     * tempo map and render-origin tick.
+     */
+    fun directPitchCurveSnapshot(): VsmNoteFrameCurveSnapshot =
+        VsmNoteFrameCurveSnapshot.fromScheduledPitchPoints(pitchPoints)
+
     init {
         require(absoluteStartTick >= 0L)
         require(durationTicks > 0L)

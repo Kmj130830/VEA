@@ -159,6 +159,14 @@ class VsmMidiInputSchedulerTest {
             scheduled.pitchPoints.map { it.absoluteSample }
         )
         assertEquals(listOf(-25, 45, -10), scheduled.pitchPoints.map { it.cents })
+        val directPitchSnapshot = scheduled.directPitchCurveSnapshot()
+        assertEquals(3, directPitchSnapshot.pointCount)
+        assertEquals(0, directPitchSnapshot.pointAt(0).tickOffset)
+        assertEquals(-25f, directPitchSnapshot.pointAt(0).valueFloat32, 0f)
+        assertEquals(240, directPitchSnapshot.pointAt(1).tickOffset)
+        assertEquals(45f, directPitchSnapshot.pointAt(1).valueFloat32, 0f)
+        assertEquals(480, directPitchSnapshot.pointAt(2).tickOffset)
+        assertEquals(-10f, directPitchSnapshot.pointAt(2).valueFloat32, 0f)
     }
 
     @Test
