@@ -52,7 +52,33 @@ data class PreparedMegpoidRuntime(
     val residualBlocks: List<S5MegpoidCompiledRuntimeBlock>,
     val runtimeOptions: S5MegpoidRuntimeOptionsDescriptor,
     val inputSchedules: List<VsmRenderSchedule>
-) {
+) : AutoCloseable {
+    private val nativeParameterLock = Any()
+    private var nativeParameterSet: S5MegpoidNativeParameterSet? = null
+    private var closed = false
+
+    /**
+     * Lazily creates the native 9-layer descriptor table for the future VTMG
+     * forward path. The caller must not retain/use this handle after close().
+     * Sequence-only callers do not allocate the native table.
+     */
+    val nativeNamedLayerParameterSet: S5MegpoidNativeParameterSet
+        get() = synchronized(nativeParameterLock) {
+            check(!closed) { "Prepared Megpoid runtime is closed." }
+            nativeParameterSet ?: modelPackage.prepareNativeNamedLayerParameterSet()
+                .also { nativeParameterSet = it }
+        }
+
+    /** Releases native tensor storage if the forward-path descriptor table was requested. */
+    override fun close() {
+        synchronized(nativeParameterLock) {
+            if (closed) return
+            closed = true
+            nativeParameterSet?.close()
+            nativeParameterSet = null
+        }
+    }
+
     /**
      * Output-transform inputs populated from the same selected VTB2
      * runtime-options object and the verified S5API blank-root defaults.
