@@ -243,6 +243,27 @@ public class ExportS5F16CallbackTrace extends GhidraScript {
                 out.println();
             }
 
+            out.println("## Raw constructor and decoder-call assembly");
+            out.println();
+            out.println("> These instruction listings preserve the actual base registers and displacements. They are used to distinguish same-offset fields in unrelated object types.");
+            out.println();
+            writeFunctionAssembly(out, "180012530", 220);
+            writeFunctionAssembly(out, "180012240", 180);
+            writeFunctionAssembly(out, "180056d60", 180);
+            writeFunctionAssembly(out, "180013c00", 180);
+            writeFunctionAssembly(out, "1800bca40", 220);
+            writeFunctionAssembly(out, "1800114b0", 130);
+            writeFunctionAssembly(out, "180012030", 100);
+            writeCallWindowsForTarget(out, "1800873a0", "180012530", 30, 10,
+                "Func_47a12a73 -> FUN_180012530 (top-level model-state construction)");
+            writeCallWindowsForTarget(out, "1800873a0", "180056d60", 32, 12,
+                "Func_47a12a73 -> FUN_180056d60 (embedded parser-state initialization)");
+            writeCallWindowsForTarget(out, "180060270", "1800656e0", 36, 10,
+                "FUN_180060270 -> FUN_1800656e0 (typed F16 decoder entry)");
+            writeCallWindowsForTarget(out, "180060270", "18005e120", 36, 10,
+                "FUN_180060270 -> FUN_18005e120 (alternate typed F16 decoder entry)");
+            out.println();
+
             out.println("## Bounded decompilation of converter and callback-owner functions");
             out.println();
             out.println("- Candidate functions: " + selected.size());
@@ -288,6 +309,96 @@ public class ExportS5F16CallbackTrace extends GhidraScript {
             out.println("  the recovered per-model converter.");
         }
         println("S5API F16 callback trace written: " + output.getAbsolutePath());
+    }
+
+    private void writeFunctionAssembly(
+        PrintWriter out,
+        String entryHex,
+        int maximumInstructions
+    ) throws Exception {
+        Address address = toAddr(entryHex);
+        Function function = currentProgram.getFunctionManager().getFunctionAt(address);
+        if (function == null) {
+            function = currentProgram.getFunctionManager().getFunctionContaining(address);
+        }
+        out.println("### Function assembly at 0x" + entryHex +
+            (function == null ? " (not recovered)" : " — " + function.getName()));
+        out.println();
+        if (function == null) {
+            out.println("- Function not recovered.");
+            out.println();
+            return;
+        }
+        out.println("- Entry: " + function.getEntryPoint());
+        out.println("- Body bytes: " + function.getBody().getNumAddresses());
+        out.println("~~~asm");
+        InstructionIterator iterator =
+            currentProgram.getListing().getInstructions(function.getBody(), true);
+        int count = 0;
+        while (iterator.hasNext() && count < maximumInstructions) {
+            monitor.checkCancelled();
+            Instruction instruction = iterator.next();
+            out.println(instruction.getAddress() + "  " + instruction);
+            count++;
+        }
+        if (iterator.hasNext()) out.println("... instruction listing truncated ...");
+        out.println("~~~");
+        out.println();
+    }
+
+    private void writeCallWindowsForTarget(
+        PrintWriter out,
+        String callerHex,
+        String targetHex,
+        int before,
+        int after,
+        String title
+    ) throws Exception {
+        Address callerAddress = toAddr(callerHex);
+        Address targetAddress = toAddr(targetHex);
+        Function caller = currentProgram.getFunctionManager().getFunctionAt(callerAddress);
+        Function target = currentProgram.getFunctionManager().getFunctionAt(targetAddress);
+        out.println("### " + title);
+        out.println();
+        if (caller == null || target == null) {
+            out.println("- Caller or target function not recovered.");
+            out.println();
+            return;
+        }
+        ArrayList<Instruction> body = new ArrayList<>();
+        InstructionIterator iterator =
+            currentProgram.getListing().getInstructions(caller.getBody(), true);
+        while (iterator.hasNext()) {
+            monitor.checkCancelled();
+            body.add(iterator.next());
+        }
+        int matches = 0;
+        for (int index = 0; index < body.size(); index++) {
+            Instruction instruction = body.get(index);
+            boolean isTargetCall = false;
+            for (Reference reference : instruction.getReferencesFrom()) {
+                if (reference.getReferenceType().isCall() &&
+                    reference.getToAddress().equals(target.getEntryPoint())) {
+                    isTargetCall = true;
+                    break;
+                }
+            }
+            if (!isTargetCall) continue;
+            matches++;
+            int start = Math.max(0, index - before);
+            int end = Math.min(body.size() - 1, index + after);
+            out.println("- Callsite: " + instruction.getAddress());
+            out.println("~~~asm");
+            for (int i = start; i <= end; i++) {
+                Instruction nearby = body.get(i);
+                out.println(nearby.getAddress() + "  " + nearby +
+                    (i == index ? "  ; CALL" : ""));
+            }
+            out.println("~~~");
+        }
+        if (matches == 0) out.println("- No direct call instruction recovered.");
+        out.println("- Callsite count: " + matches);
+        out.println();
     }
 
     private boolean containsCallbackOffset(Instruction instruction) {
