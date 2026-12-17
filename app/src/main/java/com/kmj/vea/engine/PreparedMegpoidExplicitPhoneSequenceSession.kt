@@ -42,7 +42,7 @@ data class PreparedMegpoidExplicitPhoneSequenceResult(
      * supplied when this result was prepared.
      */
     fun buildNativeTimedFrameInputMatrix(): S5ApiFrameAlignedPhoneFeatureMatrix {
-        val timing = requireNotNull(frameAlignment) {
+        val timing = checkNotNull(frameAlignment) {
             "Native timed-frame input requires the captured phone descriptor +0x30 frame period."
         }
         require(featureEvents.size == phoneFeatureMatrix.rowCount) {
