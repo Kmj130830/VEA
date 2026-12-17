@@ -779,6 +779,37 @@ data class PreparedMegpoidRuntime(
             "Carrier workspace must retain the full sequence-position stride and the separate spectral-bin count."
         }
 
+        // Validate every caller-owned tensor/control before the carrier
+        // generator advances its random stream, sample cursor or history ring.
+        // The downstream PCM path repeats these checks at its own API boundary;
+        // doing the preflight here keeps an invalid request from consuming a
+        // carrier frame before it is rejected.
+        require(sequenceOutput.features.size.toLong() ==
+            sequenceOutput.channels.toLong() * sequenceOutput.positions.toLong() &&
+            sequenceOutput.features.all { it.isFinite() }) {
+            "Carrier sequence features must match [channels][positions] and contain only finite values."
+        }
+        require(modulation.positionCount == spectralOutputSession.complexBinCount &&
+            modulation.partCount == runtimeOptions.paramD00) {
+            "Carrier-path modulation must match the active spectral-bin and part counts."
+        }
+        require(projectionStage.inputFeatures == 32 &&
+            projectionStage.outputFeatures == runtimeOptions.postResidualHeadFeatureWidth) {
+            "The active multipart projection geometry does not match the selected voicebank."
+        }
+        require(carrierScale.isFinite() && carrierAmplitude.isFinite()) {
+            "Carrier scale and amplitude must be finite."
+        }
+        require(carrierInputSamples == null ||
+            (carrierInputSamples.size == carrierSpectrumSession.hopSamples &&
+                carrierInputSamples.all { it.isFinite() })) {
+            "Carrier generator input must contain one finite native hop."
+        }
+        require(carrierParameters == null ||
+            carrierParameters.inputFeatures == carrierWorkspace.geometry.inputFeatures) {
+            "Carrier active parameters do not match the workspace input width."
+        }
+
         val carrierSpectrum = carrierSpectrumSession.processFrame(carrierInputSamples)
         return processActiveMultipartSequenceOutputFrameWithCarrierSpectrumToPcm(
             sequenceOutput = sequenceOutput,
