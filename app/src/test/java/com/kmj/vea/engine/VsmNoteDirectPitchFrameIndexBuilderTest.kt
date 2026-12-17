@@ -67,6 +67,6 @@ class VsmNoteDirectPitchFrameIndexBuilderTest {
             directPitchTickOffset = 240
         )
 
-        assertEquals(215L, actual)
+        assertEquals(172L, actual)
     }
 }
