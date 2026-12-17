@@ -433,9 +433,9 @@ The lookup flow is now established:
    alias is found, copy its canonical string and retry the context-tree
    lookup.
 5. On an exact context-tree match, return the 32-bit value stored in the
-   matched tree node's value field. Four additional short special-label
-   comparisons return the fixed value `1`; their literal byte strings
-   are not assigned semantic names in this note.
+   matched tree node's value field. If the input reaches the short-label
+   fallback gate, `SIL` and `Sil` retain the initialized return value `0`,
+   while `BR` and `Br` set it to `1`.
 
 The tree search is a lower-bound lookup followed by an exact comparison.
 The global 43-entry alias map and the active context's label-to-uint32
@@ -453,23 +453,27 @@ IDs are hardcoded in Android.
 
 ### Exact fixed-category exceptions
 
-A byte-level check of the four constants compared by `FUN_180074a50`
-confirms these exact strings:
+The exact strings compared by the short-label fallback gate are
+`SIL` (0x18019b798), `Sil` (0x18019b794), `BR` (0x18019b7a0), and
+`Br` (0x18019b79c). The two pointer tables checked earlier in the function
+contain 55 and 29 strings respectively; none of these four labels occurs in
+either table, so these labels reach the short-label gate.
 
 | Exact prepared label | Returned category index |
 |---|---:|
 | `SIL` | 0 |
-| `Sil` | 1 |
+| `Sil` | 0 |
 | `Br` | 1 |
 | `BR` | 1 |
 
-These are case-sensitive comparisons after the helper's alias/fallback
-preparation. In particular, `SIL` and `Sil` are different: only uppercase
-`SIL` returns 0, while title-case `Sil` returns 1. They do not establish
-fixed IDs for lowercase `sil` or `br`, nor for ordinary phone labels; those
-continue through the active context tree. Android now exposes these four cases separately in
-`S5ApiPhoneCategorySpecialCases.fixedIndexOrNull()` and leaves all other
-labels unresolved.
+The machine-code branches at 0x180074d95–0x180074df1 send exact `SIL` and
+`Sil` matches directly to cleanup without changing the initialized zero
+result. The `BR` / `Br` comparisons at 0x180074e03–0x180074e53 set the
+result to one. These comparisons are case-sensitive. Lowercase `sil` and
+`br` do not match these fixed branches and continue through the active
+context-tree lookup. Android now mirrors those four exact return cases in
+`S5ApiPhoneCategorySpecialCases.fixedIndexOrNull()`; other labels remain
+unresolved by this helper.
 
 ## Feature-builder call-site parameter mapping — FUN_18003ab70
 
