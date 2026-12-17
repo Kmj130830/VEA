@@ -133,6 +133,20 @@ float HalfToFloat(uint16_t half) {
     }
     return std::bit_cast<float>(bits);
 }
+
+struct DirectF16ConverterContext {
+    VeaS5F16ScalarConverter converter;
+};
+
+VeaS5TensorStatus InvokeDirectF16Converter(
+    uint16_t encoded_value, void* opaque_context, float* out_value) {
+    if (opaque_context == nullptr || out_value == nullptr)
+        return VEA_S5_TENSOR_STATUS_INVALID_ARGUMENT;
+    auto* context = static_cast<DirectF16ConverterContext*>(opaque_context);
+    if (context->converter == nullptr) return VEA_S5_TENSOR_STATUS_INVALID_ARGUMENT;
+    *out_value = context->converter(encoded_value);
+    return VEA_S5_TENSOR_STATUS_OK;
+}
 }  // namespace
 
 extern "C" VeaS5TensorStatus vea_s5_decode_typed_float_array_with_f16_callback(
@@ -200,11 +214,25 @@ extern "C" VeaS5TensorStatus vea_s5_decode_typed_float_array_with_f16_callback(
     return VEA_S5_TENSOR_STATUS_OK;
 }
 
+extern "C" VeaS5TensorStatus vea_s5_decode_typed_float_array_with_f16_converter(
+    VeaS5Arena* arena, const char* encoded, size_t encoded_size,
+    VeaS5F16ScalarConverter converter,
+    float** out_values, size_t* out_count) {
+    if (converter == nullptr) {
+        return vea_s5_decode_typed_float_array_with_f16_callback(
+            arena, encoded, encoded_size, nullptr, nullptr, out_values, out_count);
+    }
+    DirectF16ConverterContext context{converter};
+    return vea_s5_decode_typed_float_array_with_f16_callback(
+        arena, encoded, encoded_size, InvokeDirectF16Converter, &context,
+        out_values, out_count);
+}
+
 extern "C" VeaS5TensorStatus vea_s5_decode_typed_float_array(
     VeaS5Arena* arena, const char* encoded, size_t encoded_size,
     float** out_values, size_t* out_count) {
-    return vea_s5_decode_typed_float_array_with_f16_callback(
-        arena, encoded, encoded_size, nullptr, nullptr, out_values, out_count);
+    return vea_s5_decode_typed_float_array_with_f16_converter(
+        arena, encoded, encoded_size, nullptr, out_values, out_count);
 }
 
 extern "C" VeaS5TensorStatus vea_s5_decode_typed_int32_array(
