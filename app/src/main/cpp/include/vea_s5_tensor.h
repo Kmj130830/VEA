@@ -77,6 +77,15 @@ typedef enum VeaS5TensorStatus {
     VEA_S5_TENSOR_STATUS_BUFFER_TOO_SMALL = 7
 } VeaS5TensorStatus;
 
+/*
+ * Optional model-context adapter for S5API's per-value F16 converter.
+ * The inspected x64 path calls a context-supplied float(uint16_t) function.
+ * VEA's status-returning callback wrapper also carries opaque host context and
+ * can report failures without consuming arena capacity.
+ */
+typedef VeaS5TensorStatus (*VeaS5F16ToFloatCallback)(
+    uint16_t encoded_value, void* user_context, float* out_value);
+
 VEA_S5_TENSOR_API uint32_t vea_s5_tensor_abi_version(void);
 
 /*
@@ -197,6 +206,18 @@ VEA_S5_TENSOR_API VeaS5TensorStatus vea_s5_named_layer_parameter_set_get_layer(
     uint32_t* out_axis0_count,
     uint32_t* out_axis1_count,
     uint32_t* out_padded_axis0_count);
+
+/*
+ * Decode S5API *F32 / *F16 tagged Base64 arrays. For *F16, an optional
+ * callback receives each raw little-endian uint16 value and writes one float.
+ * The callback is invoked before arena allocation; failures leave the arena
+ * and output pointers unchanged. A null callback uses the IEEE binary16
+ * fallback. The existing convenience API below retains that fallback.
+ */
+VEA_S5_TENSOR_API VeaS5TensorStatus vea_s5_decode_typed_float_array_with_f16_callback(
+    VeaS5Arena* arena, const char* encoded, size_t encoded_size,
+    VeaS5F16ToFloatCallback f16_callback, void* callback_context,
+    float** out_values, size_t* out_count);
 
 /* Decode S5API tagged Base64 arrays: float32, float16 and signed int32 types. */
 VEA_S5_TENSOR_API VeaS5TensorStatus vea_s5_decode_typed_float_array(
