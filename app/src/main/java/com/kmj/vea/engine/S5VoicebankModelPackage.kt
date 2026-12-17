@@ -31,6 +31,22 @@ data class S5VoicebankModelPackage(
     }
 
     /**
+     * Exact phone-label -> native category-ID table selected from the same
+     * mode-dependent model context used by the S5API render-state initializer.
+     * This is separate from the editor-facing 14-group compatibility map.
+     */
+    val nativePhoneCategoryIndex: S5MegpoidNativePhoneCategoryIndex by lazy(
+        LazyThreadSafetyMode.PUBLICATION
+    ) {
+        S5MegpoidNativePhoneCategoryIndex.fromSelectedModelContext(
+            S5MegpoidFrameModelTreeSource.selectPrimaryDescriptorContext(
+                modelTreeRoot = singerModel.tree,
+                renderMode = nativeFrameModelMode
+            )
+        )
+    }
+
+    /**
      * Generic S5API frame-model object selected by the native primary
      * descriptor's mode-dependent context lookup. This is kept distinct
      * from the active VTB2 residual/sequence tensors and shared VTMG layers.
