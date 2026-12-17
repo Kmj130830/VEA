@@ -261,6 +261,68 @@ public class ExportVsmEventPitchTriple extends GhidraScript {
             }
             out.println();
 
+            out.println("## Note +0xF8/+0x100 packed-curve field access inventory");
+            out.println();
+            out.println("The function FUN_180148610 reads a vector header at Note +0xF8/+0x100. This inventory records every instruction whose memory operand uses either displacement. A hit is not automatically a Note access; the containing function and neighboring dataflow still need review.");
+            out.println();
+            Map<Address, Function> curveFieldOwners = new LinkedHashMap<>();
+            Map<Address, List<String>> curveFieldInstructions = new LinkedHashMap<>();
+            Map<Address, Integer> curveFieldMask = new LinkedHashMap<>();
+            InstructionIterator curveScan = currentProgram.getListing()
+                .getInstructions(currentProgram.getMinAddress(), true);
+            while (curveScan.hasNext()) {
+                monitor.checkCancelled();
+                Instruction instruction = curveScan.next();
+                Function owner = currentProgram.getFunctionManager()
+                    .getFunctionContaining(instruction.getAddress());
+                if (owner == null) continue;
+                int mask = 0;
+                for (int operandIndex = 0;
+                     operandIndex < instruction.getNumOperands(); operandIndex++) {
+                    String representation =
+                        instruction.getDefaultOperandRepresentation(operandIndex);
+                    if (representation == null ||
+                        !representation.contains("[") ||
+                        !representation.contains("]")) continue;
+                    for (Object operandObject : instruction.getOpObjects(operandIndex)) {
+                        if (!(operandObject instanceof ghidra.program.model.scalar.Scalar)) continue;
+                        long displacement =
+                            ((ghidra.program.model.scalar.Scalar) operandObject).getUnsignedValue();
+                        if (displacement == 0xF8L) mask |= 1;
+                        if (displacement == 0x100L) mask |= 2;
+                    }
+                }
+                if (mask == 0) continue;
+                Address entry = owner.getEntryPoint();
+                curveFieldOwners.put(entry, owner);
+                curveFieldMask.put(entry, curveFieldMask.getOrDefault(entry, 0) | mask);
+                List<String> lines = curveFieldInstructions.get(entry);
+                if (lines == null) {
+                    lines = new ArrayList<>();
+                    curveFieldInstructions.put(entry, lines);
+                }
+                if (lines.size() < 24) {
+                    lines.add(instruction.getAddress() + "  " + instruction.toString());
+                }
+            }
+            out.println("- Functions with a +0xF8 access: " +
+                curveFieldMask.values().stream().filter(mask -> (mask & 1) != 0).count());
+            out.println("- Functions with a +0x100 access: " +
+                curveFieldMask.values().stream().filter(mask -> (mask & 2) != 0).count());
+            out.println();
+            for (Map.Entry<Address, List<String>> entry : curveFieldInstructions.entrySet()) {
+                Function owner = curveFieldOwners.get(entry.getKey());
+                int mask = curveFieldMask.get(entry.getKey());
+                out.println("### " + owner.getName() + " at `" + owner.getEntryPoint() +
+                    "` (fields: " + ((mask & 1) != 0 ? "+0xF8 " : "") +
+                    ((mask & 2) != 0 ? "+0x100" : "") + ")");
+                out.println();
+                for (String line : entry.getValue()) {
+                    out.println("- `" + line + "`");
+                }
+                out.println();
+            }
+
             out.println("## Event override fill-value data at 0x180351FC8");
             out.println();
             Address fillAddress = toAddr("180351fc8");
