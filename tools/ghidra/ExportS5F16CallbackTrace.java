@@ -39,6 +39,7 @@ public class ExportS5F16CallbackTrace extends GhidraScript {
      */
     private static final String[][] PARENT_CONTEXT_OFFSETS = {
         {"4c8", "Func_47a12a73 -> FUN_180056d60 child context at +0x38, then +0x208"},
+        {"6f0", "Func_47a12a73 -> FUN_180056d60 optional helper at +0x260, then +0x208"},
         {"878", "Func_47a12a73 -> FUN_180056d60 child context at +0x3e8, then +0x208"},
         {"aa0", "Func_47a12a73 direct parser context at +0x898, then +0x208"},
         {"ef0", "Func_47a12a73 direct parser context at +0xce8, then +0x208"},
@@ -56,8 +57,9 @@ public class ExportS5F16CallbackTrace extends GhidraScript {
         "180012530", // allocates/initializes the top-level model-state object
         "180012240", // initializes the embedded model state at parent +0x288
         "180012b40", // initializes a related aligned-buffer/context object
-        "1800697f0", // model-state population immediately before parser contexts are used
-        "180056f40", // adjacent optional model-state setup path
+        "1800697f0", // pitch-range/model defaults before parser contexts are used
+        "180056f40", // optional typed-array helper with its own +0x208 converter slot
+        "180183dc4", // allocator used by the top-level model state and nested objects
         "180057880", // alternate caller of the typed-array setup path
         "1800873a0", // exported model parser that also reaches the context setup
         "18008d650", // adjacent typed-JSON/model-context constructor
@@ -248,10 +250,12 @@ public class ExportS5F16CallbackTrace extends GhidraScript {
             out.println();
             out.println("> These instruction listings preserve the actual base registers and displacements. They are used to distinguish same-offset fields in unrelated object types.");
             out.println();
-            writeFunctionAssembly(out, "180012530", 220);
+            writeFunctionAssembly(out, "180012530", 500);
             writeFunctionAssembly(out, "180012240", 180);
-            writeFunctionAssembly(out, "1800697f0", 220);
+            writeFunctionAssembly(out, "1800697f0", 320);
             writeFunctionAssembly(out, "180056d60", 180);
+            writeFunctionAssembly(out, "180056f40", 320);
+            writeFunctionAssembly(out, "180183dc4", 100);
             writeFunctionAssembly(out, "180013c00", 180);
             writeFunctionAssembly(out, "1800bca40", 220);
             writeFunctionAssembly(out, "1800114b0", 130);
@@ -262,6 +266,10 @@ public class ExportS5F16CallbackTrace extends GhidraScript {
                 "Func_47a12a73 -> FUN_1800697f0 (model-state population before parser initialization)");
             writeCallWindowsForTarget(out, "1800873a0", "180056d60", 32, 12,
                 "Func_47a12a73 -> FUN_180056d60 (embedded parser-state initialization)");
+            writeCallWindowsForTarget(out, "180056d60", "180056f40", 24, 10,
+                "FUN_180056d60 -> FUN_180056f40 (optional typed-array helper)");
+            writeCallWindowsForTarget(out, "180012530", "180183dc4", 12, 8,
+                "FUN_180012530 -> allocator (model-state allocation)");
             writeCallWindowsForTarget(out, "180060270", "1800656e0", 36, 10,
                 "FUN_180060270 -> FUN_1800656e0 (typed F16 decoder entry)");
             writeCallWindowsForTarget(out, "180060270", "18005e120", 36, 10,
