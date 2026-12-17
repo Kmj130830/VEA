@@ -24,6 +24,20 @@ MOVSS dword ptr [float_output], XMM0
 
 This is a direct callback slot in the parser context, not a second-level vtable lookup. The recovered Windows x64 call shape is compatible with `float (*)(uint16_t)`. The concrete callback address, how the context is constructed/populated, nullability, and lifetime are still unresolved. The +0x208 displacement also appears in unrelated structures, so offsets alone are not sufficient to identify the callback.
 
+### Parser-context construction path
+
+The caller chain is now partially recovered:
+
+- `FUN_180060270` receives a parser-context pointer as its first argument and passes that same pointer to `FUN_1800656e0` and `FUN_18005e120`.
+- `Func_47a12a73` creates the parent model state and calls `FUN_180060270` with subcontexts at parent offsets `+0x898`, `+0xce8`, and in one conditional branch `+0xac0`.
+- Therefore the F16 callback slots for those contexts project to parent offsets `+0xaa0`, `+0xef0`, and `+0xcc8`, respectively. These are arithmetic projections only; no store of the F16 callback pointer at those parent offsets has yet been proven.
+- `Func_47a12a73` also calls `FUN_180056d60` with parent base `+0x288`. That routine invokes `FUN_180060270` with child-context pointers at its own `+0x38` and `+0x3e8`, producing further candidate parent slots `+0x4c8` and `+0x878`.
+- Other parser entry points pass contexts from different structures. Their corresponding projected slots are being inspected separately rather than assuming one common parent layout.
+
+A superficially similar store in `FUN_1800537e0` writes a data-buffer pointer to a different object's `+0x208` field; its subsequent uses are buffer arithmetic, not the F16 conversion callback. The slot's numeric offset alone is not sufficient to classify a field.
+
+The callback pointer's actual initialization site, nullability, and lifetime remain unresolved. The current work is now focused on writes to the projected parent-relative locations and on the caller chain that owns those structures.
+
 This establishes typed Base64 arrays inside the model object's JSON-like representation. It does not imply that the outer VTB2/VPIT/VHNV/VTMG binary container is itself Base64 or JSON.
 
 ## Native port
