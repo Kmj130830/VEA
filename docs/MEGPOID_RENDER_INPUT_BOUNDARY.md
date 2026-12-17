@@ -443,20 +443,25 @@ map are therefore two distinct structures with different responsibilities.
 
 ### What remains unknown
 
-The generic 14-group label map builder is now identified. `FUN_18006c520`
-allocates a fresh ordered tree, walks the 14 global string-vector groups
-starting at `DAT_1801c4160`, inserts each label, and stores the outer group
-ordinal in the node value field at `+0x40`. It is called from both
-`FUN_180003a90` and `FUN_180032750`.
+The generic 14-group label map builder is identified. `FUN_18006c520`
+allocates an ordered tree, walks the 14 global string-vector groups starting
+at `DAT_1801c4160`, inserts each label, and stores the outer group ordinal in
+the node value field at `+0x40`. It is called from both `FUN_180003a90` and
+`FUN_180032750`.
+
+A separate trace of `FUN_1800591d0` -> `FUN_180050aa0` found calls to
+`FUN_18005cba0` and `FUN_18004ef60`, but these are workspace/descriptor
+initializers rather than evidence of category-tree insertion. In particular,
+`FUN_18004ef60` only stores aligned dimensions and allocates/zeroes a float
+buffer. It is not the active phone-map builder.
 
 This proves how the static group-ordinal map is constructed, but it does not
-yet prove that either local map is the exact tree passed as `param_2` to
-`FUN_180074a50`. That active render-context tree is separate in the
-classifier's dataflow. The context constructor chain includes
-`FUN_1800591d0` -> `FUN_180050aa0`; the remaining trace target is the parent
-caller and the origin/lifetime of the tree pointer supplied to that chain.
-Until that object identity is proven, Android keeps the generic group map
-separate from voicebank-specific active-context category IDs.
+prove that it is the exact tree passed to `FUN_180074a50`. The actual
+classifier receives the event-builder descriptor base as its map/context
+argument. Its population path through the separate phone descriptor writer
+(`FUN_180056d60`) and the upstream owner (`Func_5fd62874`) is the next
+trace target. Until that pointer identity is proven, Android keeps the
+generic group map separate from voicebank-specific active-context category IDs.
 
 ### Exact fixed-category exceptions
 
