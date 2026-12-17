@@ -82,8 +82,13 @@ def walk(value, keys: set[str], counters: dict[str, int]) -> None:
             walk(child, keys, counters)
     elif isinstance(value, str):
         counters["strings"] += 1
-        if value.startswith(("*F32", "*F16", "*S32")):
-            counters["typed"] += 1
+        for marker, counter_name in (
+            ("*F32", "f32"), ("*F16", "f16"), ("*S32", "s32")
+        ):
+            if value.startswith(marker):
+                counters["typed"] += 1
+                counters[counter_name] += 1
+                break
 
 def value_summary(value) -> str:
     if isinstance(value, bool):
@@ -170,12 +175,17 @@ def inspect_member(
         return lines
 
     keys: set[str] = set()
-    counters = {"objects": 0, "arrays": 0, "strings": 0, "typed": 0}
+    counters = {
+        "objects": 0, "arrays": 0, "strings": 0, "typed": 0,
+        "f32": 0, "f16": 0, "s32": 0,
+    }
     walk(parsed, keys, counters)
     lines.append("- JSON: yes")
     lines.append("- root type: " + type(parsed).__name__)
     lines.append("- objects / arrays / strings / typed tensor strings: " +
                  " / ".join(str(counters[k]) for k in ("objects", "arrays", "strings", "typed")))
+    lines.append("- typed tensor breakdown (*F32 / *F16 / *S32): " +
+                 " / ".join(str(counters[k]) for k in ("f32", "f16", "s32")))
 
     config_matches = [name for name, digest in CONFIG_KEYS.items() if digest in keys]
     lines.append("- S5API layer-config property keys: " +
