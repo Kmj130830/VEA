@@ -29,6 +29,8 @@ public class ExportVsmEventPitchTriple extends GhidraScript {
         "18012cab0", // owner that supplies both Note-position consumer paths
         "18007b7c0", // per-frame vector builder used by FUN_180147F00
         "180148610", // note-relative frame curve builder used by FUN_180147F00
+        "18005e9c0", // tick-to-elapsed-time helper used by Note pitch frame expansion
+        "18005ebc0", // elapsed-time-to-tick inverse helper
         "180134ff0", // per-note child/parameter iterator
         "180139b70", // last phoneme-position endpoint helper
         "180020c60", // public Note API: clear DirectPitches outside a range
@@ -390,6 +392,53 @@ public class ExportVsmEventPitchTriple extends GhidraScript {
                 }
             }
             out.println();
+
+            out.println("## DirectPitches frame-expansion fill constant at 0x180358BB4");
+            out.println();
+            Address frameCurveFillAddress = toAddr("180358bb4");
+            byte[] frameCurveFillBytes = new byte[16];
+            try {
+                currentProgram.getMemory().getBytes(frameCurveFillAddress, frameCurveFillBytes);
+                java.nio.ByteBuffer fillBuffer = java.nio.ByteBuffer
+                    .wrap(frameCurveFillBytes)
+                    .order(java.nio.ByteOrder.LITTLE_ENDIAN);
+                StringBuilder hexBytes = new StringBuilder();
+                for (int i = 0; i < frameCurveFillBytes.length; i++) {
+                    if (i > 0) hexBytes.append(' ');
+                    hexBytes.append(String.format("%02X", frameCurveFillBytes[i] & 0xff));
+                }
+                out.println("- Address: `" + frameCurveFillAddress + "`");
+                out.println("- First 16 bytes (little endian): `" + hexBytes + "`");
+                out.println("- DWORD[0]: `0x" +
+                    Integer.toHexString(fillBuffer.getInt(0)) + "`");
+                out.println("- FLOAT[0]: " + Float.intBitsToFloat(fillBuffer.getInt(0)));
+                out.println("- DWORD[1]: `0x" +
+                    Integer.toHexString(fillBuffer.getInt(4)) + "`");
+                out.println("- FLOAT[1]: " + Float.intBitsToFloat(fillBuffer.getInt(4)));
+            } catch (Exception exception) {
+                out.println("- Memory read failed: " + exception.getMessage());
+            }
+            out.println();
+            out.println("| Reference from | Function | Type |");
+            out.println("|---:|---|---|");
+            ReferenceIterator curveFillRefs =
+                currentProgram.getReferenceManager().getReferencesTo(frameCurveFillAddress);
+            int curveFillRefCount = 0;
+            while (curveFillRefs.hasNext()) {
+                monitor.checkCancelled();
+                Reference reference = curveFillRefs.next();
+                Function owner = currentProgram.getFunctionManager()
+                    .getFunctionContaining(reference.getFromAddress());
+                out.printf("| `%s` | %s | %s |%n",
+                    reference.getFromAddress(),
+                    owner == null ? "unknown" :
+                        owner.getName() + " (`" + owner.getEntryPoint() + "`)",
+                    reference.getReferenceType());
+                curveFillRefCount++;
+            }
+            if (curveFillRefCount == 0) out.println("| - | no references recovered | - |");
+            out.println();
+            out.println("The timebase helpers FUN_18005E9C0 and FUN_18005EBC0 are also decompiled above. Compare their caller arithmetic with the Note-local DirectPitches frame builder before assigning a frame-index equation.");
 
             out.println("## Event override fill-value data at 0x180351FC8");
             out.println();
