@@ -39,7 +39,6 @@ public class ExportS5F16CallbackTrace extends GhidraScript {
      */
     private static final String[][] PARENT_CONTEXT_OFFSETS = {
         {"4c8", "Func_47a12a73 -> FUN_180056d60 child context at +0x38, then +0x208"},
-        {"6f0", "Func_47a12a73 -> FUN_180056d60 optional helper at +0x260, then +0x208"},
         {"878", "Func_47a12a73 -> FUN_180056d60 child context at +0x3e8, then +0x208"},
         {"aa0", "Func_47a12a73 direct parser context at +0x898, then +0x208"},
         {"ef0", "Func_47a12a73 direct parser context at +0xce8, then +0x208"},
@@ -58,7 +57,7 @@ public class ExportS5F16CallbackTrace extends GhidraScript {
         "180012240", // initializes the embedded model state at parent +0x288
         "180012b40", // initializes a related aligned-buffer/context object
         "1800697f0", // pitch-range/model defaults before parser contexts are used
-        "180056f40", // optional typed-array helper with its own +0x208 converter slot
+        "180056f40", // optional model property/weight helper; its +0x208 is a buffer pointer, not F16
         "180183dc4", // allocator used by the top-level model state and nested objects
         "180057880", // alternate caller of the typed-array setup path
         "1800873a0", // exported model parser that also reaches the context setup
@@ -250,6 +249,8 @@ public class ExportS5F16CallbackTrace extends GhidraScript {
             out.println();
             out.println("> These instruction listings preserve the actual base registers and displacements. They are used to distinguish same-offset fields in unrelated object types.");
             out.println();
+            writeFunctionAssembly(out, "1800656e0", 500);
+            writeFunctionAssembly(out, "18005e120", 350);
             writeFunctionAssembly(out, "180012530", 500);
             writeFunctionAssembly(out, "180012240", 180);
             writeFunctionAssembly(out, "1800697f0", 320);
@@ -267,7 +268,7 @@ public class ExportS5F16CallbackTrace extends GhidraScript {
             writeCallWindowsForTarget(out, "1800873a0", "180056d60", 32, 12,
                 "Func_47a12a73 -> FUN_180056d60 (embedded parser-state initialization)");
             writeCallWindowsForTarget(out, "180056d60", "180056f40", 24, 10,
-                "FUN_180056d60 -> FUN_180056f40 (optional typed-array helper)");
+                "FUN_180056d60 -> FUN_180056f40 (optional model setup helper; not an F16 converter)");
             writeCallWindowsForTarget(out, "180012530", "180183dc4", 12, 8,
                 "FUN_180012530 -> allocator (model-state allocation)");
             writeCallWindowsForTarget(out, "180060270", "1800656e0", 36, 10,
@@ -314,7 +315,7 @@ public class ExportS5F16CallbackTrace extends GhidraScript {
             out.println("## Interpretation limits");
             out.println();
             out.println("- A memory access at +0x208 is not automatically the F16 converter call.");
-            out.println("- A CALL through a vtable slot must be tied to the typed-array path by data flow.");
+            out.println("- An indirect CALL using a +0x208 field must be tied to the typed-array path by data flow.");
             out.println("- The callback's concrete target, calling convention, receiver type, and lifetime");
             out.println("  remain unknown until the listed callsite and initialization paths agree.");
             out.println("- IEEE-754 binary16 conversion remains only a fallback until compared with");
