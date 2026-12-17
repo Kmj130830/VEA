@@ -33,4 +33,31 @@ object VsmAlignedPhoneFeaturePreparer {
             )
         }
     }
+
+    /**
+     * Builds renderer-facing rows with the selected AI Megpoid model's
+     * per-label category IDs. Unlike [prepare], this path does not canonicalize
+     * event labels before lookup: FUN_180074a50 gives direct-table labels an
+     * exact model-map lookup before applying its global alias fallback.
+     */
+    fun prepareWithNativeCategoryIndex(
+        source: List<VsmPhoneEvent>,
+        minimumPhoneSeconds: Float,
+        maximumPhoneSeconds: Float,
+        nativeCategoryIndex: S5MegpoidNativePhoneCategoryIndex
+    ): List<VsmAlignedPhoneFeature> {
+        val preprocessed = VsmPhoneEventPreprocessor.preprocess(source)
+        return preprocessed.map { event ->
+            VsmAlignedPhoneFeature(
+                event = event,
+                normalizedDuration = S5ApiPhoneDurationFeature.encode(
+                    event = event,
+                    minimumSeconds = minimumPhoneSeconds,
+                    maximumSeconds = maximumPhoneSeconds
+                ),
+                categoryIndex = nativeCategoryIndex.resolveNativeLabel(event.phoneLabel),
+                hasLeadingBang = event.phoneLabel.firstOrNull() == '!'
+            )
+        }
+    }
 }
