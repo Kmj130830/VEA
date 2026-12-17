@@ -2,6 +2,7 @@ package com.kmj.vea.engine
 
 import java.io.StringReader
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertThrows
 import org.junit.Test
 
@@ -112,6 +113,11 @@ class S5VtmgBaseGraphTest {
         assertEquals(4f, matrices[0].valueAt(1, 0), 0f)
         assertEquals(5f, matrices[0].valueAt(1, 1), 0f)
         assertEquals(6f, matrices[0].valueAt(1, 2), 0f)
+        assertArrayEquals(
+            floatArrayOf(1f, 2f, 3f, 4f, 5f, 6f),
+            matrices[0].copyRowMajorValues(),
+            0f
+        )
 
         assertEquals(10f, matrices[1].valueAt(0, 0), 0f)
         assertEquals(20f, matrices[1].valueAt(0, 1), 0f)
@@ -119,6 +125,11 @@ class S5VtmgBaseGraphTest {
         assertEquals(40f, matrices[1].valueAt(1, 0), 0f)
         assertEquals(50f, matrices[1].valueAt(1, 1), 0f)
         assertEquals(60f, matrices[1].valueAt(1, 2), 0f)
+        assertArrayEquals(
+            floatArrayOf(10f, 20f, 30f, 40f, 50f, 60f),
+            matrices[1].copyRowMajorValues(),
+            0f
+        )
 
         val bias = layer.materializeBiasMatrix()
         assertEquals(2, bias.rowCount)
