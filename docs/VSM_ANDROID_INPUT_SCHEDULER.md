@@ -118,3 +118,39 @@ renderer as one phone label, nor split it and assign equal durations without
 evidence. A correct bridge needs the language phonemizer's ordered phone
 sequence and per-phone timing/alignment first. The current scheduler
 preserves the original editor phoneme string and note interval unchanged.
+
+## Native Note phoneme positions are not pitch automation
+
+The additional VSM event-pitch-triple trace of `FUN_1801477f0` and the
+Note-position helper trace establish a separate Note timing input:
+
+- `FUN_180135590` materializes the effective phoneme-position view from the
+  Note's original uint32 vector at `Note +0xD0..+0xD8`, applying sparse
+  indexed replacements from the tree rooted at `Note +0xE8` only when the
+  associated MIDI-part / manager edit-state predicate allows it.
+- `FUN_1801356b0` reads one effective position by index, preserving the same
+  edit-eligibility rule. The stored values are note-relative uint32 tick
+  offsets. The caller adds the Note position field at `+0x2C` before
+  converting the resulting absolute sequence coordinates through the tempo
+  map and the 44.1 kHz / 256-sample frame grid.
+- The alternate caller passes the Note's integer at `+0x34` to
+  `FUN_1801454a0`. That helper uses it as the MIDI-pitch baseline in
+  `(pitch - 0x45) * 100` cents. It is not a per-frame pitch curve.
+- `FUN_1801477f0` samples two per-frame values from a separate provider
+  while constructing the inputs to the three-lane pitch-triple builder.
+  The provider's concrete source type and its relationship to the editor's
+  `VeaNote.pitchPoints` are not established by this trace.
+
+Accordingly, `VsmNotePhonemePositionSnapshot` represents phone/phoneme
+boundary offsets, while `VsmScheduledPitchPoint` represents VEA's own
+note-relative cents control points. They must not be substituted for one
+another, nor should a position index be assumed to equal a phone-token index.
+The remaining pitch-automation task is to trace the producer of the
+alternate caller's per-frame provider values and establish whether those
+values correspond to the VEA pitch-point stream before implementing an
+interpolator or attaching them to the Megpoid frame-state pitch lane.
+
+Evidence: static Ghidra decompilation of VSM.dll functions
+`FUN_1801477f0`, `FUN_180135590`, `FUN_1801356b0` and
+`FUN_1801454a0`. No vendor code was executed; no native numeric parity or
+audio output is claimed.
