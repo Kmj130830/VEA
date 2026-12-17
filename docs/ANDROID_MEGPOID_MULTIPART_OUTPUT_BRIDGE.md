@@ -198,13 +198,54 @@ attach this plan to its result when the caller supplies the native
 category-2-to-13 control value. The plan indexes the post-preprocessing phone
 events that correspond row-for-row to the event-level feature matrix.
 
-This is the time ownership map only. The subsequent stateful
-`FUN_180076080` / `FUN_180077520` transformations that turn those event
-features and per-frame timing values into the actual frame-aligned model
-features are not yet ported. The current sequence pipeline still processes
-the event-level phone matrix separately; the new timing map is exposed for
-the next integration stage and is not claimed to be a VTMG output tensor or
-a 513-bin acoustic spectrum.
+This event ownership map is still only an index/time plan; it does not
+itself generate the frame-model input tensor. Android now has a separate
+computational port of the generic stateful frame path:
+`S5ApiFrameModelFrameSession` executes the initial history operators,
+the nested stage/history loop in `FUN_180076080`, and the optional
+branch-selected `FUN_180077520` projection. The selected AI Megpoid
+frame-model tree is decoded by `S5VoicebankModelPackage`, which builds
+the timed-phone input rows with the model-native category IDs and validates
+their width against the model's initial history ring. For the currently
+inspected Megpoid model that input is 418 features: the timed event row plus
+the four-value native timing/control suffix.
+
+The frame session can execute the aligned batch and return its projected
+feature vectors, but several values still have to be supplied explicitly by
+the caller: history-prime count, output latency, terminal dispatch mode,
+activation selectors, the initial terminal vector, and any enabled
+pre-stage/history/side-input data. Their complete render-state ownership has
+not yet been bound to the selected model package. The final projection is a
+128-wide feature vector, not a 32-channel sequence tensor or an acoustic
+spectrum. This port is therefore an executable intermediate, not yet a
+verified native-equivalent frame result.
+
+The VTB2 Dense/Temporal/Alternate/Residual sequence path remains separate.
+No direct tensor mapping has been proven between the generic frame graph's
+128-wide output and the VTB2 sequence graph, so the two paths must not be
+stitched together by matching array lengths.
+
+## Independent temporal and tensor dimensions
+
+The current code contains several different counts which describe different
+stages, not one shared frame axis:
+
+| Quantity | Recovered rule / observed example | Meaning |
+|---|---|---|
+| Timed phone frames | `int(lastEvent.endSeconds / framePeriod)` | Event ownership map; truncates the final end time |
+| F0 and gate frames | `ceil(lastEvent.endSeconds / framePeriod)` | Separate pitch/gate tracks; may have a tail frame not present in the phone map |
+| Sequence positions | Eight-position-aligned VTB2 output; a 49-explicit-phone test fixture produces 56 positions | Temporal sequence-model output, not the timed-phone frame map |
+| Multipart source positions | 520 for the inspected 513-bin Megpoid frame | Model tensor plane stride / alignment |
+| Complex spectrum bins | 513 one-sided bins | Values consumed from each 520-wide source plane |
+
+The first two differences are intentional: `S5ApiTimedPhoneFrameAligner`
+uses truncation for its total frame count, while
+`S5ApiFramePitchTrackBuilder` uses ceiling for the pitch track. The 49-to-56
+case is a test fixture proving eight-position sequence padding, not a rule
+for resampling timed phone frames. Likewise, the 520-to-513 rule belongs only
+to the downstream multipart spectral head: it keeps a 520-value plane stride
+while consuming the leading 513 bins. No code should pad, trim, interpolate,
+or alias one of these arrays to another solely because their counts differ.
 
 ## Spectral frame reconstruction
 
@@ -261,15 +302,15 @@ excitation spectra into the active model feature tensors remain unverified.
 
 ## Still missing before note-to-WAV synthesis
 
-1. Port the stateful frame-feature path after
-   `S5ApiTimedPhoneFrameAligner`: native `FUN_180076080` / `FUN_180077520`
-   consume event features, event indexes and per-frame relative-time/duration
-   values to create the actual frame-aligned model features. The current
-   frame map is an intermediate timing/index plan, not that VTMG output.
-2. Connect the resulting final 32-channel sequence tensor to the
-   native model-driven sequence path with actual note/phone timing. The
-   520-to-513 output-prefix rule is now ported; it does not supply the
-   missing upstream frame-feature values.
+1. Bind the still-explicit generic frame-session controls to their actual
+   render-state producers: history-prime count, output latency, terminal mode,
+   activation selectors, initial terminal vector, and per-frame side-input
+   selection. Then compare the 128-wide frame output against authorized
+   native reference vectors.
+2. Resolve whether and how that 128-wide generic frame output feeds the
+   separate VTB2 Dense/Temporal/Alternate/Residual sequence graph. Until its
+   tensor identity and geometry are proven, keep that output separate from
+   the 32-channel sequence tensor.
 3. Port the multi-state carrier dispatch route
    (`FUN_18012b330` -> scalar `FUN_18012b620` / vectorized
    `FUN_18012bb30`) and confirm which route is selected for each singer and
