@@ -34,9 +34,11 @@ The caller chain is now partially recovered:
 - `Func_47a12a73` also calls `FUN_180056d60` with parent base `+0x288`. That routine invokes `FUN_180060270` with child-context pointers at its own `+0x38` and `+0x3e8`, producing further candidate parent slots `+0x4c8` and `+0x878`.
 - Other parser entry points pass contexts from different structures. Their corresponding projected slots are being inspected separately rather than assuming one common parent layout.
 
-A superficially similar store in `FUN_1800537e0` writes a data-buffer pointer to a different object's `+0x208` field; its subsequent uses are buffer arithmetic, not the F16 conversion callback. The slot's numeric offset alone is not sufficient to classify a field.
+The top-level model state is returned by `FUN_180012530`. Its constructor calls `FUN_180012240(param_1 + 0xa2)`, which initializes the embedded block at byte offset `+0x288`; the model loader later passes that block to `FUN_180056d60`. This gives a concrete constructor-to-parser path for the `+0x4c8` and `+0x878` projected slots.
 
-The callback pointer's actual initialization site, nullability, and lifetime remain unresolved. The current work is now focused on writes to the projected parent-relative locations and on the caller chain that owns those structures.
+The projected-offset scan currently finds broad zero-initialization stores in `FUN_180013c00` and `FUN_1800bca40`, plus stack temporaries and unrelated buffer members. Those hits do not establish a nonzero code address being installed as the F16 converter. A superficially similar store in `FUN_1800537e0` writes a data-buffer pointer to a different object's `+0x208` field; its subsequent uses are buffer arithmetic, not the F16 conversion callback. The slot's numeric offset alone is not sufficient to classify a field.
+
+The callback pointer's actual initialization site, nullability, and lifetime remain unresolved. The next trace adds the embedded-block initializer `FUN_180012240` and its callers to determine whether the converter is installed during construction or supplied by another owner.
 
 This establishes typed Base64 arrays inside the model object's JSON-like representation. It does not imply that the outer VTB2/VPIT/VHNV/VTMG binary container is itself Base64 or JSON.
 
