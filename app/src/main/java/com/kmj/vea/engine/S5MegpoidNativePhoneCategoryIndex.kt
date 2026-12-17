@@ -19,6 +19,14 @@ class S5MegpoidNativePhoneCategoryIndex private constructor(
     /** Number of exact phone labels present in the selected model table. */
     val size: Int get() = labelToIndex.size
 
+    /** Largest native category ID stored in this map. */
+    val maximumCategoryIndex: Int
+        get() = labelToIndex.values.maxOrNull()
+            ?: throw IllegalStateException("Native phone-category map is empty.")
+
+    /** Width required by a one-hot category segment for this model. */
+    val categoryWidth: Int get() = Math.addExact(maximumCategoryIndex, 1)
+
     /** Exact case-sensitive native lookup. No aliasing or punctuation filtering is applied. */
     fun resolveExact(phoneLabel: String): Int? = labelToIndex[phoneLabel]
 
