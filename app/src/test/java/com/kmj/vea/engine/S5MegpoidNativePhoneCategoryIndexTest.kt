@@ -20,6 +20,8 @@ class S5MegpoidNativePhoneCategoryIndexTest {
         )
 
         assertEquals(7, index.size)
+        assertEquals(6, index.maximumCategoryIndex)
+        assertEquals(7, index.categoryWidth)
         assertEquals(0, index.resolveExact("sil"))
         assertEquals(1, index.resolveExact("br"))
         assertEquals(2, index.resolveExact("junk"))
