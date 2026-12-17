@@ -36,11 +36,70 @@ class S5MegpoidNativePhoneCategoryIndex private constructor(
             "Phone label '$phoneLabel' is not present in the selected AI Megpoid native category table."
         )
 
+    /**
+     * Mirrors FUN_180074a50's string preparation and context-map lookup.
+     *
+     * The native function first checks its two direct-lookup pointer tables.
+     * Those spellings are looked up unchanged in the model map; only a miss
+     * falls back to the global alias-to-canonical table. Other spellings are
+     * filtered to ASCII A-Z, a-z, and '4' before the four short-label cases
+     * and the model-map lookup.
+     *
+     * Leading '!' remains part of the event record for the independent flag
+     * output; it is not part of the category lookup key.
+     */
+    fun resolveNativeLabel(phoneLabel: String): Int {
+        if (phoneLabel in DIRECT_LOOKUP_LABELS) {
+            labelToIndex[phoneLabel]?.let { return it }
+            val canonical = VsmPhoneLabelCanonicalizer.canonicalize(phoneLabel)
+            S5ApiNativePhoneCategoryFallback
+                .returnValueOrNullAfterLookupMiss(canonical)
+                ?.let { return it }
+            return labelToIndex[canonical] ?: 0
+        }
+
+        val filtered = filterNativeLookupString(phoneLabel)
+        S5ApiNativePhoneCategoryFallback
+            .returnValueOrNullAfterLookupMiss(filtered)
+            ?.let { return it }
+        return labelToIndex[filtered] ?: 0
+    }
+
+    private fun filterNativeLookupString(value: String): String = buildString(value.length) {
+        for (character in value) {
+            if (character in 'a'..'z' ||
+                character in 'A'..'Z' ||
+                character == '4') {
+                append(character)
+            }
+        }
+    }
+
     /** Defensive copy for diagnostics and tests. */
     fun copyLabelToIndex(): Map<String, Int> = labelToIndex.toMap()
 
     companion object {
         const val PROPERTY_KEY = S5MegpoidFrameModelTreeSource.NATIVE_PHONE_CATEGORY_MAP_KEY
+
+        /**
+         * Exact strings in FUN_180074a50's two direct-lookup pointer tables.
+         * These are tried against the active model map before alias
+         * canonicalization or the filtered fallback path.
+         */
+        private val DIRECT_LOOKUP_LABELS = setOf(
+            "i_n", "uei", "iE_n", "yE_r", "@N", "u@N", "@U", "ia", "i`", "@`",
+            "i\\", "i@U", "aI", "uaI", "y_n", "7", "iN", "iE_r", "ua_n", "iUN",
+            "AN", "ei", "AU", "uAN", "a_n", "iAN", "y{_n", "u@_n", "@_n", "uo",
+            "UN", "iAU", "ua", "ia+0", "iE_r+0", "yE_r+0", "ua+0", "uo+0",
+            "iAU+0", "i@U+0", "uaI+0", "uei+0", "iAN+0", "iUN+0", "iE_n+0",
+            "y{_n+0", "u@N+0", "u@_n+0", "ua_n+0", "uAN+0", "y|CH", "a|CH",
+            "i|CH", "u|CH", "o|CH",
+            "p_h", "ts\\", "s\\", "ts`", "k_h", "z`", "t_h", "ts_h",
+            "ts`_h", "ts\\_h", "x", "s`", "ia+1", "iE_r+1", "yE_r+1",
+            "ua+1", "uo+1", "iAU+1", "i@U+1", "uaI+1", "uei+1", "iAN+1",
+            "iUN+1", "iE_n+1", "y{_n+1", "u@N+1", "u@_n+1", "ua_n+1",
+            "uAN+1"
+        )
 
         fun fromSelectedModelContext(
             selectedModelContext: S5ModelObjectTree
