@@ -81,7 +81,8 @@ internal object VsmComposedNotePitchFrameBuilder {
         noteMidiPitch: Int,
         directPitchCentsByWindowFrame: FloatArray,
         windowStartFrameIndex: Long,
-        providerPitchContributionCentsByFrame: FloatArray
+        providerPitchContributionCentsByFrame: FloatArray,
+        providerTrackStartFrameIndex: Long = 0L
     ): VsmComposedNotePitchFrameSnapshot {
         val direct = directPitchCentsByWindowFrame.copyOf()
         val composed = FloatArray(direct.size)
@@ -99,11 +100,15 @@ internal object VsmComposedNotePitchFrameBuilder {
             }
 
             val absoluteFrameIndex = Math.addExact(windowStartFrameIndex, windowIndex.toLong())
+            val providerArrayIndex = Math.subtractExact(
+                absoluteFrameIndex,
+                providerTrackStartFrameIndex
+            )
             val providerContribution = if (
-                absoluteFrameIndex >= 0L &&
-                absoluteFrameIndex < providerPitchContributionCentsByFrame.size.toLong()
+                providerArrayIndex >= 0L &&
+                providerArrayIndex < providerPitchContributionCentsByFrame.size.toLong()
             ) {
-                providerPitchContributionCentsByFrame[absoluteFrameIndex.toInt()]
+                providerPitchContributionCentsByFrame[providerArrayIndex.toInt()]
             } else {
                 0.0f
             }
