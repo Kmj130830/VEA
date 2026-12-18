@@ -245,6 +245,52 @@ public class ExportVsmProviderOwner extends GhidraScript {
             }
             out.println();
 
+
+            out.println("## CVSVsqObject vftable methods used by CVSMixer");
+            out.println();
+            out.println("CVSMixer forwards several of its virtual calls through the nested CVSVsqObject stored at object +0x10. This table resolves the implementation targets for the inner-object slots used by those wrappers.");
+            out.println();
+            out.println("| Vftable symbol | Address | Slot | Target | Function |");
+            out.println("|---|---:|---:|---:|---|");
+            ghidra.program.model.symbol.SymbolIterator innerSymbols =
+                currentProgram.getSymbolTable().getAllSymbols(true);
+            int innerTableCount = 0;
+            while (innerSymbols.hasNext()) {
+                monitor.checkCancelled();
+                Symbol innerSymbol = innerSymbols.next();
+                String innerName = innerSymbol.getName();
+                if (innerName == null ||
+                    !innerName.contains("CVSVsqObject") ||
+                    !innerName.toLowerCase().contains("vftable")) continue;
+                Address innerTable = innerSymbol.getAddress();
+                innerTableCount++;
+                for (long slotOffset : new long[] {0x28, 0x30, 0x38, 0x40, 0x48, 0x68, 0x70}) {
+                    try {
+                        long pointer = currentProgram.getMemory()
+                            .getLong(innerTable.add(slotOffset));
+                        if (pointer == 0L) continue;
+                        Address target = toAddr(pointer);
+                        Function targetFunction = currentProgram.getFunctionManager()
+                            .getFunctionAt(target);
+                        if (targetFunction == null) {
+                            targetFunction = currentProgram.getFunctionManager()
+                                .getFunctionContaining(target);
+                        }
+                        out.printf("| `%s` | `%s` | `+0x%x` | `%s` | %s |%n",
+                            escape(innerName), innerTable, slotOffset, target,
+                            targetFunction == null ? "unresolved" :
+                                "`" + escape(targetFunction.getName()) + "`");
+                    } catch (Exception ex) {
+                        out.printf("| `%s` | `%s` | `+0x%x` | - | unreadable |%n",
+                            escape(innerName), innerTable, slotOffset);
+                    }
+                }
+            }
+            if (innerTableCount == 0) {
+                out.println("| no named CVSVsqObject vftable symbol was recovered | - | - | - | - |");
+            }
+            out.println();
+
             out.println("## Direct callers of FUN_18012CAB0");
             out.println();
             out.println("| Caller | Call site |");
