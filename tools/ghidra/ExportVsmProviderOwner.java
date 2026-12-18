@@ -31,7 +31,8 @@ public class ExportVsmProviderOwner extends GhidraScript {
         "18019a9b0", "180172190", "1801712a0",
         "18019ab70", "180175dc0", "18016eb90",
         "18017f3e0", "180176200", "18000dfd0",
-        "1801761d0", "180176270", "18019b000", "18019b2a0"
+        "1801761d0", "180176270", "18019b000", "18019b2a0",
+        "1801472a0", "180147400", "18012cf10"
     };
     private static final String PROVIDER_VFTABLE = "1802e0b08";
 
@@ -449,6 +450,36 @@ public class ExportVsmProviderOwner extends GhidraScript {
                 providerCallerCount++;
             }
             if (providerCallerCount == 0) out.println("| no direct calls recovered | - |");
+            out.println();
+
+            out.println("## Provider-field helper references");
+            out.println();
+            out.println("The adjacent methods FUN_18012C7A0 and FUN_18012CB80 both pass the address param_1 + 0x90 to helper routines. This section enumerates all recovered references to the helper targets so their callers can be traced to the field's owner and initialization path.");
+            out.println();
+            out.println("| Helper | Reference from | Type | Owner function | Instruction |");
+            out.println("|---|---:|---|---|---|");
+            for (String helperHex : new String[] {"1801472a0", "180147400"}) {
+                Address helper = toAddr(helperHex);
+                ReferenceIterator refs = currentProgram.getReferenceManager().getReferencesTo(helper);
+                int emitted = 0;
+                while (refs.hasNext() && emitted < 100) {
+                    Reference ref = refs.next();
+                    Function owner = currentProgram.getFunctionManager()
+                        .getFunctionContaining(ref.getFromAddress());
+                    Instruction instruction =
+                        currentProgram.getListing().getInstructionAt(ref.getFromAddress());
+                    out.printf("| `%s` | `%s` | %s | %s | `%s` |%n",
+                        helper,
+                        ref.getFromAddress(),
+                        escape(ref.getReferenceType().toString()),
+                        owner == null ? "unknown" : "`" + escape(owner.getName()) + "`",
+                        instruction == null ? "-" : escape(instruction.toString()));
+                    emitted++;
+                }
+                if (emitted == 0) {
+                    out.printf("| `%s` | - | no references recovered | - | - |%n", helper);
+                }
+            }
             out.println();
 
             out.println("## Scope and conclusion limits");
