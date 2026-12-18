@@ -190,7 +190,7 @@ class S5MegpoidForwardExcitationSession internal constructor(
      * therefore clamped to -6900 cents before the native below-40-Hz bypass.
      */
     @Synchronized
-    fun processNativeProviderFramesFromComposedPitch(
+    internal fun processNativeProviderFramesFromComposedPitch(
         pitchWindow: VsmComposedNotePitchFrameSnapshot
     ): List<S5MegpoidNativeExcitationFrameOutput> {
         check(nativeHistoryAlignment) {
