@@ -21,6 +21,10 @@ import java.util.Map;
 public class ExportVsmProviderOwner extends GhidraScript {
     private static final String[] SEEDS = {
         "18007b7c0", "180147f00", "18012cab0",
+        "180126840", "180130520", "180130260",
+        "180129130", "180129470", "1801291a0", "180129290",
+        "1801292b0", "1801292c0", "1801292d0",
+        "18012c7a0", "18012cb80", "18012cdc0",
         "18019a9b0", "180172190", "1801712a0",
         "18019ab70", "180175dc0", "18016eb90",
         "18017f3e0", "180176200", "18000dfd0",
@@ -219,6 +223,48 @@ public class ExportVsmProviderOwner extends GhidraScript {
             } finally {
                 decompiler.dispose();
             }
+
+
+            out.println("## Contiguous callback function-pointer block around FUN_18012CAB0");
+            out.println();
+            out.println("The function pointer at 0x180363868 is located inside a contiguous .rdata block of code addresses. The rows below are a raw slot inventory; this is not labelled a C++ vtable unless independent RTTI evidence proves that interpretation.");
+            out.println();
+            out.println("| Slot address | Raw pointer | Resolved function | Slot xrefs |");
+            out.println("|---:|---:|---|---:|");
+            Address callbackTableStart = toAddr("180363820");
+            Address callbackTableEnd = toAddr("1803638d8");
+            int callbackSlots = 0;
+            for (Address slot = callbackTableStart; slot.compareTo(callbackTableEnd) <= 0;
+                    slot = slot.add(8)) {
+                try {
+                    long pointer = currentProgram.getMemory().getLong(slot);
+                    Address target = toAddr(pointer);
+                    Function targetFunction = currentProgram.getFunctionManager()
+                        .getFunctionAt(target);
+                    if (targetFunction == null) {
+                        targetFunction = currentProgram.getFunctionManager()
+                            .getFunctionContaining(target);
+                    }
+                    int xrefCount = 0;
+                    ReferenceIterator slotRefs =
+                        currentProgram.getReferenceManager().getReferencesTo(slot);
+                    while (slotRefs.hasNext()) {
+                        slotRefs.next();
+                        xrefCount++;
+                    }
+                    out.printf("| `%s` | `0x%016x` | %s | %d |%n",
+                        slot, pointer,
+                        targetFunction == null ? "unresolved" :
+                            "`" + escape(targetFunction.getName()) + "`",
+                        xrefCount);
+                    callbackSlots++;
+                } catch (Exception ex) {
+                    out.printf("| `%s` | unreadable | - | - |%n", slot);
+                }
+            }
+            out.println();
+            out.println("Slots enumerated: " + callbackSlots);
+            out.println();
 
             out.println("## All references to FUN_18012CAB0");
             out.println();
