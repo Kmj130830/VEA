@@ -1068,3 +1068,34 @@ followed by the `local_218 == piStack_210` comparison and fade-step setup in
 `VEA-VSM-region-pitch-contribution`, workflow
 [#49318628293](https://github.com/Kmj130830/VEA/actions/runs/49318628293).
 Static Windows AMD64 decompilation only; no vendor code was executed.
+
+## Scheduled DirectPitches to composed Note-frame pitch — 2026-12-19
+
+`VsmComposedNotePitchFrameBuilder.buildForScheduledNote()` now provides
+one entry point for the recovered Note-local pitch join:
+
+1. Encode the scheduled note's note-relative pitch points into the native
+   eight-byte DirectPitches rows (signed tick offset plus float32 cents).
+2. Expand those points over a caller-selected absolute render-frame window
+   using the VSM tempo map, 44.1 kHz sample rounding, 256-sample frame
+   rounding, and the 0.5-second render lead-in.
+3. Join the resulting DirectPitches values to the provider contribution using
+   absolute frame indices.
+4. Add the note's MIDI baseline `midiPitch * 100 - 6900` cents.
+5. Preserve the native missing DirectPitches sentinel across all three
+   composed output lanes.
+
+The helper refuses sample rates other than the recovered 44.1 kHz DirectPitches
+timebase. The provider lane keeps its own frame origin; it is not indexed by
+the note-local frame-window offset.
+
+A regression test uses a note beginning at tick 480 with DirectPitches
+points at note ticks 0, 240 and 480. At 120 BPM, the 0.5-second render
+lead-in maps those points to absolute frames 172, 215 and 258. The test
+checks both note-local curve expansion and provider contribution at those
+absolute frame indices.
+
+This is a VSM Note-frame pitch composition boundary. It does not establish
+that the resulting pitch-cents lanes are the four-part output modulation
+`theta_ctr`, nor does it by itself create the 0x58 Gaussian pitch-event
+centre-frequency records. Those remain distinct downstream inputs.
