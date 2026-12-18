@@ -167,6 +167,7 @@ class VsmProviderPitchContributionFrameBuilderTest {
                 selector4Curve = VsmProviderFrameParameterCurveSnapshot(8191, emptyList()),
                 tempoMap = VsmTempoMap(),
                 frameOriginTick = 0,
+                providerPositionTick = 0L,
                 frameCount = 0
             )
         }
