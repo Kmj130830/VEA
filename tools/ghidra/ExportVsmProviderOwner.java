@@ -22,6 +22,7 @@ public class ExportVsmProviderOwner extends GhidraScript {
     private static final String[] SEEDS = {
         "18007b7c0", "180147f00", "18012cab0",
         "18019a9b0", "180172190", "1801712a0",
+        "18019ab70", "180175dc0", "18016eb90",
         "18017f3e0", "180176200", "18000dfd0",
         "1801761d0", "180176270", "18019b000", "18019b2a0"
     };
