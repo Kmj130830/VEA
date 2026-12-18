@@ -107,6 +107,7 @@ internal object VsmProviderPitchContributionFrameBuilder {
         selector4Curve: VsmProviderFrameParameterCurveSnapshot,
         tempoMap: VsmTempoMap,
         frameOriginTick: Long,
+        providerPositionTick: Long,
         frameCount: Int
     ): VsmProviderPitchContributionFrameSnapshot {
         require(frameCount > 0) {
@@ -117,6 +118,7 @@ internal object VsmProviderPitchContributionFrameBuilder {
             curve = selector2Curve,
             tempoMap = tempoMap,
             frameOriginTick = frameOriginTick,
+            providerPositionTick = providerPositionTick,
             frameCount = frameCount,
             convertValue = Int::toFloat
         )
@@ -124,6 +126,7 @@ internal object VsmProviderPitchContributionFrameBuilder {
             curve = selector4Curve,
             tempoMap = tempoMap,
             frameOriginTick = frameOriginTick,
+            providerPositionTick = providerPositionTick,
             frameCount = frameCount,
             convertValue = ::normalizeSelector4
         )
@@ -152,6 +155,7 @@ internal object VsmProviderPitchContributionFrameBuilder {
         curve: VsmProviderFrameParameterCurveSnapshot,
         tempoMap: VsmTempoMap,
         frameOriginTick: Long,
+        providerPositionTick: Long,
         frameCount: Int,
         convertValue: (Int) -> Float
     ): FloatArray {
@@ -166,7 +170,7 @@ internal object VsmProviderPitchContributionFrameBuilder {
                 VsmNoteDirectPitchFrameIndexBuilder.frameIndexForNoteTick(
                     tempoMap = tempoMap,
                     frameOriginTick = frameOriginTick,
-                    notePositionTick = 0L,
+                    notePositionTick = providerPositionTick,
                     directPitchTickOffset = point.tickOffset
                 )
             val boundedEnd = minOf(boundaryFrame, frameCount.toLong())
