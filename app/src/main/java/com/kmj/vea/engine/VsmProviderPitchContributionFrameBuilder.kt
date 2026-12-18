@@ -89,7 +89,8 @@ internal class VsmProviderPitchContributionFrameSnapshot(
  * produced by VSM's FUN_18007B7C0 for its selector-2 and selector-4 inputs.
  *
  * The frame coordinate is the same render timeline used by the Note-local
- * DirectPitches expander: tempo-map elapsed time from [frameOriginTick],
+ * DirectPitches expander: tempo-map elapsed time from [frameOriginTick] to
+ * frameOriginTick + [providerPositionTick] + each provider boundary tick,
  * a 0.5-second lead-in, 44.1 kHz sample rounding, then 256-sample frame
  * rounding. The selector lanes remain independent until their final
  * element-wise combination.
