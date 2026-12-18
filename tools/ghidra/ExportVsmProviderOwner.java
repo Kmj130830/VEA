@@ -270,7 +270,8 @@ public class ExportVsmProviderOwner extends GhidraScript {
     }
 
 
-    private LinkedHashMap<Address, String> findVftablesContaining(Address target) {
+    private LinkedHashMap<Address, String> findVftablesContaining(Address target)
+            throws ghidra.util.exception.CancelledException {
         LinkedHashMap<Address, String> result = new LinkedHashMap<>();
         ghidra.program.model.symbol.SymbolIterator symbols =
             currentProgram.getSymbolTable().getAllSymbols(true);
