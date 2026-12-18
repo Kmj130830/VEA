@@ -35,6 +35,33 @@ class S5MegpoidNamedLayerTensorIndexTest {
     }
 
     @Test
+    fun buildsSharedVtmgProjectionPlanFromThePackageNamedLayerIndex() {
+        val index = S5MegpoidNamedLayerTensorIndex.build(modelTree(), ::lookupKey)
+        val convertedShapes = mutableListOf<Triple<Int, Int, Int>>()
+
+        val plan = S5VtmgMegpoidGraphPlanBuilder.build(
+            index = index,
+            tensorDecoder = TestDecoder()
+        ) { packed, outputFeatures, inputFeatures, paddedOutputFeatures, banks ->
+            convertedShapes += Triple(outputFeatures, inputFeatures, banks)
+            assertEquals(inputFeatures * paddedOutputFeatures * banks, packed.size)
+            FloatArray(outputFeatures * inputFeatures * banks)
+        }
+
+        assertEquals(
+            setOf("pre1", "pre2", "conv1", "cond1", "conv2", "cond2",
+                "conv3", "cond3", "linear"),
+            plan.layerNames
+        )
+        assertEquals(9, convertedShapes.size)
+        assertEquals(Triple(32, 82, 1), convertedShapes[0])
+        assertEquals(Triple(64, 32, 3), convertedShapes[2])
+        assertEquals(Triple(64, 26, 1), convertedShapes[3])
+        assertEquals(Triple(3, 32, 1), convertedShapes[8])
+        assertEquals(3, plan.convolutionPairs.size)
+    }
+
+    @Test
     fun indexesAllNineNamedLayersFromSharedModelTree() {
         val tree = modelTree()
         val index = S5MegpoidNamedLayerTensorIndex.build(tree, ::lookupKey)
