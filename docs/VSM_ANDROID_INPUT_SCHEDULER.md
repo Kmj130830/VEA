@@ -518,3 +518,45 @@ as `std::_Ref_count_obj2<Yamaha::VOCALOID::VSM::VMidiController>`.
 Its references from `FUN_180126840` and `FUN_180130520` belong to the
 MidiController shared-object path and are not evidence for the selector
 provider slot.
+
+### Provider context object layout: CVSMixer direct-instance hypothesis weakened
+
+The completed helper-focused Ghidra pass is available as workflow run
+[50248166237](https://github.com/Kmj130830/VEA/actions/runs/50248166237),
+commit `2bc155ffdc46091a46441c97b8c84331bdb8a1e1`. Its decompilation
+clarifies the context layout passed to the two helpers:
+
+- `FUN_1801472A0` receives the address of the provider-context block at
+  outer-object `+0x90`. It replaces shared references in context
+  `+0x08` and `+0x10`, then reads the object pointer in context `+0x00).
+- It obtains the member at that pointed-to object's `+0x20) and
+  dynamically casts it from `Yamaha::VOCALOID::VSM::ISequence` to
+  `Yamaha::VOCALOID::VSM::Sequence`. A failed cast returns without
+  preparing the cache.
+- On success, it reads integer fields at provider-object `+0x38) and
+  `+0x78), uses the concrete Sequence's data at `+0xE8), and builds
+  three cached vector descriptors. Those vectors are written at context
+  offsets `+0xA0), `+0xA8), and `+0xB0), which are outer-object
+  offsets `+0x130), `+0x138), and `+0x140). The initialized flag
+  at context `+0xB8) is outer-object `+0x148).
+- `FUN_180147400` is the companion refresh/validation path. It clears
+  a held reference, reads the same provider object's Sequence member,
+  and queries the `.score` property before updating its cached state.
+  `FUN_18012CB80` stops when this helper reports failure.
+
+This exposes an important size mismatch in the earlier `CVSMixer`
+candidate. The proven `Vsq::CVSMixer` factory allocates exactly `0x40`
+bytes (`FUN_1801712A0`) and initializes its nested
+`CVSVsqObject` at `+0x10` (`FUN_18019AB70`). The provider-object
+path above reads through `+0x78`. Therefore the known standalone
+`CVSMixer` allocation cannot simply be asserted to be the same complete
+object stored in context `+0x00`. Its matching selector vtable slots
+remain evidence for a compatible interface shape only. A larger derived
+object, an embedded/base subobject, or a different provider implementation
+has not yet been identified; none is claimed as fact.
+
+The selector-provider pointer passed to `FUN_18007B7C0) is still exactly
+the qword stored at outer-object `+0x90). The next investigation follows
+the factories and sequence helpers used by `FUN_18012C7A0` and
+`FUN_1801472A0` to identify the concrete object behind that qword,
+rather than extending the `CVSMixer` assumption.
