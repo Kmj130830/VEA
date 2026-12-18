@@ -438,4 +438,47 @@ object S5VtmgMegpoidGraphPlanBuilder {
             linear = byName.getValue("linear").toBankedProjectionPlan(convertBanked)
         )
     }
+
+    /**
+     * Builds the plan directly from the named-layer index already owned by
+     * S5VoicebankModelPackage. This avoids reparsing VOCALOID7.vtmg through a
+     * second container path and verifies every decoded descriptor shape
+     * against the shared graph catalog before preparing projection layouts.
+     */
+    fun build(
+        index: S5MegpoidNamedLayerTensorIndex,
+        tensorDecoder: S5TypedTensorDecoder = NativeS5TypedTensorDecoder,
+        convertBanked: (FloatArray, Int, Int, Int, Int) -> FloatArray =
+            NativeS5TensorBridge::convertVtmgBankWeightsForV0Naive
+    ): S5VtmgMegpoidGraphPlan {
+        val graph = S5VtmgBaseGraphWeights(
+            S5VtmgGraphTensorCatalog.layers.map { spec ->
+                val layerId = S5MegpoidNamedLayer.entries.singleOrNull {
+                    it.modelName == spec.layerName
+                } ?: throw IllegalArgumentException(
+                    "VTMG graph catalog layer '" + spec.layerName +
+                        "' has no named-layer index entry."
+                )
+                val parameters = index.requireLayer(layerId)
+                val shape = parameters.shapeOrNull()
+                    ?: throw IllegalArgumentException(
+                        "Named VTMG layer '" + spec.layerName +
+                            "' has inconsistent weight/bias dimensions."
+                    )
+                require(shape.axis0Count == spec.weightRowCount &&
+                    shape.axis1Count == spec.weightColumnCount &&
+                    shape.matrixCount == spec.weightMatrixCount &&
+                    shape.biasElementCount == spec.biasElementCount) {
+                    "Named VTMG layer '" + spec.layerName +
+                        "' does not match the recovered graph tensor catalog."
+                }
+                S5VtmgGraphLayerWeights(
+                    spec = spec,
+                    weight = parameters.weight.decodeFloatArray(tensorDecoder),
+                    bias = parameters.bias.decodeFloatArray(tensorDecoder)
+                )
+            }
+        )
+        return build(graph, convertBanked)
+    }
 }
