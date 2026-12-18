@@ -439,3 +439,43 @@ the remaining `.rdata` function-pointer table is the real dispatch
 candidate. The containing symbol/table owner and its indexed consumer
 still need to be identified before claiming that it selects the
 `FUN_18012CAB0` callback or its `+0x90` provider.
+
+### Follow-up: callback-table ownership remains unresolved
+
+A second Ghidra pass (workflow run
+[50246257604](https://github.com/Kmj130830/VEA/actions/runs/50246257604),
+commit `a313412336ddbd7a285393d3e40d2971d0e54a89`) narrows the earlier
+callback-table hypothesis but does not identify its owner:
+
+- Candidate starts `0x180363820` through `0x180363860` were checked
+  at eight-byte intervals. The qword immediately before each candidate
+  does not decode as an MSVC x64 Complete Object Locator; each candidate
+  therefore lacks the expected RTTI-backed-vftable evidence.
+- The 24 contiguous code-pointer entries from `0x180363820` through
+  `0x1803638D8` are confirmed as raw data. Entry
+  `0x180363868` contains `FUN_18012CAB0` (offset `+0x48` from
+  the first listed entry). The neighborhood-reference report recovers no
+  references to these 24 slot addresses. This does not prove that the
+  block is unused, but it leaves the proposed indexed-dispatch consumer
+  unlocated.
+- The adjacent COL at `0x1803638E0` belongs to a separate vftable
+  beginning at `0x1803638E8`, whose RTTI is
+  `std::_Ref_count_obj2<Yamaha::VOCALOID::VSM::VMidiController>`.
+  Its recovered references are from `FUN_180126840` and
+  `FUN_180130520`; this is a distinct MidiController shared-object
+  lifetime path and must not be merged with the preceding 24-entry block.
+- The symbol scan still finds no symbol containing `CVSVsqObject`, and
+  the bounded named-vftable scan finds no named vftable containing
+  `FUN_18012CAB0`.
+
+The current safe interpretation is therefore: `0x180363820..0x1803638D8`
+is an unidentified contiguous function-pointer block, not a proven
+MSVC RTTI vftable. The concrete `Vsq::CVSMixer` selector-provider
+candidate remains supported by its own RTTI, constructor and virtual-slot
+evidence, but it is still **not proven** to be the object read from
+`param_1 + 0x90` in `FUN_18012CAB0`.
+
+The next useful native-analysis step is to inspect the adjacent callback
+implementations and search for the code that establishes or indexes this
+block. Repeating the CVSVsqObject name-based vftable scan is not useful
+unless new symbols or constructor references are first recovered.
