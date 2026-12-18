@@ -295,3 +295,37 @@ position.
 86/172 to frames 172/258 at 120 BPM. This remains a portable reconstruction
 of the native timebase; the provider object/type and its editor-side source
 are still being traced.
+
+
+### Note-local and provider pitch contribution join
+
+The continuation of `FUN_180147F00` shows how these independent inputs are
+consumed together for each frame:
+
+1. `FUN_180148610` expands the Note's DirectPitches curve over the active
+   frame window.
+2. `FUN_18007B7C0` builds the separate selector-2/selector-4 contribution
+   track.
+3. For each frame, if the DirectPitches value is the native
+   `-Float.MAX_VALUE` sentinel, the destination pitch fields remain sentinel.
+   Otherwise the composed cents value is:
+
+   ```text
+   pitchCents =
+       (noteMidiPitch * 100 - 6900)
+       + directPitchCents
+       + providerSelectorContributionCents
+   ```
+
+   The native code stores the direct-pitch value separately at output
+   `+0x08`, and stores the composed cents result at `+0x0C` and `+0x10`.
+
+This proves the selector pair is an additive contribution to the Note's
+native pitch frame, not a replacement for DirectPitches. The sentinel gate
+also matters: a valid provider contribution alone does not make a frame
+valid when the Note-local DirectPitches sample is missing.
+
+The Android code currently reconstructs and tests the two curve expansions
+as separate owned snapshots. The final frame-window join with the Note MIDI
+baseline and DirectPitches sentinel semantics remains a distinct next step;
+the provider object still has not been matched to an editor-side property.
