@@ -329,3 +329,17 @@ The Android code currently reconstructs and tests the two curve expansions
 as separate owned snapshots. The final frame-window join with the Note MIDI
 baseline and DirectPitches sentinel semantics remains a distinct next step;
 the provider object still has not been matched to an editor-side property.
+
+
+Android now has a separate `VsmComposedNotePitchFrameBuilder` for this
+last value-only join. It accepts a Note-local DirectPitches frame window,
+the global window start index, the Note MIDI pitch, and the full provider
+contribution track. It reproduces the sentinel gate, samples the provider
+track by absolute frame index (zero contribution outside its bounds), and
+returns the three recovered output values as owned arrays.
+
+Tests cover the cents baseline, additive order, sentinel propagation,
+nonzero frame-window origin, provider-array bounds, negative global frames,
+and defensive copies. This closes the **portable arithmetic composition**
+for this Note path. It is not yet connected to the native provider object's
+live data or the Megpoid model execution graph.
