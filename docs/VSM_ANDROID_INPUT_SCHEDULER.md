@@ -378,3 +378,35 @@ can be tied directly to a `CVSMixer` constructor path.
 The `Panpot_defaultValue` symbol name is retained as the recovered
 implementation symbol only. It is not treated as proof of a Panpot UI
 property or of the meaning of selectors 2 and 4.
+
+
+### CVSMixer backing object and track-property insertion
+
+The expanded constructor trace adds three concrete implementation details:
+
+- `FUN_18019AB70` places a `CVSVsqObject` at the `CVSMixer` object's
+  `+0x10` field. The nested object stores the owning integer supplied by
+  the factory and the type/object identifier `0x1F`.
+- The `CVSMixer` vtable wrappers forward selected operations into that
+  nested `CVSVsqObject`. In particular, `FUN_180176200` dispatches through
+  the nested object's `+0x40` slot, while `FUN_18017F3E0` reads the
+  mixer-owned member at `+0x10` and appends its address to an output
+  vector.
+- The property factory allocates the 0x40-byte `CVSMixer`, initializes it,
+  then calls `FUN_180175DC0` to insert the returned interface pointer into
+  an ordered tree using the factory's integer key. The factory has this
+  behavior in both `FUN_180172190` (case `0x1F`) and
+  `FUN_1801712A0`.
+
+Together with the previously recovered vtable at `0x1802E0B08`, whose
+RTTI is `Vsq::CVSMixer`, this explains how a track/property owner can retain
+a mixer object that exposes the generic selector interface used by
+`FUN_18007B7C0`.
+
+It still does **not** establish that the exact pointer read from
+`FUN_18012CAB0(param_1 + 0x90)` is this `CVSMixer` interface instance.
+The bounded vtable scan found no ordinary vtable containing
+`FUN_18012CAB0`; its current references are data references at
+`0x180363868` and `0x18042AB54`, with no direct call references
+recovered. A follow-up is inspecting the pointer-table neighborhoods around
+those data references and the enclosing registration/dispatch owner.
