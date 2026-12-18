@@ -479,3 +479,42 @@ The next useful native-analysis step is to inspect the adjacent callback
 implementations and search for the code that establishes or indexes this
 block. Repeating the CVSVsqObject name-based vftable scan is not useful
 unless new symbols or constructor references are first recovered.
+
+### Shared +0x90 field lifecycle in the adjacent VSM methods
+
+The expanded boundary probe was produced by workflow run
+[50247417908](https://github.com/Kmj130830/VEA/actions/runs/50247417908)
+at commit `61f5c8267db6abc278fdc15326609b23db09f6e4`. It checks the
+eight-byte-aligned candidate starts from `0x1803637F8` through
+`0x180363860`. For every candidate in that range, the preceding qword
+points into executable code and its first dword is not the MSVC x64 COL
+signature `1`. The pointer at `0x180363818` is itself
+`FUN_180128B50`; the run continues through the known
+`FUN_18012CAB0` entry at `0x180363868` and ends at least at
+`0x1803638D8`. This excludes the previously overlooked
+`0x180363810` COL hypothesis. It does not, by itself, distinguish a
+manually maintained dispatch array from a vtable without RTTI.
+
+The adjacent method bodies now show a common object-field lifecycle:
+
+- `FUN_18012C7A0` calls
+  `FUN_1801472A0(param_1 + 0x90, ...)` on multiple paths after
+  resolving a candidate provider object.
+- `FUN_18012CB80` first checks
+  `FUN_180147400(param_1 + 0x90)`, then continues its state update.
+- `FUN_18012CAB0` passes the qword stored at `param_1 + 0x90`
+  directly into `FUN_180147F00`, which in turn passes it to
+  `FUN_18007B7C0` as the selector provider.
+
+This establishes that the `+0x90` slot is not an isolated callsite
+artifact: neighboring methods on the same apparent object coordinate its
+assignment/validation and render-time use. The helper bodies and their full
+caller lists are the next trace target. Until that trace identifies the
+dynamic object stored in the slot, `Vsq::CVSMixer` remains an interface
+implementation candidate rather than a proven instance type.
+
+The adjacent RTTI-bearing table at `0x1803638E8` is separately identified
+as `std::_Ref_count_obj2<Yamaha::VOCALOID::VSM::VMidiController>`.
+Its references from `FUN_180126840` and `FUN_180130520` belong to the
+MidiController shared-object path and are not evidence for the selector
+provider slot.
