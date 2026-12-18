@@ -421,6 +421,78 @@ public class ExportVsmProviderOwner extends GhidraScript {
             out.println("ScoreElement vftables found: " + scoreTableCount);
             out.println();
 
+            out.println("## Sequence and ScoreList RTTI/vftable symbols");
+            out.println();
+            out.println("| Symbol | Address | Symbol type |");
+            out.println("|---|---:|---|");
+            ghidra.program.model.symbol.SymbolIterator sequenceSymbols =
+                currentProgram.getSymbolTable().getAllSymbols(true);
+            int sequenceSymbolCount = 0;
+            while (sequenceSymbols.hasNext()) {
+                monitor.checkCancelled();
+                Symbol symbol = sequenceSymbols.next();
+                String name = symbol.getName();
+                if (name == null ||
+                    !(name.contains("ISequence") || name.contains("Sequence") ||
+                      name.contains("ScoreList"))) continue;
+                out.printf("| `%s` | `%s` | %s |%n",
+                    escape(name), symbol.getAddress(),
+                    escape(symbol.getSymbolType().toString()));
+                sequenceSymbolCount++;
+            }
+            if (sequenceSymbolCount == 0) {
+                out.println("| no Sequence/ScoreList symbols recovered | - | - |");
+            }
+            out.println();
+            out.println("Symbols found: " + sequenceSymbolCount);
+            out.println();
+            out.println("Named Sequence/ScoreList vftable slot candidates:");
+            out.println();
+            out.println("| Vftable symbol | Address | Slot | Raw target | Resolved function |");
+            out.println("|---|---:|---:|---:|---|");
+            ghidra.program.model.symbol.SymbolIterator sequenceTables =
+                currentProgram.getSymbolTable().getAllSymbols(true);
+            int sequenceTableCount = 0;
+            while (sequenceTables.hasNext()) {
+                monitor.checkCancelled();
+                Symbol symbol = sequenceTables.next();
+                String name = symbol.getName();
+                if (name == null ||
+                    !(name.contains("ISequence") || name.contains("Sequence") ||
+                      name.contains("ScoreList")) ||
+                    !(name.startsWith("??_7") || name.toLowerCase().contains("vftable") ||
+                      name.toLowerCase().contains("vtable"))) continue;
+                Address table = symbol.getAddress();
+                sequenceTableCount++;
+                for (long slotOffset : new long[] {0x20, 0x38, 0x40, 0x48, 0x50,
+                        0x60, 0x78, 0x80, 0x90, 0x130, 0x138, 0x140,
+                        0x150, 0x158, 0x168, 0x188}) {
+                    try {
+                        long pointer = currentProgram.getMemory().getLong(table.add(slotOffset));
+                        Address target = toAddr(pointer);
+                        Function targetFunction = currentProgram.getFunctionManager()
+                            .getFunctionAt(target);
+                        if (targetFunction == null) {
+                            targetFunction = currentProgram.getFunctionManager()
+                                .getFunctionContaining(target);
+                        }
+                        out.printf("| `%s` | `%s` | `+0x%x` | `0x%016x` | %s |%n",
+                            escape(name), table, slotOffset, pointer,
+                            targetFunction == null ? "unresolved" :
+                                "`" + escape(targetFunction.getName()) + "`");
+                    } catch (Exception ex) {
+                        out.printf("| `%s` | `%s` | `+0x%x` | - | unreadable |%n",
+                            escape(name), table, slotOffset);
+                    }
+                }
+            }
+            if (sequenceTableCount == 0) {
+                out.println("| no named Sequence/ScoreList vftable found | - | - | - | - |");
+            }
+            out.println();
+            out.println("Sequence/ScoreList vftables found: " + sequenceTableCount);
+            out.println();
+
             out.println("## CVSVsqObject vftable methods used by CVSMixer");
             out.println();
             out.println("CVSMixer forwards several of its virtual calls through the nested CVSVsqObject stored at object +0x10. This table resolves the implementation targets for the inner-object slots used by those wrappers.");
