@@ -333,10 +333,11 @@ the provider object still has not been matched to an editor-side property.
 
 Android now has a separate `VsmComposedNotePitchFrameBuilder` for this
 last value-only join. It accepts a Note-local DirectPitches frame window,
-the global window start index, the Note MIDI pitch, and the full provider
-contribution track. It reproduces the sentinel gate, samples the provider
-track by absolute frame index (zero contribution outside its bounds), and
-returns the three recovered output values as owned arrays.
+the global window start index, the Note MIDI pitch, and a provider
+contribution track with an explicit global origin (zero by default for a
+full track). It reproduces the sentinel gate, samples the provider track by
+absolute frame index (zero contribution outside its bounds), and returns
+the three recovered output values as owned arrays.
 
 Tests cover the cents baseline, additive order, sentinel propagation,
 nonzero frame-window origin, provider-array bounds, negative global frames,
