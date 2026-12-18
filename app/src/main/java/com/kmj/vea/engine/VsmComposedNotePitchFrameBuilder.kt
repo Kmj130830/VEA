@@ -1,0 +1,122 @@
+package com.kmj.vea.engine
+
+/**
+ * Three pitch values written by the Note-frame consumer in FUN_180147F00.
+ *
+ * The first value is the Note-local DirectPitches sample. The latter two
+ * values are duplicates of the composed pitch-cents result written at
+ * destination offsets +0x0C and +0x10.
+ */
+internal data class VsmComposedNotePitchFrame(
+    val directPitchCents: Float,
+    val composedPitchCents: Float,
+    val composedPitchCentsDuplicate: Float
+)
+
+/** Owned output from the Note-local + provider pitch contribution join. */
+internal class VsmComposedNotePitchFrameSnapshot(
+    directPitchCentsByFrame: FloatArray,
+    composedPitchCentsByFrame: FloatArray,
+    composedPitchCentsDuplicateByFrame: FloatArray
+) {
+    private val directPitch = directPitchCentsByFrame.copyOf()
+    private val composedPitch = composedPitchCentsByFrame.copyOf()
+    private val composedPitchDuplicate = composedPitchCentsDuplicateByFrame.copyOf()
+
+    init {
+        require(directPitch.size == composedPitch.size &&
+            composedPitch.size == composedPitchDuplicate.size) {
+            "Composed Note pitch lanes must share one frame count."
+        }
+    }
+
+    val frameCount: Int
+        get() = directPitch.size
+
+    fun frameAt(index: Int): VsmComposedNotePitchFrame {
+        require(index in 0 until frameCount) {
+            "Composed Note pitch frame index is outside the captured window."
+        }
+        return VsmComposedNotePitchFrame(
+            directPitchCents = directPitch[index],
+            composedPitchCents = composedPitch[index],
+            composedPitchCentsDuplicate = composedPitchDuplicate[index]
+        )
+    }
+
+    fun copyDirectPitchCents(): FloatArray = directPitch.copyOf()
+
+    fun copyComposedPitchCents(): FloatArray = composedPitch.copyOf()
+
+    fun copyComposedPitchCentsDuplicate(): FloatArray = composedPitchDuplicate.copyOf()
+}
+
+/**
+ * Reconstructs the Note-local pitch join in FUN_180147F00.
+ *
+ * For a valid DirectPitches frame:
+ *
+ * `pitchCents = midiPitch * 100 - 6900 + directPitchCents + providerContributionCents`
+ *
+ * When the DirectPitches value equals the native -Float.MAX_VALUE sentinel,
+ * all three output values remain sentinel. The provider contribution is
+ * sampled by absolute render-frame index; a frame outside that vector
+ * contributes zero, matching the native bounds check.
+ *
+ * This class does not identify the provider's editor-facing property or
+ * connect the resulting values to a Megpoid tensor/PCM stage.
+ */
+internal object VsmComposedNotePitchFrameBuilder {
+    const val DIRECT_PITCH_VALUE_OFFSET = 0x08
+    const val COMPOSED_PITCH_VALUE_OFFSET = 0x0C
+    const val COMPOSED_PITCH_DUPLICATE_OFFSET = 0x10
+
+    const val NATIVE_MIDI_CENTS_BASE_OFFSET = -6900.0f
+    const val CENTS_PER_MIDI_SEMITONE = 100.0f
+
+    val NATIVE_MISSING_DIRECT_PITCH: Float
+        get() = Float.fromBits(VsmNoteFrameCurveSnapshot.NATIVE_FRAME_FILL_SENTINEL_BITS)
+
+    fun build(
+        noteMidiPitch: Int,
+        directPitchCentsByWindowFrame: FloatArray,
+        windowStartFrameIndex: Long,
+        providerPitchContributionCentsByFrame: FloatArray
+    ): VsmComposedNotePitchFrameSnapshot {
+        val direct = directPitchCentsByWindowFrame.copyOf()
+        val composed = FloatArray(direct.size)
+        val duplicate = FloatArray(direct.size)
+        val midiBaseCents =
+            noteMidiPitch.toFloat() * CENTS_PER_MIDI_SEMITONE + NATIVE_MIDI_CENTS_BASE_OFFSET
+        val sentinel = NATIVE_MISSING_DIRECT_PITCH
+
+        for (windowIndex in direct.indices) {
+            val directPitchValue = direct[windowIndex]
+            if (directPitchValue == sentinel) {
+                composed[windowIndex] = sentinel
+                duplicate[windowIndex] = sentinel
+                continue
+            }
+
+            val absoluteFrameIndex = Math.addExact(windowStartFrameIndex, windowIndex.toLong())
+            val providerContribution = if (
+                absoluteFrameIndex >= 0L &&
+                absoluteFrameIndex < providerPitchContributionCentsByFrame.size.toLong()
+            ) {
+                providerPitchContributionCentsByFrame[absoluteFrameIndex.toInt()]
+            } else {
+                0.0f
+            }
+
+            val pitchCents = midiBaseCents + directPitchValue + providerContribution
+            composed[windowIndex] = pitchCents
+            duplicate[windowIndex] = pitchCents
+        }
+
+        return VsmComposedNotePitchFrameSnapshot(
+            directPitchCentsByFrame = direct,
+            composedPitchCentsByFrame = composed,
+            composedPitchCentsDuplicateByFrame = duplicate
+        )
+    }
+}
