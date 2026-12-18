@@ -79,6 +79,21 @@ class VsmComposedNotePitchFrameBuilderTest {
         assertEquals(70f, snapshot.frameAt(1).composedPitchCents, 0f)
     }
 
+
+    @Test
+    fun providerTrackCanRepresentAnExplicitNonzeroGlobalFrameOrigin() {
+        val snapshot = VsmComposedNotePitchFrameBuilder.build(
+            noteMidiPitch = 69,
+            directPitchCentsByWindowFrame = floatArrayOf(10f, 20f),
+            windowStartFrameIndex = 120L,
+            providerPitchContributionCentsByFrame = floatArrayOf(2f, 3f),
+            providerTrackStartFrameIndex = 120L
+        )
+
+        assertEquals(12f, snapshot.frameAt(0).composedPitchCents, 0f)
+        assertEquals(23f, snapshot.frameAt(1).composedPitchCents, 0f)
+    }
+
     @Test
     fun outputSnapshotOwnsEachLane() {
         val direct = floatArrayOf(10f, 20f)
