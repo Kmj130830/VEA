@@ -497,6 +497,50 @@ class S5MegpoidForwardExcitationSessionTest {
     }
 
     @Test
+    fun composedPitchWindowAppliesRegionCallbackSentinelAndNanClamp() {
+        val missing = VsmComposedNotePitchFrameBuilder.NATIVE_MISSING_DIRECT_PITCH
+        val pitchWindow = VsmComposedNotePitchFrameBuilder.build(
+            noteMidiPitch = 69,
+            directPitchCentsByWindowFrame = floatArrayOf(missing, Float.NaN),
+            windowStartFrameIndex = 0L,
+            providerPitchContributionCentsByFrame = FloatArray(0)
+        )
+        val fromWindow = S5MegpoidForwardExcitationSession(
+            excitationGenerator = generator { 0.5f },
+            fftSize = 8,
+            hopSamples = 3,
+            frameWindow = FloatArray(8) { 1f },
+            nativeHistoryAlignment = true
+        )
+        val explicit = S5MegpoidForwardExcitationSession(
+            excitationGenerator = generator { 0.5f },
+            fftSize = 8,
+            hopSamples = 3,
+            frameWindow = FloatArray(8) { 1f },
+            nativeHistoryAlignment = true
+        )
+
+        val actual = fromWindow.processNativeProviderFramesFromComposedPitch(pitchWindow)
+        val expected = List(2) {
+            explicit.processNativeProviderFrameFromPitchCents(-6900f)
+        }
+
+        assertEquals(2, actual.size)
+        for (frameIndex in actual.indices) {
+            assertArrayEquals(
+                expected[frameIndex].providerExcitationSamples,
+                actual[frameIndex].providerExcitationSamples,
+                0f
+            )
+            assertArrayEquals(
+                expected[frameIndex].interleavedSpectrum!!,
+                actual[frameIndex].interleavedSpectrum!!,
+                0f
+            )
+        }
+    }
+
+    @Test
     fun nativePitchCentsOverloadsUseRecovered150To880HzFallback() {
         val lowPitchSession = S5MegpoidForwardExcitationSession(
             excitationGenerator = generator(),
