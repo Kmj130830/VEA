@@ -272,30 +272,30 @@ at `FUN_18014809D` within `FUN_180147F00`. No vendor code was executed;
 numeric parity still requires authorized captured vectors.
 
 
-### Provider position tick in selector frame mapping
+### Provider tick origin in selector frame mapping
 
-The frame coordinate in `FUN_18007B7C0` uses two caller-supplied tick values
-before adding each provider entry's relative tick:
+The `FUN_18007B7C0` callsite in `FUN_180147F00` constructs a three-field
+time descriptor. Its first qword is the tempo-map pointer, its following
+32-bit integer is the tick origin, and its final double is the 0.5-second
+render lead-in. The helper obtains each provider entry's relative tick and
+calls the native time integrator as:
 
 ```text
-elapsed = secondsBetween(frameOriginTick,
-                         frameOriginTick + providerPositionTick + entryTickOffset)
+elapsed = secondsBetween(timeOriginTick, timeOriginTick + entryTickOffset)
 ```
 
-For the main Note caller `FUN_180147F00`, the first value is the requested
-frame origin (`param_4`) and the second is the tick returned by the
-surrounding render-context accessor (`iVar4`). The same pair is passed to
-both selector-2 and selector-4 expansion. Treating the second value as zero
-would shift every curve boundary when rendering a nonzero note/context
-position.
+There is only one tick-origin value in this provider path. It must not be
+added to a second independent frame-origin tick. The note-local
+DirectPitches path has its own additional Note-position coordinate and is
+kept separate.
 
-`VsmProviderPitchContributionFrameBuilder.build()` therefore now requires
-`providerPositionTick` explicitly. A regression test verifies that a
-480-tick provider position shifts the selector boundaries from frames
-86/172 to frames 172/258 at 120 BPM. This remains a portable reconstruction
-of the native timebase; the provider object/type and its editor-side source
-are still being traced.
-
+`VsmProviderPitchContributionFrameBuilder.build()` now accepts the
+provider path's single `timeOriginTick`. A 480-tick origin therefore maps
+the first (zero-offset) boundary to the 0.5-second lead-in frame 86, and a
+second boundary at +480 ticks to frame 172 at 120 BPM. This corrects the
+earlier two-tick formulation, which would have double-counted a nonzero
+origin. The frame rounding still uses the shared 44.1 kHz / 256-sample
+conversion and preserves the native piecewise-constant entry order.
 
 ### Note-local and provider pitch contribution join
 
