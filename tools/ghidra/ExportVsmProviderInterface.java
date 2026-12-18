@@ -97,7 +97,7 @@ public class ExportVsmProviderInterface extends GhidraScript {
                         }
                         targets[i] = target;
                         functions[i] = function;
-                    } catch (MemoryAccessException | ghidra.program.model.address.AddressOverflowException ex) {
+                    } catch (MemoryAccessException ex) {
                         complete = false;
                         break;
                     }
@@ -128,7 +128,7 @@ public class ExportVsmProviderInterface extends GhidraScript {
                         }
                         out.printf("| `+0x%x` | `%s` | %s |%n", offset, target,
                             function == null ? "unresolved" : "`" + escapeCell(function.getName()) + "`");
-                    } catch (MemoryAccessException | ghidra.program.model.address.AddressOverflowException ex) {
+                    } catch (MemoryAccessException ex) {
                         out.printf("| `+0x%x` | - | unreadable |%n", offset);
                     }
                 }
