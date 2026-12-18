@@ -188,6 +188,13 @@ class PreparedMegpoidExplicitPhoneSequenceSessionTest {
         assertTrue(result.featureEvents.all { it.phoneLabel == "N\\" })
         assertEquals(1f, result.phoneFeatureMatrix.row(0)[1 + 5], 0f)
         assertTrue(result.frameAlignment!!.eventControlByFrame.all { it == 0.75f })
+
+        val pitchInputs = result.buildFramePitchInputs(
+            distributionWidth = 4,
+            minimumFrequencyHz = 100f,
+            maximumFrequencyHz = 1000f
+        )
+        assertTrue(pitchInputs.preparedEvents.all { it.phoneLabel == "N\\" })
     }
 
     @Test
