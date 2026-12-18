@@ -344,3 +344,37 @@ nonzero frame-window origin, provider-array bounds, negative global frames,
 and defensive copies. This closes the **portable arithmetic composition**
 for this Note path. It is not yet connected to the native provider object's
 live data or the Megpoid model execution graph.
+
+
+### Concrete provider-class candidate: Vsq::CVSMixer
+
+The focused Ghidra owner report now resolves the MSVC Complete Object
+Locator for vtable `0x1802E0B08` correctly. Its TypeDescriptor is
+`.?AVCVSMixer@Vsq@@`, i.e. `Vsq::CVSMixer`. The relevant vtable slots
+are:
+
+| Vtable offset | Implementation |
+|---:|---|
+| `+0x158` | `FUN_18017F3E0` |
+| `+0x168` | `FUN_180176200` |
+| `+0x188` | `VIS_VSM_WIVSMPanpot_defaultValue` |
+
+Those are the same three virtual slots used by `FUN_18007B7C0` to obtain
+the count, indexed entry and default value for selectors 2 and 4.
+`FUN_180172190` also contains a factory branch `case 0x1F` that allocates
+a 0x40-byte object, assigns `Vsq::CVSMixer::vftable`, initializes it via
+`FUN_18019AB70`, and inserts the resulting subobject into its owner.
+`FUN_1801712A0` independently constructs the same class.
+
+This is a strong concrete class candidate for the selector provider
+interface, but it does **not yet prove** that the exact pointer read from
+`FUN_18012CAB0(param_1 + 0x90)` is one of those instances. The first
+owner-search pass scanned beyond realistic vtable bounds and produced
+false matches in neighboring read-only data; those hits are not used as
+evidence. The next static trace restricts the vtable scan and records all
+references to `FUN_18012CAB0` before deciding whether the +0x90 field
+can be tied directly to a `CVSMixer` constructor path.
+
+The `Panpot_defaultValue` symbol name is retained as the recovered
+implementation symbol only. It is not treated as proof of a Panpot UI
+property or of the meaning of selectors 2 and 4.
