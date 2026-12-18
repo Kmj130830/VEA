@@ -427,6 +427,76 @@ class S5MegpoidForwardExcitationSessionTest {
     }
 
     @Test
+    fun nativeExcitationConsumesComposedPitchWindowInSequentialFrameOrder() {
+        val modelTree = S5ModelObjectTree.parseUtf8(
+            """{
+              "0f457de4deea73b586c1096a67f5043d": "2f9585e327df5df9eaffdbabc4b52d8b",
+              "6b78ce9af1743762545fa180158733ea": {
+                "151173e29449dcc9406d5b1a36650050": 1,
+                "1982036396871edbf206dbde09710e55": {
+                  "c141aee69982d610c6c43015916db111": -1049
+                }
+              }
+            }"""
+        )
+        val modelBounds = S5MegpoidFramePitchBounds.fromModelTree(modelTree)
+        val pitchWindow = VsmComposedNotePitchFrameBuilder.build(
+            noteMidiPitch = 69,
+            directPitchCentsByWindowFrame = floatArrayOf(0f, 1200f, -1200f),
+            windowStartFrameIndex = 0L,
+            providerPitchContributionCentsByFrame = FloatArray(0)
+        )
+        val fromComposedPitch = S5MegpoidForwardExcitationSession(
+            excitationGenerator = generator { 0.5f },
+            fftSize = 8,
+            hopSamples = 3,
+            frameWindow = FloatArray(8) { 1f },
+            nativeHistoryAlignment = true,
+            framePitchBounds = modelBounds
+        )
+        val explicitFrames = S5MegpoidForwardExcitationSession(
+            excitationGenerator = generator { 0.5f },
+            fftSize = 8,
+            hopSamples = 3,
+            frameWindow = FloatArray(8) { 1f },
+            nativeHistoryAlignment = true,
+            framePitchBounds = modelBounds
+        )
+
+        val actual = fromComposedPitch.processNativeProviderFramesFromComposedPitch(
+            pitchWindow
+        )
+        val expected = listOf(440f, 880f, 240.05032f).map { targetF0 ->
+            explicitFrames.processNativeProviderFrame(targetF0)
+        }
+
+        assertEquals(3, actual.size)
+        assertEquals(3L, fromComposedPitch.processedFrameCount)
+        for (frameIndex in actual.indices) {
+            assertArrayEquals(
+                expected[frameIndex].phaseTrajectorySamples,
+                actual[frameIndex].phaseTrajectorySamples,
+                0f
+            )
+            assertArrayEquals(
+                expected[frameIndex].providerExcitationSamples,
+                actual[frameIndex].providerExcitationSamples,
+                0f
+            )
+            assertArrayEquals(
+                expected[frameIndex].interleavedSpectrum!!,
+                actual[frameIndex].interleavedSpectrum!!,
+                0f
+            )
+        }
+        assertArrayEquals(
+            explicitFrames.copyHistoryOldestToNewest(),
+            fromComposedPitch.copyHistoryOldestToNewest(),
+            0f
+        )
+    }
+
+    @Test
     fun nativePitchCentsOverloadsUseRecovered150To880HzFallback() {
         val lowPitchSession = S5MegpoidForwardExcitationSession(
             excitationGenerator = generator(),
