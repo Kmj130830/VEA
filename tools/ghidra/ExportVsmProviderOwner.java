@@ -265,6 +265,23 @@ public class ExportVsmProviderOwner extends GhidraScript {
             if (callerCount == 0) out.println("| no direct calls recovered | - |");
             out.println();
 
+
+            out.println("## Data-reference neighborhoods for FUN_18012CAB0");
+            out.println();
+            ReferenceIterator callbackDataRefs = currentProgram.getReferenceManager()
+                .getReferencesTo(toAddr("18012cab0"));
+            int callbackDataRefCount = 0;
+            while (callbackDataRefs.hasNext() && callbackDataRefCount < 20) {
+                Reference ref = callbackDataRefs.next();
+                if (ref.getReferenceType().isCall()) continue;
+                printPointerNeighborhood(out, ref.getFromAddress());
+                callbackDataRefCount++;
+            }
+            if (callbackDataRefCount == 0) {
+                out.println("No non-call data references recovered.");
+                out.println();
+            }
+
             out.println("## Direct callers of FUN_18007B7C0");
             out.println();
             out.println("| Caller | Call site |");
@@ -293,6 +310,73 @@ public class ExportVsmProviderOwner extends GhidraScript {
             out.println("- Static analysis only; no vendor code is executed.");
         }
         println("VSM selector provider owner report written: " + output.getAbsolutePath());
+    }
+
+
+
+    private void printPointerNeighborhood(PrintWriter out, Address referenceAddress)
+            throws Exception {
+        ghidra.program.model.mem.MemoryBlock block =
+            currentProgram.getMemory().getBlock(referenceAddress);
+        out.println("### Pointer neighborhood at `" + referenceAddress + "`");
+        out.println();
+        out.println("- Memory block: " +
+            (block == null ? "unmapped" : "`" + escape(block.getName()) + "`"));
+        out.println();
+        out.println("| Relative offset | Address | Raw qword | Resolved target |");
+        out.println("|---:|---:|---:|---|");
+        for (long delta = -0x40; delta <= 0x80; delta += 8) {
+            try {
+                Address slot = referenceAddress.add(delta);
+                long value = currentProgram.getMemory().getLong(slot);
+                String targetName = "not a module function";
+                if (value != 0L && value >= currentProgram.getImageBase().getOffset() &&
+                        value < currentProgram.getMaxAddress().getOffset()) {
+                    Address target = toAddr(value);
+                    Function f = currentProgram.getFunctionManager().getFunctionAt(target);
+                    if (f == null) {
+                        f = currentProgram.getFunctionManager().getFunctionContaining(target);
+                    }
+                    if (f != null) {
+                        targetName = "`" + escape(f.getName()) + "`";
+                    } else {
+                        Symbol symbol = currentProgram.getSymbolTable().getPrimarySymbol(target);
+                        if (symbol != null) targetName = "`" + escape(symbol.getName()) + "`";
+                    }
+                }
+                out.printf("| %+d | `%s` | `0x%016x` | %s |%n",
+                    delta, slot, value, targetName);
+            } catch (Exception ex) {
+                out.printf("| %+d | - | - | unreadable: %s |%n",
+                    delta, escape(ex.getClass().getSimpleName()));
+            }
+        }
+        out.println();
+        out.println("#### References to neighborhood slots");
+        out.println();
+        out.println("| Slot address | Reference from | Type | Owner |");
+        out.println("|---:|---:|---|---|");
+        for (long delta = -0x40; delta <= 0x80; delta += 8) {
+            Address slot;
+            try {
+                slot = referenceAddress.add(delta);
+            } catch (Exception ex) {
+                continue;
+            }
+            ReferenceIterator refs = currentProgram.getReferenceManager().getReferencesTo(slot);
+            int emitted = 0;
+            while (refs.hasNext() && emitted < 12) {
+                Reference ref = refs.next();
+                Function owner = currentProgram.getFunctionManager()
+                    .getFunctionContaining(ref.getFromAddress());
+                out.printf("| `%s` | `%s` | %s | %s |%n",
+                    slot, ref.getFromAddress(),
+                    escape(ref.getReferenceType().toString()),
+                    owner == null ? "unknown" : "`" + escape(owner.getName()) + "`");
+                emitted++;
+            }
+        }
+        out.println();
     }
 
 
