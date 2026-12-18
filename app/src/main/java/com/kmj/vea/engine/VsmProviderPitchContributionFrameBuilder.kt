@@ -124,8 +124,7 @@ internal object VsmProviderPitchContributionFrameBuilder {
         val selector4 = expandCurve(
             curve = selector4Curve,
             tempoMap = tempoMap,
-            frameOriginTick = frameOriginTick,
-            providerPositionTick = providerPositionTick,
+            timeOriginTick = timeOriginTick,
             frameCount = frameCount,
             convertValue = ::normalizeSelector4
         )
