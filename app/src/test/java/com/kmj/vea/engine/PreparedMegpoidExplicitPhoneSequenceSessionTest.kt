@@ -287,14 +287,16 @@ class PreparedMegpoidExplicitPhoneSequenceSessionTest {
             maximumFrequencyHz = 1000f
         )
 
-        assertEquals(49, pitchInputs.frameCount)
+        // 0.01f widens to 0.009999999776..., so ceil(0.49 / period)
+        // is 50 while the native phone ownership cast truncates to 49.
+        assertEquals(50, pitchInputs.frameCount)
         assertEquals(49, result.frameAlignment!!.frameCount)
         assertEquals(49, pitchInputs.preparedEvents.size)
         assertTrue(pitchInputs.fundamentalFrequencyHzByFrame.all {
             kotlin.math.abs(it - 261.62558f) < 0.001f
         })
         assertTrue(pitchInputs.gateByFrame.all { it == 0f || it == 1f })
-        assertEquals(49 * 4, pitchInputs.gaussianDistributionByFrame.size)
+        assertEquals(50 * 4, pitchInputs.gaussianDistributionByFrame.size)
         assertTrue(pitchInputs.gaussianDistributionByFrame.all { it.isFinite() })
     }
 
