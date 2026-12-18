@@ -44,7 +44,22 @@ public class ExportVsmProviderOwner extends GhidraScript {
         }
 
         Address vftable = toAddr(PROVIDER_VFTABLE);
-        Address locator = vftable.subtract(8);
+        long locatorPointer = currentProgram.getMemory().getLong(vftable.subtract(8));
+        Address locator = toAddr(locatorPointer);
+        LinkedHashMap<Address, String> methodOwnerVftables =
+            findVftablesContaining(toAddr("18012cab0"));
+        for (Address ownerTable : methodOwnerVftables.keySet()) {
+            ReferenceIterator ownerRefs = currentProgram.getReferenceManager()
+                .getReferencesTo(ownerTable);
+            while (ownerRefs.hasNext()) {
+                Reference ref = ownerRefs.next();
+                Function ownerFunction = currentProgram.getFunctionManager()
+                    .getFunctionContaining(ref.getFromAddress());
+                if (ownerFunction != null) {
+                    functions.put(ownerFunction.getEntryPoint(), ownerFunction);
+                }
+            }
+        }
 
         try (PrintWriter out = new PrintWriter(Files.newBufferedWriter(
                 output.toPath(), StandardCharsets.UTF_8))) {
@@ -70,7 +85,8 @@ public class ExportVsmProviderOwner extends GhidraScript {
                 int selfRva = currentProgram.getMemory().getInt(locator.add(20));
                 out.println("| Field | Value |");
                 out.println("|---|---:|");
-                out.println("| COL address | `" + locator + "` |");
+                out.println("| vftable[-1] COL pointer | `0x" + Long.toHexString(locatorPointer) + "` |");
+            out.println("| COL address | `" + locator + "` |");
                 out.println("| signature | `0x" + Integer.toHexString(signature) + "` |");
                 out.println("| offset | " + offset + " |");
                 out.println("| cdOffset | " + cdOffset + " |");
@@ -133,7 +149,51 @@ public class ExportVsmProviderOwner extends GhidraScript {
             decompiler.setOptions(new DecompileOptions());
             decompiler.openProgram(currentProgram);
             try {
-                out.println("## Target and constructor decompilations");
+    
+            out.println("## Vftables containing FUN_18012CAB0");
+            out.println();
+            out.println("The target method is searched in named vftable arrays. Any table found here is the class-level owner candidate for FUN_18012CAB0; its constructor xrefs are included for field-provenance review.");
+            out.println();
+            out.println("| Vftable symbol | Address | Method offset | RTTI type |");
+            out.println("|---|---:|---:|---|");
+            for (Map.Entry<Address, String> entry : methodOwnerVftables.entrySet()) {
+                out.printf("| `%s` | `%s` | `%s` | `%s` |%n",
+                    escape(entry.getValue()),
+                    entry.getKey(),
+                    findMethodOffset(entry.getKey(), toAddr("18012cab0")),
+                    escape(readRttiName(entry.getKey())));
+            }
+            if (methodOwnerVftables.isEmpty()) {
+                out.println("| - | - | - | no named vftable contains the method pointer |");
+            }
+            out.println();
+            for (Map.Entry<Address, String> entry : methodOwnerVftables.entrySet()) {
+                out.println("### References to `" + escape(entry.getValue()) +
+                    "` at `" + entry.getKey() + "`");
+                out.println();
+                out.println("| Reference from | Owner function | Instruction |");
+                out.println("|---:|---|---|");
+                ReferenceIterator refs = currentProgram.getReferenceManager()
+                    .getReferencesTo(entry.getKey());
+                int count = 0;
+                while (refs.hasNext() && count < 100) {
+                    monitor.checkCancelled();
+                    Reference ref = refs.next();
+                    Function owner = currentProgram.getFunctionManager()
+                        .getFunctionContaining(ref.getFromAddress());
+                    Instruction instruction =
+                        currentProgram.getListing().getInstructionAt(ref.getFromAddress());
+                    out.printf("| `%s` | %s | `%s` |%n",
+                        ref.getFromAddress(),
+                        owner == null ? "unknown" : "`" + escape(owner.getName()) + "`",
+                        instruction == null ? "-" : escape(instruction.toString()));
+                    count++;
+                }
+                if (count == 0) out.println("| - | no references recovered | - |");
+                out.println();
+            }
+
+            out.println("## Target, owning-class, and constructor decompilations");
                 out.println();
                 for (Map.Entry<Address, Function> entry : functions.entrySet()) {
                     monitor.checkCancelled();
@@ -207,6 +267,60 @@ public class ExportVsmProviderOwner extends GhidraScript {
             out.println("- Static analysis only; no vendor code is executed.");
         }
         println("VSM selector provider owner report written: " + output.getAbsolutePath());
+    }
+
+
+    private LinkedHashMap<Address, String> findVftablesContaining(Address target) {
+        LinkedHashMap<Address, String> result = new LinkedHashMap<>();
+        ghidra.program.model.symbol.SymbolIterator symbols =
+            currentProgram.getSymbolTable().getAllSymbols(true);
+        while (symbols.hasNext()) {
+            monitor.checkCancelled();
+            Symbol symbol = symbols.next();
+            String name = symbol.getName();
+            if (name == null || !name.startsWith("vftable") ||
+                    name.contains("meta_ptr")) continue;
+            Address table = symbol.getAddress();
+            try {
+                for (long offset = 0; offset <= 0x1000; offset += 8) {
+                    long pointer = currentProgram.getMemory().getLong(table.add(offset));
+                    if (pointer == target.getOffset()) {
+                        result.put(table, name + " +0x" + Long.toHexString(offset));
+                        break;
+                    }
+                }
+            } catch (Exception ignored) {
+                // Stop scanning this table if its readable memory range ends.
+            }
+        }
+        return result;
+    }
+
+    private String findMethodOffset(Address table, Address target) {
+        try {
+            for (long offset = 0; offset <= 0x1000; offset += 8) {
+                if (currentProgram.getMemory().getLong(table.add(offset)) == target.getOffset()) {
+                    return "+0x" + Long.toHexString(offset);
+                }
+            }
+        } catch (Exception ignored) {
+        }
+        return "unknown";
+    }
+
+    private String readRttiName(Address table) {
+        try {
+            long colPointer = currentProgram.getMemory().getLong(table.subtract(8));
+            Address col = toAddr(colPointer);
+            int signature = currentProgram.getMemory().getInt(col);
+            if (signature != 1) return "COL signature 0x" + Integer.toHexString(signature);
+            int typeDescriptorRva = currentProgram.getMemory().getInt(col.add(12));
+            Address typeDescriptor = currentProgram.getImageBase()
+                .add(Integer.toUnsignedLong(typeDescriptorRva));
+            return readCString(typeDescriptor.add(0x10), 512);
+        } catch (Exception ex) {
+            return "RTTI unavailable: " + ex.getClass().getSimpleName();
+        }
     }
 
     private Function functionAt(String hex) {
