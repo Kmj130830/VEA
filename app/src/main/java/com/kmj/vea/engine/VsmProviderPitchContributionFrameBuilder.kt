@@ -88,12 +88,12 @@ internal class VsmProviderPitchContributionFrameSnapshot(
  * Portable reconstruction of the distinct per-frame pitch contribution
  * produced by VSM's FUN_18007B7C0 for its selector-2 and selector-4 inputs.
  *
- * The frame coordinate is the same render timeline used by the Note-local
- * DirectPitches expander: tempo-map elapsed time from [frameOriginTick] to
- * frameOriginTick + [providerPositionTick] + each provider boundary tick,
- * a 0.5-second lead-in, 44.1 kHz sample rounding, then 256-sample frame
- * rounding. The selector lanes remain independent until their final
- * element-wise combination.
+ * Each provider boundary is converted from the single tempo-map origin
+ * supplied by the caller: elapsed time between [timeOriginTick] and
+ * timeOriginTick + entryTickOffset, followed by the native 0.5-second
+ * lead-in, 44.1 kHz sample rounding, and 256-sample frame rounding.
+ * The selector lanes remain independent until their final element-wise
+ * combination.
  */
 internal object VsmProviderPitchContributionFrameBuilder {
     const val SELECTOR_2_BASE = 2
@@ -107,8 +107,7 @@ internal object VsmProviderPitchContributionFrameBuilder {
         selector2Curve: VsmProviderFrameParameterCurveSnapshot,
         selector4Curve: VsmProviderFrameParameterCurveSnapshot,
         tempoMap: VsmTempoMap,
-        frameOriginTick: Long,
-        providerPositionTick: Long,
+        timeOriginTick: Long,
         frameCount: Int
     ): VsmProviderPitchContributionFrameSnapshot {
         require(frameCount > 0) {
@@ -118,8 +117,7 @@ internal object VsmProviderPitchContributionFrameBuilder {
         val selector2 = expandCurve(
             curve = selector2Curve,
             tempoMap = tempoMap,
-            frameOriginTick = frameOriginTick,
-            providerPositionTick = providerPositionTick,
+            timeOriginTick = timeOriginTick,
             frameCount = frameCount,
             convertValue = Int::toFloat
         )
@@ -155,8 +153,7 @@ internal object VsmProviderPitchContributionFrameBuilder {
     private fun expandCurve(
         curve: VsmProviderFrameParameterCurveSnapshot,
         tempoMap: VsmTempoMap,
-        frameOriginTick: Long,
-        providerPositionTick: Long,
+        timeOriginTick: Long,
         frameCount: Int,
         convertValue: (Int) -> Float
     ): FloatArray {
@@ -170,8 +167,8 @@ internal object VsmProviderPitchContributionFrameBuilder {
             val boundaryFrame =
                 VsmNoteDirectPitchFrameIndexBuilder.frameIndexForNoteTick(
                     tempoMap = tempoMap,
-                    frameOriginTick = frameOriginTick,
-                    notePositionTick = providerPositionTick,
+                    frameOriginTick = timeOriginTick,
+                    notePositionTick = 0L,
                     directPitchTickOffset = point.tickOffset
                 )
             val boundedEnd = minOf(boundaryFrame, frameCount.toLong())
