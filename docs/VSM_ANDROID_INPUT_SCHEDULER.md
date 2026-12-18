@@ -270,3 +270,28 @@ to a live VSM provider, the Megpoid sequence-feature matrix or PCM output.
 Evidence: static Ghidra decompilation of `FUN_18007B7C0` and its callsite
 at `FUN_18014809D` within `FUN_180147F00`. No vendor code was executed;
 numeric parity still requires authorized captured vectors.
+
+
+### Provider position tick in selector frame mapping
+
+The frame coordinate in `FUN_18007B7C0` uses two caller-supplied tick values
+before adding each provider entry's relative tick:
+
+```text
+elapsed = secondsBetween(frameOriginTick,
+                         frameOriginTick + providerPositionTick + entryTickOffset)
+```
+
+For the main Note caller `FUN_180147F00`, the first value is the requested
+frame origin (`param_4`) and the second is the tick returned by the
+surrounding render-context accessor (`iVar4`). The same pair is passed to
+both selector-2 and selector-4 expansion. Treating the second value as zero
+would shift every curve boundary when rendering a nonzero note/context
+position.
+
+`VsmProviderPitchContributionFrameBuilder.build()` therefore now requires
+`providerPositionTick` explicitly. A regression test verifies that a
+480-tick provider position shifts the selector boundaries from frames
+86/172 to frames 172/258 at 120 BPM. This remains a portable reconstruction
+of the native timebase; the provider object/type and its editor-side source
+are still being traced.
