@@ -328,6 +328,13 @@ class PreparedMegpoidExplicitPhoneSequenceSessionTest {
         assertThrows(IllegalStateException::class.java) {
             result.buildNativeTimedFrameInputMatrix()
         }
+        assertThrows(IllegalStateException::class.java) {
+            result.buildFramePitchInputs(
+                distributionWidth = 4,
+                minimumFrequencyHz = 100f,
+                maximumFrequencyHz = 1000f
+            )
+        }
     }
 
     @Test
