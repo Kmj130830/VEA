@@ -23,8 +23,7 @@ class VsmProviderPitchContributionFrameBuilderTest {
                 )
             ),
             tempoMap = VsmTempoMap(),
-            frameOriginTick = 0,
-            providerPositionTick = 0L,
+            timeOriginTick = 0L,
             frameCount = 200
         )
 
@@ -61,8 +60,7 @@ class VsmProviderPitchContributionFrameBuilderTest {
                 points = emptyList()
             ),
             tempoMap = VsmTempoMap(),
-            frameOriginTick = 0,
-            providerPositionTick = 0L,
+            timeOriginTick = 0L,
             frameCount = 4
         )
 
@@ -116,8 +114,7 @@ class VsmProviderPitchContributionFrameBuilderTest {
                 points = emptyList()
             ),
             tempoMap = VsmTempoMap(),
-            frameOriginTick = 0,
-            providerPositionTick = 0L,
+            timeOriginTick = 0L,
             frameCount = 100
         )
         val copiedLane = tracks.copySelector2BaseValues()
@@ -143,20 +140,19 @@ class VsmProviderPitchContributionFrameBuilderTest {
                 points = emptyList()
             ),
             tempoMap = VsmTempoMap(),
-            frameOriginTick = 0,
-            providerPositionTick = 480L,
-            frameCount = 270
+            timeOriginTick = 480L,
+            frameCount = 180
         )
 
-        // The native helper maps each selector point at origin + provider position + point offset.
-        // At 120 BPM, tick 480 maps to frame 172 and tick 960 maps to frame 258.
-        assertEquals(10f, tracks.selector2BaseValueAt(171), 0f)
-        assertEquals(20f, tracks.selector2BaseValueAt(172), 0f)
-        assertEquals(20f, tracks.selector2BaseValueAt(257), 0f)
-        assertEquals(30f, tracks.selector2BaseValueAt(258), 0f)
-        assertEquals(1_000f, tracks.pitchContributionCentsAt(171), 0f)
-        assertEquals(2_000f, tracks.pitchContributionCentsAt(172), 0f)
-        assertEquals(3_000f, tracks.pitchContributionCentsAt(258), 0f)
+        // The native helper measures from the supplied 480-tick origin.
+        // That origin itself maps to frame 86; the +480 tick boundary maps to 172.
+        assertEquals(10f, tracks.selector2BaseValueAt(85), 0f)
+        assertEquals(20f, tracks.selector2BaseValueAt(86), 0f)
+        assertEquals(20f, tracks.selector2BaseValueAt(171), 0f)
+        assertEquals(30f, tracks.selector2BaseValueAt(172), 0f)
+        assertEquals(1_000f, tracks.pitchContributionCentsAt(85), 0f)
+        assertEquals(2_000f, tracks.pitchContributionCentsAt(86), 0f)
+        assertEquals(3_000f, tracks.pitchContributionCentsAt(172), 0f)
     }
 
     @Test
