@@ -102,6 +102,7 @@ extern "C" VeaS5TensorStatus vea_s5_stride2_conv1d_projection_f32(
     }
     (void)input_count;
     (void)weight_count;
+    (void)output_count;
 
     try {
         // Lower the strided convolution to [channel*tap][outputPosition].
@@ -175,6 +176,7 @@ extern "C" VeaS5TensorStatus vea_s5_upsample2_conv3_projection_f32(
     }
     (void)input_count;
     (void)weight_count;
+    (void)output_count;
 
     try {
         std::vector<float> upsampled(upsampled_count, 0.0f);
