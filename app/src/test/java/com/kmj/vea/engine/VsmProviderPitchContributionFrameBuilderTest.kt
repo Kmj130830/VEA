@@ -126,7 +126,7 @@ class VsmProviderPitchContributionFrameBuilderTest {
 
 
     @Test
-    fun appliesTheProviderPositionTickBeforeMappingSelectorBoundaries() {
+    fun usesOneTempoMapOriginForProviderSelectorBoundaries() {
         val tracks = VsmProviderPitchContributionFrameBuilder.build(
             selector2Curve = VsmProviderFrameParameterCurveSnapshot(
                 defaultRawValue = 10,
@@ -162,8 +162,7 @@ class VsmProviderPitchContributionFrameBuilderTest {
                 selector2Curve = VsmProviderFrameParameterCurveSnapshot(0, emptyList()),
                 selector4Curve = VsmProviderFrameParameterCurveSnapshot(8191, emptyList()),
                 tempoMap = VsmTempoMap(),
-                frameOriginTick = 0,
-                providerPositionTick = 0L,
+                timeOriginTick = 0L,
                 frameCount = 0
             )
         }
