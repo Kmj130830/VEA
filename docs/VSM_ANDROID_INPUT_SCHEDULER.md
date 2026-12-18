@@ -639,3 +639,41 @@ call contract (`+0x158), `+0x168), and `+0x188)). The next
 Ghidra pass adds the missing factory helpers and searches both the
 ScoreElement symbols and its named vftable slots before any runtime
 integration is attempted.
+
+### Correction: ScoreElement is cached score data, not the provider object
+
+The expanded helper report from workflow run
+[50328983954](https://github.com/Kmj130830/VEA/actions/runs/50328983954),
+commit `33c8b9fe4db949e027d33b9aaafdb06d4d012520`, resolves an important
+ambiguity in the `+0x90) context layout. The earlier heading that called
+`ScoreElement` a provider source-object candidate was too broad and is
+superseded by this clarification.
+
+The context at outer-object `+0x90) is a three-qword structure for the
+relevant fields:
+
+| Context offset | Verified use |
+|---:|---|
+| `+0x00` | Existing provider/root object pointer; used by `FUN_1801472A0` to read its Sequence interface at object `+0x20`, and scalar fields at `+0x38` and `+0x78`. |
+| `+0x08` | Shared pointer supplied by `FUN_18012C7A0`; a ScoreList produced from file data or an existing score collection. |
+| `+0x10` | Secondary/cached ScoreList built by `FUN_180014E30` from the object at context `+0x08`. |
+
+The file path helper `FUN_180012DA0` constructs one or more
+`std::_Ref_count_obj2<Yamaha::VOCALOID::VSM::ScoreElement>` items,
+then `FUN_180014750` wraps their shared references in a
+`Yamaha::VOCALOID::VSM::ScoreList`. `FUN_180014E30` likewise builds
+a ScoreList from the existing list's items, and returns a shared reference
+to that list. In `FUN_1801472A0), the passed-in shared pointer is stored
+at context `+0x08`, and the newly built ScoreList at context `+0x10`.
+
+Crucially, `FUN_1801472A0` does **not** assign context `+0x00).
+It dereferences the pre-existing object there and obtains its
+`ISequence*` member at object `+0x20), dynamic-casts it to
+`Yamaha::VOCALOID::VSM::Sequence`, then queries its score data.
+Thus the ScoreElement/ScoreList factories explain the data/cache inputs
+that accompany provider updates; they do not identify the selector-provider
+object passed to `FUN_18007B7C0).
+
+The actual dynamic type and constructor path for context `+0x00) remain
+unresolved. The next trace must follow where that first qword is initialized
+or replaced, separately from the ScoreList lifecycle at `+0x08/+0x10).
