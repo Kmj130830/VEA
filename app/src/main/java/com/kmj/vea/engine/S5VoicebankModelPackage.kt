@@ -719,43 +719,33 @@ data class S5VoicebankModelPackage(
             "Dense output width ${denseDimensions.outputFeatures} does not match residual channels $channels."
         }
 
-        val temporalStages = buildList {
-            for (index in 0 until runtimeOptionsDescriptor.temporalTransitionCount) {
-                val weights = sequenceOperatorTensorIndex.requireTensor(
-                    S5MegpoidSequenceOperatorFactory.TEMPORAL_WEIGHTS, index
-                )
-                val bias = sequenceOperatorTensorIndex.requireTensor(
-                    S5MegpoidSequenceOperatorFactory.TEMPORAL_BIAS, index
-                )
-                require(weights.descriptorMetadata == listOf(channels, channels, 3, 1)) {
-                    "Temporal[$index] metadata does not match [32,32,3,1]."
-                }
-                require(bias.descriptorMetadata == listOf(channels)) {
-                    "Temporal[$index] bias metadata does not match [32]."
-                }
-                add(
-                    prepareTemporalProjection(
-                        sequenceIndex = index,
-                        inputFeatures = channels,
-                        outputFeatures = channels,
-                        kernelSize = 3,
-                        biasEnabled = true,
-                        tensorDecoder = tensorDecoder
-                    )
-                )
-            }
+        // Validate the complete VTB2 family inventory before decoding any
+        // transition weights. This rejects partial/mixed configurations and
+        // prevents the absent standard Banked family from being substituted.
+        val transitionInventory =
+            sequenceOperatorTensorIndex.requireMegpoidV7AlternateSequenceTransitionInventory(
+                channels = channels,
+                kernelWidth = 3,
+                transitionCount = runtimeOptionsDescriptor.temporalTransitionCount
+            )
+
+        val temporalStages = transitionInventory.transitions.map { transition ->
+            S5MegpoidTemporalStridedConvolution(
+                inputFeatures = channels,
+                outputFeatures = channels,
+                kernelSize = transitionInventory.kernelWidth,
+                weights = transition.temporalWeights.decodeFloatArray(tensorDecoder),
+                bias = transition.temporalBias.decodeFloatArray(tensorDecoder)
+            )
         }
 
-        val alternateStages = buildList {
-            for (index in 0 until runtimeOptionsDescriptor.temporalTransitionCount) {
-                add(
-                    prepareAlternateTemporalProjection(
-                        sequenceIndex = index,
-                        channels = channels,
-                        tensorDecoder = tensorDecoder
-                    )
-                )
-            }
+        val alternateStages = transitionInventory.transitions.map { transition ->
+            S5MegpoidAlternateTemporalProjection(
+                inputFeatures = channels,
+                outputFeatures = channels,
+                weights = transition.alternateWeights.decodeFloatArray(tensorDecoder),
+                bias = transition.alternateBias.decodeFloatArray(tensorDecoder)
+            )
         }
 
         return S5MegpoidAlternateSequenceTransitionPipeline.fromModelStages(
