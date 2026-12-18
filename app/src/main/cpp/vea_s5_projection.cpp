@@ -16,13 +16,6 @@ bool MultiplyOverflow(size_t a, size_t b, size_t* out) {
     return false;
 }
 
-bool AddOverflow(size_t a, size_t b, size_t* out) {
-    if (out == nullptr || b > std::numeric_limits<size_t>::max() - a) {
-        return true;
-    }
-    *out = a + b;
-    return false;
-}
 }  // namespace
 
 extern "C" VeaS5TensorStatus vea_s5_vtmg_bank_to_v0_naive_a_f32(
