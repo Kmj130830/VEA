@@ -180,13 +180,16 @@ now accepts the owned `VsmComposedNotePitchFrameSnapshot` and advances the
 stateful native excitation session once for every composed frame, in order.
 
 For each frame it reads the composed pitch-cents lane (the Note-frame
-consumer's +0x0C/+0x10 value), applies the loaded voicebank's active
-`pitch_range` bounds through the existing A4-relative converter, and calls
-the native provider-frame path. The call preserves the excitation generator's
-phase state, zero-filled native history ring, delayed read cursor, and
-per-frame FFT-skip gate. It returns the per-frame phase trajectory, exact
-provider excitation hop (+0xB8 equivalent), and optional excitation-only
-complex FFT.
+consumer's +0x0C/+0x10 value), applies the VSM region callback's exact cents
+clamp to [-6900, 6200] (NaN becomes -6900), then applies the loaded
+voicebank's active `pitch_range` bounds through the existing A4-relative
+converter and calls the native provider-frame path. In particular, the
+missing DirectPitches sentinel is clamped to -6900 cents before the
+below-40-Hz bypass; it is not converted directly from -Float.MAX_VALUE.
+The call preserves the excitation generator's phase state, zero-filled
+native history ring, delayed read cursor, and per-frame FFT-skip gate. It
+returns the per-frame phase trajectory, exact provider excitation hop
+(+0xB8 equivalent), and optional excitation-only complex FFT.
 
 The regression test composes a three-frame note pitch window and compares
 the batch bridge frame-by-frame against explicit F0 calls at 440 Hz, 880 Hz,
