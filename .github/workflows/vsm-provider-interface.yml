@@ -7,6 +7,7 @@ on:
       - "Editor.zip"
       - "tools/inspect_editor_zip.py"
       - "tools/ghidra/ExportVsmProviderInterface.java"
+      - "tools/ghidra/ExportVsmProviderOwner.java"
       - ".github/workflows/vsm-provider-interface.yml"
 
 permissions:
@@ -55,6 +56,18 @@ jobs:
             -postScript ExportVsmProviderInterface.java "$PWD/build/vsm-provider-interface/ghidra/VSM_PROVIDER_INTERFACE.md" \
             -analysisTimeoutPerFile 600 -deleteProject
           test -s build/vsm-provider-interface/ghidra/VSM_PROVIDER_INTERFACE.md
+
+      - name: Trace provider vftable owner and constructor references
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p build/vsm-provider-interface/owner
+          "$GHIDRA_HEADLESS" "$PWD/build/vsm-provider-interface/project" VEA_VSM_PROVIDER_OWNER \
+            -process VSM.dll \
+            -scriptPath "$PWD/tools/ghidra" \
+            -postScript ExportVsmProviderOwner.java "$PWD/build/vsm-provider-interface/owner/VSM_PROVIDER_OWNER.md" \
+            -analysisTimeoutPerFile 600
+          test -s build/vsm-provider-interface/owner/VSM_PROVIDER_OWNER.md
 
       - name: Record static-only scope
         run: |
