@@ -941,6 +941,23 @@ data class S5VoicebankModelPackage(
         tensorDecoder: S5TypedTensorDecoder = NativeS5TypedTensorDecoder
     ): S5MegpoidNativeParameterSet =
         namedLayerTensorIndex.prepareNativeParameterSet(tensorDecoder)
+
+    /**
+     * Prepares an operator-ready view of the shared VOCALOID7.vtmg graph
+     * using the package's already-indexed tensors. This remains separate from
+     * the AI_Megpoid.vtb2 Temporal/Alternate sequence pipeline: it does not
+     * assign these nine layers to the VSM sequence descriptors or execute a
+     * complete renderer graph.
+     */
+    fun prepareSharedVtmgProjectionPlan(
+        tensorDecoder: S5TypedTensorDecoder = NativeS5TypedTensorDecoder,
+        convertBanked: (FloatArray, Int, Int, Int, Int) -> FloatArray =
+            NativeS5TensorBridge::convertVtmgBankWeightsForV0Naive
+    ): S5VtmgMegpoidGraphPlan = S5VtmgMegpoidGraphPlanBuilder.build(
+        index = namedLayerTensorIndex,
+        tensorDecoder = tensorDecoder,
+        convertBanked = convertBanked
+    )
 }
 
 class S5VoicebankModelPackageAssembler(
