@@ -236,9 +236,10 @@ public class ExportVsmProviderOwner extends GhidraScript {
             out.println("| Candidate start | preceding qword | COL signature | RTTI type |");
             out.println("|---:|---:|---:|---|");
             for (String candidateHex : new String[] {
-                    "180363820", "180363828", "180363830", "180363838",
-                    "180363840", "180363848", "180363850", "180363858",
-                    "180363860", "1803638e8"
+                    "1803637f8", "180363800", "180363808", "180363810",
+                    "180363818", "180363820", "180363828", "180363830",
+                    "180363838", "180363840", "180363848", "180363850",
+                    "180363858", "180363860", "1803638e8"
             }) {
                 try {
                     Address candidate = toAddr(candidateHex);
@@ -504,7 +505,7 @@ public class ExportVsmProviderOwner extends GhidraScript {
         out.println();
         out.println("| Slot address | Reference from | Type | Owner |");
         out.println("|---:|---:|---|---|");
-        for (long delta = -0x40; delta <= 0x80; delta += 8) {
+        for (long delta = -0x50; delta <= 0x80; delta += 8) {
             Address slot;
             try {
                 slot = referenceAddress.add(delta);
