@@ -107,6 +107,22 @@ data class PreparedMegpoidRuntime(
         )
 
     /**
+     * Prepares the separate shared VTMG base-graph projection plan.
+     *
+     * This is not automatically inserted into the active VTB2
+     * Dense/Temporal/Alternate/Residual sequence pipeline because the
+     * renderer descriptor-to-VTMG-stage binding is not yet established.
+     */
+    fun prepareSharedVtmgProjectionPlan(
+        tensorDecoder: S5TypedTensorDecoder = NativeS5TypedTensorDecoder,
+        convertBanked: (FloatArray, Int, Int, Int, Int) -> FloatArray =
+            NativeS5TensorBridge::convertVtmgBankWeightsForV0Naive
+    ): S5VtmgMegpoidGraphPlan = modelPackage.prepareSharedVtmgProjectionPlan(
+        tensorDecoder = tensorDecoder,
+        convertBanked = convertBanked
+    )
+
+    /**
      * Creates the complete model-backed AI Megpoid V7 Alternate sequence
      * pipeline using this runtime's already compiled residual blocks.
      *
