@@ -229,6 +229,92 @@ class S5MegpoidSequenceOperatorTensorIndexTest {
     }
 
     @Test
+    fun validatesTheCompleteMegpoidV7AlternateTransitionTensorInventory() {
+        val tensors = linkedMapOf<Pair<S5MegpoidSequenceOperatorFactory, Int>, FloatArray>()
+        val metadata = linkedMapOf<Pair<S5MegpoidSequenceOperatorFactory, Int>, List<Int>>()
+        for (index in 0..2) {
+            val temporalWeights = S5MegpoidSequenceOperatorFactory.TEMPORAL_WEIGHTS to index
+            val temporalBias = S5MegpoidSequenceOperatorFactory.TEMPORAL_BIAS to index
+            val alternateWeights = S5MegpoidSequenceOperatorFactory.ALTERNATE_WEIGHTS to index
+            val alternateBias = S5MegpoidSequenceOperatorFactory.ALTERNATE_BIAS to index
+            tensors[temporalWeights] = FloatArray(32 * 32 * 3)
+            tensors[temporalBias] = FloatArray(32)
+            tensors[alternateWeights] = FloatArray(32 * 32 * 3)
+            tensors[alternateBias] = FloatArray(32)
+            metadata[temporalWeights] = listOf(32, 32, 3, 1)
+            metadata[temporalBias] = listOf(32)
+            metadata[alternateWeights] = listOf(32, 32, 3, 1)
+            metadata[alternateBias] = listOf(32)
+        }
+
+        val fixture = fixture(tensors, metadata)
+        val inventory = S5MegpoidSequenceOperatorTensorIndex.build(fixture.tree)
+            .requireMegpoidV7AlternateSequenceTransitionInventory()
+
+        assertEquals(32, inventory.channels)
+        assertEquals(3, inventory.kernelWidth)
+        assertEquals(listOf(0, 1, 2), inventory.transitions.map { it.sequenceIndex })
+        inventory.transitions.forEach { transition ->
+            assertEquals(32 * 32 * 3, transition.temporalWeights.elementCount)
+            assertEquals(32, transition.temporalBias.elementCount)
+            assertEquals(32 * 32 * 3, transition.alternateWeights.elementCount)
+            assertEquals(32, transition.alternateBias.elementCount)
+            assertEquals(listOf(32, 32, 3, 1), transition.temporalWeights.descriptorMetadata)
+            assertEquals(listOf(32, 32, 3, 1), transition.alternateWeights.descriptorMetadata)
+        }
+    }
+
+    @Test
+    fun rejectsIncompleteOrBankedMegpoidV7TransitionInventories() {
+        val temporalWeights = S5MegpoidSequenceOperatorFactory.TEMPORAL_WEIGHTS to 0
+        val temporalBias = S5MegpoidSequenceOperatorFactory.TEMPORAL_BIAS to 0
+        val alternateWeights = S5MegpoidSequenceOperatorFactory.ALTERNATE_WEIGHTS to 0
+        val alternateBias = S5MegpoidSequenceOperatorFactory.ALTERNATE_BIAS to 0
+        val incomplete = fixture(
+            tensors = mapOf(
+                temporalWeights to FloatArray(32 * 32 * 3),
+                temporalBias to FloatArray(32),
+                alternateWeights to FloatArray(32 * 32 * 3),
+                alternateBias to FloatArray(32)
+            ),
+            metadata = mapOf(
+                temporalWeights to listOf(32, 32, 3, 1),
+                temporalBias to listOf(32),
+                alternateWeights to listOf(32, 32, 3, 1),
+                alternateBias to listOf(32)
+            )
+        )
+        assertThrows(IllegalArgumentException::class.java) {
+            S5MegpoidSequenceOperatorTensorIndex.build(incomplete.tree)
+                .requireMegpoidV7AlternateSequenceTransitionInventory()
+        }
+
+        val completeTensors = linkedMapOf<Pair<S5MegpoidSequenceOperatorFactory, Int>, FloatArray>()
+        val completeMetadata = linkedMapOf<Pair<S5MegpoidSequenceOperatorFactory, Int>, List<Int>>()
+        for (index in 0..2) {
+            val tw = S5MegpoidSequenceOperatorFactory.TEMPORAL_WEIGHTS to index
+            val tb = S5MegpoidSequenceOperatorFactory.TEMPORAL_BIAS to index
+            val aw = S5MegpoidSequenceOperatorFactory.ALTERNATE_WEIGHTS to index
+            val ab = S5MegpoidSequenceOperatorFactory.ALTERNATE_BIAS to index
+            completeTensors[tw] = FloatArray(32 * 32 * 3)
+            completeTensors[tb] = FloatArray(32)
+            completeTensors[aw] = FloatArray(32 * 32 * 3)
+            completeTensors[ab] = FloatArray(32)
+            completeMetadata[tw] = listOf(32, 32, 3, 1)
+            completeMetadata[tb] = listOf(32)
+            completeMetadata[aw] = listOf(32, 32, 3, 1)
+            completeMetadata[ab] = listOf(32)
+        }
+        val bankedWeights = S5MegpoidSequenceOperatorFactory.BANKED_LINEAR_WEIGHTS to 0
+        completeTensors[bankedWeights] = FloatArray(32 * 32 * 3)
+        val bankedFixture = fixture(completeTensors, completeMetadata)
+        assertThrows(IllegalArgumentException::class.java) {
+            S5MegpoidSequenceOperatorTensorIndex.build(bankedFixture.tree)
+                .requireMegpoidV7AlternateSequenceTransitionInventory()
+        }
+    }
+
+    @Test
     fun rejectsSequenceTensorMetadataThatDoesNotMatchItsPayload() {
         val weightKey = S5MegpoidSequenceOperatorFactory.ALTERNATE_WEIGHTS to 0
         val f = fixture(
