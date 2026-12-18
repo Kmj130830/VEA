@@ -54,10 +54,14 @@ class S5MegpoidNamedLayerTensorIndexTest {
             plan.layerNames
         )
         assertEquals(9, convertedShapes.size)
-        assertEquals(Triple(32, 82, 1), convertedShapes[0])
-        assertEquals(Triple(64, 32, 3), convertedShapes[2])
-        assertEquals(Triple(64, 26, 1), convertedShapes[3])
-        assertEquals(Triple(3, 32, 1), convertedShapes[8])
+        // The graph builder prepares conv/conditioning pairs before the
+        // pre/post Dense layers, so validate the inventory independently
+        // of conversion call order.
+        assertEquals(1, convertedShapes.count { it == Triple(32, 82, 1) })
+        assertEquals(1, convertedShapes.count { it == Triple(32, 32, 1) })
+        assertEquals(3, convertedShapes.count { it == Triple(64, 32, 3) })
+        assertEquals(3, convertedShapes.count { it == Triple(64, 26, 1) })
+        assertEquals(1, convertedShapes.count { it == Triple(3, 32, 1) })
         assertEquals(3, plan.convolutionPairs.size)
     }
 
