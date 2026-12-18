@@ -410,3 +410,32 @@ The bounded vtable scan found no ordinary vtable containing
 `0x180363868` and `0x18042AB54`, with no direct call references
 recovered. A follow-up is inspecting the pointer-table neighborhoods around
 those data references and the enclosing registration/dispatch owner.
+
+
+### Distinguishing the callback data reference from PE unwind metadata
+
+The pointer-neighborhood dump clarified the two data references to
+`FUN_18012CAB0`:
+
+- `0x18042AB54` lies in the PE `.pdata` block. Its qword is
+  `0x0012cb7b0012cab0`, which splits into the function RVA
+  `0x0012cab0` and end RVA `0x0012cb7b`. This is a Windows
+  `RUNTIME_FUNCTION` range record, not a provider pointer or callback
+  registration.
+- `0x180363868` lies in `.rdata` and contains the full code pointer
+  `0x18012CAB0`. Its neighboring qwords also contain function pointers
+  to `FUN_180129130`, `FUN_180129470`, `FUN_1801291A0`,
+  `FUN_180129290`, and other nearby VSM helpers. This is a function-pointer
+  table candidate, but no direct references to the array's individual
+  slots have been recovered.
+- A separate MSVC Complete Object Locator is present at
+  `0x1803638E0`, immediately before a different vftable beginning at
+  `0x1803638E8`. The pointer table entry for `FUN_18012CAB0` is
+  `0x80` bytes before that COL, so it must not be folded into that
+  neighboring vtable.
+
+Consequently, the `.pdata` reference is discarded as unwind metadata;
+the remaining `.rdata` function-pointer table is the real dispatch
+candidate. The containing symbol/table owner and its indexed consumer
+still need to be identified before claiming that it selects the
+`FUN_18012CAB0` callback or its `+0x90` provider.
