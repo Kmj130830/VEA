@@ -23,8 +23,11 @@ public class ExportVsmProviderOwner extends GhidraScript {
         "18007b7c0", "180147f00", "18012cab0",
         "180126840", "180130520", "180130260",
         "180129130", "180129470", "1801291a0", "180129290",
-        "1801292b0", "1801292c0", "1801292d0",
+        "1801292b0", "1801292c0", "1801292d0", "180129310", "180129320",
         "18012c7a0", "18012cb80", "18012cdc0",
+        "180128b50", "18012cf10", "18012d0f0", "18012d110",
+        "18012d220", "18012d380", "18012d590", "180123ba0",
+        "18012ae80", "18012d8a0", "18012d8b0", "18012edc0",
         "18019a9b0", "180172190", "1801712a0",
         "18019ab70", "180175dc0", "18016eb90",
         "18017f3e0", "180176200", "18000dfd0",
@@ -228,7 +231,7 @@ public class ExportVsmProviderOwner extends GhidraScript {
 
             out.println("## RTTI probe for callback-table start candidates");
             out.println();
-            out.println("The function-pointer block at 0x180363820 has not yet been proven to be a vtable. This probe reads the MSVC Complete Object Locator pointer at each candidate start minus eight bytes and decodes a TypeDescriptor only when the COL signature is valid.");
+            out.println("The function-pointer run around 0x180363818 has not yet been proven to be a vtable. This expanded probe checks earlier eight-byte-aligned candidate starts as well as the previously tested 0x180363820 range; it decodes a TypeDescriptor only when the preceding MSVC Complete Object Locator signature is valid.");
             out.println();
             out.println("| Candidate start | preceding qword | COL signature | RTTI type |");
             out.println("|---:|---:|---:|---|");
@@ -256,11 +259,11 @@ public class ExportVsmProviderOwner extends GhidraScript {
 
             out.println("## Contiguous callback function-pointer block around FUN_18012CAB0");
             out.println();
-            out.println("The function pointer at 0x180363868 is located inside a contiguous .rdata block of code addresses. The rows below are a raw slot inventory with xref counts to each target function. The RTTI probe above checks whether this block is a C++ vtable.");
+            out.println("The function pointer at 0x180363868 is located inside a contiguous .rdata run of code addresses. The rows include the immediately preceding function pointer at 0x180363818 so that a possible earlier table boundary is not silently excluded. Target-function xref counts are separate from references to the slot addresses, which are shown in the pointer-neighborhood section.");
             out.println();
             out.println("| Slot address | Raw pointer | Resolved function | Slot xrefs |");
             out.println("|---:|---:|---|---:|");
-            Address callbackTableStart = toAddr("180363820");
+            Address callbackTableStart = toAddr("180363818");
             Address callbackTableEnd = toAddr("1803638d8");
             int callbackSlots = 0;
             for (Address slot = callbackTableStart; slot.compareTo(callbackTableEnd) <= 0;
@@ -470,7 +473,7 @@ public class ExportVsmProviderOwner extends GhidraScript {
         out.println();
         out.println("| Relative offset | Address | Raw qword | Resolved target |");
         out.println("|---:|---:|---:|---|");
-        for (long delta = -0x40; delta <= 0x80; delta += 8) {
+        for (long delta = -0x50; delta <= 0x80; delta += 8) {
             try {
                 Address slot = referenceAddress.add(delta);
                 long value = currentProgram.getMemory().getLong(slot);
@@ -546,7 +549,7 @@ public class ExportVsmProviderOwner extends GhidraScript {
         // Ghidra sometimes leaves static vtable starts unnamed even when
         // their MSVC COL and function-pointer contents are present.
         for (String candidateHex : new String[] {
-                "180363820", "1803638e8"
+                "180363818", "180363820", "1803638e8"
         }) {
             monitor.checkCancelled();
             try {
