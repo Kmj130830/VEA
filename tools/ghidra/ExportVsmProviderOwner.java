@@ -513,19 +513,42 @@ public class ExportVsmProviderOwner extends GhidraScript {
             if (name == null || !name.startsWith("vftable") ||
                     name.contains("meta_ptr")) continue;
             Address table = symbol.getAddress();
+            if (tableContainsFunction(table, target)) {
+                result.put(table, name);
+            }
+        }
+
+        // Ghidra sometimes leaves static vtable starts unnamed even when
+        // their MSVC COL and function-pointer contents are present.
+        for (String candidateHex : new String[] {
+                "180363820", "1803638e8"
+        }) {
+            monitor.checkCancelled();
             try {
-                for (long offset = 0; offset <= 0x200; offset += 8) {
-                    long pointer = currentProgram.getMemory().getLong(table.add(offset));
-                    if (pointer == target.getOffset()) {
-                        result.put(table, name + " +0x" + Long.toHexString(offset));
-                        break;
-                    }
+                Address candidate = toAddr(candidateHex);
+                long colPointer = currentProgram.getMemory().getLong(candidate.subtract(8));
+                Address col = toAddr(colPointer);
+                if (currentProgram.getMemory().getInt(col) != 1) continue;
+                if (tableContainsFunction(candidate, target)) {
+                    result.put(candidate, "unnamed RTTI vftable (" + readRttiName(candidate) + ")");
                 }
             } catch (Exception ignored) {
-                // Stop scanning this table if its readable memory range ends.
+                // A candidate without a valid readable COL is not a vtable.
             }
         }
         return result;
+    }
+
+    private boolean tableContainsFunction(Address table, Address target) {
+        try {
+            for (long offset = 0; offset <= 0x200; offset += 8) {
+                if (currentProgram.getMemory().getLong(table.add(offset)) == target.getOffset()) {
+                    return true;
+                }
+            }
+        } catch (Exception ignored) {
+        }
+        return false;
     }
 
     private String findMethodOffset(Address table, Address target) {
