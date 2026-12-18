@@ -152,7 +152,7 @@ public class ExportVsmProviderOwner extends GhidraScript {
     
             out.println("## Vftables containing FUN_18012CAB0");
             out.println();
-            out.println("The target method is searched in named vftable arrays. Any table found here is the class-level owner candidate for FUN_18012CAB0; its constructor xrefs are included for field-provenance review.");
+            out.println("The target method is searched only within the first 0x200 bytes of each named vftable. This bounds the scan to a realistic slot region and avoids matching unrelated function pointers in neighboring read-only data. A result is still only a class-level candidate until its owning instance is connected to the +0x90 field.");
             out.println();
             out.println("| Vftable symbol | Address | Method offset | RTTI type |");
             out.println("|---|---:|---:|---|");
@@ -219,6 +219,31 @@ public class ExportVsmProviderOwner extends GhidraScript {
                 decompiler.dispose();
             }
 
+            out.println("## All references to FUN_18012CAB0");
+            out.println();
+            out.println("| Reference from | Type | Owner function | Instruction |");
+            out.println("|---:|---|---|---|");
+            ReferenceIterator allTargetReferences = currentProgram.getReferenceManager()
+                .getReferencesTo(toAddr("18012cab0"));
+            int referenceCount = 0;
+            while (allTargetReferences.hasNext() && referenceCount < 200) {
+                Reference ref = allTargetReferences.next();
+                Function owner = currentProgram.getFunctionManager()
+                    .getFunctionContaining(ref.getFromAddress());
+                Instruction instruction =
+                    currentProgram.getListing().getInstructionAt(ref.getFromAddress());
+                out.printf("| `%s` | %s | %s | `%s` |%n",
+                    ref.getFromAddress(),
+                    escape(ref.getReferenceType().toString()),
+                    owner == null ? "unknown" : "`" + escape(owner.getName()) + "`",
+                    instruction == null ? "-" : escape(instruction.toString()));
+                referenceCount++;
+            }
+            if (referenceCount == 0) {
+                out.println("| - | no references recovered | - | - |");
+            }
+            out.println();
+
             out.println("## Direct callers of FUN_18012CAB0");
             out.println();
             out.println("| Caller | Call site |");
@@ -283,7 +308,7 @@ public class ExportVsmProviderOwner extends GhidraScript {
                     name.contains("meta_ptr")) continue;
             Address table = symbol.getAddress();
             try {
-                for (long offset = 0; offset <= 0x1000; offset += 8) {
+                for (long offset = 0; offset <= 0x200; offset += 8) {
                     long pointer = currentProgram.getMemory().getLong(table.add(offset));
                     if (pointer == target.getOffset()) {
                         result.put(table, name + " +0x" + Long.toHexString(offset));
@@ -299,7 +324,7 @@ public class ExportVsmProviderOwner extends GhidraScript {
 
     private String findMethodOffset(Address table, Address target) {
         try {
-            for (long offset = 0; offset <= 0x1000; offset += 8) {
+            for (long offset = 0; offset <= 0x200; offset += 8) {
                 if (currentProgram.getMemory().getLong(table.add(offset)) == target.getOffset()) {
                     return "+0x" + Long.toHexString(offset);
                 }
