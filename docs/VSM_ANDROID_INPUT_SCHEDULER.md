@@ -586,3 +586,26 @@ treated as a concrete selector-provider candidate for the
 `param_1 + 0x90` field. It remains a useful comparison for the property
 tree's nested `CVSVsqObject` wrapper, but the actual provider's vtable and
 dynamic type are still unresolved.
+
+### Method-table candidate belongs to the outer callback object
+
+The 25-entry pointer run at `0x180363818..0x1803638D8` contains
+more than the render callback. Several entries share the same large
+`this)-object layout:
+
+- `FUN_180128B50` uses the lock and shared object at
+  outer-object `+0x380) / `+0x378`.
+- `FUN_18012CF10` reads outer-object `+0xA0`.
+- `FUN_18012C7A0`, `FUN_18012CAB0`, `FUN_18012CB80), and
+  `FUN_18012CDC0` update, render from, validate, and clear the provider
+  context at `+0x90).
+- `FUN_18012D110` uses the same `this) pointer's sequence member at
+  `+0x20), tick value at `+0x38), and event-vector storage around
+  `+0x7C0).
+
+This common field layout makes the pointer run a strong **outer-object
+method-table candidate**. The provider pointer at `+0x90) is a nested
+field within that object, not the table's `this) pointer. The absence of
+an MSVC COL and the lack of recovered references to the table start still
+prevent assigning a normal RTTI-backed C++ class name or proving how the
+table is installed.
