@@ -560,3 +560,29 @@ the qword stored at outer-object `+0x90). The next investigation follows
 the factories and sequence helpers used by `FUN_18012C7A0` and
 `FUN_1801472A0` to identify the concrete object behind that qword,
 rather than extending the `CVSMixer` assumption.
+
+### CVSMixer slot-signature mismatch with the selector dispatch
+
+The slot-address coincidence is weaker than it first appeared. In
+`FUN_18007B7C0`, the provider calls have these argument shapes:
+
+- `+0x158(this, &selector)`
+- `+0x168(this, &selector, &entryIndex)`
+- `+0x188(this, &selector)`
+
+The known `Vsq::CVSMixer` implementation at
+`0x1802E0B08` resolves those slots to
+`FUN_18017F3E0`, `FUN_180176200`, and
+`VIS_VSM_WIVSMPanpot_defaultValue`. The first implementation treats its
+second argument as a vector-like begin/end/capacity object and appends the
+nested `CVSVsqObject` pointer; the second forwards only `this` to the
+nested object's `+0x40` method. Those observed argument uses do not match
+the selector/count and selector/index call shapes above. The default-value
+slot alone is not enough to establish interface identity.
+
+Combined with the 0x40-byte constructor allocation versus the helper's
+provider-object access through `+0x78`, this means `CVSMixer` is no longer
+treated as a concrete selector-provider candidate for the
+`param_1 + 0x90` field. It remains a useful comparison for the property
+tree's nested `CVSVsqObject` wrapper, but the actual provider's vtable and
+dynamic type are still unresolved.
