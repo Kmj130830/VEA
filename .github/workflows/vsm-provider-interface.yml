@@ -62,7 +62,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p build/vsm-provider-interface/owner
-          "$GHIDRA_HEADLESS" "$PWD/build/vsm-provider-interface/project" VEA_VSM_PROVIDER_OWNER \
+          "$GHIDRA_HEADLESS" "$PWD/build/vsm-provider-interface/project" VEA_VSM_PROVIDER_INTERFACE \
             -process VSM.dll \
             -scriptPath "$PWD/tools/ghidra" \
             -postScript ExportVsmProviderOwner.java "$PWD/build/vsm-provider-interface/owner/VSM_PROVIDER_OWNER.md" \
