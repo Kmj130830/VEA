@@ -232,3 +232,41 @@ region-render window without silently assuming both origins are zero.
 The mapping is tested against the default 120 BPM tempo, a tempo change,
 negative-time rounding and a nonzero origin. These are Kotlin reference tests;
 native numeric parity still requires authorized captured output vectors.
+
+
+## Separate provider pitch-contribution frame lane
+
+The event-pitch-triple report decompiles `FUN_18007B7C0`, called by
+`FUN_180147F00`. It builds a frame-indexed contribution from two separate
+provider selectors:
+
+- Selector 2: an integer default plus ordered time/value entries. The native
+  helper converts the integer values to float and expands them piecewise
+  across the render frame window.
+- Selector 4: a second integer default and time/value sequence. Each value
+  is normalized asymmetrically: nonnegative values are divided by 8191;
+  negative values are multiplied by 0.00012207031.
+- The two expanded tracks are combined as
+  `selector2 * selector4 * 100`.
+
+The result is then added to the Note's cents baseline alongside the
+Note-local DirectPitches value in `FUN_180147F00`. This proves that the
+provider contribution is a separate frame lane, not another view of the
+Note's DirectPitches vector. The provider's UI/property name and the mapping
+from VEA's editor `PitchPoint` objects to selector 2/4 remain unproven.
+
+Android now has `VsmProviderFrameParameterCurveSnapshot` and
+`VsmProviderPitchContributionFrameBuilder`. They preserve the provider
+entry order, expand each selector independently with the recovered tempo /
+44.1 kHz / 256-sample frame coordinate, and expose the combined cents lane.
+Tests cover the two selector schedules, the asymmetric normalization,
+negative-time boundaries and snapshot ownership.
+
+This closes the portable *value-expansion contract* for the recovered
+selector pair only. It does not yet resolve the native provider object's
+concrete type or its editor-side source, and it does not connect this lane
+to a live VSM provider, the Megpoid sequence-feature matrix or PCM output.
+
+Evidence: static Ghidra decompilation of `FUN_18007B7C0` and its callsite
+at `FUN_18014809D` within `FUN_180147F00`. No vendor code was executed;
+numeric parity still requires authorized captured vectors.
