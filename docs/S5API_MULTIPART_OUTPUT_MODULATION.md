@@ -247,3 +247,38 @@ Tests cover:
 - part-major coefficient indexing;
 - extraction of four real/imaginary feature pairs from eight feature rows;
 - complex accumulation signs and arithmetic order.
+
+## Explicit-phone result to independent frame pitch controls — 2026-12-19
+
+`PreparedMegpoidExplicitPhoneSequenceResult.buildFramePitchInputs()` now
+exposes the already-recovered F0, voicing-gate and Gaussian-distribution
+builders directly from a note/phone sequence result. It requires the captured
+phone descriptor +0x30 frame period and explicit caller values for the
+distribution width and the minimum/maximum Gaussian frequency bounds.
+
+The method passes the original `alignment.events` to
+`S5ApiFramePitchInputsBuilder`. This is intentional: the pitch controls
+consume the 0x58 frame-render event preprocessing path, whereas the
+Dense-input phone features are built from their separate 0x38 path. It does
+not feed the 0x38 prepared feature-event rows back into the 0x58 preprocessor.
+
+The returned value contains:
+- frame-indexed F0 in hertz, expanded piecewise-constantly from each source
+  event's +0x10 float value;
+- the independently recovered per-event 0/1 gate expanded over the same
+  ceil-based frame intervals;
+- frame-major Gaussian pitch-distribution rows derived from that F0 track.
+
+The different native frame-count rules remain explicit. Pitch F0/gate expansion
+uses `ceil(lastEvent.end / framePeriod)`; timed phone ownership uses a
+truncating integer conversion. The new method keeps these counts separate,
+and tests cover both an exact-boundary case (49/49) and a non-integral case
+where the pitch arrays contain 55 frames while the timed-phone ownership map
+contains 54.
+
+This narrows the frame-control input gap, but it does not provide the active
+`theta_ctr`, native gain/amplitude controls, or the stateful 32-channel
+frame-context tensor. In particular, the F0 track alone is not enough to
+construct the multipart output rotation table: `thetaCenterRadians` remains
+an independent native render-frame value. No VTMG-to-VTB2 mapping or
+end-to-end PCM render is implied.
