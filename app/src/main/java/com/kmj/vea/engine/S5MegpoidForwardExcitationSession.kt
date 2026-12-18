@@ -181,12 +181,13 @@ class S5MegpoidForwardExcitationSession internal constructor(
      * Processes a complete VSM-composed note-pitch window through the
      * stateful native excitation session in frame order.
      *
-     * Each +0x08-equivalent cents value is converted with the voicebank's
-     * active pitch_range bounds, then one excitation hop is generated and
-     * the native history/read cursors advance. The returned spectra are
-     * excitation-only; they are not the neural model's final spectrum or PCM.
-     * Missing DirectPitches sentinel values naturally convert below 40 Hz
-     * and therefore follow the native clamp-bypass path.
+     * Each +0x08-equivalent cents value first receives the VSM region
+     * callback clamp ([-6900, 6200], with NaN mapped to -6900), then is
+     * converted with the voicebank's active pitch_range bounds. One excitation
+     * hop is generated and the native history/read cursors advance.
+     * The returned spectra are excitation-only; they are not the neural
+     * model's final spectrum or PCM. The DirectPitches missing sentinel is
+     * therefore clamped to -6900 cents before the native below-40-Hz bypass.
      */
     @Synchronized
     fun processNativeProviderFramesFromComposedPitch(
@@ -196,9 +197,10 @@ class S5MegpoidForwardExcitationSession internal constructor(
             "Composed note-pitch windows require native excitation history alignment."
         }
         return List(pitchWindow.frameCount) { frameIndex ->
-            processNativeProviderFrameFromPitchCents(
+            val callbackPitchCents = S5MegpoidRegionFrameStateBuilder.clampPitchCents(
                 pitchWindow.frameAt(frameIndex).composedPitchCents
             )
+            processNativeProviderFrameFromPitchCents(callbackPitchCents)
         }
     }
 
