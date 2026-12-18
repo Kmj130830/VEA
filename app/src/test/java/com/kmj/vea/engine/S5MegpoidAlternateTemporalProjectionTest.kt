@@ -85,6 +85,26 @@ class S5MegpoidAlternateTemporalProjectionTest {
     }
 
     @Test
+    fun defaultKernelProducesTheSameHostReferenceResult() {
+        val stage = S5MegpoidAlternateTemporalProjection(
+            inputFeatures = 1,
+            outputFeatures = 1,
+            weights = floatArrayOf(1f, 10f, 100f),
+            bias = floatArrayOf(0.25f)
+        )
+        val input = floatArrayOf(2f, 4f)
+
+        val reference = ReferenceS5MegpoidAlternateProjectionKernel.project(
+            stage, input, 2, ReferenceS5MegpoidGemmKernel
+        )
+        val default = DefaultS5MegpoidAlternateProjectionKernel.project(
+            stage, input, 2, ReferenceS5MegpoidGemmKernel
+        )
+
+        assertEquals(reference.toList(), default.toList())
+    }
+
+    @Test
     fun matchesTheNativeC72D0RegressionVector() {
         val stage = S5MegpoidAlternateTemporalProjection(
             inputFeatures = 1,
