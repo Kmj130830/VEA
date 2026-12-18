@@ -54,7 +54,7 @@ jobs:
             -import "$PWD/build/editor-package/modules/VSM.dll" \
             -scriptPath "$PWD/tools/ghidra" \
             -postScript ExportVsmProviderInterface.java "$PWD/build/vsm-provider-interface/ghidra/VSM_PROVIDER_INTERFACE.md" \
-            -analysisTimeoutPerFile 600 -deleteProject
+            -analysisTimeoutPerFile 600
           test -s build/vsm-provider-interface/ghidra/VSM_PROVIDER_INTERFACE.md
 
       - name: Trace provider vftable owner and constructor references
