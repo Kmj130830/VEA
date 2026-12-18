@@ -24,6 +24,7 @@ class VsmProviderPitchContributionFrameBuilderTest {
             ),
             tempoMap = VsmTempoMap(),
             frameOriginTick = 0,
+            providerPositionTick = 0L,
             frameCount = 200
         )
 
@@ -61,6 +62,7 @@ class VsmProviderPitchContributionFrameBuilderTest {
             ),
             tempoMap = VsmTempoMap(),
             frameOriginTick = 0,
+            providerPositionTick = 0L,
             frameCount = 4
         )
 
@@ -115,6 +117,7 @@ class VsmProviderPitchContributionFrameBuilderTest {
             ),
             tempoMap = VsmTempoMap(),
             frameOriginTick = 0,
+            providerPositionTick = 0L,
             frameCount = 100
         )
         val copiedLane = tracks.copySelector2BaseValues()
@@ -122,6 +125,38 @@ class VsmProviderPitchContributionFrameBuilderTest {
 
         assertEquals(150f, tracks.selector2BaseValueAt(86), 0f)
         assertEquals(15_000f, tracks.pitchContributionCentsAt(86), 0f)
+    }
+
+
+    @Test
+    fun appliesTheProviderPositionTickBeforeMappingSelectorBoundaries() {
+        val tracks = VsmProviderPitchContributionFrameBuilder.build(
+            selector2Curve = VsmProviderFrameParameterCurveSnapshot(
+                defaultRawValue = 10,
+                points = listOf(
+                    VsmProviderFrameParameterPoint(tickOffset = 0, valueAfterTickOffset = 20),
+                    VsmProviderFrameParameterPoint(tickOffset = 480, valueAfterTickOffset = 30)
+                )
+            ),
+            selector4Curve = VsmProviderFrameParameterCurveSnapshot(
+                defaultRawValue = 8191,
+                points = emptyList()
+            ),
+            tempoMap = VsmTempoMap(),
+            frameOriginTick = 0,
+            providerPositionTick = 480L,
+            frameCount = 270
+        )
+
+        // The native helper maps each selector point at origin + provider position + point offset.
+        // At 120 BPM, tick 480 maps to frame 172 and tick 960 maps to frame 258.
+        assertEquals(10f, tracks.selector2BaseValueAt(171), 0f)
+        assertEquals(20f, tracks.selector2BaseValueAt(172), 0f)
+        assertEquals(20f, tracks.selector2BaseValueAt(257), 0f)
+        assertEquals(30f, tracks.selector2BaseValueAt(258), 0f)
+        assertEquals(1_000f, tracks.pitchContributionCentsAt(171), 0f)
+        assertEquals(2_000f, tracks.pitchContributionCentsAt(172), 0f)
+        assertEquals(3_000f, tracks.pitchContributionCentsAt(258), 0f)
     }
 
     @Test
