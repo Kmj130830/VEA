@@ -1,0 +1,246 @@
+// Trace the concrete object owning the selector-2/4 provider interface.
+// Static Ghidra analysis only; no VSM/S5API code is executed.
+import ghidra.app.decompiler.DecompInterface;
+import ghidra.app.decompiler.DecompileOptions;
+import ghidra.app.decompiler.DecompileResults;
+import ghidra.app.script.GhidraScript;
+import ghidra.program.model.address.Address;
+import ghidra.program.model.listing.Function;
+import ghidra.program.model.listing.Instruction;
+import ghidra.program.model.listing.InstructionIterator;
+import ghidra.program.model.symbol.Reference;
+import ghidra.program.model.symbol.ReferenceIterator;
+import ghidra.program.model.symbol.Symbol;
+import java.io.File;
+import java.io.PrintWriter;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.util.LinkedHashMap;
+import java.util.Map;
+
+public class ExportVsmProviderOwner extends GhidraScript {
+    private static final String[] SEEDS = {
+        "18007b7c0", "180147f00", "18012cab0",
+        "18019a9b0", "180172190", "1801712a0",
+        "18017f3e0", "180176200", "18000dfd0",
+        "1801761d0", "180176270", "18019b000", "18019b2a0"
+    };
+    private static final String PROVIDER_VFTABLE = "1802e0b08";
+
+    @Override
+    public void run() throws Exception {
+        String[] args = getScriptArgs();
+        if (args.length < 1) {
+            throw new IllegalArgumentException(
+                "Usage: ExportVsmProviderOwner.java <output.md>");
+        }
+        File output = new File(args[0]);
+        if (output.getParentFile() != null) output.getParentFile().mkdirs();
+
+        LinkedHashMap<Address, Function> functions = new LinkedHashMap<>();
+        for (String seed : SEEDS) {
+            Function f = functionAt(seed);
+            if (f != null) functions.put(f.getEntryPoint(), f);
+        }
+
+        Address vftable = toAddr(PROVIDER_VFTABLE);
+        Address locator = vftable.subtract(8);
+
+        try (PrintWriter out = new PrintWriter(Files.newBufferedWriter(
+                output.toPath(), StandardCharsets.UTF_8))) {
+            out.println("# VSM selector provider concrete-owner trace");
+            out.println();
+            out.println("> Static Ghidra analysis of the supplied Windows AMD64 VSM.dll. No target code is executed.");
+            out.println();
+            out.println("- Program: `" + currentProgram.getName() + "`");
+            out.println("- Image base: `" + currentProgram.getImageBase() + "`");
+            out.println("- Candidate vftable: `" + vftable + "`");
+            out.println();
+
+            out.println("## MSVC RTTI locator");
+            out.println();
+            out.println("The address immediately preceding the vftable is inspected as the Complete Object Locator. The report retains raw fields if the structure is not recognized.");
+            out.println();
+            try {
+                int signature = currentProgram.getMemory().getInt(locator);
+                int offset = currentProgram.getMemory().getInt(locator.add(4));
+                int cdOffset = currentProgram.getMemory().getInt(locator.add(8));
+                int typeDescriptorRva = currentProgram.getMemory().getInt(locator.add(12));
+                int classDescriptorRva = currentProgram.getMemory().getInt(locator.add(16));
+                int selfRva = currentProgram.getMemory().getInt(locator.add(20));
+                out.println("| Field | Value |");
+                out.println("|---|---:|");
+                out.println("| COL address | `" + locator + "` |");
+                out.println("| signature | `0x" + Integer.toHexString(signature) + "` |");
+                out.println("| offset | " + offset + " |");
+                out.println("| cdOffset | " + cdOffset + " |");
+                out.println("| typeDescriptor RVA | `0x" + Integer.toHexString(typeDescriptorRva) + "` |");
+                out.println("| classDescriptor RVA | `0x" + Integer.toHexString(classDescriptorRva) + "` |");
+                out.println("| self RVA | `0x" + Integer.toHexString(selfRva) + "` |");
+                if (signature == 1 && selfRva != 0) {
+                    Address typeDescriptor = currentProgram.getImageBase().add(
+                        Integer.toUnsignedLong(typeDescriptorRva));
+                    out.println();
+                    out.println("- TypeDescriptor address: `" + typeDescriptor + "`");
+                    out.println("- RTTI decorated type: `" + escape(readCString(typeDescriptor.add(0x10), 512)) + "`");
+                }
+            } catch (Exception ex) {
+                out.println("Unable to decode COL: " + escape(ex.toString()));
+            }
+            out.println();
+
+            out.println("## Candidate vftable slot targets");
+            out.println();
+            out.println("| Offset | Target | Function |");
+            out.println("|---:|---:|---|");
+            for (long offset : new long[] {0x150, 0x158, 0x160, 0x168, 0x170, 0x178, 0x180, 0x188, 0x190, 0x198}) {
+                try {
+                    long pointer = currentProgram.getMemory().getLong(vftable.add(offset));
+                    if (pointer == 0L) continue;
+                    Address target = toAddr(pointer);
+                    Function f = currentProgram.getFunctionManager().getFunctionAt(target);
+                    if (f == null) f = currentProgram.getFunctionManager().getFunctionContaining(target);
+                    out.printf("| `+0x%x` | `%s` | %s |%n", offset, target,
+                        f == null ? "unresolved" : "`" + escape(f.getName()) + "`");
+                } catch (Exception ex) {
+                    out.printf("| `+0x%x` | - | unreadable: %s |%n", offset, escape(ex.toString()));
+                }
+            }
+            out.println();
+
+            out.println("## References to the candidate vftable");
+            out.println();
+            out.println("| Reference from | Owner function | Instruction |");
+            out.println("|---:|---|---|");
+            ReferenceIterator references = currentProgram.getReferenceManager()
+                .getReferencesTo(vftable);
+            int refCount = 0;
+            while (references.hasNext() && refCount < 100) {
+                monitor.checkCancelled();
+                Reference ref = references.next();
+                Function owner = currentProgram.getFunctionManager()
+                    .getFunctionContaining(ref.getFromAddress());
+                Instruction instruction = currentProgram.getListing().getInstructionAt(ref.getFromAddress());
+                out.printf("| `%s` | %s | `%s` |%n", ref.getFromAddress(),
+                    owner == null ? "unknown" : "`" + escape(owner.getName()) + "`",
+                    instruction == null ? "-" : escape(instruction.toString()));
+                refCount++;
+            }
+            if (refCount == 0) out.println("| - | no references recovered |");
+            out.println();
+
+            DecompInterface decompiler = new DecompInterface();
+            decompiler.setOptions(new DecompileOptions());
+            decompiler.openProgram(currentProgram);
+            try {
+                out.println("## Target and constructor decompilations");
+                out.println();
+                for (Map.Entry<Address, Function> entry : functions.entrySet()) {
+                    monitor.checkCancelled();
+                    Function f = entry.getValue();
+                    out.println("### " + f.getName() + " at `" + f.getEntryPoint() + "`");
+                    out.println();
+                    out.println("- Prototype: `" + f.getReturnType().getDisplayName() +
+                        " " + f.getName() + "(" + parameters(f) + ")`");
+                    DecompileResults result = decompiler.decompileFunction(f, 90, monitor);
+                    if (result != null && result.decompileCompleted() &&
+                            result.getDecompiledFunction() != null) {
+                        out.println();
+                        out.println("```c");
+                        out.println(result.getDecompiledFunction().getC());
+                        out.println("```");
+                    } else {
+                        out.println("- Decompilation unavailable: " +
+                            (result == null ? "no result" : result.getErrorMessage()));
+                    }
+                    out.println();
+                }
+            } finally {
+                decompiler.dispose();
+            }
+
+            out.println("## Direct callers of FUN_18012CAB0");
+            out.println();
+            out.println("| Caller | Call site |");
+            out.println("|---|---:|");
+            ReferenceIterator callers = currentProgram.getReferenceManager()
+                .getReferencesTo(toAddr("18012cab0"));
+            int callerCount = 0;
+            while (callers.hasNext() && callerCount < 100) {
+                Reference ref = callers.next();
+                if (!ref.getReferenceType().isCall()) continue;
+                Function owner = currentProgram.getFunctionManager()
+                    .getFunctionContaining(ref.getFromAddress());
+                out.printf("| %s | `%s` |%n",
+                    owner == null ? "unknown" : "`" + escape(owner.getName()) + "`",
+                    ref.getFromAddress());
+                callerCount++;
+            }
+            if (callerCount == 0) out.println("| no direct calls recovered | - |");
+            out.println();
+
+            out.println("## Direct callers of FUN_18007B7C0");
+            out.println();
+            out.println("| Caller | Call site |");
+            out.println("|---|---:|");
+            ReferenceIterator providerCallers = currentProgram.getReferenceManager()
+                .getReferencesTo(toAddr("18007b7c0"));
+            int providerCallerCount = 0;
+            while (providerCallers.hasNext() && providerCallerCount < 100) {
+                Reference ref = providerCallers.next();
+                if (!ref.getReferenceType().isCall()) continue;
+                Function owner = currentProgram.getFunctionManager()
+                    .getFunctionContaining(ref.getFromAddress());
+                out.printf("| %s | `%s` |%n",
+                    owner == null ? "unknown" : "`" + escape(owner.getName()) + "`",
+                    ref.getFromAddress());
+                providerCallerCount++;
+            }
+            if (providerCallerCount == 0) out.println("| no direct calls recovered | - |");
+            out.println();
+
+            out.println("## Scope and conclusion limits");
+            out.println();
+            out.println("- A vftable reference proves that a function or data initializer refers to that table; it does not by itself identify the object passed at runtime.");
+            out.println("- Constructor stores must be followed to the +0x90 provider field before assigning this vftable to the selector provider.");
+            out.println("- The Panpot default-value routine is reported as a slot implementation only; no property meaning is inferred from its symbol name.");
+            out.println("- Static analysis only; no vendor code is executed.");
+        }
+        println("VSM selector provider owner report written: " + output.getAbsolutePath());
+    }
+
+    private Function functionAt(String hex) {
+        Address address = toAddr(hex);
+        Function f = currentProgram.getFunctionManager().getFunctionAt(address);
+        if (f == null) f = currentProgram.getFunctionManager().getFunctionContaining(address);
+        return f;
+    }
+
+    private String parameters(Function f) {
+        StringBuilder b = new StringBuilder();
+        ghidra.program.model.listing.Parameter[] ps = f.getParameters();
+        for (int i = 0; i < ps.length; i++) {
+            if (i > 0) b.append(", ");
+            b.append(ps[i].getDataType().getDisplayName()).append(" ").append(ps[i].getName());
+        }
+        if (f.hasVarArgs()) {
+            if (b.length() > 0) b.append(", ");
+            b.append("...");
+        }
+        return b.toString();
+    }
+
+    private String readCString(Address start, int limit) throws Exception {
+        StringBuilder b = new StringBuilder();
+        for (int i = 0; i < limit; i++) {
+            byte value = currentProgram.getMemory().getByte(start.add(i));
+            if (value == 0) break;
+            b.append((char)(value & 0xff));
+        }
+        return b.toString();
+    }
+
+    private String escape(String s) {
+        return s == null ? "" : s.replace("|", "\\|").replace("`", "\\`");
+    }
+}
