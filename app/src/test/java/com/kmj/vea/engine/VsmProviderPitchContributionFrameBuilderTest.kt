@@ -155,6 +155,34 @@ class VsmProviderPitchContributionFrameBuilderTest {
         assertEquals(3_000f, tracks.pitchContributionCentsAt(172), 0f)
     }
 
+
+    @Test
+    fun integratesFromTheProviderOriginAcrossTempoChanges() {
+        val tempo = VsmTempoMap(
+            changes = listOf(VsmTempoChange(tick = 480, tempoHundredthsBpm = 6_000))
+        )
+        val tracks = VsmProviderPitchContributionFrameBuilder.build(
+            selector2Curve = VsmProviderFrameParameterCurveSnapshot(
+                defaultRawValue = 10,
+                points = listOf(
+                    VsmProviderFrameParameterPoint(tickOffset = 480, valueAfterTickOffset = 20)
+                )
+            ),
+            selector4Curve = VsmProviderFrameParameterCurveSnapshot(
+                defaultRawValue = 8191,
+                points = emptyList()
+            ),
+            tempoMap = tempo,
+            timeOriginTick = 480L,
+            frameCount = 270
+        )
+
+        // 480 -> 960 is one second at 60 BPM, plus the 0.5 s lead-in.
+        assertEquals(10f, tracks.selector2BaseValueAt(257), 0f)
+        assertEquals(20f, tracks.selector2BaseValueAt(258), 0f)
+        assertEquals(2_000f, tracks.pitchContributionCentsAt(258), 0f)
+    }
+
     @Test
     fun rejectsEmptyOutputWindows() {
         assertThrows(IllegalArgumentException::class.java) {
