@@ -610,70 +610,38 @@ an MSVC COL and the lack of recovered references to the table start still
 prevent assigning a normal RTTI-backed C++ class name or proving how the
 table is installed.
 
-### ScoreElement construction paths feeding the provider context
+### ScoreList cache builders used during provider refresh
 
-The next helper trace identified a concrete object family feeding the
-`+0x90` context, although its selector vtable is still pending:
+The helper trace resolves the file-backed collection used during updates to
+the provider context. These are the score-data/cache builders, not the
+selector-provider object itself:
 
 - `FUN_180012DA0` opens the supplied wide-character path in binary mode,
-  parses the file, allocates an MSVC
-  `std::_Ref_count_obj2<Yamaha::VOCALOID::VSM::ScoreElement>`
-  control/object block, initializes the in-place ScoreElement through
-  `FUN_1800129C0), then passes it through `FUN_180014750` and returns
-  the resulting shared reference.
-- `FUN_180014E30` builds the same
-  `std::_Ref_count_obj2<...::ScoreElement>` object family from an
-  existing collection and uses `FUN_180014690` to obtain the returned
-  reference.
-- Both factory helpers are called from `FUN_18012C7A0` paths that update
-  the provider context at outer-object `+0x90`. The helper
-  `FUN_1801472A0` then treats the context's first qword as an object with
-  an `ISequence*` member at `+0x20), plus timing/state fields at
-  `+0x38) and `+0x78).
+  parses it, creates `std::_Ref_count_obj2<Yamaha::VOCALOID::VSM::ScoreElement>`
+  items, and passes their shared references to `FUN_180014750`.
+  That function allocates a `Yamaha::VOCALOID::VSM::ScoreList` and stores
+  the item references in its list.
+- `FUN_180014E30` creates another `ScoreList` from an existing list;
+  `FUN_180014690` is the one-item variant used by the collection path.
+- `FUN_1801472A0` stores the incoming ScoreList shared reference at
+  context `+0x08`, then stores a derived/cached ScoreList at context
+  `+0x10`. It does **not** assign context `+0x00`.
+- The pointer already present at context `+0x00` is dereferenced separately.
+  Its `+0x20` member is an `ISequence*` that is dynamically cast to
+  `Yamaha::VOCALOID::VSM::Sequence`; its scalar fields at `+0x38`
+  and `+0x78` contribute to the Sequence score-data lookup.
 
-This makes `Yamaha::VOCALOID::VSM::ScoreElement` the strongest current
-**source-object candidate** for the provider context. It is not yet
-confirmed as the exact object passed to `FUN_18007B7C0): the remaining
-test is whether its RTTI/vftable and virtual methods match the selector
-call contract (`+0x158), `+0x168), and `+0x188)). The next
-Ghidra pass adds the missing factory helpers and searches both the
-ScoreElement symbols and its named vftable slots before any runtime
-integration is attempted.
-
-### Correction: ScoreElement is cached score data, not the provider object
-
-The expanded helper report from workflow run
-[50328983954](https://github.com/Kmj130830/VEA/actions/runs/50328983954),
-commit `33c8b9fe4db949e027d33b9aaafdb06d4d012520`, resolves an important
-ambiguity in the `+0x90) context layout. The earlier heading that called
-`ScoreElement` a provider source-object candidate was too broad and is
-superseded by this clarification.
-
-The context at outer-object `+0x90) is a three-qword structure for the
-relevant fields:
+The verified layout is therefore:
 
 | Context offset | Verified use |
 |---:|---|
-| `+0x00` | Existing provider/root object pointer; used by `FUN_1801472A0` to read its Sequence interface at object `+0x20`, and scalar fields at `+0x38` and `+0x78`. |
-| `+0x08` | Shared pointer supplied by `FUN_18012C7A0`; a ScoreList produced from file data or an existing score collection. |
-| `+0x10` | Secondary/cached ScoreList built by `FUN_180014E30` from the object at context `+0x08`. |
+| `+0x00` | Existing provider/root object pointer; actual dynamic type and constructor path unresolved. |
+| `+0x08` | Incoming file-backed or existing `ScoreList` shared reference. |
+| `+0x10` | Secondary/cached `ScoreList` produced from the `+0x08` list. |
 
-The file path helper `FUN_180012DA0` constructs one or more
-`std::_Ref_count_obj2<Yamaha::VOCALOID::VSM::ScoreElement>` items,
-then `FUN_180014750` wraps their shared references in a
-`Yamaha::VOCALOID::VSM::ScoreList`. `FUN_180014E30` likewise builds
-a ScoreList from the existing list's items, and returns a shared reference
-to that list. In `FUN_1801472A0), the passed-in shared pointer is stored
-at context `+0x08`, and the newly built ScoreList at context `+0x10`.
+The `ScoreElement` and `ScoreList` types explain the score-data cache
+that accompanies provider refreshes. They do not identify the selector
+provider passed to `FUN_18007B7C0`. The next trace must follow the
+initialization/replacement of context `+0x00` independently of the
+ScoreList lifecycle at `+0x08/+0x10`.
 
-Crucially, `FUN_1801472A0` does **not** assign context `+0x00).
-It dereferences the pre-existing object there and obtains its
-`ISequence*` member at object `+0x20), dynamic-casts it to
-`Yamaha::VOCALOID::VSM::Sequence`, then queries its score data.
-Thus the ScoreElement/ScoreList factories explain the data/cache inputs
-that accompany provider updates; they do not identify the selector-provider
-object passed to `FUN_18007B7C0).
-
-The actual dynamic type and constructor path for context `+0x00) remain
-unresolved. The next trace must follow where that first qword is initialized
-or replaced, separately from the ScoreList lifecycle at `+0x08/+0x10).
