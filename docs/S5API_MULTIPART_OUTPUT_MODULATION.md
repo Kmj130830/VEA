@@ -271,10 +271,11 @@ The returned value contains:
 
 The different native frame-count rules remain explicit. Pitch F0/gate expansion
 uses `ceil(lastEvent.end / framePeriod)`; timed phone ownership uses a
-truncating integer conversion. The new method keeps these counts separate,
-and tests cover both an exact-boundary case (49/49) and a non-integral case
-where the pitch arrays contain 55 frames while the timed-phone ownership map
-contains 54.
+truncating integer conversion. The new method keeps these counts separate.
+The float32 period `0.01f` widens to approximately `0.009999999776`, so a
+0.49-second event sequence produces 50 pitch frames versus 49 timed-phone
+ownership frames. A second test at `0.009f` confirms the distinct 55/54
+frame counts for a non-integral boundary.
 
 This narrows the frame-control input gap, but it does not provide the active
 `theta_ctr`, native gain/amplitude controls, or the stateful 32-channel
