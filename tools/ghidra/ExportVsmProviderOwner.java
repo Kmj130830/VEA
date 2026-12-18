@@ -225,9 +225,38 @@ public class ExportVsmProviderOwner extends GhidraScript {
             }
 
 
+
+            out.println("## RTTI probe for callback-table start candidates");
+            out.println();
+            out.println("The function-pointer block at 0x180363820 has not yet been proven to be a vtable. This probe reads the MSVC Complete Object Locator pointer at each candidate start minus eight bytes and decodes a TypeDescriptor only when the COL signature is valid.");
+            out.println();
+            out.println("| Candidate start | preceding qword | COL signature | RTTI type |");
+            out.println("|---:|---:|---:|---|");
+            for (String candidateHex : new String[] {
+                    "180363820", "180363828", "180363830", "180363838",
+                    "180363840", "180363848", "180363850", "180363858",
+                    "180363860", "1803638e8"
+            }) {
+                try {
+                    Address candidate = toAddr(candidateHex);
+                    long colPointer = currentProgram.getMemory().getLong(candidate.subtract(8));
+                    Address col = toAddr(colPointer);
+                    int signature = currentProgram.getMemory().getInt(col);
+                    String rtti = signature == 1 ? readRttiName(candidate) :
+                        "not an MSVC x64 COL (signature 0x" +
+                        Integer.toHexString(signature) + ")";
+                    out.printf("| `%s` | `0x%016x` | `0x%x` | %s |%n",
+                        candidate, colPointer, signature, escape(rtti));
+                } catch (Exception ex) {
+                    out.printf("| `%s` | - | - | probe failed: %s |%n",
+                        candidateHex, escape(ex.getClass().getSimpleName()));
+                }
+            }
+            out.println();
+
             out.println("## Contiguous callback function-pointer block around FUN_18012CAB0");
             out.println();
-            out.println("The function pointer at 0x180363868 is located inside a contiguous .rdata block of code addresses. The rows below are a raw slot inventory; this is not labelled a C++ vtable unless independent RTTI evidence proves that interpretation.");
+            out.println("The function pointer at 0x180363868 is located inside a contiguous .rdata block of code addresses. The rows below are a raw slot inventory with xref counts to each target function. The RTTI probe above checks whether this block is a C++ vtable.");
             out.println();
             out.println("| Slot address | Raw pointer | Resolved function | Slot xrefs |");
             out.println("|---:|---:|---|---:|");
@@ -247,7 +276,7 @@ public class ExportVsmProviderOwner extends GhidraScript {
                     }
                     int xrefCount = 0;
                     ReferenceIterator slotRefs =
-                        currentProgram.getReferenceManager().getReferencesTo(slot);
+                        currentProgram.getReferenceManager().getReferencesTo(target);
                     while (slotRefs.hasNext()) {
                         slotRefs.next();
                         xrefCount++;
