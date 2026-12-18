@@ -1,0 +1,110 @@
+package com.kmj.vea.engine
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertThrows
+import org.junit.Test
+
+class VsmComposedNotePitchFrameBuilderTest {
+    @Test
+    fun addsMidiBaselineDirectPitchAndProviderContribution() {
+        val snapshot = VsmComposedNotePitchFrameBuilder.build(
+            noteMidiPitch = 60,
+            directPitchCentsByWindowFrame = floatArrayOf(20f, -30f),
+            windowStartFrameIndex = 1L,
+            providerPitchContributionCentsByFrame = floatArrayOf(100f, 5f, 10f)
+        )
+
+        // MIDI 60 -> (60 * 100) - 6900 = -900 cents.
+        assertEquals(-875f, snapshot.frameAt(0).composedPitchCents, 0f)
+        assertEquals(-920f, snapshot.frameAt(1).composedPitchCents, 0f)
+        assertEquals(20f, snapshot.frameAt(0).directPitchCents, 0f)
+        assertEquals(-30f, snapshot.frameAt(1).directPitchCents, 0f)
+        assertEquals(
+            snapshot.frameAt(0).composedPitchCents,
+            snapshot.frameAt(0).composedPitchCentsDuplicate,
+            0f
+        )
+        assertEquals(
+            snapshot.frameAt(1).composedPitchCents,
+            snapshot.frameAt(1).composedPitchCentsDuplicate,
+            0f
+        )
+    }
+
+    @Test
+    fun directPitchMissingSentinelGatesAllThreeNativeOutputValues() {
+        val sentinel = VsmComposedNotePitchFrameBuilder.NATIVE_MISSING_DIRECT_PITCH
+        val snapshot = VsmComposedNotePitchFrameBuilder.build(
+            noteMidiPitch = 60,
+            directPitchCentsByWindowFrame = floatArrayOf(sentinel, 0f),
+            windowStartFrameIndex = 0L,
+            providerPitchContributionCentsByFrame = floatArrayOf(900f, 25f)
+        )
+
+        val missing = snapshot.frameAt(0)
+        assertEquals(sentinel.toRawBits(), missing.directPitchCents.toRawBits())
+        assertEquals(sentinel.toRawBits(), missing.composedPitchCents.toRawBits())
+        assertEquals(sentinel.toRawBits(), missing.composedPitchCentsDuplicate.toRawBits())
+
+        // A valid DirectPitches sample does combine with the provider lane.
+        assertEquals(-875f, snapshot.frameAt(1).composedPitchCents, 0f)
+    }
+
+    @Test
+    fun providerContributionOutsideItsGlobalFrameRangeIsZero() {
+        val snapshot = VsmComposedNotePitchFrameBuilder.build(
+            noteMidiPitch = 69,
+            directPitchCentsByWindowFrame = floatArrayOf(25f, 25f, 25f),
+            windowStartFrameIndex = 2L,
+            providerPitchContributionCentsByFrame = floatArrayOf(100f, 200f)
+        )
+
+        // MIDI 69 base is zero cents; global frame 2 and 3 are past provider data.
+        assertEquals(25f, snapshot.frameAt(0).composedPitchCents, 0f)
+        assertEquals(25f, snapshot.frameAt(1).composedPitchCents, 0f)
+        assertEquals(25f, snapshot.frameAt(2).composedPitchCents, 0f)
+    }
+
+    @Test
+    fun negativeGlobalFrameAlsoUsesZeroProviderContribution() {
+        val snapshot = VsmComposedNotePitchFrameBuilder.build(
+            noteMidiPitch = 69,
+            directPitchCentsByWindowFrame = floatArrayOf(10f, 20f),
+            windowStartFrameIndex = -1L,
+            providerPitchContributionCentsByFrame = floatArrayOf(50f, 100f)
+        )
+
+        // Negative indexes are out of range. The following frame 0 reads provider value 50.
+        assertEquals(10f, snapshot.frameAt(0).composedPitchCents, 0f)
+        assertEquals(70f, snapshot.frameAt(1).composedPitchCents, 0f)
+    }
+
+    @Test
+    fun outputSnapshotOwnsEachLane() {
+        val direct = floatArrayOf(10f, 20f)
+        val snapshot = VsmComposedNotePitchFrameBuilder.build(
+            noteMidiPitch = 69,
+            directPitchCentsByWindowFrame = direct,
+            windowStartFrameIndex = 0L,
+            providerPitchContributionCentsByFrame = floatArrayOf(1f, 2f)
+        )
+        direct.fill(999f)
+        val copied = snapshot.copyComposedPitchCents()
+        copied.fill(-999f)
+
+        assertEquals(11f, snapshot.frameAt(0).composedPitchCents, 0f)
+        assertEquals(22f, snapshot.frameAt(1).composedPitchCents, 0f)
+    }
+
+    @Test
+    fun rejectsFrameIndexOverflow() {
+        assertThrows(ArithmeticException::class.java) {
+            VsmComposedNotePitchFrameBuilder.build(
+                noteMidiPitch = 60,
+                directPitchCentsByWindowFrame = floatArrayOf(1f, 2f),
+                windowStartFrameIndex = Long.MAX_VALUE,
+                providerPitchContributionCentsByFrame = floatArrayOf()
+            )
+        }
+    }
+}
