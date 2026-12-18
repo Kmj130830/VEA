@@ -609,3 +609,33 @@ field within that object, not the table's `this) pointer. The absence of
 an MSVC COL and the lack of recovered references to the table start still
 prevent assigning a normal RTTI-backed C++ class name or proving how the
 table is installed.
+
+### ScoreElement construction paths feeding the provider context
+
+The next helper trace identified a concrete object family feeding the
+`+0x90` context, although its selector vtable is still pending:
+
+- `FUN_180012DA0` opens the supplied wide-character path in binary mode,
+  parses the file, allocates an MSVC
+  `std::_Ref_count_obj2<Yamaha::VOCALOID::VSM::ScoreElement>`
+  control/object block, initializes the in-place ScoreElement through
+  `FUN_1800129C0), then passes it through `FUN_180014750` and returns
+  the resulting shared reference.
+- `FUN_180014E30` builds the same
+  `std::_Ref_count_obj2<...::ScoreElement>` object family from an
+  existing collection and uses `FUN_180014690` to obtain the returned
+  reference.
+- Both factory helpers are called from `FUN_18012C7A0` paths that update
+  the provider context at outer-object `+0x90`. The helper
+  `FUN_1801472A0` then treats the context's first qword as an object with
+  an `ISequence*` member at `+0x20), plus timing/state fields at
+  `+0x38) and `+0x78).
+
+This makes `Yamaha::VOCALOID::VSM::ScoreElement` the strongest current
+**source-object candidate** for the provider context. It is not yet
+confirmed as the exact object passed to `FUN_18007B7C0): the remaining
+test is whether its RTTI/vftable and virtual methods match the selector
+call contract (`+0x158), `+0x168), and `+0x188)). The next
+Ghidra pass adds the missing factory helpers and searches both the
+ScoreElement symbols and its named vftable slots before any runtime
+integration is attempted.
