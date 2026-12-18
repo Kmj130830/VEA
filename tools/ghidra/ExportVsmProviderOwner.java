@@ -321,6 +321,31 @@ public class ExportVsmProviderOwner extends GhidraScript {
             out.println();
 
 
+
+            out.println("## All symbols containing CVSVsqObject");
+            out.println();
+            out.println("| Symbol | Address | Symbol type |");
+            out.println("|---|---:|---|");
+            ghidra.program.model.symbol.SymbolIterator cvsvqSymbols =
+                currentProgram.getSymbolTable().getAllSymbols(true);
+            int cvsvqSymbolCount = 0;
+            while (cvsvqSymbols.hasNext()) {
+                monitor.checkCancelled();
+                Symbol symbol = cvsvqSymbols.next();
+                if (symbol.getName() == null ||
+                    !symbol.getName().contains("CVSVsqObject")) continue;
+                out.printf("| `%s` | `%s` | %s |%n",
+                    escape(symbol.getName()), symbol.getAddress(),
+                    escape(symbol.getSymbolType().toString()));
+                cvsvqSymbolCount++;
+            }
+            if (cvsvqSymbolCount == 0) {
+                out.println("| no symbol names containing CVSVsqObject | - | - |");
+            }
+            out.println();
+            out.println("Symbols found: " + cvsvqSymbolCount);
+            out.println();
+
             out.println("## CVSVsqObject vftable methods used by CVSMixer");
             out.println();
             out.println("CVSMixer forwards several of its virtual calls through the nested CVSVsqObject stored at object +0x10. This table resolves the implementation targets for the inner-object slots used by those wrappers.");
@@ -335,8 +360,7 @@ public class ExportVsmProviderOwner extends GhidraScript {
                 Symbol innerSymbol = innerSymbols.next();
                 String innerName = innerSymbol.getName();
                 if (innerName == null ||
-                    !innerName.contains("CVSVsqObject") ||
-                    !innerName.toLowerCase().contains("vftable")) continue;
+                    !innerName.contains("CVSVsqObject")) continue;
                 Address innerTable = innerSymbol.getAddress();
                 innerTableCount++;
                 for (long slotOffset : new long[] {0x28, 0x30, 0x38, 0x40, 0x48, 0x68, 0x70}) {
@@ -510,7 +534,8 @@ public class ExportVsmProviderOwner extends GhidraScript {
             monitor.checkCancelled();
             Symbol symbol = symbols.next();
             String name = symbol.getName();
-            if (name == null || !name.startsWith("vftable") ||
+            if (name == null ||
+                    !(name.startsWith("vftable") || name.startsWith("??_7")) ||
                     name.contains("meta_ptr")) continue;
             Address table = symbol.getAddress();
             if (tableContainsFunction(table, target)) {
