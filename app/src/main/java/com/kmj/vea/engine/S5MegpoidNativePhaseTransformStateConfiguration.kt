@@ -87,6 +87,59 @@ class S5MegpoidNativePhaseTransformStateConfiguration private constructor(
             interpolationOffset = interpolationOffset
         )
 
+    /** Creates the phase-history ring with the constructor-derived native mask. */
+    fun createHistoryBuffer(): S5MegpoidPhaseTransformHistoryBuffer =
+        S5MegpoidPhaseTransformHistoryBuffer(historyMask = phaseHistoryMask)
+
+    /**
+     * Runs the already recovered interpolation part of FUN_18012b620 using
+     * this state's frame window and native interpolation controls.
+     *
+     * FFT execution and odd-bin sign inversion remain separate stages; this
+     * result is the exact float track to hand to the state's FFT executor.
+     */
+    fun interpolatePhaseDifferences(
+        phaseDifferencesRadians: FloatArray,
+        currentFrequencyHz: Float
+    ): S5MegpoidNativePhaseTransformInterpolatedFrame {
+        require(phaseDifferencesRadians.size == fftSize) {
+            "Phase-difference track must match the configured FFT size."
+        }
+        require(phaseDifferencesRadians.all { it.isFinite() }) {
+            "Phase-difference track contains a non-finite sample."
+        }
+        val multipliers = copyFrameWindow()
+        val parameters = interpolationParameters(currentFrequencyHz)
+
+        return if (recursiveModeEnabled) {
+            val recursive = S5MegpoidNativeInterpolationWeightsBuilder.buildRecursive(
+                phaseDifferencesRadians = phaseDifferencesRadians,
+                perOutputMultipliers = multipliers,
+                parameters = parameters,
+                recursiveCoefficientA = recursiveCoefficientA,
+                recursiveCoefficientB = recursiveCoefficientB
+            )
+            S5MegpoidNativePhaseTransformInterpolatedFrame(
+                recursive = true,
+                rawKernelWeights = recursive.rawKernelBuffer,
+                weightedOutput = recursive.weightedOutput,
+                recursiveAccumulatorTrace = recursive.accumulatorTrace
+            )
+        } else {
+            val direct = S5MegpoidNativeInterpolationWeightsBuilder.buildDirect(
+                phaseDifferencesRadians = phaseDifferencesRadians,
+                perOutputMultipliers = multipliers,
+                parameters = parameters
+            )
+            S5MegpoidNativePhaseTransformInterpolatedFrame(
+                recursive = false,
+                rawKernelWeights = direct.kernelWeights,
+                weightedOutput = direct.weightedOutput,
+                recursiveAccumulatorTrace = null
+            )
+        }
+    }
+
     companion object {
         fun build(
             arguments: S5MegpoidNativePhaseTransformConstructorArguments
@@ -235,4 +288,34 @@ class S5MegpoidNativePhaseTransformStateConfiguration private constructor(
             return mask.toInt()
         }
     }
+}
+
+
+/** Copy-isolated interpolation output from one native per-state phase transform. */
+class S5MegpoidNativePhaseTransformInterpolatedFrame(
+    val recursive: Boolean,
+    rawKernelWeights: FloatArray,
+    weightedOutput: FloatArray,
+    recursiveAccumulatorTrace: DoubleArray?
+) {
+    private val rawKernel = rawKernelWeights.copyOf()
+    private val output = weightedOutput.copyOf()
+    private val accumulator = recursiveAccumulatorTrace?.copyOf()
+
+    init {
+        require(rawKernel.isNotEmpty() && rawKernel.size == output.size)
+        require(rawKernel.all { it.isFinite() } && output.all { it.isFinite() })
+        require(accumulator == null || accumulator.size == output.size)
+        require(accumulator == null || accumulator.all { it.isFinite() })
+        require(recursive == (accumulator != null)) {
+            "Recursive phase output must preserve its Double accumulator trace."
+        }
+    }
+
+    val sampleCount: Int
+        get() = output.size
+
+    fun copyRawKernelWeights(): FloatArray = rawKernel.copyOf()
+    fun copyWeightedOutput(): FloatArray = output.copyOf()
+    fun copyRecursiveAccumulatorTrace(): DoubleArray? = accumulator?.copyOf()
 }
