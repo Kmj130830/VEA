@@ -316,6 +316,31 @@ one-sided result. Creation, ownership, initialization and reuse lifetime of
 the +0x38 object, +0x40 context and +0x48 array are still unresolved. The
 handoff helper does not port the executor or its FFT math.
 
+## Inverse transform and waveform assembly — FUN_18012C740
+
+The main render loop in `FUN_1800C7AD0` calls the forward/model phase
+transform path (`FUN_18012B310` / `FUN_18012B330`) and later calls
+`FUN_18012C740` with the assembled one-sided spectrum and a frame output
+buffer. The inverse helper performs a distinct operation:
+
+1. It copies `fftSize / 2 + 1` complex bins into its own work array at
+   state +0x38.
+2. If its odd-bin flag at state +0x90 is set, it XORs the sign bits of both
+   components of bins 1, 3, 5, ...
+3. It calls `FUN_180040630` with mode 1, using an executor object at state
+   +0x28 and a work-array context beginning at state +0x30 (the Float pointer
+   used by the executor is at state +0x38).
+4. It divides exactly the first `fftSize` time-domain Float samples by
+   `float(fftSize)`.
+5. It stores the normalized frame into an overlap-history ring and performs
+   frame overlap-add, then applies the output window vector at state +0x60.
+
+The Kotlin helper `S5MegpoidNativeInverseFftFrameNormalizer` now ports only
+step 4, preserving the exact Float division and leaving any extra scratch
+tail unchanged. The inverse FFT itself and the overlap-history addressing,
+window alignment, and output frame geometry remain separate stages pending
+the setup trace of `FUN_18012C730`.
+
 Several index/control fields in this structure are still opaque, and the
 complete transform schedule (including the batched implementation) has not
 been differentially checked. VEA therefore keeps this stage separate from
