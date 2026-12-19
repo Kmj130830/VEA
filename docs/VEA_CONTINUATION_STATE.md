@@ -19,7 +19,8 @@ Tracking PR: #13 (Draft; do not merge unless the user explicitly asks).
 ## Current project state (approximate)
 
 - Overall VEA: about 64%.
-- Built-in Megpoid model/operators: about 80%.
+- Known AI Megpoid model-operator parameter preparation: 100% of the seven currently identified domains; this is not the same as a verified connected forward graph.
+- Model graph binding / inference integration: about 80%.
 - Note-to-WAV route: about 45%.
 - No full end-to-end Megpoid WAV/PCM parity has been verified yet. These percentages are working estimates, not test coverage or completion metrics.
 
@@ -698,3 +699,57 @@ inverse-state wrapper rather than treating them as the same object.
   graph without separate evidence.
 - Do not infer a completed Megpoid render from successful Android unit tests
   or APK assembly.
+
+
+## Consolidated AI Megpoid operator preparation — 2026-12-19
+
+Added `S5MegpoidModelOperatorPreparation` and
+`PreparedMegpoidRuntime.prepareAllKnownModelOperators()`. The API eagerly
+prepares every model-backed operator-parameter domain currently identified
+for the supplied AI Megpoid V7 package and produces a machine-readable
+coverage report. The seven domains are:
+
+1. VTB2 Dense/normalization/Temporal/Alternate sequence transitions.
+2. All eight VTB2 residual blocks.
+3. The active 32-to-multipart output projection.
+4. Carrier-fusion parameters when the model runtime enables that branch
+   (otherwise reported as `NOT_ENABLED`).
+5. All nine shared VTMG named-layer projection plans.
+6. The native VTMG weight/bias descriptor-pair table for those nine layers.
+7. The model-selected generic S5API nine-stage frame graph and its projection
+   stack.
+
+The report reaches 100% only after the selected mode, multipart output width,
+eight residual blocks, nine VTMG layers and nine frame stages validate.
+Optional carrier fusion disabled by the model is accounted for rather than
+counted as missing work. The generic frame terminal mode, hidden activation,
+clamp/final-tanh flags and projection branch are supplied explicitly by the
+caller; none are guessed from the VTB2 model mode.
+
+The bundle keeps the VTB2 sequence graph, VTMG named-layer projections and
+generic frame graph separate. Its `fullForwardGraphBindingVerified` remains
+false. Remaining boundaries include VTMG descriptor-to-renderer-stage
+mapping, proving whether the generic frame graph consumes VTB2 sequence
+output, establishing frame-local prefix/pitch controls, validating the
+128-wide output's acoustic-spectrum meaning, and full inverse-FFT/overlap-add
+PCM parity. The native VTMG descriptor table is owned by
+`PreparedMegpoidRuntime`; do not use the bundle's native handle after the
+runtime is closed.
+
+Tests added for the seven-domain coverage report, rejection of incomplete
+coverage, and refusal to prepare the Alternate path when that mode is not
+selected. The operator-preparation bundle and these tests passed the PR
+workflow on prior head `14e0c88348fe2345648183bd4769dbb03c47b9c5`
+(unit tests and Debug APK assembly). The later branch-index-explicit head
+`c54fe81faa25e71b740df7ee9484ea3c574851de` is still undergoing Push/PR CI;
+do not mark that latest head validated until both runs finish.
+
+### F940 alternate Radix-8 reference-vector correction
+
+The temporary standalone C reference used a byte-offset expression after
+changing the coefficient parameter to `float*`, which accidentally applied
+pointer scaling twice for the final coefficient reads. The reference was
+corrected to use float-element indexes `2*n` and `2*n+1`; the Kotlin test
+golden values were updated accordingly. The F940 Kotlin implementation
+already matched the corrected values in the captured differential output.
+Temporary test console logging was removed from Gradle and the test.
