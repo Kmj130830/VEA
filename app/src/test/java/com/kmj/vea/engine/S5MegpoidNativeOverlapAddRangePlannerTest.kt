@@ -55,7 +55,7 @@ class S5MegpoidNativeOverlapAddRangePlannerTest {
         assertEquals(2, plans.size)
         assertEquals(1, plans[0].overlapIndex)
         assertEquals(1u, plans[0].historyFrameSlot)
-        assertEquals(-128, plans[0].historySampleStart)
+        assertEquals(0, plans[0].historySampleStart)
         assertEquals(128, plans[0].outputSampleStart)
         assertEquals(128, plans[0].sampleCount)
 
