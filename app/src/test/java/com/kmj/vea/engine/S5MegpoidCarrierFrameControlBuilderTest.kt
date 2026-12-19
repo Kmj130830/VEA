@@ -15,7 +15,9 @@ class S5MegpoidCarrierFrameControlBuilderTest {
         )
 
         assertEquals(1.0e-6f, S5MegpoidCarrierFrameControlBuilder.NATIVE_EPSILON_AT_ROOT_15C, 0f)
-        assertEquals(1000, controls.inverseStdWordInt32)
+        // Float32 sqrt(1e-6f) rounds below 0.001, so 1/sqrt(epsilon)
+        // is 999.99994f and the native int32 conversion truncates to 999.
+        assertEquals(999, controls.inverseStdWordInt32)
     }
 
     @Test
