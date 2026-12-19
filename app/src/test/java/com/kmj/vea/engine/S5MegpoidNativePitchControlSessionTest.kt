@@ -104,6 +104,54 @@ class S5MegpoidNativePitchControlSessionTest {
     }
 
     @Test
+    fun consumesComposedNoteWindowSequentiallyIncludingMissingPitchSentinel() {
+        val session = session(historyDelayFrames = 0)
+        val sentinel = VsmComposedNotePitchFrameBuilder.NATIVE_MISSING_DIRECT_PITCH
+        val pitchWindow = VsmComposedNotePitchFrameBuilder.build(
+            noteMidiPitch = 69,
+            directPitchCentsByWindowFrame = floatArrayOf(0f, 100f, sentinel),
+            windowStartFrameIndex = 0L,
+            providerPitchContributionCentsByFrame = floatArrayOf(0f, 25f, 50f)
+        )
+
+        val frames = session.processComposedPitchWindow(
+            pitchWindow = pitchWindow,
+            phaseHistoryFlagAt1F71 = false,
+            phaseOverrideFlagAtDb2 = false
+        )
+
+        assertEquals(3, frames.size)
+        assertEquals(440f, frames[0].fundamentalFrequencyHz, 1e-4f)
+        assertEquals(
+            S5MegpoidFramePitchConverter.fromPitchCents(125f,
+                S5MegpoidFramePitchBounds(
+                    minimumPitchCents = -1049f,
+                    maximumPitchCents = 1200f,
+                    minimumAllowedPitchCents = -3600f,
+                    maximumAllowedPitchCents = 1200f
+                )
+            ),
+            frames[1].fundamentalFrequencyHz,
+            1e-4f
+        )
+        assertEquals(-6900f, frames[2].clampedPitchCents, 0f)
+        assertEquals(
+            S5MegpoidFramePitchConverter.fromPitchCents(-6900f,
+                S5MegpoidFramePitchBounds(
+                    minimumPitchCents = -1049f,
+                    maximumPitchCents = 1200f,
+                    minimumAllowedPitchCents = -3600f,
+                    maximumAllowedPitchCents = 1200f
+                )
+            ),
+            frames[2].fundamentalFrequencyHz,
+            0f
+        )
+        assertEquals(3L, session.processedFrameCount)
+        assertEquals(3L, frames[2].excitation.processedFrameCount)
+    }
+
+    @Test
     fun resetClearsExcitationPhaseStateRawPhaseStateAndThetaHistoryTogether() {
         val session = session(historyDelayFrames = 1)
         session.processFrame(0f, true, false)
