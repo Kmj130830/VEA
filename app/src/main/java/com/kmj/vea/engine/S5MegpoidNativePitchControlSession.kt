@@ -1,0 +1,94 @@
+package com.kmj.vea.engine
+
+/**
+ * One native-order pitch/control step shared by excitation and the raw phase path.
+ *
+ * This session deliberately stops before FUN_18012B310 / FUN_18012B620.
+ * [delayedThetaAndF0] is the delayed raw theta/F0 pair selected from the
+ * render-root +0xCD6 ring; it is not claimed to be the final theta_ctr consumed
+ * by multipart modulation when the per-state transform is active.
+ */
+data class S5MegpoidNativePitchControlFrame(
+    val clampedPitchCents: Float,
+    val fundamentalFrequencyHz: Float,
+    val excitation: S5MegpoidNativeExcitationFrameOutput,
+    val rawPhaseTrack: S5MegpoidRawThetaCenterFrame,
+    val delayedThetaAndF0: S5MegpoidDelayedThetaCenterFrame
+)
+
+/**
+ * Coordinates the already recovered per-frame pitch consumers:
+ * VSM frame-state cents -> native F0 conversion -> excitation +0xB8 hop,
+ * raw phase-track generation, then the delayed theta/F0 ring selection.
+ *
+ * [historyDelayFrames] is the render-state root word +0x180 value. It stays an
+ * explicit constructor input because it is render-state geometry, not a
+ * recovered VTB2 runtime-option field.
+ */
+class S5MegpoidNativePitchControlSession internal constructor(
+    private val excitationSession: S5MegpoidForwardExcitationSession,
+    private val phaseTrackAccumulator: S5MegpoidPhaseTrackAccumulator,
+    private val thetaHistory: S5MegpoidThetaCenterHistoryBuffer,
+    private val pitchBounds: S5MegpoidFramePitchBounds
+) {
+    /**
+     * Processes one callback pitch value. The two ring-selection flags are
+     * supplied by the active render state on each frame; they are not inferred
+     * from the voicebank tensor tree.
+     */
+    @Synchronized
+    fun processFrame(
+        pitchCents: Float,
+        phaseHistoryFlagAt1F71: Boolean,
+        phaseOverrideFlagAtDb2: Boolean,
+        phaseTrackingEnabled: Boolean = true
+    ): S5MegpoidNativePitchControlFrame {
+        val callbackPitchCents = S5MegpoidRegionFrameStateBuilder.clampPitchCents(pitchCents)
+        val currentF0 = S5MegpoidFramePitchConverter.fromPitchCents(
+            pitchCents = callbackPitchCents,
+            bounds = pitchBounds
+        )
+
+        // Both native consumers receive the same converted frame F0.
+        val excitation = excitationSession.processNativeProviderFrame(currentF0)
+        val rawPhase = phaseTrackAccumulator.processFrame(
+            currentFrequencyHz = currentF0,
+            phaseTrackingEnabled = phaseTrackingEnabled
+        )
+        val delayed = thetaHistory.appendAndSelect(
+            rawThetaCenterRadians = rawPhase.rawThetaCenterRadians,
+            currentFrequencyHz = currentF0,
+            phaseHistoryFlagAt1F71 = phaseHistoryFlagAt1F71,
+            phaseOverrideFlagAtDb2 = phaseOverrideFlagAtDb2
+        )
+
+        return S5MegpoidNativePitchControlFrame(
+            clampedPitchCents = callbackPitchCents,
+            fundamentalFrequencyHz = currentF0,
+            excitation = excitation,
+            rawPhaseTrack = rawPhase,
+            delayedThetaAndF0 = delayed
+        )
+    }
+
+    /** Resets all three stateful consumers at an utterance/render-state boundary. */
+    @Synchronized
+    fun reset(
+        excitationInitialPhaseRadians: Float = 0f,
+        rawPhaseInitialRadians: Float = 0f,
+        initialPreviousFrequencyHz: Float = 0f
+    ) {
+        require(rawPhaseInitialRadians.isFinite()) {
+            "Initial raw phase must be finite."
+        }
+        require(initialPreviousFrequencyHz.isFinite() && initialPreviousFrequencyHz >= 0f) {
+            "Initial previous F0 must be finite and non-negative."
+        }
+        excitationSession.reset(initialPhase = excitationInitialPhaseRadians)
+        phaseTrackAccumulator.reset(
+            initialPhaseRadians = rawPhaseInitialRadians,
+            initialPreviousFrequencyHz = initialPreviousFrequencyHz
+        )
+        thetaHistory.reset()
+    }
+}
