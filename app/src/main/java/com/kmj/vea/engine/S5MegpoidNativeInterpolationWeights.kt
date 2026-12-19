@@ -129,8 +129,13 @@ object S5MegpoidNativeInterpolationWeightsBuilder {
                 }
             }
 
-            coefficient = coefficient * normalizationScale * KERNEL_GAIN *
-                positiveFrequencyGate
+            // The native expression rounds the Float*Float product first,
+            // then applies the 0.1 literal and positivity gate in double
+            // precision before storing back to float.
+            coefficient = (
+                (coefficient * normalizationScale).toDouble() *
+                    KERNEL_GAIN.toDouble() * positiveFrequencyGate.toDouble()
+                ).toFloat()
             kernel[index] = coefficient
             weighted[index] = coefficient * perOutputMultipliers[index]
         }
