@@ -49,6 +49,37 @@ internal class VsmComposedNotePitchFrameSnapshot(
     fun copyComposedPitchCents(): FloatArray = composedPitch.copyOf()
 
     fun copyComposedPitchCentsDuplicate(): FloatArray = composedPitchDuplicate.copyOf()
+
+    /**
+     * Converts one composed VSM pitch frame to the AI voicebank's bounded F0.
+     *
+     * The native missing-DirectPitches sentinel is preserved as absence rather
+     * than being interpreted as an extremely low pitch. Bounds must come from
+     * the selected voicebank's prepared model state; no singer-independent
+     * clamp is silently substituted here.
+     */
+    fun fundamentalFrequencyHzAt(
+        frameIndex: Int,
+        bounds: S5MegpoidFramePitchBounds
+    ): Float? {
+        require(frameIndex in 0 until frameCount) {
+            "Composed Note pitch frame index is outside the captured window."
+        }
+        val pitchCents = composedPitch[frameIndex]
+        if (pitchCents.toRawBits() ==
+            VsmComposedNotePitchFrameBuilder.NATIVE_MISSING_DIRECT_PITCH.toRawBits()
+        ) {
+            return null
+        }
+        return S5MegpoidFramePitchConverter.fromPitchCents(pitchCents, bounds)
+    }
+
+    /** Converts the complete composed pitch lane while retaining missing frames as null. */
+    fun copyFundamentalFrequencyHzByFrame(
+        bounds: S5MegpoidFramePitchBounds
+    ): List<Float?> = List(frameCount) { frameIndex ->
+        fundamentalFrequencyHzAt(frameIndex, bounds)
+    }
 }
 
 /**
