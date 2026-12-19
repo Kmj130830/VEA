@@ -326,19 +326,34 @@ The scalar `FUN_180040630` body shows two executor modes:
   `FUN_180082A30` with direction argument `-1`.
 
 The executor first computes a plan-table index with
-`FUN_18007A000(fftSize)`. It reads two per-size plan/twiddle pointers from
-the executor object's table at `object + 0x08 + index * 0x18` and
-`object + 0x10 + index * 0x18`. The exact descriptor fields and table
-initialization remain to be decompiled.
+`FUN_18007A000(fftSize)`. For positive signed-int sizes, the helper returns
+the highest set-bit position, exactly `floor(log2(fftSize))`. Android now
+implements this isolated mapping in `S5MegpoidNativeFftPlanIndex` using
+`31 - Integer.numberOfLeadingZeros(fftSize)`; it does not accept zero or
+negative values because those are not valid FFT geometries in this path.
+The executor reads two per-size plan/twiddle pointers from the executor
+object's table at `object + 0x08 + index * 0x18` and
+`object + 0x10 + index * 0x18`. The precise descriptor fields and table
+allocation/initialization remain unresolved.
 
-`FUN_180082A30` is a real-transform wrapper around a complex FFT kernel:
-it uses the signed direction to choose between `FUN_18007D700` (negative
-direction) and `FUN_18007FCA0` (positive direction), and performs the
-real-spectrum split/recombination with the supplied per-size table values.
-Therefore the mode-1 call in C740 is not just a generic FFT call; its
-preconditioning and direction-specific kernel path must be retained for
-native parity. The two kernels and size-to-plan mapping are the next static
-targets; no Kotlin FFT replacement is introduced yet.
+The latest static report also resolves the major dispatch shape of the two
+complex kernels. Both have explicit 4- and 8-point base butterflies and a
+special 32-point reorder path. For larger sizes, they share a staged core:
+`FUN_18007FFF0` below `0x81`, `FUN_1800800C0` below `0x201`, and
+`FUN_180081080` at or above `0x201`. The negative-direction kernel
+(`FUN_18007D700`) uses preparation/post-stage helpers
+`FUN_18007CB90` and `FUN_18007C1C0`; the positive-direction kernel
+(`FUN_18007FCA0`) uses `FUN_18007F170` and `FUN_18007B930`.
+Both also call `FUN_18007DB00` for their shared small/medium-size path and
+`FUN_18007E140` for the fixed-size permutation stage.
+
+`FUN_180082A30` is a real-transform wrapper around these direction-specific
+complex FFT kernels. It performs real-spectrum split/recombination with the
+supplied per-size table values. Therefore the mode-1 call in C740 is not just
+a generic FFT call; its preconditioning, plan table, and direction-specific
+kernel path must be retained for native parity. The helper bodies that build
+or populate the plan table and the staged core internals are the next static
+targets. No Kotlin FFT replacement is introduced yet.
 
 ## Inverse transform and waveform assembly — FUN_18012C740
 
