@@ -438,8 +438,13 @@ The 16-Float branch is now ported as
 `FUN_18007DB00` using coefficient-table element [1] (native byte offset
 +0x04), then applies the exact direction-specific reorder observed in
 D700/FCA0. The shared arithmetic and both output permutations are tested
-against fixed N=16 work vectors. It still excludes the N=32
-`FUN_18007E140` branch and all larger staged transforms.
+against fixed N=16 work vectors. It now also includes the N=32
+`FUN_18007E140` branch in
+`S5MegpoidNativeFftThirtyTwoFloatButterfly.transformInPlace`. This path
+consumes coefficient-table entries [1], [2], and [3], then uses the
+direction-specific reorder from D700/FCA0. Tests use the N=32 descriptor
+coefficient table and a fixed 1..32 work vector. Larger staged transforms
+and the surrounding real-spectrum wrapper remain excluded.
 
 ## Inverse transform and waveform assembly — FUN_18012C740
 
