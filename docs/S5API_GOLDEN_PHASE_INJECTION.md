@@ -354,18 +354,22 @@ allocations, not inline scalar coefficients.
 
 When the schedule-buffer metadata indicates the current size is not prepared,
 the initializer calls `FUN_180082220(N / 4, entry+0x08, entry+0x10)`.
-It then conditionally fills additional values in the Float buffer using
-`atanf(1.0)`, `cosf`, and `sinf`; the angular step is
-`(pi / 4) / (N / 8) = 2*pi/N), and the generated values are scaled by 0.5.
-Android now models this exact storage geometry in
-`S5MegpoidNativeFftPlanDescriptorLayout.forFftSize`: 24-byte descriptor,
-32-byte alignment, integer schedule count
-`int(sqrt(N/2) + 2)`, and Float count `N/2`. This helper computes lengths
-only; it does not allocate memory or assign semantics to the schedule.
+The schedule builder sets its first two uint32 entries to `N/4` and `1`.
+For larger schedules it emits additional stage/offset values into the integer
+buffer. Its Float companion starts with `1.0` and `cos(pi/4)`; it then
+generates cosine/sine coefficient groups using
+`step = atanf(1.0) / (N / 8) = 2*pi/N`. The `N/4 == 4` case has a compact
+special path; larger inputs build further recursive groups. In
+`FUN_18004EC80`, a subsequent pass extends this Float table from the
+already prepared `N/4` prefix and stores additional 0.5-scaled sine/cosine
+values.
 
-The exact schedule semantics and complete second-buffer index map await
-decompilation of `FUN_180082220`; do not yet treat these as a generic
-interleaved twiddle array.
+This confirms the second buffer is a structured coefficient table and the
+first is an integer stage schedule, not simply a generic interleaved twiddle
+array. The exact stage-index meaning and full coefficient index map still
+need to be derived before porting either builder. Android models only the
+confirmed storage geometry in `S5MegpoidNativeFftPlanDescriptorLayout`;
+it does not allocate the arrays or assign schedule semantics.
 
 The latest static report also resolves the major dispatch shape of the two
 complex kernels. Both have explicit 4- and 8-point base butterflies and a
