@@ -328,8 +328,11 @@ word `0x16A` (byte offset `+0x5A8`). The native carrier affine formula
 then uses `adjustment[r] = -scale * amplitude * control166[r] + control162[r]`
 and `output[r,n] = output[r,n] * scale + adjustment[r]`. These fields
 are calculated from the current frame's feature matrix, not loaded directly
-from VTB2. The epsilon source at root word `0x15C` (byte `+0x570`)
-is being checked separately before implementing this statistic in Kotlin.
+from VTB2. The epsilon source is now resolved: `FUN_1800CED10` calls
+`FUN_1800D5A00` on this render root, and that initializer writes bit pattern
+`0x358637bd` to root word `0x15C` (byte `+0x570`), i.e. float32
+`1.0e-6`. The Android carrier statistics builder uses this as its native
+default; its epsilon override is retained only for controlled comparison.
 
 The history lag values are also derived in `FUN_1800CED10`, not arbitrary
 caller inputs:
@@ -341,8 +344,8 @@ caller inputs:
   referenced through word `0x16E`.
 
 The remaining source options for words `0x14/0x15`, the flags at
-`+0x5A/+0x5B`, the lag vector at word `0x16E`, and the epsilon at word
-`0x15C` still need their exact VTB2/constructor mapping.
+`+0x5A/+0x5B`, and the lag vector at word `0x16E` still need their
+exact VTB2/constructor mapping.
 
 
 ## AI Megpoid V7 actual reverse-transition tensor inventory — 2026-11-25
