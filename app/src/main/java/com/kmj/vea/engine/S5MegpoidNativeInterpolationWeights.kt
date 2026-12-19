@@ -139,4 +139,71 @@ object S5MegpoidNativeInterpolationWeightsBuilder {
             weightedOutput = weighted
         )
     }
+
+    /**
+     * Ports the recursive branch selected when native state byte +0x8C is
+     * nonzero. The raw kernel is first materialized in the alternate +0xA0
+     * buffer; the recurrence is then evaluated in Double precision and the
+     * accumulator is rounded to Float before multiplication by the +0x20
+     * per-output vector into the normal +0x48 scratch output.
+     *
+     * Native recurrence (one invocation starts with both histories at zero):
+     *   accumulator = (rawKernel + previousRawKernel) * coefficientA
+     *                 + previousAccumulator * coefficientB
+     *   output = float(accumulator) * perOutputMultiplier
+     */
+    fun buildRecursive(
+        phaseDifferencesRadians: FloatArray,
+        perOutputMultipliers: FloatArray,
+        parameters: S5MegpoidNativeInterpolationParameters,
+        recursiveCoefficientA: Double,
+        recursiveCoefficientB: Double
+    ): S5MegpoidNativeRecursiveInterpolationResult {
+        require(recursiveCoefficientA.isFinite() && recursiveCoefficientB.isFinite()) {
+            "Native recursive interpolation coefficients must be finite."
+        }
+
+        // Reuse the scalar kernel stage. Its direct weighted output is not
+        // consumed in recursive mode; native stores the raw kernel separately.
+        val kernelStage = buildDirect(
+            phaseDifferencesRadians = phaseDifferencesRadians,
+            perOutputMultipliers = perOutputMultipliers,
+            parameters = parameters
+        )
+        val recursiveOutput = FloatArray(kernelStage.kernelWeights.size)
+        val accumulatorTrace = DoubleArray(kernelStage.kernelWeights.size)
+        var previousRawKernel = 0.0
+        var previousAccumulator = 0.0
+
+        for (index in kernelStage.kernelWeights.indices) {
+            val rawKernel = kernelStage.kernelWeights[index].toDouble()
+            val accumulator =
+                (rawKernel + previousRawKernel) * recursiveCoefficientA +
+                    previousAccumulator * recursiveCoefficientB
+            accumulatorTrace[index] = accumulator
+
+            // Native casts the Double accumulator to float before the final
+            // multiplication by the per-output float vector.
+            recursiveOutput[index] =
+                accumulator.toFloat() * perOutputMultipliers[index]
+
+            previousRawKernel = rawKernel
+            previousAccumulator = accumulator
+        }
+
+        return S5MegpoidNativeRecursiveInterpolationResult(
+            rawKernelBuffer = kernelStage.kernelWeights.copyOf(),
+            accumulatorTrace = accumulatorTrace,
+            weightedOutput = recursiveOutput
+        )
+    }
 }
+
+data class S5MegpoidNativeRecursiveInterpolationResult(
+    /** Values materialized in native alternate buffer state +0xA0. */
+    val rawKernelBuffer: FloatArray,
+    /** Double-precision recurrence state before the native Float cast. */
+    val accumulatorTrace: DoubleArray,
+    /** Values written to the native +0x48 transform scratch buffer. */
+    val weightedOutput: FloatArray
+)
