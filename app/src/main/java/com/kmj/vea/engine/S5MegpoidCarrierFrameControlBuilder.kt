@@ -1,8 +1,5 @@
 package com.kmj.vea.engine
 
-import kotlin.math.max
-import kotlin.math.sqrt
-
 /**
  * Per-render-frame carrier affine controls recovered from the current
  * render-state feature matrix.
@@ -25,22 +22,25 @@ data class S5MegpoidCarrierFrameControls(
 }
 
 /**
- * Scalar reference for the statistics pass that populates the active carrier
- * controls in FUN_1800C7AD0.
+ * Builds the active carrier controls in FUN_1800C7AD0.
  *
  * The matrix element count is descriptor(+0x20).count *
- * descriptor(+0x60).count. Epsilon is deliberately supplied by the caller:
- * the provenance/value of render-root word +0x15C has not yet been recovered.
+ * descriptor(+0x60).count. Production uses the same native S5 statistics
+ * kernels as the global feature normalizer; tests can inject the scalar
+ * reference backend. Epsilon is supplied explicitly because the source/value
+ * of render-root word +0x15C has not yet been recovered.
  *
- * This helper does not claim bit-exact parity with the vendor's reduction
- * order or provide the missing upstream feature matrix.
+ * This builds only the scalar controls. It does not produce the upstream
+ * render-context feature matrix or claim bit-exact parity for the complete
+ * native statistics dispatch.
  */
 object S5MegpoidCarrierFrameControlBuilder {
     fun build(
         featureMatrix: FloatArray,
         descriptorCountAt20: Int,
         descriptorCountAt60: Int,
-        epsilonAtRoot15C: Float
+        epsilonAtRoot15C: Float,
+        statistics: S5MegpoidStatisticsKernel = NativeS5MegpoidStatisticsKernel
     ): S5MegpoidCarrierFrameControls {
         require(descriptorCountAt20 > 0 && descriptorCountAt60 > 0) {
             "Native carrier statistics dimensions must be positive."
@@ -59,30 +59,14 @@ object S5MegpoidCarrierFrameControlBuilder {
             "Carrier statistics matrix contains a non-finite value."
         }
 
-        var sum = 0f
-        var sumSquares = 0f
-        for (value in featureMatrix) {
-            sum += value
-            sumSquares += value * value
-        }
-        require(sum.isFinite() && sumSquares.isFinite()) {
-            "Carrier statistics accumulation overflowed float32."
-        }
-
-        val count = expectedCount.toFloat()
-        val mean = sum / count
-        val meanSquare = mean * mean
-        val secondMoment = sumSquares / count
-        val variance = max(secondMoment - meanSquare, 0f)
-        val varianceWithEpsilon = variance + epsilonAtRoot15C
-        require(mean.isFinite() && variance.isFinite() &&
-            varianceWithEpsilon.isFinite() && varianceWithEpsilon > 0f) {
-            "Carrier statistics produced an invalid mean or variance."
-        }
-
-        val inverseStd = 1f / sqrt(varianceWithEpsilon)
-        require(inverseStd.isFinite()) {
-            "Carrier inverse-standard-deviation value is not finite."
+        val (mean, inverseStd) = statistics.computeMeanAndInverseStd(
+            sum = statistics.reduceSumAndSquares(featureMatrix).first,
+            sumSquares = statistics.reduceSumAndSquares(featureMatrix).second,
+            count = expectedCount.toInt(),
+            epsilon = epsilonAtRoot15C
+        )
+        require(mean.isFinite() && inverseStd.isFinite() && inverseStd > 0f) {
+            "Carrier statistics produced an invalid mean or inverse standard deviation."
         }
 
         return S5MegpoidCarrierFrameControls(
