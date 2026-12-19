@@ -280,6 +280,31 @@ Evidence artifact:
   ID `17293644470`, containing decompilation of `FUN_180040630` and
   `FUN_1800C7AD0`.
 
+## Latest verification and allocation-trace expansion — 2026-12-19
+
+The spectrum-handoff implementation and tests are validated:
+- Push workflow `50450784337` passed on commit `5280f97acfbd0c7dabbe9dddca399bc90e35f18b`.
+- PR workflow `50450786441` passed on the same commit.
+- Those runs include the recursive interpolation implementation, one-sided
+  spectrum copy, odd-bin sign-bit XOR, and associated unit tests.
+
+The Ghidra target list has now been extended with:
+- `FUN_180082A30`: low-level transform primitive selected by the executor.
+- `FUN_18012B150` and `FUN_18012B4A0`: nearby transform helpers to inspect
+  for plan/workspace setup and ownership.
+- `FUN_18012C740`: another caller of the configured transform executor.
+- `FUN_1800AEC40`: outer caller of the raw phase producer.
+
+The focused static-analysis workflow is currently running:
+- [Ghidra run 50452992764](https://github.com/Kmj130830/VEA/actions/runs/50452992764)
+- It downloads/extracts the same supplied Editor.zip module and runs Ghidra
+  12.2 headless; no target binary is executed.
+- No allocation/lifetime conclusion is claimed until its artifact is read.
+
+Current branch commit after trace expansion: `5ba6831`.
+The latest Android workflow for that script-only change is in progress; the
+last fully verified Android build remains head `5280f97`.
+
 ## Next small steps
 
 1. Validate the latest recursive interpolation and one-sided spectrum handoff with Android Push/PR CI.
