@@ -402,10 +402,29 @@ Commits:
 - `5d96e5d`: add overlap-add range planner.
 - `8a74cc4`: test overlap-add range planner.
 
-The inverse overlap ring's allocation/capacity and the precise `param_3`
-pre-clear frame-value producer remain unknown. The next work is to trace how
-the inverse state pointer at render-root +0x20 is created and how the
-per-frame input buffer is prepared before C740.
+Added `S5MegpoidNativeOverlapAddProcessor.processFrame()` to execute the
+C740 sample path using caller-owned buffers:
+- write full FFT frame: `history[(cursor & mask) * fftSize + i] =
+  frameValuesToOverlap[i] * normalizedInverseFrame[i]`;
+- increment the unsigned frame cursor;
+- clear the current output prefix;
+- apply each planned overlap span from history to output;
+- multiply the output prefix by the supplied window.
+
+This processor takes the inverse state's +0x48 frame-values vector and
+external output `param_3` as separate arguments; it does not assume they alias.
+It validates `historyRing.size >= (mask + 1) * fftSize`, but neither allocates
+nor owns the ring. The exact native allocator/initialization and lifetimes
+remain unresolved.
+
+Commits:
+- `deb11b0`: add sample-level overlap-add processor.
+- `c1e99e7`: test current frame storage, previous-frame accumulation,
+  output window, unsigned cursor wrap and undersized buffers.
+
+The next work is to trace the inverse-state pointer at render-root +0x20 and
+the per-frame +0x48 frame-value vector producer before wiring this processor
+into the normal render path.
 ## Next small steps
 
 1. Validate the latest recursive interpolation and one-sided spectrum handoff with Android Push/PR CI.
