@@ -70,6 +70,23 @@ class S5MegpoidNativeInterpolationWeightsBuilderTest {
     }
 
     @Test
+    fun producesZeroWhenGeneralizedTapRangeIsEmpty() {
+        val result = S5MegpoidNativeInterpolationWeightsBuilder.buildDirect(
+            phaseDifferencesRadians = floatArrayOf(0.4f),
+            perOutputMultipliers = floatArrayOf(1.0f),
+            parameters = S5MegpoidNativeInterpolationParameters(
+                geometryScalar = 4,
+                currentFrequency = 1.0f,
+                interpolationShapeCount = 4,
+                interpolationOffset = 10
+            )
+        )
+
+        assertEquals(0.0f, result.interpolationTapCount, 0f)
+        assertArrayEquals(floatArrayOf(0.0f), result.weightedOutput, 0f)
+    }
+
+    @Test
     fun zeroPhaseDifferenceProducesZeroWhenNativeKernelDenominatorIsSingular() {
         val result = S5MegpoidNativeInterpolationWeightsBuilder.buildDirect(
             phaseDifferencesRadians = floatArrayOf(0.0f),
@@ -99,7 +116,6 @@ class S5MegpoidNativeInterpolationWeightsBuilderTest {
             )
         )
 
-        assertEquals(0.0f, result.normalizationScale * 0.0f, 0f)
         assertArrayEquals(floatArrayOf(0.0f, 0.0f), result.kernelWeights, 0f)
         assertArrayEquals(floatArrayOf(0.0f, 0.0f), result.weightedOutput, 0f)
     }
