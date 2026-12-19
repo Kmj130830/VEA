@@ -51,12 +51,13 @@ internal class VsmComposedNotePitchFrameSnapshot(
     fun copyComposedPitchCentsDuplicate(): FloatArray = composedPitchDuplicate.copyOf()
 
     /**
-     * Converts one composed VSM pitch frame to the AI voicebank's bounded F0.
+     * Diagnostic conversion of one composed pitch frame to bounded F0.
      *
-     * The native missing-DirectPitches sentinel is preserved as absence rather
-     * than being interpreted as an extremely low pitch. Bounds must come from
-     * the selected voicebank's prepared model state; no singer-independent
-     * clamp is silently substituted here.
+     * This view preserves the missing-DirectPitches sentinel as null. It is
+     * intentionally not the native excitation path: the VSM region callback
+     * clamps that sentinel to -6900 cents before the native F0 converter runs.
+     * Use PreparedMegpoidPitchExcitationSession for that callback-compatible
+     * behavior. Bounds here must come from the selected voicebank model.
      */
     fun fundamentalFrequencyHzAt(
         frameIndex: Int,
