@@ -56,8 +56,8 @@ class S5MegpoidNativePitchControlSessionTest {
         assertEquals(880f, second.fundamentalFrequencyHz, 1e-4f)
         assertEquals(4, first.excitation.providerExcitationSamples.size)
         assertEquals(4, second.excitation.providerExcitationSamples.size)
-        assertEquals(1L, first.excitation.processedFrameCount)
-        assertEquals(2L, second.excitation.processedFrameCount)
+        assertEquals(1L, session.processedFrameCount)
+        assertEquals(2L, session.processedFrameCount)
 
         // The enabled history mode intentionally selects theta one frame newer
         // than the F0 lane. The first F0 read comes from the zero-filled slot.
@@ -115,8 +115,13 @@ class S5MegpoidNativePitchControlSessionTest {
         )
 
         val afterReset = session.processFrame(0f, true, false)
-        assertEquals(1L, afterReset.excitation.processedFrameCount)
-        assertEquals(330f, afterReset.rawPhaseTrack.previousFrequencyHz, 0f)
+        assertEquals(1L, session.processedFrameCount)
+        val firstPhaseAfterReset = afterReset.rawPhaseTrack.copyPhaseTrackRadians()[0]
+        val expectedFirstPhaseAfterReset = (
+            0.5f +
+                (330f * S5MegpoidPhaseTrackAccumulator.TWO_PI) / 32_000f
+            ) % S5MegpoidPhaseTrackAccumulator.TWO_PI
+        assertEquals(expectedFirstPhaseAfterReset, firstPhaseAfterReset, 1e-7f)
         assertEquals(0f, afterReset.delayedThetaAndF0.fundamentalFrequencyHz, 0f)
         assertEquals(afterReset.rawPhaseTrack.rawThetaCenterRadians,
             afterReset.delayedThetaAndF0.thetaCenterRadians, 0f)
