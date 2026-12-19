@@ -1,0 +1,100 @@
+# VEA continuation state
+
+Last updated: 2026-12-19
+Repository: https://github.com/Kmj130830/VEA
+Active branch: `work/vtmg-projection-native-bridge`
+Integration base: `work/megpoid-runtime-integration`
+Tracking PR: #13 (Draft; do not merge unless the user explicitly asks).
+
+## User-directed development constraints
+
+- Continue incrementally. Keep each change narrow and avoid large unrelated batches.
+- Prioritize the built-in Megpoid model and the synthesis path before broader voicebank support.
+- The intended order remains voice connection, then synthesis, then editor/detail work.
+- Defer G2P implementation until the model is complete.
+- Japanese Vocaloid phoneme spelling must be preserved exactly. The Japanese ん phoneme used in this project is `N\\` (ASCII backslash after N), not a yen-sign character.
+- Check relevant branches for prior implementation/reference before introducing a parallel design.
+- Report approximate whole-project and synthesis progress, while clearly distinguishing estimates from verified end-to-end output.
+
+## Current project state (approximate)
+
+- Overall VEA: about 64%.
+- Built-in Megpoid model/operators: about 80%.
+- Note-to-WAV route: about 45%.
+- No full end-to-end Megpoid WAV/PCM parity has been verified yet. These percentages are working estimates, not test coverage or completion metrics.
+
+## Current phase-transform investigation
+
+Ghidra 12.2 static analysis of the supplied `S5API.dll` completed in workflow run
+`50434815161` (artifact `VEA-S5API-pitch-track-trace`, artifact ID
+`17287856719`, report SHA-256
+`bd0ae69be6087e51c399febd0c1aea6292959c45ec637560c8a6ba4f4c98fac0`).
+The report contains decompilation for:
+
+- `FUN_18012B310`: one-state wrapper that forwards to `FUN_18012B620`.
+- `FUN_18012B620`: scalar per-state phase-history/transform routine.
+- `FUN_18012B330`: multi-state dispatch; falls back to scalar processing unless compatible state geometry and CPU conditions permit batching.
+- `FUN_18012BB30`: batched routine. Its history append uses the same mask/cursor pattern as the scalar routine.
+
+### Corrected state-relative layout
+
+The decompiler types the state pointer as `int*`; therefore array index N corresponds to byte offset N*4. The scalar and batched decompilations confirm:
+
+- `+0x58`: float history-ring pointer.
+- `+0x70`: 32-bit ring mask (`param_1[0x1C]`).
+- `+0x78`: one 64-bit monotonically increasing sample cursor (`*(int64_t*)(param_1 + 0x1E)`).
+- `+0x68`: not established as the ring mask by these functions; leave unassigned.
+
+For each frame, the native write index is
+`((uint32_t)cursor + sampleIndex) & mask`. After writing the frame, the same 64-bit cursor advances by the frame sample count. The cursor itself is not reduced modulo ring capacity. The old documentation's split assignment of mask at +0x68, cursor at +0x70, and total count at +0x78 was incorrect and has been corrected.
+
+The scalar routine then chooses a lagged reference using the call selector and
+state controls at +0x10/+0x14/+0x18, derives phase differences from historical
+samples, applies configured interpolation, calls the transform/FFT helper,
+copies the one-sided complex spectrum, and may invert both components of
+selected odd bins. The meanings of all lag controls and interpolation settings
+are not yet fully mapped.
+
+Other partial state fields observed:
+- +0x80: odd-bin sign-inversion flag.
+- +0x84/+0x88/+0x8C: interpolation shape count, offset, and mode.
+- +0x90/+0x98: recursive interpolation coefficients.
+- +0xA0: alternate output pointer used by recursive mode.
+- +0x20: input/control float-vector pointer.
+- +0x30/+0x38: transform plan/helper references.
+- +0x48: internal complex-spectrum scratch pointer.
+
+## Android implementation status
+
+`S5MegpoidPhaseTransformHistoryBuffer` now uses one stored 64-bit logical
+cursor, matching native +0x78. `totalSamplesWritten` remains as a compatibility
+read-only alias of the same cursor, not a separate native state field. The
+physical ring address applies the +0x70 mask per sample.
+
+Related tests cover multiple frames, physical wrap, frames longer than ring
+capacity, reset, and invalid geometry/input. The earlier Android Push and PR
+workflows passed for commit `4d7277e3116edf3a89e3469a4e8531703b1baec8`.
+The cursor-layout correction commits after that build and therefore still need
+fresh CI validation.
+
+## Next small steps
+
+1. Run/inspect CI for the latest cursor-layout correction.
+2. Add a separately tested pure lag-reference index helper only after encoding
+   the scalar formula and selector semantics from `FUN_18012B620`; keep it
+   separate from note/pitch conversion.
+3. Map interpolation mode and coefficient roles from scalar and batched
+   implementations before porting that stage.
+4. Do not claim final synthesis until carrier/model-spectrum fusion, inverse
+   FFT/overlap-add, and actual WAV output are connected and compared.
+
+## Important boundaries
+
+- Raw F0-to-phase generation, golden `theta.bin` override, delayed theta/F0
+  history, and per-state phase transform are distinct stages.
+- `theta.bin` is a diagnostic/golden fixture only. It must not become normal
+  user note or pitch automation.
+- Do not assume generic frame-projection helpers are the VTB2/VTMG inference
+  graph without separate evidence.
+- Do not infer a completed Megpoid render from successful Android unit tests
+  or APK assembly.
