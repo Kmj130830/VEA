@@ -13,8 +13,8 @@ import kotlin.math.sin
  */
 object S5MegpoidNativeFftCoefficientTableBuilder {
     fun build(fftSize: Int): FloatArray {
-        require(fftSize > 0) {
-            "Native FFT coefficient table requires a positive FFT size."
+        require(fftSize >= 2 && (fftSize and (fftSize - 1)) == 0) {
+            "Native FFT coefficient table requires a power-of-two FFT size of at least two."
         }
 
         val quarterSize = fftSize ushr 2
