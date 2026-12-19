@@ -111,10 +111,3 @@ dependencies {
     testImplementation("junit:junit:4.13.2")
 }
 
-
-// Temporary differential diagnostics for native DSP reference-vector tests.
-tasks.withType<org.gradle.api.tasks.testing.Test>().configureEach {
-    testLogging {
-        showStandardStreams = true
-    }
-}
