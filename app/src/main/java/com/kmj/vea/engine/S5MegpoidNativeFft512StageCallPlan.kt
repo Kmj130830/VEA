@@ -18,7 +18,11 @@ data class S5MegpoidNativeFft512StageCall(
     val workOffsetFloats: Int,
     val coefficientOffsetFloats: Int,
     val nativeLengthArgument: Int? = null
-)
+) {
+    /** FUN_1800803F0 / FUN_180080940 operate over this full Float span. */
+    val workspaceSpanFloats: Int
+        get() = nativeLengthArgument ?: 32
+}
 
 /**
  * Reconstructed call order of the 512-point arm of FUN_1800800C0.
