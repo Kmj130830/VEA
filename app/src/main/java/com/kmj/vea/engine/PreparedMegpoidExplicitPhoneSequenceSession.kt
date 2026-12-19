@@ -53,6 +53,33 @@ data class PreparedMegpoidExplicitPhoneSequenceResult(
             frameAlignment = timing
         )
     }
+
+    /**
+     * Builds the independent native F0, voicing-gate and Gaussian pitch tracks
+     * from the original timed phone events. The pitch helpers perform their
+     * own 0x58-event preprocessing, so they intentionally receive
+     * [alignment.events], not the separately prepared 0x38 feature rows.
+     *
+     * The pitch helpers use ceil(end / framePeriod), whereas the timed-phone
+     * ownership map uses a truncating frame count. Their lengths are retained
+     * independently; callers must use each native consumer's own bounds.
+     */
+    fun buildFramePitchInputs(
+        distributionWidth: Int,
+        minimumFrequencyHz: Float,
+        maximumFrequencyHz: Float
+    ): S5ApiFramePitchInputs {
+        val timing = checkNotNull(frameAlignment) {
+            "Frame pitch inputs require the captured phone descriptor +0x30 frame period."
+        }
+        return S5ApiFramePitchInputsBuilder.build(
+            sourceEvents = alignment.events,
+            framePeriodSeconds = timing.framePeriodSeconds,
+            distributionWidth = distributionWidth,
+            minimumFrequencyHz = minimumFrequencyHz,
+            maximumFrequencyHz = maximumFrequencyHz
+        )
+    }
 }
 
 /**

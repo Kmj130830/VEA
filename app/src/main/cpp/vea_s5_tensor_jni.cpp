@@ -1036,3 +1036,201 @@ Java_com_kmj_vea_engine_NativeS5TensorBridge_nativeDestroyNamedLayerParameterSet
     vea_s5_named_layer_parameter_set_destroy(
         reinterpret_cast<VeaS5NamedLayerParameterSet*>(handle));
 }
+
+
+#include "vea_s5_projection.h"
+
+extern "C" JNIEXPORT jfloatArray JNICALL
+Java_com_kmj_vea_engine_NativeS5TensorBridge_nativeVtmgBankToV0NaiveA(
+    JNIEnv* env, jobject, jfloatArray packed_array,
+    jint output_features, jint input_features, jint padded_output_features, jint banks) {
+    if (packed_array == nullptr || output_features <= 0 || input_features <= 0 ||
+        padded_output_features < output_features ||
+        padded_output_features % static_cast<jint>(VEA_S5_MATRIX_AXIS0_ALIGNMENT) != 0 ||
+        banks <= 0) return nullptr;
+
+    size_t source_bank_stride = 0u;
+    size_t source_count = 0u;
+    size_t destination_bank_stride = 0u;
+    size_t destination_count = 0u;
+    if (MultiplyOverflow(static_cast<size_t>(input_features),
+            static_cast<size_t>(padded_output_features), &source_bank_stride) ||
+        MultiplyOverflow(source_bank_stride, static_cast<size_t>(banks), &source_count) ||
+        MultiplyOverflow(static_cast<size_t>(output_features),
+            static_cast<size_t>(input_features), &destination_bank_stride) ||
+        MultiplyOverflow(destination_bank_stride, static_cast<size_t>(banks), &destination_count) ||
+        source_count > static_cast<size_t>(std::numeric_limits<jsize>::max()) ||
+        destination_count > static_cast<size_t>(std::numeric_limits<jsize>::max()) ||
+        env->GetArrayLength(packed_array) != static_cast<jsize>(source_count) ||
+        env->ExceptionCheck()) {
+        return nullptr;
+    }
+
+    try {
+        std::vector<float> source(source_count);
+        std::vector<float> output(destination_count, 0.0f);
+        if (source_count > 0u) {
+            env->GetFloatArrayRegion(
+                packed_array, 0, static_cast<jsize>(source_count), source.data());
+            if (env->ExceptionCheck()) return nullptr;
+        }
+
+        const VeaS5TensorStatus status = vea_s5_vtmg_bank_to_v0_naive_a_f32(
+            source.data(), source.size(),
+            static_cast<size_t>(output_features), static_cast<size_t>(input_features),
+            static_cast<size_t>(padded_output_features), static_cast<size_t>(banks),
+            output.data(), output.size());
+        if (status != VEA_S5_TENSOR_STATUS_OK) return nullptr;
+
+        jfloatArray result = env->NewFloatArray(static_cast<jsize>(destination_count));
+        if (result == nullptr) return nullptr;
+        if (destination_count > 0u) {
+            env->SetFloatArrayRegion(
+                result, 0, static_cast<jsize>(destination_count), output.data());
+        }
+        return env->ExceptionCheck() ? nullptr : result;
+    } catch (const std::bad_alloc&) {
+        return nullptr;
+    } catch (...) {
+        return nullptr;
+    }
+}
+
+extern "C" JNIEXPORT jfloatArray JNICALL
+Java_com_kmj_vea_engine_NativeS5TensorBridge_nativeStride2Conv1dProjection(
+    JNIEnv* env, jobject,
+    jfloatArray input_array, jfloatArray weights_array, jfloatArray bias_array,
+    jint input_channels, jint output_channels, jint positions, jint kernel_width) {
+    if (input_array == nullptr || weights_array == nullptr ||
+        input_channels <= 0 || output_channels <= 0 || positions <= 0 ||
+        kernel_width <= 0) return nullptr;
+
+    const size_t input_channels_size = static_cast<size_t>(input_channels);
+    const size_t output_channels_size = static_cast<size_t>(output_channels);
+    const size_t positions_size = static_cast<size_t>(positions);
+    const size_t kernel_width_size = static_cast<size_t>(kernel_width);
+    const size_t output_positions =
+        (positions_size - (kernel_width_size & 1u)) / 2u + 1u;
+
+    size_t input_required = 0u;
+    size_t inner_features = 0u;
+    size_t weights_required = 0u;
+    size_t output_required = 0u;
+    if (MultiplyOverflow(input_channels_size, positions_size, &input_required) ||
+        MultiplyOverflow(input_channels_size, kernel_width_size, &inner_features) ||
+        MultiplyOverflow(output_channels_size, inner_features, &weights_required) ||
+        MultiplyOverflow(output_channels_size, output_positions, &output_required) ||
+        input_required > static_cast<size_t>(std::numeric_limits<jsize>::max()) ||
+        weights_required > static_cast<size_t>(std::numeric_limits<jsize>::max()) ||
+        output_required > static_cast<size_t>(std::numeric_limits<jsize>::max())) return nullptr;
+
+    if (static_cast<size_t>(env->GetArrayLength(input_array)) != input_required ||
+        static_cast<size_t>(env->GetArrayLength(weights_array)) != weights_required ||
+        (bias_array != nullptr &&
+         static_cast<size_t>(env->GetArrayLength(bias_array)) != output_channels_size) ||
+        env->ExceptionCheck()) {
+        return nullptr;
+    }
+
+    try {
+        std::vector<float> input(input_required);
+        std::vector<float> weights(weights_required);
+        std::vector<float> bias;
+        std::vector<float> output(output_required, 0.0f);
+        env->GetFloatArrayRegion(input_array, 0, static_cast<jsize>(input_required), input.data());
+        if (env->ExceptionCheck()) return nullptr;
+        env->GetFloatArrayRegion(weights_array, 0, static_cast<jsize>(weights_required), weights.data());
+        if (env->ExceptionCheck()) return nullptr;
+
+        const float* bias_ptr = nullptr;
+        if (bias_array != nullptr) {
+            bias.resize(output_channels_size);
+            env->GetFloatArrayRegion(bias_array, 0, output_channels, bias.data());
+            if (env->ExceptionCheck()) return nullptr;
+            bias_ptr = bias.data();
+        }
+
+        const VeaS5TensorStatus status = vea_s5_stride2_conv1d_projection_f32(
+            input.data(), weights.data(), bias_ptr, output.data(),
+            input_channels_size, output_channels_size, positions_size, kernel_width_size);
+        if (status != VEA_S5_TENSOR_STATUS_OK) return nullptr;
+
+        jfloatArray result = env->NewFloatArray(static_cast<jsize>(output.size()));
+        if (result != nullptr && !output.empty()) {
+            env->SetFloatArrayRegion(
+                result, 0, static_cast<jsize>(output.size()), output.data());
+        }
+        return env->ExceptionCheck() ? nullptr : result;
+    } catch (const std::bad_alloc&) {
+        return nullptr;
+    } catch (...) {
+        return nullptr;
+    }
+}
+
+extern "C" JNIEXPORT jfloatArray JNICALL
+Java_com_kmj_vea_engine_NativeS5TensorBridge_nativeUpsample2Conv3Projection(
+    JNIEnv* env, jobject,
+    jfloatArray input_array, jfloatArray weights_array, jfloatArray bias_array,
+    jint input_channels, jint output_channels, jint positions) {
+    if (input_array == nullptr || weights_array == nullptr ||
+        input_channels <= 0 || output_channels <= 0 || positions <= 0) return nullptr;
+
+    size_t input_required = 0u;
+    size_t inner_features = 0u;
+    size_t weights_required = 0u;
+    size_t output_positions = 0u;
+    size_t output_required = 0u;
+    if (MultiplyOverflow(static_cast<size_t>(input_channels), static_cast<size_t>(positions), &input_required) ||
+        MultiplyOverflow(static_cast<size_t>(input_channels), 3u, &inner_features) ||
+        MultiplyOverflow(static_cast<size_t>(output_channels), inner_features, &weights_required) ||
+        MultiplyOverflow(static_cast<size_t>(positions), 2u, &output_positions) ||
+        MultiplyOverflow(static_cast<size_t>(output_channels), output_positions, &output_required) ||
+        input_required > static_cast<size_t>(std::numeric_limits<jsize>::max()) ||
+        weights_required > static_cast<size_t>(std::numeric_limits<jsize>::max()) ||
+        output_required > static_cast<size_t>(std::numeric_limits<jsize>::max())) return nullptr;
+
+    if (static_cast<size_t>(env->GetArrayLength(input_array)) != input_required ||
+        static_cast<size_t>(env->GetArrayLength(weights_array)) != weights_required ||
+        (bias_array != nullptr &&
+         static_cast<size_t>(env->GetArrayLength(bias_array)) != static_cast<size_t>(output_channels)) ||
+        env->ExceptionCheck()) {
+        return nullptr;
+    }
+
+    try {
+        std::vector<float> input(input_required);
+        std::vector<float> weights(weights_required);
+        std::vector<float> bias;
+        std::vector<float> output(output_required, 0.0f);
+        env->GetFloatArrayRegion(input_array, 0, static_cast<jsize>(input_required), input.data());
+        if (env->ExceptionCheck()) return nullptr;
+        env->GetFloatArrayRegion(weights_array, 0, static_cast<jsize>(weights_required), weights.data());
+        if (env->ExceptionCheck()) return nullptr;
+
+        const float* bias_ptr = nullptr;
+        if (bias_array != nullptr) {
+            bias.resize(static_cast<size_t>(output_channels));
+            env->GetFloatArrayRegion(bias_array, 0, output_channels, bias.data());
+            if (env->ExceptionCheck()) return nullptr;
+            bias_ptr = bias.data();
+        }
+
+        const VeaS5TensorStatus status = vea_s5_upsample2_conv3_projection_f32(
+            input.data(), weights.data(), bias_ptr, output.data(),
+            static_cast<size_t>(input_channels), static_cast<size_t>(output_channels),
+            static_cast<size_t>(positions));
+        if (status != VEA_S5_TENSOR_STATUS_OK) return nullptr;
+
+        jfloatArray result = env->NewFloatArray(static_cast<jsize>(output.size()));
+        if (result != nullptr && !output.empty()) {
+            env->SetFloatArrayRegion(
+                result, 0, static_cast<jsize>(output.size()), output.data());
+        }
+        return env->ExceptionCheck() ? nullptr : result;
+    } catch (const std::bad_alloc&) {
+        return nullptr;
+    } catch (...) {
+        return nullptr;
+    }
+}

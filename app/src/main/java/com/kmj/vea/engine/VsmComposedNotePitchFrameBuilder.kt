@@ -77,6 +77,43 @@ internal object VsmComposedNotePitchFrameBuilder {
     val NATIVE_MISSING_DIRECT_PITCH: Float
         get() = Float.fromBits(VsmNoteFrameCurveSnapshot.NATIVE_FRAME_FILL_SENTINEL_BITS)
 
+    /**
+     * Composes a scheduled note's actual DirectPitches curve on the VSM
+     * render-frame timebase, then joins the provider contribution by absolute
+     * frame index. This keeps note-relative tick expansion separate from the
+     * already frame-indexed provider lane.
+     *
+     * The native DirectPitches converter uses a 44.1 kHz / 256-sample frame
+     * coordinate with its 0.5-second render lead-in. Do not use this overload
+     * for a different sample rate or substitute phone-event boundaries.
+     */
+    fun buildForScheduledNote(
+        note: VsmScheduledNote,
+        tempoMap: VsmTempoMap,
+        windowStartFrameIndex: Long,
+        frameCount: Int,
+        providerPitchContributionCentsByFrame: FloatArray,
+        providerTrackStartFrameIndex: Long = 0L
+    ): VsmComposedNotePitchFrameSnapshot {
+        require(note.sampleRate == VsmNoteDirectPitchFrameIndexBuilder.SAMPLE_RATE) {
+            "VSM DirectPitches frame composition requires the native 44100 Hz timebase."
+        }
+        val directPitch = note.directPitchCurveSnapshot().expandNoteToFrames(
+            frameStartIndex = windowStartFrameIndex,
+            frameCount = frameCount,
+            tempoMap = tempoMap,
+            frameOriginTick = 0L,
+            notePositionTick = note.absoluteStartTick
+        )
+        return build(
+            noteMidiPitch = note.pitch,
+            directPitchCentsByWindowFrame = directPitch,
+            windowStartFrameIndex = windowStartFrameIndex,
+            providerPitchContributionCentsByFrame = providerPitchContributionCentsByFrame,
+            providerTrackStartFrameIndex = providerTrackStartFrameIndex
+        )
+    }
+
     fun build(
         noteMidiPitch: Int,
         directPitchCentsByWindowFrame: FloatArray,

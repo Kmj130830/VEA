@@ -188,6 +188,13 @@ class PreparedMegpoidExplicitPhoneSequenceSessionTest {
         assertTrue(result.featureEvents.all { it.phoneLabel == "N\\" })
         assertEquals(1f, result.phoneFeatureMatrix.row(0)[1 + 5], 0f)
         assertTrue(result.frameAlignment!!.eventControlByFrame.all { it == 0.75f })
+
+        val pitchInputs = result.buildFramePitchInputs(
+            distributionWidth = 4,
+            minimumFrequencyHz = 100f,
+            maximumFrequencyHz = 1000f
+        )
+        assertTrue(pitchInputs.preparedEvents.all { it.phoneLabel == "N\\" })
     }
 
     @Test
@@ -264,6 +271,58 @@ class PreparedMegpoidExplicitPhoneSequenceSessionTest {
     }
 
     @Test
+    fun buildsF0GateAndGaussianPitchTracksFromTheOriginalExplicitPhoneEvents() {
+        val fixture = fixture()
+        val result = fixture.session.process(
+            schedule = schedule(),
+            descriptor = descriptor(framePeriodSeconds = 0.01f),
+            gemm = ReferenceS5MegpoidGemmKernel,
+            statistics = ReferenceS5MegpoidStatisticsKernel,
+            eventControlForCategories2To13 = 0.75f
+        )
+
+        val pitchInputs = result.buildFramePitchInputs(
+            distributionWidth = 4,
+            minimumFrequencyHz = 100f,
+            maximumFrequencyHz = 1000f
+        )
+
+        // 0.01f widens to 0.009999999776..., so ceil(0.49 / period)
+        // is 50 while the native phone ownership cast truncates to 49.
+        assertEquals(50, pitchInputs.frameCount)
+        assertEquals(49, result.frameAlignment!!.frameCount)
+        assertEquals(49, pitchInputs.preparedEvents.size)
+        assertTrue(pitchInputs.fundamentalFrequencyHzByFrame.all {
+            kotlin.math.abs(it - 261.62558f) < 0.001f
+        })
+        assertTrue(pitchInputs.gateByFrame.all { it == 0f || it == 1f })
+        assertEquals(50 * 4, pitchInputs.gaussianDistributionByFrame.size)
+        assertTrue(pitchInputs.gaussianDistributionByFrame.all { it.isFinite() })
+    }
+
+    @Test
+    fun keepsCeilingPitchExpansionSeparateFromTruncatedPhoneOwnershipFrames() {
+        val fixture = fixture()
+        val result = fixture.session.process(
+            schedule = schedule(),
+            descriptor = descriptor(framePeriodSeconds = 0.009f),
+            gemm = ReferenceS5MegpoidGemmKernel,
+            statistics = ReferenceS5MegpoidStatisticsKernel,
+            eventControlForCategories2To13 = 0.75f
+        )
+
+        val pitchInputs = result.buildFramePitchInputs(
+            distributionWidth = 3,
+            minimumFrequencyHz = 100f,
+            maximumFrequencyHz = 1000f
+        )
+
+        assertEquals(54, result.frameAlignment!!.frameCount)
+        assertEquals(55, pitchInputs.frameCount)
+        assertEquals(55 * 3, pitchInputs.gaussianDistributionByFrame.size)
+    }
+
+    @Test
     fun keepsNativeFrameAlignmentAbsentWhenTheDescriptorCaptureHasNoPlus30Field() {
         val fixture = fixture()
         val result = fixture.session.process(
@@ -277,6 +336,13 @@ class PreparedMegpoidExplicitPhoneSequenceSessionTest {
         assertEquals(result.phoneFeatureMatrix.rowCount, result.featureEvents.size)
         assertThrows(IllegalStateException::class.java) {
             result.buildNativeTimedFrameInputMatrix()
+        }
+        assertThrows(IllegalStateException::class.java) {
+            result.buildFramePitchInputs(
+                distributionWidth = 4,
+                minimumFrequencyHz = 100f,
+                maximumFrequencyHz = 1000f
+            )
         }
     }
 

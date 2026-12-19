@@ -85,7 +85,9 @@ class S5MegpoidAlternateSequenceTransitionPipeline(
         phoneMatrix: S5ApiDefaultPhoneFeatureMatrix,
         epsilon: Float = S5MegpoidResidualBlockShape.DEFAULT_EPSILON,
         gemm: S5MegpoidGemmKernel = NativeS5MegpoidGemmKernel,
-        statistics: S5MegpoidStatisticsKernel = NativeS5MegpoidStatisticsKernel
+        statistics: S5MegpoidStatisticsKernel = NativeS5MegpoidStatisticsKernel,
+        alternateKernel: S5MegpoidAlternateProjectionKernel =
+            DefaultS5MegpoidAlternateProjectionKernel
     ): S5MegpoidSequenceTransitionOutput {
         require(phoneMatrix.rowCount > 0) { "The phone feature matrix is empty." }
         require(phoneMatrix.rowWidth == inputFeatures) {
@@ -99,7 +101,8 @@ class S5MegpoidAlternateSequenceTransitionPipeline(
             inputPositions = phoneMatrix.rowCount,
             epsilon = epsilon,
             gemm = gemm,
-            statistics = statistics
+            statistics = statistics,
+            alternateKernel = alternateKernel
         )
     }
 
@@ -109,7 +112,9 @@ class S5MegpoidAlternateSequenceTransitionPipeline(
         inputPositions: Int,
         epsilon: Float = S5MegpoidResidualBlockShape.DEFAULT_EPSILON,
         gemm: S5MegpoidGemmKernel = NativeS5MegpoidGemmKernel,
-        statistics: S5MegpoidStatisticsKernel = NativeS5MegpoidStatisticsKernel
+        statistics: S5MegpoidStatisticsKernel = NativeS5MegpoidStatisticsKernel,
+        alternateKernel: S5MegpoidAlternateProjectionKernel =
+            DefaultS5MegpoidAlternateProjectionKernel
     ): S5MegpoidSequenceTransitionOutput {
         require(inputPositions > 0)
         require(input.size.toLong() == inputFeatures.toLong() * inputPositions.toLong()) {
@@ -158,7 +163,12 @@ class S5MegpoidAlternateSequenceTransitionPipeline(
         alternate.forEachIndexed { index, stage ->
             check(stage.inputFeatures == featureCount)
             val nextPositions = stage.outputPositions(positions)
-            val alternateOutput = stage.project(features, positions, gemm)
+            val alternateOutput = alternateKernel.project(
+                stage = stage,
+                input = features,
+                inputPositions = positions,
+                gemm = gemm
+            )
             val expected = stage.outputFeatures.toLong() * nextPositions.toLong()
             require(alternateOutput.size.toLong() == expected) {
                 "Alternate[$index] returned ${alternateOutput.size} values; expected $expected."

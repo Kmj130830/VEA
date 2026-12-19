@@ -72,7 +72,7 @@ jobs:
           test -n "$tool"
           echo "GHIDRA_HEADLESS=$tool" >> "$GITHUB_ENV"
 
-      - name: Decompile VSM S5API owner slot 6 and 10 callsites
+      - name: Scan all 28 VSM S5API export-slot candidate callsites
         shell: bash
         run: |
           set -euo pipefail

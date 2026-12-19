@@ -259,6 +259,64 @@ reconstruction of the vendor plan tables. The exact native initialization
 history, frame-validity gate, hop/window parity and mapping from generated
 excitation spectra into the active model feature tensors remain unverified.
 
+## Stateful raw theta-centre phase track — 2026-12-19
+
+The current S5API hot-path decompilation resolves the upstream producer of
+the raw phase centre used by multipart modulation. It is not loaded as a
+standalone VTB2 scalar. In `FUN_1800C7AD0`, when phase tracking is enabled,
+the renderer generates a per-sample phase array from three pieces of state:
+
+- root word `+0x7DE`: previous frame's ending phase in radians;
+- root word `+0x7DF`: previous frame's F0 in Hz;
+- the current F0 scalar passed to `FUN_1800C7AD0`.
+
+For `N = root[3]` samples at `Fs = root[4]`, the recovered float32 update
+order is:
+
+```text
+deltaF = (currentF0 - previousF0) / N
+for i in 0 until N:
+    f_i = i * deltaF + previousF0
+    phase = fmodf(phase + (f_i * 6.2831855f) / Fs, 6.2831855f)
+    if phase < 0: phase += 6.2831855f
+    phaseTrack[i] = phase
+
+previousPhase = phaseTrack[N - 1]
+previousF0 = currentF0
+rawThetaCentre = phaseTrack[N / 2]
+```
+
+The integer division in `N / 2` selects the native midpoint sample. The
+native initializer `FUN_1800D5A00` resets previous phase and F0 to zero.
+When its copied phase-randomization flag is set, it obtains a randomized
+initial phase from the state at root `+0x7E7`; VEA's accumulator therefore
+accepts an initial phase explicitly rather than inventing the vendor RNG
+state transition.
+
+The raw midpoint is not yet the final multipart control. The hot path writes
+the current centre and F0 into a two-value history ring at root `+0xCD6`,
+then reads a lagged entry. The ring length is `root[0x180] + 1`; after
+advancing the cursor, F0 is read from `cursor - delay - 1`. Theta is read
+from `cursor - delay` only when byte flag `+0x1F71` is true and byte flag
+`+0xDB2` is false; otherwise it uses the same slot as F0. The Android
+`S5MegpoidThetaCenterHistoryBuffer` now ports that two-value ring, startup
+zero slots, cursor wrap, and the conditional one-frame theta/F0 alignment.
+
+A separate `FUN_18012B310` route is also invoked when the +0x1F71 path has
+a prepared state. The upstream phase-track override that may run before the
+ring write, and this additional prepared-state route, remain distinct
+integration work.
+
+The `FUN_1800CCDB0(..., "theta_ctr", ...)` call is a debug dump through the
+file-writing helper, not a model-option lookup. This distinction prevents
+mistaking the debug label for the source of the phase value.
+
+Android now has `S5MegpoidPhaseTrackAccumulator`, which ports the raw
+stateful F0-to-phase integration, native sample ordering, midpoint selection,
+float wrapping, state carry and disabled-path behavior. Its result is
+explicitly named `rawThetaCenterRadians`; it is not yet wired as the final
+per-frame `theta_ctr` until the downstream history/override ring is ported.
+
 ## Still missing before note-to-WAV synthesis
 
 1. Port the stateful frame-feature path after
@@ -284,3 +342,37 @@ excitation spectra into the active model feature tensors remain unverified.
    path to `SynthesisEngine.render()` and enable WAV export.
 
 No end-to-end Megpoid vocal render or verified WAV is claimed at this stage.
+
+## Carrier frame statistics controls — 2026-12-19
+
+A small scalar reference now covers the statistics pass that populates the
+active carrier affine controls in `FUN_1800C7AD0`. Its input is the
+already-produced render-state feature matrix; the element count is checked
+against the independently recovered descriptor dimensions:
+
+```text
+count       = descriptor(+0x20).count * descriptor(+0x60).count
+mean        = sum(x) / count
+variance    = max(sum(x*x) / count - mean*mean, 0)
+inverseStd  = 1 / sqrt(variance + epsilon)
+root[0x16A] = int32(mean)       // amplitude
+root[0x16B] = int32(inverseStd) // scale
+```
+
+Android exposes this as `S5MegpoidCarrierFrameControlBuilder`. Production reuses
+the existing `S5MegpoidStatisticsKernel` implementation also used by the
+global feature normalizer: native sum/sum-of-squares reduction followed by
+the native mean/inverse-standard-deviation primitive. Unit tests inject the
+scalar reference backend. The builder validates matrix geometry and finite
+values, keeps signed-int32 truncation toward zero explicit, and returns
+`amplitude` / `scale` values for the active carrier workspace.
+
+The native epsilon is now resolved: `FUN_1800CED10` calls
+`FUN_1800D5A00` on the same render root, and that initializer writes
+bit pattern `0x358637bd` to word `+0x15C` / byte `+0x570`
+(float32 `1.0e-6`). The builder now uses this as its default; an explicit
+override remains available for controlled comparisons. This helper does not
+generate the upstream 32-channel matrix or claim parity with every native
+SIMD reduction route. It closes the scalar-control stage only; `theta_ctr`,
+stateful note/phone-to-frame generation, and end-to-end PCM comparison remain
+open.

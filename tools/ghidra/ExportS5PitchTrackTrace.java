@@ -40,7 +40,63 @@ public class ExportS5PitchTrackTrace extends GhidraScript {
         "18003e920", // two pre-projections and Gaussian pitch-tail caller
         "180076080", // stateful frame preparation
         "180077520", // post-frame vector projection
-        "18003be50"  // fast-exp helper used by pitch-distribution construction
+        "18003be50", // fast-exp helper used by pitch-distribution construction
+        "1800d5a00", // allocates and configures the render-root per-state phase-transform object
+        "1801292f0", // wrapper that allocates and constructs one phase/interpolation/FFT state
+        "180128ee0", // initializes the concrete 0xb8-byte phase-transform state
+        "180129910", // destroys the concrete phase-transform state internals
+        "18012a9a0", // builds the phase-transform frame window stored at state +0x20
+        "18004e580", // constructs the embedded FFT executor/plan at state +0x38
+        "18002ace0", // destroys the embedded FFT executor/plan
+        "180129a80", // pointer-wrapper destructor for a per-state transform object
+        "180129190", // constructs the separate carrier-spectrum state
+        "180129450", // destroys the separate carrier-spectrum state
+        "18012b310", // per-state phase transform dispatcher
+        "18012b620", // scalar per-state phase-history/FFT transform
+        "18012b330", // multi-state phase transform dispatcher
+        "18012bb30", // batched per-state phase transform
+        "180040630", // configured transform/FFT executor called by the phase transform
+        "180082a30", // low-level transform primitive selected by the executor
+        "18012b140", // caller/wrapper for the neighboring phase-transform helper
+        "18012b150", // per-frame phase-transform helper on an adjacent state layout
+        "18012b320", // caller/wrapper for the neighboring phase-transform helper
+        "18012b4a0", // per-frame phase-history/transform helper on an adjacent state layout
+        "18012b450", // phase-state update helper called by the render loop
+        "18012b470", // phase-state update helper called by the render loop
+        "18000fa00", // bounded frame-buffer initialization helper used by C740
+        "1800925f0", // API wrapper that calls FUN_180126C20
+        "1800ae770", // render-context wrapper using FUN_1800C4730
+        "1800ae8e0", // render-context wrapper using FUN_1800C4730
+        "1800ae950", // render-context wrapper using FUN_1800C4730
+        "180127330", // render-model/state preparation immediately before render entry
+        "1801271a0", // render-state query performed after the render call
+        "18012b490", // renderer state query used by the context wrapper
+        "180010110", // sizes and resizes the executor's per-size FFT plan table
+        "18000ca10", // capacity-growth helper used by the FFT plan table initializer
+        "18004ec80", // initializes one per-size FFT plan descriptor and its buffers
+        "180082220", // fills the integer plan schedule and companion FFT table
+        "18007a000", // maps FFT size to an executor plan-table index
+        "18007d700", // negative-direction complex FFT kernel used by the real FFT wrapper
+        "18007fca0", // positive-direction complex FFT kernel used by the real FFT wrapper
+        "18007e140", // fixed-size permutation/initial stage helper called by both direction kernels
+        "18007e820", // fixed 32-point transform kernel used by the staged core
+        "18007ddc0", // alternate fixed-size butterfly used in staged core paths
+        "18007db00", // shared permutation preparation called by both direction kernels
+        "18007cb90", // negative-direction large-FFT preparation
+        "18007f170", // positive-direction large-FFT preparation
+        "18007fff0", // small large-FFT core selected below size 0x81
+        "1800800c0", // middle large-FFT core selected below size 0x201
+        "1800803f0", // radix-stage combine routine used inside the medium/large core
+        "180080940", // alternate radix-stage combine routine used inside the medium/large core
+        "180081080", // large FFT core selected at and above size 0x201
+        "18007c1c0", // negative-direction post-kernel real-spectrum stage
+        "18007b930", // positive-direction post-kernel real-spectrum stage
+        "180126c20", // outer caller of the render entry wrapper
+        "18012c730", // per-frame phase-state flag setter called before processing
+        "18012c740", // inverse transform, normalization, overlap-add and output window
+        "1800c4730", // render context/state accessor used by the outer wrapper
+        "1800aec40", // outer caller of the raw phase producer
+        "1800c7ad0"  // raw phase producer and phase-transform state caller
     };
 
     @Override
@@ -243,6 +299,152 @@ public class ExportS5PitchTrackTrace extends GhidraScript {
                 }
             }
 
+            out.println("## Render-worker phase argument register origins");
+            out.println();
+            Function renderWorker = findFunction("1800c7ad0");
+            if (renderWorker == null) {
+                out.println("- FUN_1800c7ad0 was not recovered.");
+            } else {
+                ArrayList<Instruction> workerInstructions = instructionsOf(renderWorker);
+                out.println("### Render-worker entry block");
+                out.println();
+                out.println("The first 180 instructions expose the ABI register-save and argument-transfer prologue.");
+                out.println();
+                printWindow(out, workerInstructions, 0, 0, 179);
+                out.println();
+                out.println("### All XMM10 and R15D references in FUN_1800c7ad0");
+                out.println();
+                out.println("| Address | Instruction |");
+                out.println("|---:|---|");
+                int registerReferences = 0;
+                for (Instruction instruction : workerInstructions) {
+                    monitor.checkCancelled();
+                    String text = instruction.toString().toUpperCase();
+                    if (text.contains("XMM10") || text.contains("R15D")) {
+                        out.printf("| %s | `%s` |%n",
+                            instruction.getAddress(), instruction.toString());
+                        registerReferences++;
+                    }
+                }
+                if (registerReferences == 0) {
+                    out.println("| - | no XMM10/R15D references recovered |");
+                }
+                out.println();
+            }
+
+            out.println("## Extended per-state phase-transform argument provenance");
+            out.println();
+            out.println("The windows below include 160 instructions before and 24 after each direct call.");
+            out.println("They are intended to expose the caller's last reaching assignments to XMM10/R15D");
+            out.println("and the state/output/input pointer setup. Instruction proximity is not, by itself,");
+            out.println("a complete register dataflow proof across branches or calls.");
+            out.println();
+            for (String targetHex : new String[] { "18012b310", "18012b330" }) {
+                monitor.checkCancelled();
+                Function target = findFunction(targetHex);
+                out.println("### Target " + targetHex + " (" +
+                    (target == null ? "not recovered" : target.getName() + " at " +
+                        target.getEntryPoint()) + ")");
+                out.println();
+                if (target == null) {
+                    out.println("- Target function was not recovered.");
+                    out.println();
+                    continue;
+                }
+                ReferenceIterator refs = currentProgram.getReferenceManager()
+                    .getReferencesTo(target.getEntryPoint());
+                boolean found = false;
+                while (refs.hasNext()) {
+                    monitor.checkCancelled();
+                    Reference reference = refs.next();
+                    if (!reference.getReferenceType().isCall()) continue;
+                    Function caller = currentProgram.getFunctionManager()
+                        .getFunctionContaining(reference.getFromAddress());
+                    if (caller == null) continue;
+                    found = true;
+                    out.println("#### " + caller.getName() + " at " +
+                        caller.getEntryPoint() + ", call " + reference.getFromAddress());
+                    out.println();
+                    ArrayList<Instruction> callerInstructions = instructionsOf(caller);
+                    int callIndex = instructionIndex(
+                        callerInstructions, reference.getFromAddress());
+                    printWindow(out, callerInstructions, callIndex, 160, 24);
+                    out.println();
+                }
+                if (!found) out.println("- No direct call reference recovered.");
+                out.println();
+            }
+
+            out.println("## Render-root per-state phase-transform field producers and consumers");
+            out.println();
+            out.println("The following offsets are byte offsets from the render-root pointer:");
+            out.println("- +0x3328: scalar per-state phase-transform object pointer");
+            out.println("- +0x3330: scalar per-state one-sided complex-spectrum destination");
+            out.println("- +0x3420/+0x3428: begin/end pointers for the transform-state pointer array");
+            out.println("- +0x3438: base pointer for corresponding 0x18-byte output descriptors");
+            out.println("- +0x36c8: selector-source flag used around the per-state phase transform");
+            out.println();
+            long[] phaseStateOffsets = {
+                0x3328L, 0x3330L, 0x3420L, 0x3428L, 0x3438L, 0x36c8L
+            };
+            LinkedHashMap<Address, Function> fieldFunctions = new LinkedHashMap<>();
+            out.println("| Function | Entry | Address | Instruction | Matched root offset(s) |");
+            out.println("|---|---:|---:|---|---|");
+            InstructionIterator fieldIterator = currentProgram.getListing().getInstructions(
+                currentProgram.getMemory().getAllInitializedAddressSet(), true);
+            while (fieldIterator.hasNext()) {
+                monitor.checkCancelled();
+                Instruction instruction = fieldIterator.next();
+                Function containing = currentProgram.getFunctionManager()
+                    .getFunctionContaining(instruction.getAddress());
+                if (containing == null) continue;
+                ArrayList<String> matchedOffsets = new ArrayList<>();
+                for (int operand = 0; operand < instruction.getNumOperands(); operand++) {
+                    for (Object object : instruction.getOpObjects(operand)) {
+                        if (!(object instanceof ghidra.program.model.scalar.Scalar)) continue;
+                        long value = ((ghidra.program.model.scalar.Scalar)object).getUnsignedValue();
+                        for (long targetOffset : phaseStateOffsets) {
+                            if (value == targetOffset) {
+                                String label = "0x" + Long.toHexString(targetOffset);
+                                if (!matchedOffsets.contains(label)) matchedOffsets.add(label);
+                            }
+                        }
+                    }
+                }
+                if (matchedOffsets.isEmpty()) continue;
+                fieldFunctions.put(containing.getEntryPoint(), containing);
+                out.printf("| `%s` | `%s` | `%s` | `%s` | %s |%n",
+                    containing.getName(), containing.getEntryPoint(), instruction.getAddress(),
+                    escape(instruction.toString()), String.join(", ", matchedOffsets));
+            }
+            out.println();
+            out.println("## Decompilation of functions touching per-state phase-transform fields");
+            out.println();
+            DecompInterface fieldDecompiler = new DecompInterface();
+            fieldDecompiler.setOptions(new DecompileOptions());
+            fieldDecompiler.openProgram(currentProgram);
+            try {
+                for (Function function : fieldFunctions.values()) {
+                    monitor.checkCancelled();
+                    out.println("### " + function.getName() + " at " + function.getEntryPoint());
+                    out.println();
+                    DecompileResults result = fieldDecompiler.decompileFunction(
+                        function, 60, monitor);
+                    if (result != null && result.decompileCompleted() &&
+                        result.getDecompiledFunction() != null) {
+                        out.println("```c");
+                        out.println(result.getDecompiledFunction().getC());
+                        out.println("```");
+                    } else {
+                        out.println("- Decompilation unavailable: " +
+                            (result == null ? "no result" : result.getErrorMessage()));
+                    }
+                    out.println();
+                }
+            } finally {
+                fieldDecompiler.dispose();
+            }
+
             out.println("## All calls inside the phone/frame loop");
             out.println();
             Function loop = findFunction("18003ab70");
@@ -265,6 +467,10 @@ public class ExportS5PitchTrackTrace extends GhidraScript {
             }
         }
         println("S5API pitch-track trace written: " + output.getAbsolutePath());
+    }
+
+    private String escape(String value) {
+        return value.replace("|", "\\|").replace("\n", " ");
     }
 
     private String readCString(String hex, int maximumBytes) throws Exception {

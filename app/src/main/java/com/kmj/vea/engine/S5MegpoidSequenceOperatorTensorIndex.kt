@@ -122,6 +122,32 @@ data class S5MegpoidAlternateTransitionTensorPair(
     val bias: S5MegpoidSequenceOperatorTensorReference
 )
 
+/** One index-aligned Temporal/Alternate parameter set for the supplied AI Megpoid V7 graph. */
+data class S5MegpoidV7SequenceTransitionTensorPair(
+    val sequenceIndex: Int,
+    val temporalWeights: S5MegpoidSequenceOperatorTensorReference,
+    val temporalBias: S5MegpoidSequenceOperatorTensorReference,
+    val alternateWeights: S5MegpoidSequenceOperatorTensorReference,
+    val alternateBias: S5MegpoidSequenceOperatorTensorReference
+)
+
+/**
+ * Shape-checked inventory for the selected AI Megpoid V7 transition branch.
+ * This validates model tensor availability and metadata only; it does not
+ * prove the unresolved raw Alternate-axis permutation against native output.
+ */
+data class S5MegpoidV7SequenceTransitionTensorInventory(
+    val channels: Int,
+    val kernelWidth: Int,
+    val transitions: List<S5MegpoidV7SequenceTransitionTensorPair>
+) {
+    init {
+        require(channels > 0 && kernelWidth > 0)
+        require(transitions.isNotEmpty())
+        require(transitions.map { it.sequenceIndex } == transitions.indices.toList())
+    }
+}
+
 class S5MegpoidPreparedAlternateTransition internal constructor(
     val sequenceIndex: Int,
     weightMetadata: List<Int>,
@@ -213,6 +239,104 @@ class S5MegpoidSequenceOperatorTensorIndex private constructor(
         val weightIndices = availableIndices(S5MegpoidSequenceOperatorFactory.ALTERNATE_WEIGHTS)
         val biasIndices = availableIndices(S5MegpoidSequenceOperatorFactory.ALTERNATE_BIAS)
         return weightIndices.intersect(biasIndices)
+    }
+
+    /**
+     * Validates the exact sequence-indexed tensor families for the supplied
+     * AI Megpoid V7 Alternate path: three Temporal pairs followed by three
+     * Alternate pairs, each with the recovered [C,C,3,1]/[C] metadata.
+     * The standard Banked family must be absent for this model configuration.
+     *
+     * The returned inventory describes tensor availability and dimensions;
+     * it deliberately does not infer the raw Alternate tensor-axis order.
+     */
+    fun requireMegpoidV7AlternateSequenceTransitionInventory(
+        channels: Int = 32,
+        kernelWidth: Int = 3,
+        transitionCount: Int = 3
+    ): S5MegpoidV7SequenceTransitionTensorInventory {
+        require(channels == 32 && kernelWidth == 3 && transitionCount == 3) {
+            "The supplied AI Megpoid V7 transition inventory is verified for 32 channels, " +
+                "three taps, and three transitions."
+        }
+        val expectedIndices = (0 until transitionCount).toSet()
+        val requiredFactories = listOf(
+            S5MegpoidSequenceOperatorFactory.TEMPORAL_WEIGHTS,
+            S5MegpoidSequenceOperatorFactory.TEMPORAL_BIAS,
+            S5MegpoidSequenceOperatorFactory.ALTERNATE_WEIGHTS,
+            S5MegpoidSequenceOperatorFactory.ALTERNATE_BIAS
+        )
+        requiredFactories.forEach { factory ->
+            require(availableIndices(factory) == expectedIndices) {
+                factory.nativeFunction + " indices must be " + expectedIndices +
+                    ", but were " + availableIndices(factory) + "."
+            }
+        }
+        val standardBankedFactories = listOf(
+            S5MegpoidSequenceOperatorFactory.BANKED_LINEAR_WEIGHTS,
+            S5MegpoidSequenceOperatorFactory.BANKED_LINEAR_BIAS
+        )
+        standardBankedFactories.forEach { factory ->
+            require(availableIndices(factory).isEmpty()) {
+                "AI Megpoid V7 Alternate mode must not expose the standard Banked tensor family."
+            }
+        }
+
+        val expectedWeightMetadata = listOf(channels, channels, kernelWidth, 1)
+        val expectedBiasMetadata = listOf(channels)
+        val expectedWeightCount = channels.toLong() * channels * kernelWidth
+        val result = (0 until transitionCount).map { sequenceIndex ->
+            val temporalWeights = requireTensor(
+                S5MegpoidSequenceOperatorFactory.TEMPORAL_WEIGHTS, sequenceIndex
+            )
+            val temporalBias = requireTensor(
+                S5MegpoidSequenceOperatorFactory.TEMPORAL_BIAS, sequenceIndex
+            )
+            val alternateWeights = requireTensor(
+                S5MegpoidSequenceOperatorFactory.ALTERNATE_WEIGHTS, sequenceIndex
+            )
+            val alternateBias = requireTensor(
+                S5MegpoidSequenceOperatorFactory.ALTERNATE_BIAS, sequenceIndex
+            )
+
+            listOf(
+                "Temporal[" + sequenceIndex + "] weights" to temporalWeights,
+                "Alternate[" + sequenceIndex + "] weights" to alternateWeights
+            ).forEach { (label, tensor) ->
+                require(tensor.descriptorMetadata == expectedWeightMetadata) {
+                    label + " metadata must be " + expectedWeightMetadata +
+                        ", but was " + tensor.descriptorMetadata + "."
+                }
+                require(tensor.elementCount.toLong() == expectedWeightCount) {
+                    label + " payload length does not match the native transition dimensions."
+                }
+            }
+            listOf(
+                "Temporal[" + sequenceIndex + "] bias" to temporalBias,
+                "Alternate[" + sequenceIndex + "] bias" to alternateBias
+            ).forEach { (label, tensor) ->
+                require(tensor.descriptorMetadata == expectedBiasMetadata) {
+                    label + " metadata must be " + expectedBiasMetadata +
+                        ", but was " + tensor.descriptorMetadata + "."
+                }
+                require(tensor.elementCount == channels) {
+                    label + " payload length must equal the output channel count."
+                }
+            }
+
+            S5MegpoidV7SequenceTransitionTensorPair(
+                sequenceIndex = sequenceIndex,
+                temporalWeights = temporalWeights,
+                temporalBias = temporalBias,
+                alternateWeights = alternateWeights,
+                alternateBias = alternateBias
+            )
+        }
+        return S5MegpoidV7SequenceTransitionTensorInventory(
+            channels = channels,
+            kernelWidth = kernelWidth,
+            transitions = result
+        )
     }
 
     /**
