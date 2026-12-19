@@ -391,9 +391,34 @@ Both also call `FUN_18007DB00` for their shared small/medium-size path and
 complex FFT kernels. It performs real-spectrum split/recombination with the
 supplied per-size table values. Therefore the mode-1 call in C740 is not just
 a generic FFT call; its preconditioning, plan table, and direction-specific
-kernel path must be retained for native parity. The descriptor initializer `FUN_18004EC80`, table-growth helper
-`FUN_18000CA10`, and staged-core helper bodies are now the next static
-targets. No Kotlin FFT replacement is introduced yet.
+kernel path must be retained for native parity.
+
+### Fixed-size kernel coefficient consumers
+
+The direction kernels have explicit small-size branches before entering the
+large staged core:
+- Sizes 4 and 8 use direct scalar butterfly expressions.
+- The 16-point small path calls `FUN_18007DB00`; its helper reads the first
+  Float coefficient at plan-table offset +0x04.
+- The 32-point path calls `FUN_18007E140`, which reads Float coefficients
+  at +0x04, +0x08 and +0x0C before writing its 32-sample result. The
+  direction wrapper then performs a direction-specific output reorder.
+- `FUN_18007DDC0` is a secondary 16-value butterfly used from the
+  small-stage core; it reads the coefficient entries at +0x04/+0x08/+0x0C.
+- `FUN_18007E820` is a 32-value butterfly used inside staged kernels and
+  reads multiple coefficient entries from +0x04 through +0x24.
+
+For sizes above 32, the negative direction applies `FUN_18007CB90` before
+the staged core and `FUN_18007C1C0` afterward; the positive direction uses
+`FUN_18007F170` and `FUN_18007B930`. At and above 0x201, the
+`FUN_180081080` outer core recursively reduces the size with
+`FUN_1800803F0`, then uses `FUN_1800800C0` and alternates
+`FUN_180080940`/`FUN_1800803F0` across later stages. This is a staged
+mixed-radix implementation, not one uniform butterfly loop.
+
+The plan coefficient builder added to Android reproduces the table-generation
+side only. No Kotlin butterfly kernel or complete FFT executor is introduced
+yet.
 
 ## Inverse transform and waveform assembly — FUN_18012C740
 
