@@ -40,12 +40,14 @@ class S5MegpoidNativeFftPlanDescriptorLayoutTest {
     }
 
     @Test
-    fun rejectsNonPositiveFftSizes() {
-        assertThrows(IllegalArgumentException::class.java) {
-            S5MegpoidNativeFftPlanDescriptorLayout.forFftSize(0)
-        }
-        assertThrows(IllegalArgumentException::class.java) {
-            S5MegpoidNativeFftPlanDescriptorLayout.forFftSize(-1)
+    fun rejectsNonRadixTwoFftSizes() {
+        for (fftSize in listOf(0, -1, 1, 3, 6, 12)) {
+            assertThrows(
+                "Expected invalid FFT size to be rejected: $fftSize",
+                IllegalArgumentException::class.java
+            ) {
+                S5MegpoidNativeFftPlanDescriptorLayout.forFftSize(fftSize)
+            }
         }
     }
 }
