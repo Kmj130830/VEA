@@ -546,6 +546,7 @@ and assert both direction output orders and tail preservation.
 Commits:
 - `ff316d1`: 32-Float butterfly and direction permutations.
 - `68bf3c1`: expected-output tests for both directions and argument bounds.
+- `42dae4e`: resolve same-scope duplicate temporary names inherited from native decompiler variable reuse (`fVar31Reduced`, `fVar7Pair`) so the Kotlin source compiles.
 
 This remains a leaf butterfly port. It does not execute the complete
 real-spectrum transform or any larger staged FFT.
