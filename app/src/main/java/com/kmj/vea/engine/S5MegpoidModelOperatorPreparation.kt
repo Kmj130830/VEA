@@ -212,13 +212,46 @@ class S5MegpoidModelOperatorPreparation internal constructor(
             "The frame modulation does not match the loaded Megpoid spectrum/part geometry."
         }
 
+        // Rebuild the stateless phone-row preparation once as a preflight so
+        // an incompatible carrier workspace is rejected before residual
+        // history, random streams or the spectral overlap ring are advanced.
+        require(schedule.sampleRate == 44_100) {
+            "The active AI Megpoid VTB2 sequence path expects the 44.1 kHz VSM schedule."
+        }
+        val phoneLayout = phoneDescriptor.requireDefaultMode0()
+        val preflightAlignment = VsmNotePhoneAligner.alignExplicitPhonemes(schedule)
+        require(preflightAlignment.events.isNotEmpty()) {
+            "The schedule contains no explicit phone events for Megpoid inference."
+        }
+        val preflightPhoneRows = VsmAlignedPhoneFeaturePreparer.prepareWithNativeCategoryIndex(
+            source = preflightAlignment.events,
+            minimumPhoneSeconds = phoneDescriptor.minimumPhoneSecondsAt14,
+            maximumPhoneSeconds = phoneDescriptor.maximumPhoneSecondsAt18,
+            nativeCategoryIndex = ownerRuntime.modelPackage.nativePhoneCategoryIndex
+        )
+        require(preflightPhoneRows.isNotEmpty()) {
+            "Phone feature preparation removed every event from this schedule."
+        }
+        val preflightPhoneMatrix = S5ApiDefaultPhoneFeatureMatrixBuilder.build(
+            features = preflightPhoneRows,
+            layout = phoneLayout
+        )
+        require(preflightPhoneMatrix.rowWidth == sequencePipeline.inputFeatures) {
+            "The phone descriptor width does not match the active Megpoid Dense input."
+        }
+        require(preflightPhoneMatrix.rowCount >= sequencePipeline.minimumInputPositionsForResidualHistory()) {
+            "The phone sequence is too short for the active Temporal and residual stages."
+        }
+        val expectedSequencePositions = sequencePipeline.outputPositions(preflightPhoneMatrix.rowCount)
+
         if (ownerRuntime.carrierFusionEnabled) {
             val carrier = requireNotNull(carrierFrame) {
                 "This AI Megpoid model enables carrier fusion; a same-frame carrier input is required."
             }
             require(carrier.workspace.geometry.inputFeatures == 32 &&
+                carrier.workspace.geometry.carrierPositions == expectedSequencePositions &&
                 carrier.workspace.geometry.spectrumBins == expectedSpectrum.complexBinCount) {
-                "Carrier workspace must match the 32-channel sequence and one-sided spectrum geometry."
+                "Carrier workspace must match the predicted 32-channel sequence and one-sided spectrum geometry."
             }
             require(carrier.activeParameters == null ||
                 carrier.activeParameters.inputFeatures == carrier.workspace.geometry.inputFeatures) {
@@ -241,6 +274,7 @@ class S5MegpoidModelOperatorPreparation internal constructor(
         )
         val sequenceOutput = phoneResult.sequenceOutput
         require(sequenceOutput.channels == activeMultipartOutputStage.inputFeatures &&
+            sequenceOutput.positions == expectedSequencePositions &&
             sequenceOutput.positions >= expectedSpectrum.complexBinCount &&
             sequenceOutput.positions % 8 == 0 &&
             sequenceOutput.features.size.toLong() ==
@@ -280,9 +314,20 @@ class S5MegpoidModelOperatorPreparation internal constructor(
         )
     }
 
-    /** Reset all histories owned by the connected and separately prepared graphs. */
-    fun resetHistories() {
+    /**
+     * Reset bundle-owned histories plus any caller-owned output/carrier
+     * sessions participating in the just-finished utterance.
+     */
+    fun resetHistories(
+        spectralOutputSession: PreparedMegpoidSpectralOutputSession? = null,
+        carrierWorkspace: S5MegpoidCarrierFusionWorkspace? = null,
+        carrierSpectrumSession: S5MegpoidCarrierSpectrumSession? = null
+    ) {
+        ownerRuntime.requireOpenForOperatorBundle()
         explicitPhoneSequenceSession.resetHistory()
         genericFrameSession.resetHistory()
+        spectralOutputSession?.reset()
+        carrierWorkspace?.resetHistory()
+        carrierSpectrumSession?.reset()
     }
 }
