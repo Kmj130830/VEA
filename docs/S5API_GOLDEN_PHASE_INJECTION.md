@@ -358,7 +358,7 @@ The schedule builder sets its first two uint32 entries to `N/4` and `1`.
 For larger schedules it emits additional stage/offset values into the integer
 buffer. Its Float companion starts with `1.0` and `cos(pi/4)`; it then
 generates cosine/sine coefficient groups using
-`step = atanf(1.0) / (N / 8) = 2*pi/N`. The `N/4 == 4` case has a compact
+`step = atanf(1.0) / (N / 8) = 2*pi/N`. The `N/8 == 4` case (the 32-point plan) has a compact
 special path; larger inputs build further recursive groups. In
 `FUN_18004EC80`, a subsequent pass extends this Float table from the
 already prepared `N/4` prefix and stores additional 0.5-scaled sine/cosine
@@ -366,13 +366,14 @@ values.
 
 This confirms the second buffer is a structured coefficient table and the
 first is an integer stage schedule, not simply a generic interleaved twiddle
-array. The exact stage-index meaning and full coefficient index map still
-need to be derived before porting the coefficient builder. Android now ports
-the integer half of `FUN_180082220` in
-`S5MegpoidNativeFftStageScheduleBuilder.buildIntegerSchedule`: it creates
-the zeroed schedule buffer, writes the two metadata entries, and reproduces
-the recursive stage/offset expansion. It does not generate the Float
-coefficient buffer or allocate descriptor storage. The storage geometry
+array. Android now ports the two buffer-generation paths separately:
+`S5MegpoidNativeFftStageScheduleBuilder.buildIntegerSchedule` reproduces
+the integer schedule metadata and recursive stage/offset expansion;
+`S5MegpoidNativeFftCoefficientTableBuilder.build` reproduces the
+`FUN_180082220` hierarchical Float prefix and the
+`FUN_18004EC80` suffix extension. The coefficient builder preserves the
+native order of cosine/sine generation and stage-block copies. Neither helper
+allocates descriptor memory or executes the FFT itself. Storage geometry
 remains modeled separately in `S5MegpoidNativeFftPlanDescriptorLayout`.
 
 The latest static report also resolves the major dispatch shape of the two
