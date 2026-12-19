@@ -57,6 +57,24 @@ class S5MegpoidNativePhaseTransformStateConfigurationTest {
     }
 
     @Test
+    fun ringMaskUsesTheConstructor'sExactCeilAndPaddingEquation() {
+        val config = S5MegpoidNativePhaseTransformStateConfiguration.build(
+            arguments().copy(
+                frameSampleCount = 512,
+                windowGeometry = 1024,
+                fftSize = 1024
+            )
+        )
+
+        // ceil(1024 / 512) = 2; state lag block count = 2 + 1.
+        // uVar3 = (2 + 2) * 512 + 256 + 1024 + 512 - 1 = 3839.
+        assertEquals(3, config.phaseHistoryLagBlocks)
+        assertEquals(256, config.phaseHistoryLeftPadding)
+        assertEquals(4095, config.phaseHistoryMask)
+        assertEquals(4096, config.phaseHistoryCapacity)
+    }
+
+    @Test
     fun mapsMultiStateCountAndCyclicIndexToNativeInterpolationShapeAndOffset() {
         val first = S5MegpoidNativePhaseTransformStateConfiguration.build(
             arguments(shapeCount = 5, nextStateIndex = 1)
