@@ -64,6 +64,7 @@ public class ExportS5PitchTrackTrace extends GhidraScript {
         "180010110", // sizes and resizes the executor's per-size FFT plan table
         "18000ca10", // capacity-growth helper used by the FFT plan table initializer
         "18004ec80", // initializes one per-size FFT plan descriptor and its buffers
+        "180082220", // fills the integer plan schedule and companion FFT table
         "18007a000", // maps FFT size to an executor plan-table index
         "18007d700", // negative-direction complex FFT kernel used by the real FFT wrapper
         "18007fca0", // positive-direction complex FFT kernel used by the real FFT wrapper
