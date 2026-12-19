@@ -5,9 +5,12 @@ package com.kmj.vea.engine
  *
  * Recovered state fields:
  * - state +0x58: float history buffer;
- * - state +0x68: power-of-two ring mask;
- * - state +0x70: logical sample write cursor;
- * - state +0x78: total phase samples written.
+ * - state +0x70: ring mask;
+ * - state +0x78: one 64-bit, monotonically increasing sample cursor.
+ *
+ * The low 32 bits of the cursor plus the sample index are masked for each
+ * physical ring write. The native state does not keep a second independent
+ * total-samples counter.
  *
  * This class ports only the sample-recording stage. Lag selection, phase
  * differencing, recursive interpolation, FFT execution and odd-bin inversion
@@ -18,8 +21,7 @@ class S5MegpoidPhaseTransformHistoryBuffer(
 ) {
     val capacity: Int
     private val history: FloatArray
-    private var writeCursorSamplesValue: Long = 0L
-    private var totalSamplesWrittenValue: Long = 0L
+    private var sampleCursorSamplesValue: Long = 0L
 
     init {
         require(historyMask >= 0 && historyMask != Int.MAX_VALUE) {
@@ -33,20 +35,19 @@ class S5MegpoidPhaseTransformHistoryBuffer(
         history = FloatArray(capacity)
     }
 
-    /** Logical sample position to which the next frame will be appended. */
+    /** Native state +0x78: logical position to which the next frame is appended. */
     val writeCursorSamples: Long
-        @Synchronized get() = writeCursorSamplesValue
+        @Synchronized get() = sampleCursorSamplesValue
 
-    /** Total phase samples appended since the current transform state was reset. */
+    /** Alias for the same native +0x78 cursor; this is not a separate counter. */
     val totalSamplesWritten: Long
-        @Synchronized get() = totalSamplesWrittenValue
+        @Synchronized get() = sampleCursorSamplesValue
 
     /**
      * Writes a complete raw/overridden phase track in sample order.
      *
-     * The native index is masked per sample; the logical cursor and total
-     * sample count are tracked separately so wraparound never loses history
-     * length information.
+     * Native ring index: ((uint32_t)cursor + sampleIndex) & historyMask.
+     * The 64-bit cursor advances by the frame length without ring wrapping.
      */
     @Synchronized
     fun appendFrame(phaseTrackRadians: FloatArray): S5MegpoidPhaseTransformHistoryAppend {
@@ -58,23 +59,21 @@ class S5MegpoidPhaseTransformHistoryBuffer(
         }
 
         val frameSamples = phaseTrackRadians.size.toLong()
-        val nextCursor = Math.addExact(writeCursorSamplesValue, frameSamples)
-        val nextTotal = Math.addExact(totalSamplesWrittenValue, frameSamples)
-        val startCursor = writeCursorSamplesValue
+        val nextCursor = Math.addExact(sampleCursorSamplesValue, frameSamples)
+        val startCursor = sampleCursorSamplesValue
 
         for (index in phaseTrackRadians.indices) {
-            val absoluteSample = startCursor + index.toLong()
-            val ringIndex = (absoluteSample and historyMask.toLong()).toInt()
+            val ringIndex = ((startCursor.toInt().toLong() + index.toLong()) and
+                historyMask.toLong()).toInt()
             history[ringIndex] = phaseTrackRadians[index]
         }
 
-        writeCursorSamplesValue = nextCursor
-        totalSamplesWrittenValue = nextTotal
+        sampleCursorSamplesValue = nextCursor
         return S5MegpoidPhaseTransformHistoryAppend(
             startCursorSamples = startCursor,
             endCursorSamples = nextCursor,
             frameSampleCount = phaseTrackRadians.size,
-            totalSamplesWritten = nextTotal
+            totalSamplesWritten = nextCursor
         )
     }
 
@@ -85,11 +84,12 @@ class S5MegpoidPhaseTransformHistoryBuffer(
     /** Copies the currently retained samples in chronological order. */
     @Synchronized
     fun copyRetainedHistoryOldestToNewest(): FloatArray {
-        val retainedCount = minOf(totalSamplesWrittenValue, capacity.toLong()).toInt()
-        val oldestAbsoluteSample = writeCursorSamplesValue - retainedCount.toLong()
+        val retainedCount = minOf(sampleCursorSamplesValue, capacity.toLong()).toInt()
+        val oldestAbsoluteSample = sampleCursorSamplesValue - retainedCount.toLong()
         return FloatArray(retainedCount) { index ->
             val absoluteSample = oldestAbsoluteSample + index.toLong()
-            history[(absoluteSample and historyMask.toLong()).toInt()]
+            val ringIndex = ((absoluteSample.toInt().toLong()) and historyMask.toLong()).toInt()
+            history[ringIndex]
         }
     }
 
@@ -97,8 +97,7 @@ class S5MegpoidPhaseTransformHistoryBuffer(
     @Synchronized
     fun reset() {
         history.fill(0f)
-        writeCursorSamplesValue = 0L
-        totalSamplesWrittenValue = 0L
+        sampleCursorSamplesValue = 0L
     }
 }
 
