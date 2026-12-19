@@ -248,6 +248,38 @@ data class PreparedMegpoidRuntime(
         )
 
     /**
+     * Creates the per-frame pitch-control bridge for the normal AI Megpoid path.
+     *
+     * Sample count and sample rate come from native root words +0x03/+0x04
+     * (VTB2 param[3]/param[4]). The delay at root word +0x180 remains explicit
+     * because it belongs to the active render state, not the VTB2 options tree.
+     */
+    fun createNativeMegpoidPitchControlSession(
+        historyDelayFrames: Int,
+        initialRawPhaseRadians: Float = 0f,
+        initialPreviousFrequencyHz: Float = 0f,
+        randomSeed: Int = S5MegpoidNativeMersenneTwister.DEFAULT_SEED
+    ): S5MegpoidNativePitchControlSession {
+        require(runtimeOptions.param3 > 0) {
+            "Megpoid param[3] must be positive for raw phase-track generation."
+        }
+        require(runtimeOptions.param4 > 0) {
+            "Megpoid param[4] must be positive for raw phase-track generation."
+        }
+        return S5MegpoidNativePitchControlSession(
+            excitationSession = createNativeMegpoidForwardExcitationSession(randomSeed),
+            phaseTrackAccumulator = S5MegpoidPhaseTrackAccumulator(
+                frameSamples = runtimeOptions.param3,
+                sampleRateHz = runtimeOptions.param4,
+                initialPhaseRadians = initialRawPhaseRadians,
+                initialPreviousFrequencyHz = initialPreviousFrequencyHz
+            ),
+            thetaHistory = S5MegpoidThetaCenterHistoryBuffer(historyDelayFrames),
+            pitchBounds = modelPackage.framePitchBounds
+        )
+    }
+
+    /**
      * Creates the separate FUN_18012b4a0 carrier/noise spectrum session.
      *
      * Native AI Megpoid primary-state construction supplies hopSamples from
