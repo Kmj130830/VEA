@@ -10,7 +10,7 @@ data class S5MegpoidOperatorPreparationOptions(
     val frameHiddenActivation: S5ApiFrameHiddenActivation,
     val clampLeakyReluToFour: Boolean,
     val finalTanhEnabled: Boolean,
-    val frameProjectionBranchIndex: Int = 0
+    val frameProjectionBranchIndex: Int
 ) {
     init {
         require(frameProjectionBranchIndex >= 0) {
