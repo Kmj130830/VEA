@@ -14,7 +14,7 @@ object S5MegpoidNativeFftThirtyTwoFloatStageExecutor {
         work: FloatArray,
         coefficientTable: FloatArray,
         fftSize: Int,
-        param2: Int = 0
+        param2: Int? = null
     ): List<S5MegpoidNativeFftThirtyTwoFloatStageCall> {
         val calls = S5MegpoidNativeFftThirtyTwoFloatStagePlan.build(
             fftSize = fftSize,
