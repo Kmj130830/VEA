@@ -18,7 +18,7 @@ object S5MegpoidNativeFftThirtyTwoFloatStagePlan {
 
     fun build(
         fftSize: Int,
-        param2: Int = 0
+        param2: Int? = null
     ): List<S5MegpoidNativeFftThirtyTwoFloatStageCall> {
         require(fftSize == 128 || fftSize == 512) {
             "The recovered E820 call routing is currently verified only for 128- and 512-point paths."
@@ -29,14 +29,20 @@ object S5MegpoidNativeFftThirtyTwoFloatStagePlan {
             .coefficientOffsetForQuarterSize(quarterSize)
 
         val workByteOffsets = if (fftSize == 128) {
+            require(param2 == null) {
+                "FUN_18007FFF0 has no second mode argument for the 128-point E820 call."
+            }
             intArrayOf(0x80)
         } else {
+            val mode = requireNotNull(param2) {
+                "The 512-point FUN_1800800C0 call requires its native second argument."
+            }
             buildList {
                 add(0x80)
                 add(0x280)
                 add(0x380)
                 add(0x480)
-                if (param2 == 0) add(0x780)
+                if (mode == 0) add(0x780)
                 add(0x680)
             }.toIntArray()
         }
