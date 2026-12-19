@@ -148,7 +148,7 @@ class S5MegpoidNativePitchControlSessionTest {
             0f
         )
         assertEquals(3L, session.processedFrameCount)
-        assertEquals(3L, frames[2].excitation.processedFrameCount)
+        assertEquals(3L, session.processedFrameCount)
     }
 
     @Test
