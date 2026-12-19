@@ -65,6 +65,7 @@ object S5MegpoidNativeFftRadixEightPrepass {
         fVar8 = coefficientTable[coefficientOffset + 1]
         var fVar11 = 0f
         var fVar13 = 0f
+        var fVar17 = 0f
         var fVar19 = 0f
 
         var pfVar3 = lVar1 * 2 + 3
