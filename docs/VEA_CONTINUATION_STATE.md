@@ -110,14 +110,38 @@ Latest commits in this microstep:
 - `85d7bf1`: cover overwritten-but-logically-valid reference addresses.
 - `b055804`: document scalar lag indexing.
 
+## Native phase-difference input track — 2026-12-19
+
+After a frame is appended, `buildNativePhaseDifferenceTrack()` now performs
+the next scalar operation recovered from `FUN_18012B620`:
+
+- Read the reference phase at
+  `historyStart + state[+0x18]` only when it is in `[0, cursor)`.
+- If the reference is unavailable, use the native local default `0.0f`.
+- For each output index, read `historyStart + outputIndex` only when that
+  logical index is in `[0, cursor)`.
+- Write `historySample - referencePhase` for valid indices; leave invalid
+  output positions at `0.0f`.
+- Apply the physical ring mask only at the array read. Logical addresses that
+  have wrapped/been overwritten still resolve to their current physical slot,
+  matching the native code's cursor-range check.
+
+Tests cover normal reference subtraction, unavailable reference with valid and
+invalid output samples, lag offsets, and overwritten-but-logically-valid ring
+addresses. This stage stops before interpolation weighting, FFT, spectrum copy
+and odd-bin sign inversion.
+
+Commits:
+- `294fe2a`: add native phase-difference track builder.
+- `7bfdb36`: test the reference, offsets, zero-fill and ring-overwrite cases.
+
 ## Next small steps
 
-1. Validate the latest cursor and lag-window changes with Android Push/PR CI.
-2. Add the next narrowly scoped operation: reading each in-range history sample
-   and subtracting the selected reference phase, with zero for out-of-range
-   output samples. Keep interpolation and FFT out of that change.
-3. Map interpolation mode and coefficient roles from scalar and batched
-   implementations before porting that stage.
+1. Validate the phase-difference builder and tests through Android Push/PR CI.
+2. Extract the next stage's exact interpolation/sinc weighting and output
+   multiplier into a pure helper, preserving float32 operation order.
+3. Map recursive interpolation mode and coefficient roles from scalar and
+   batched implementations before porting that branch.
 4. Do not claim final synthesis until carrier/model-spectrum fusion, inverse
    FFT/overlap-add, and actual WAV output are connected and compared.
 
