@@ -448,8 +448,11 @@ at render-root +0x20 was incorrect; it is corrected to +0x80.
 
 The Ghidra target list now also includes `FUN_1800925F0` (the large
 outer render method), `FUN_1800AE770/AE8E0/AE950` (render-context query
-wrappers), and the newly added `FUN_180127330` / `FUN_1801271A0` calls that
-bracket the render-entry invocation. The current artifact shows the outer
+wrappers), `FUN_180127330` / `FUN_1801271A0` around the render-entry
+invocation, and `FUN_18012B490` (the state query used by AE950 for the
+context object's +0x80 field). The next report should compare this +0x80
+context query with the renderer-root +0x80 inverse-state wrapper without
+assuming they are the same allocation. The current artifact shows the outer
 method calls `FUN_180127330` immediately before `FUN_180126C20`, then passes
 a handle at outer object +0x1A128 and an output buffer at +0x1A130. This
 provides the next ownership/context boundary, but does not yet prove where
