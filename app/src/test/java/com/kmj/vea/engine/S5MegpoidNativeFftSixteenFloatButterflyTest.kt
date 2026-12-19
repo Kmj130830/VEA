@@ -73,7 +73,7 @@ class S5MegpoidNativeFftSixteenFloatButterflyTest {
 
         assertArrayEquals(floatArrayOf(17f, 18f, 19f, 20f), first.copyOfRange(16, 20), 0f)
         assertArrayEquals(floatArrayOf(17f, 18f, 19f, 20f), second.copyOfRange(16, 20), 0f)
-        org.junit.Assert.assertNotEquals(first[8], second[8])
+        org.junit.Assert.assertNotEquals(first[2], second[2])
     }
 
     @Test
