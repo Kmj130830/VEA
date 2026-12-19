@@ -41,6 +41,11 @@ public class ExportS5PitchTrackTrace extends GhidraScript {
         "180076080", // stateful frame preparation
         "180077520", // post-frame vector projection
         "18003be50", // fast-exp helper used by pitch-distribution construction
+        "1800d5a00", // allocates and configures the render-root per-state phase-transform object
+        "1801292f0", // constructs one per-state phase/interpolation/FFT transform object
+        "180129a80", // destroys a per-state transform object
+        "180129190", // constructs the separate carrier-spectrum state
+        "180129450", // destroys the separate carrier-spectrum state
         "18012b310", // per-state phase transform dispatcher
         "18012b620", // scalar per-state phase-history/FFT transform
         "18012b330", // multi-state phase transform dispatcher
@@ -363,6 +368,76 @@ public class ExportS5PitchTrackTrace extends GhidraScript {
                 }
                 if (!found) out.println("- No direct call reference recovered.");
                 out.println();
+            }
+
+            out.println("## Render-root per-state phase-transform field producers and consumers");
+            out.println();
+            out.println("The following offsets are byte offsets from the render-root pointer:");
+            out.println("- +0x3328: scalar per-state phase-transform object pointer");
+            out.println("- +0x3330: scalar per-state one-sided complex-spectrum destination");
+            out.println("- +0x3420/+0x3428: begin/end pointers for the transform-state pointer array");
+            out.println("- +0x3438: base pointer for corresponding 0x18-byte output descriptors");
+            out.println("- +0x36c8: selector-source flag used around the per-state phase transform");
+            out.println();
+            long[] phaseStateOffsets = {
+                0x3328L, 0x3330L, 0x3420L, 0x3428L, 0x3438L, 0x36c8L
+            };
+            LinkedHashMap<Address, Function> fieldFunctions = new LinkedHashMap<>();
+            out.println("| Function | Entry | Address | Instruction | Matched root offset(s) |");
+            out.println("|---|---:|---:|---|---|");
+            InstructionIterator fieldIterator = currentProgram.getListing().getInstructions(
+                currentProgram.getMemory().getAllInitializedAddressSet(), true);
+            while (fieldIterator.hasNext()) {
+                monitor.checkCancelled();
+                Instruction instruction = fieldIterator.next();
+                Function containing = currentProgram.getFunctionManager()
+                    .getFunctionContaining(instruction.getAddress());
+                if (containing == null) continue;
+                ArrayList<String> matchedOffsets = new ArrayList<>();
+                for (int operand = 0; operand < instruction.getNumOperands(); operand++) {
+                    for (Object object : instruction.getOpObjects(operand)) {
+                        if (!(object instanceof ghidra.program.model.scalar.Scalar)) continue;
+                        long value = ((ghidra.program.model.scalar.Scalar)object).getUnsignedValue();
+                        for (long targetOffset : phaseStateOffsets) {
+                            if (value == targetOffset) {
+                                String label = "0x" + Long.toHexString(targetOffset);
+                                if (!matchedOffsets.contains(label)) matchedOffsets.add(label);
+                            }
+                        }
+                    }
+                }
+                if (matchedOffsets.isEmpty()) continue;
+                fieldFunctions.put(containing.getEntryPoint(), containing);
+                out.printf("| `%s` | `%s` | `%s` | `%s` | %s |%n",
+                    containing.getName(), containing.getEntryPoint(), instruction.getAddress(),
+                    escape(instruction.toString()), String.join(", ", matchedOffsets));
+            }
+            out.println();
+            out.println("## Decompilation of functions touching per-state phase-transform fields");
+            out.println();
+            DecompInterface fieldDecompiler = new DecompInterface();
+            fieldDecompiler.setOptions(new DecompileOptions());
+            fieldDecompiler.openProgram(currentProgram);
+            try {
+                for (Function function : fieldFunctions.values()) {
+                    monitor.checkCancelled();
+                    out.println("### " + function.getName() + " at " + function.getEntryPoint());
+                    out.println();
+                    DecompileResults result = fieldDecompiler.decompileFunction(
+                        function, 60, monitor);
+                    if (result != null && result.decompileCompleted() &&
+                        result.getDecompiledFunction() != null) {
+                        out.println("```c");
+                        out.println(result.getDecompiledFunction().getC());
+                        out.println("```");
+                    } else {
+                        out.println("- Decompilation unavailable: " +
+                            (result == null ? "no result" : result.getErrorMessage()));
+                    }
+                    out.println();
+                }
+            } finally {
+                fieldDecompiler.dispose();
             }
 
             out.println("## All calls inside the phone/frame loop");
