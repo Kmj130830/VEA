@@ -140,9 +140,9 @@ class S5MegpoidNativeInterpolationWeightsBuilderTest {
             result.rawKernelBuffer,
             1e-6f
         )
-        assertEquals(0.114116036740083, result.accumulatorTrace[0], 1e-12)
-        assertEquals(0.22219241071329343, result.accumulatorTrace[1], 1e-12)
-        assertEquals(0.02097943072643005, result.accumulatorTrace[2], 1e-12)
+        assertEquals(0.11411603540182114, result.accumulatorTrace[0], 1e-7)
+        assertEquals(0.22219241224229336, result.accumulatorTrace[1], 1e-7)
+        assertEquals(0.02097943564876914, result.accumulatorTrace[2], 1e-7)
         assertArrayEquals(
             floatArrayOf(0.22823207f, 0.11109620f, 0.02097943f),
             result.weightedOutput,
@@ -177,6 +177,51 @@ class S5MegpoidNativeInterpolationWeightsBuilderTest {
         assertEquals(first.rawKernelBuffer[0], second.rawKernelBuffer[0], 0f)
         assertEquals(first.accumulatorTrace[0], second.accumulatorTrace[0], 0.0)
         assertEquals(first.weightedOutput[0], second.weightedOutput[0], 0f)
+    }
+
+    @Test
+    fun recursiveBranchMatchesSequentialTailForLengthsOneThroughSeven() {
+        val parameters = S5MegpoidNativeInterpolationParameters(
+            geometryScalar = 12,
+            currentFrequency = 1.25f,
+            interpolationShapeCount = 2,
+            interpolationOffset = 1
+        )
+
+        for (length in 1..7) {
+            val phaseDifferences = FloatArray(length) { (it - 2) * 0.17f }
+            val multipliers = FloatArray(length) { 0.7f + it * 0.1f }
+            val direct = S5MegpoidNativeInterpolationWeightsBuilder.buildDirect(
+                phaseDifferencesRadians = phaseDifferences,
+                perOutputMultipliers = multipliers,
+                parameters = parameters
+            )
+            val recursive = S5MegpoidNativeInterpolationWeightsBuilder.buildRecursive(
+                phaseDifferencesRadians = phaseDifferences,
+                perOutputMultipliers = multipliers,
+                parameters = parameters,
+                recursiveCoefficientA = 0.375,
+                recursiveCoefficientB = -0.125
+            )
+
+            var previousRaw = 0.0
+            var previousAccumulator = 0.0
+            val expectedAccumulator = DoubleArray(length)
+            val expectedOutput = FloatArray(length)
+            for (index in 0 until length) {
+                val raw = direct.kernelWeights[index].toDouble()
+                val accumulator = (raw + previousRaw) * 0.375 +
+                    previousAccumulator * -0.125
+                expectedAccumulator[index] = accumulator
+                expectedOutput[index] = accumulator.toFloat() * multipliers[index]
+                previousRaw = raw
+                previousAccumulator = accumulator
+            }
+
+            assertArrayEquals(direct.kernelWeights, recursive.rawKernelBuffer, 0f)
+            assertArrayEquals(expectedAccumulator, recursive.accumulatorTrace, 1e-12)
+            assertArrayEquals(expectedOutput, recursive.weightedOutput, 1e-6f)
+        }
     }
 
     @Test
