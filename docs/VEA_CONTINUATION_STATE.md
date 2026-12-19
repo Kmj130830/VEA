@@ -379,10 +379,29 @@ Commits:
 - `74d1d40`: add native waveform frame clearer.
 - `c74a67f`: test frame clearer.
 
-The inverse overlap ring's allocation/capacity and the precise
-`param_3` pre-clear frame-value producer remain unknown. The next work is to
-trace how the inverse state pointer at render-root +0x20 is created and how
-the per-frame input buffer is prepared before C740.
+Added `S5MegpoidNativeOverlapAddRangePlanner.buildPlans()` for C740's
+per-overlap-frame range calculations. It returns:
+- the unsigned physical history frame slot
+  `(cursorAfterAppend - overlapIndex - 1u) & mask`;
+- the signed history sample offset after subtracting output leading padding;
+- the output-frame start index and positive copy/add length.
+
+It preserves negative relative history sample offsets rather than wrapping them
+by the frame mask, because the native code masks the frame slot first and then
+uses flat pointer arithmetic for the sample offset. Tests cover normal two
+frame spans, a negative cross-slot history offset, unsigned cursor wrap,
+empty spans, and one-slot/power-of-two mask handling.
+
+Commits:
+- `74d1d40`: add native waveform frame clearer.
+- `c74a67f`: test frame clearer.
+- `5d96e5d`: add overlap-add range planner.
+- `8a74cc4`: test overlap-add range planner.
+
+The inverse overlap ring's allocation/capacity and the precise `param_3`
+pre-clear frame-value producer remain unknown. The next work is to trace how
+the inverse state pointer at render-root +0x20 is created and how the
+per-frame input buffer is prepared before C740.
 ## Next small steps
 
 1. Validate the latest recursive interpolation and one-sided spectrum handoff with Android Push/PR CI.
