@@ -59,9 +59,10 @@ object S5MegpoidCarrierFrameControlBuilder {
             "Carrier statistics matrix contains a non-finite value."
         }
 
+        val (sum, sumSquares) = statistics.reduceSumAndSquares(featureMatrix)
         val (mean, inverseStd) = statistics.computeMeanAndInverseStd(
-            sum = statistics.reduceSumAndSquares(featureMatrix).first,
-            sumSquares = statistics.reduceSumAndSquares(featureMatrix).second,
+            sum = sum,
+            sumSquares = sumSquares,
             count = expectedCount.toInt(),
             epsilon = epsilonAtRoot15C
         )
