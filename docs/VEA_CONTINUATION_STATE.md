@@ -432,6 +432,38 @@ current output-frame pointer in its third argument (R8/RBX at callsite
 `0x1800CCAFD`). The next work is to trace creation of the wrapper stored at
 `+0x80` and preparation/ownership of the inner state's +0x48 frame-value
 vector before wiring this processor into the normal render path.
+## FFT size-to-plan index and kernel dispatch — 2026-12-19
+
+The successful Ghidra report for run `50454795932` decompiles
+`FUN_18007A000`, `FUN_18007D700`, and `FUN_18007FCA0`.
+
+`FUN_18007A000` returns the highest set-bit position for positive signed
+32-bit FFT sizes (`floor(log2(N)))). Android adds
+`S5MegpoidNativeFftPlanIndex.fromFftSize()`, implemented with
+`31 - Integer.numberOfLeadingZeros(N)`. Tests cover power-of-two sizes,
+non-power-of-two values, the highest positive signed-int value, and invalid
+zero/negative inputs. This helper only models the valid FFT-size domain.
+
+The two complex kernels are now mapped at the dispatch level:
+- Explicit 4- and 8-point base butterfly paths.
+- A special 32-point permutation/reorder path.
+- Shared staged-core selection for larger sizes:
+  - `FUN_18007FFF0` when N < 0x81.
+  - `FUN_1800800C0` when 0x81 <= N < 0x201.
+  - `FUN_180081080` when N >= 0x201.
+- Negative direction uses `FUN_18007CB90` preparation and
+  `FUN_18007C1C0` post-stage.
+- Positive direction uses `FUN_18007F170` preparation and
+  `FUN_18007B930` post-stage.
+- Both use `FUN_18007DB00` in their small/medium path and
+  `FUN_18007E140` in the fixed-size permutation path.
+
+This is a dispatch/structure map, not a port of the staged complex FFT math.
+The executor plan descriptor allocation and table initialization are still
+unknown. The next Ghidra targets include the plan helper caller
+`FUN_180010110`, the preparation/permutation routines, and all three staged
+large-FFT cores. 
+
 ## Native FFT executor path decomposition — 2026-12-19
 
 The existing report for `FUN_180040630` and `FUN_180082A30` establishes
