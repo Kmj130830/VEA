@@ -534,7 +534,25 @@ pointer ownership.
 \nAndroid coefficient-table implementation:
 - `b8d03a1`: add hierarchical Float coefficient table builder.
 - `7ba416d`: tests for 8/16/32/64/256-point table layouts and recursive copy regions.
-\n## Fixed-size FFT kernel and coefficient consumers — 2026-12-19
+\n## Direct 4/8-size FFT butterfly port — 2026-12-19
+
+Added `S5MegpoidNativeFftSmallButterfly.transformInPlace()`, with the
+direction enum `S5MegpoidNativeFftDirection`. It ports the direct scalar
+branches from D700 (negative) and FCA0 (positive):
+- N=4: same four-Float sum/difference butterfly in both directions.
+- N=8: separate negative/positive expressions and output permutations,
+  preserving the exact source operation ordering.
+- It touches only the first N Float values and currently accepts only N=4/8.
+- It does not include the real-spectrum split/recombination in FUN_180082A30,
+  coefficient-driven 16/32-point paths, staged FFT cores, or inverse
+  normalization.
+
+Commits:
+- `2867edd`: direct small butterfly implementation.
+- `e940ebf`: exact expected-output tests for N=4 and both N=8 directions,
+  plus tail preservation and argument validation.
+
+## Fixed-size FFT kernel and coefficient consumers — 2026-12-19
 
 Ghidra artifact `17298055322` confirms the first coefficient-table reads
 in the complex kernels:
