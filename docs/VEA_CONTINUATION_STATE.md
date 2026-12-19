@@ -225,17 +225,46 @@ unrounded trigonometric intermediates.
 Additional commit:
 - `15fba40`: verify Float storage and recurrence scalar tails for lengths 1–7.
 
+## One-sided spectrum handoff — 2026-12-19
+
+The scalar `FUN_18012B620` decompilation confirms that after
+`FUN_180040630` it copies `fftSize / 2 + 1` complex Float bins from the
+state +0x48 result area to the caller. The byte length is binCount * 8.
+When state byte +0x80 is set, both Float components at odd bin positions
+1, 3, 5, ... have their sign bits XORed with `0x80000000`. This preserves
+every non-sign bit, including NaN payload bits.
+
+Added `S5MegpoidNativeSpectrumHandoff.copyOneSidedSpectrum()`. It copies
+only the one-sided complex-bin prefix, leaves even bins unchanged, flips
+both real and imaginary sign bits on odd bins only when requested, and uses
+raw Float-bit operations so signed zero and NaN payload bits match native XOR.
+It validates a positive FFT size and sufficient source length.
+
+Tests cover even/odd FFT sizes, output copy length/ownership, odd-bin signs,
+raw NaN payload and signed-zero handling, and invalid source dimensions.
+
+Commits:
+- `c9841f2`: add one-sided spectrum handoff helper.
+- `404b5b0`: test one-sided spectrum handoff.
+- `16f6b97`: expand Ghidra trace to include the FFT executor and render-state caller.
+
+The B620 call shows +0x38 as the first argument to `FUN_180040630`, +0x40
+as the second argument address, and +0x48 as the complex result copied out.
+The prior claim that +0x30 is the plan and +0x38 a helper descriptor is not
+supported by this decompilation; the documentation now leaves +0x30
+unassigned and marks +0x38's exact object type pending the helper trace.
+The recursive raw-kernel buffer at +0xA0 is now documented.
+
 ## Next small steps
 
-1. Run fresh Android Push/PR CI for the recursive recurrence, Float-boundary
-   expectations, and lengths 1–7.
-2. Inspect per-state initialization and buffer lifetime for +0x48/+0xA0,
-   including whether either pointer aliases or is reused between frames.
-3. Port the output-spectrum handoff separately from FFT internals, retaining
-   the FFT plan and descriptor boundaries as opaque inputs.
-4. Do not claim final synthesis until the configured transform/FFT,
-   carrier/model-spectrum fusion, inverse FFT/overlap-add, and actual WAV
-   output are connected and compared.
+1. Validate recursive interpolation and one-sided handoff with fresh Android
+   Push/PR CI.
+2. Decompile `FUN_180040630` to identify its +0x38/+0x40 argument roles and
+   determine whether it performs in-place or out-of-place transform work.
+3. Trace state construction for +0x48/+0xA0 to establish allocation,
+   initialization, ownership, and per-frame reuse before wiring these buffers.
+4. Keep FFT implementation, inverse FFT/overlap-add, carrier fusion and WAV
+   output separate until their native contracts are verified.
 
 ## Important boundaries
 
