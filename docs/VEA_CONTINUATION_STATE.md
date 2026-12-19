@@ -503,8 +503,18 @@ coefficient buffer. It sets schedule[0]=N/4 and schedule[1]=1; for larger
 inputs it emits more stage/offset schedule entries. It initializes the Float
 table with 1.0 and cos(pi/4), then builds cosine/sine groups with angular
 step 2*pi/N. FUN_18004EC80 adds a later 0.5-scaled coefficient extension.
-This is not enough to confidently name every schedule index, so no schedule
-array generation is ported yet.
+The integer portion is now ported as
+`S5MegpoidNativeFftStageScheduleBuilder.buildIntegerSchedule()`: it sets
+schedule[0]=N/4 and schedule[1]=1, seeds [2]=0/[3]=16 for larger stages, then
+reproduces the four-way recursive offset expansion used while the quarter
+size exceeds 32. Tests cover the small base cases, the first expansion, and
+multi-level expansion at 4096 points. The Float coefficient table remains
+unported; its hierarchical index layout has not yet been fully decoded.
+
+Android commits:
+- `d42633a`: port the integer schedule builder only.
+- `bcfee42`: tests for base metadata and recursive offset expansion.
+- `c985087`: correct the small-plan buffer length expectation.
 
 ## Native FFT executor path decomposition — 2026-12-19
 
