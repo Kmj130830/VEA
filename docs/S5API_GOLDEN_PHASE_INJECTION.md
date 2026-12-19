@@ -208,9 +208,17 @@ reference value at zero. Each output position uses
 the physical slot through the ring mask. This bounds check does not additionally
 require the absolute index to lie in the currently retained ring window; an
 older but logically in-range index can therefore address a slot that has since
-been overwritten. The Android `resolveNativeLagWindow` helper ports this
-address calculation and validity rule only. It does not yet read/difference
-phase samples or apply interpolation.
+been overwritten.
+
+The Android implementation now has two separately tested operations:
+`resolveNativeLagWindow` reproduces the address calculation, and
+`buildNativePhaseDifferenceTrack` reads the selected reference (or zero when
+unavailable) and emits
+`history[historyStart + outputIndex] - referencePhase` for each logically
+valid output sample. Invalid output sample positions remain zero. The latter
+helper intentionally stops before the interpolation/sinc weighting, FFT
+execution, spectrum copy, and odd-bin sign inversion later in
+`FUN_18012B620`.
 
 Several index/control fields in this structure are still opaque, and the
 complete transform schedule (including the batched implementation) has not
@@ -241,11 +249,13 @@ power-of-two mask, finite input values, and counter overflow. Tests cover
 multi-frame appends, ring wrap, a frame longer than the retained capacity,
 reset, and invalid geometry.
 
-This closes the ring-write/storage stage only. It does not select the lagged
-reference phase, calculate phase differences, apply the recursive
-interpolation coefficients, execute the configured FFT, or perform odd-bin
-sign inversion. It is not yet connected to the user-note path because the
-per-state descriptor/activation and the exact later-transform input values
-must be prepared first. The `+0x90/+0x98` coefficient semantics and the
-`+0x10/+0x14/+0x18` lag/index controls remain unresolved; they are not
-guessed by the Android implementation.
+The storage, lag-window selection, reference lookup, and phase-difference
+input track are now represented in Android. The following native operations
+remain outside this component: interpolation/sinc weighting (including the
+`+0x84/+0x88/+0x8C` mode controls and `+0x90/+0x98` recursive coefficients),
+the configured FFT, one-sided complex-spectrum copy, and odd-bin sign
+inversion. The +0x10/+0x14/+0x18 address roles are now known well enough to
+calculate the lag window, but complete mode/selector behavior still needs
+differential verification. This stage is not yet connected to the user-note
+path because the per-state descriptor/activation and transform geometry must
+be prepared first.
