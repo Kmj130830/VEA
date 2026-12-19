@@ -45,15 +45,6 @@ object S5MegpoidNativeInterpolationWeightsBuilder {
         require(phaseDifferencesRadians.size == perOutputMultipliers.size) {
             "Native interpolation requires one multiplier for each output sample."
         }
-        require(parameters.geometryScalar >= 0) {
-            "Native interpolation geometry scalar cannot be negative."
-        }
-        require(parameters.interpolationShapeCount >= 0) {
-            "Native interpolation shape count cannot be negative."
-        }
-        require(parameters.interpolationOffset >= 0) {
-            "Native interpolation offset cannot be negative."
-        }
         require(parameters.currentFrequency.isFinite()) {
             "Native interpolation frequency must be finite."
         }
