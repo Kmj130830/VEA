@@ -284,3 +284,31 @@ excitation spectra into the active model feature tensors remain unverified.
    path to `SynthesisEngine.render()` and enable WAV export.
 
 No end-to-end Megpoid vocal render or verified WAV is claimed at this stage.
+
+## Carrier frame statistics controls — 2026-12-19
+
+A small scalar reference now covers the statistics pass that populates the
+active carrier affine controls in `FUN_1800C7AD0`. Its input is the
+already-produced render-state feature matrix; the element count is checked
+against the independently recovered descriptor dimensions:
+
+```text
+count       = descriptor(+0x20).count * descriptor(+0x60).count
+mean        = sum(x) / count
+variance    = max(sum(x*x) / count - mean*mean, 0)
+inverseStd  = 1 / sqrt(variance + epsilon)
+root[0x16A] = int32(mean)       // amplitude
+root[0x16B] = int32(inverseStd) // scale
+```
+
+Android exposes this as `S5MegpoidCarrierFrameControlBuilder`. It validates
+the matrix geometry and finite values, keeps the signed-int32 truncation
+toward zero explicit, and returns `amplitude` / `scale` values ready for
+the existing active carrier workspace.
+
+The epsilon remains an explicit input because the exact source/value of
+render-root word `+0x15C` is not yet established. This helper also does not
+generate the upstream 32-channel matrix or claim parity with the native
+reduction order. It closes the arithmetic primitive only; `theta_ctr`,
+stateful note/phone-to-frame generation, and end-to-end PCM comparison remain
+open.
