@@ -30,35 +30,31 @@ object S5MegpoidNativeFftThirtyTwoFloatStagePlan {
             "The recovered E820 call routing is currently verified only for 128- and 512-point paths."
         }
 
-        val quarterSize = fftSize / 4
         val coefficientOffset = S5MegpoidNativeFftThirtyTwoFloatStageKernel
-            .coefficientOffsetForQuarterSize(quarterSize)
+            .coefficientOffsetForQuarterSize(fftSize / 4)
 
-        val workByteOffsets = if (fftSize == 128) {
+        if (fftSize == 128) {
             require(param2 == null) {
                 "FUN_18007FFF0 has no second mode argument for the 128-point E820 call."
             }
-            intArrayOf(0x80)
-        } else {
-            val mode = requireNotNull(param2) {
-                "The 512-point FUN_1800800C0 call requires its native second argument."
-            }
-            buildList {
-                add(0x80)
-                add(0x280)
-                add(0x380)
-                add(0x480)
-                if (mode == 0) add(0x780)
-                add(0x680)
-            }.toIntArray()
-        }
-
-        return workByteOffsets.map { byteOffset ->
-            require(byteOffset % FLOAT_BYTES == 0)
-            S5MegpoidNativeFftThirtyTwoFloatStageCall(
-                workOffsetFloats = byteOffset / FLOAT_BYTES,
-                coefficientOffsetFloats = coefficientOffset
+            return listOf(
+                S5MegpoidNativeFftThirtyTwoFloatStageCall(
+                    workOffsetFloats = 0x80 / FLOAT_BYTES,
+                    coefficientOffsetFloats = coefficientOffset
+                )
             )
         }
+
+        val mode = requireNotNull(param2) {
+            "The 512-point FUN_1800800C0 call requires its native second argument."
+        }
+        return S5MegpoidNativeFft512StageCallPlan.build(mode)
+            .filter { it.kernel == S5MegpoidNativeFft512StageKernel.E820 }
+            .map { call ->
+                S5MegpoidNativeFftThirtyTwoFloatStageCall(
+                    workOffsetFloats = call.workOffsetFloats,
+                    coefficientOffsetFloats = call.coefficientOffsetFloats
+                )
+            }
     }
 }
