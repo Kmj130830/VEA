@@ -88,4 +88,21 @@ class S5MegpoidNativeFftThirtyTwoFloatStageKernelTest {
             )
         }
     }
+    @Test
+    fun resolvesNativeCoefficientOffsetFromPlanQuarterSize() {
+        assertEquals(0, S5MegpoidNativeFftThirtyTwoFloatStageKernel.coefficientOffsetForQuarterSize(32))
+        assertEquals(32, S5MegpoidNativeFftThirtyTwoFloatStageKernel.coefficientOffsetForQuarterSize(64))
+        assertEquals(96, S5MegpoidNativeFftThirtyTwoFloatStageKernel.coefficientOffsetForQuarterSize(128))
+    }
+
+    @Test
+    fun rejectsQuarterSizesThatCannotReachTheNativeThirtyTwoFloatStage() {
+        assertThrows(IllegalArgumentException::class.java) {
+            S5MegpoidNativeFftThirtyTwoFloatStageKernel.coefficientOffsetForQuarterSize(16)
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            S5MegpoidNativeFftThirtyTwoFloatStageKernel.coefficientOffsetForQuarterSize(48)
+        }
+    }
+
 }
