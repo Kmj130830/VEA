@@ -421,8 +421,18 @@ Android now also assembles the integer schedule and Float coefficient arrays int
 `S5MegpoidNativeFftPlanDescriptorBuilder`. It applies the post-initialization
 metadata update to schedule[1] when the suffix-extension branch is entered.
 This returns logical payload data only: it does not allocate 32-byte-aligned
-native buffers, own native pointers, or execute the FFT. No Kotlin butterfly
-kernel or complete FFT executor is introduced yet.
+native buffers, own native pointers, or execute the FFT.
+
+Android now implements the exact direct 4/8-size arithmetic from
+`FUN_18007D700` and `FUN_18007FCA0` in
+`S5MegpoidNativeFftSmallButterfly.transformInPlace`. The 4-size branch is
+identical for both direction modes; the 8-size branch preserves each
+direction's distinct output ordering and signs. The helper touches only the
+first `fftSize` Float values and rejects sizes outside 4 and 8. It deliberately
+does not implement `FUN_180082A30` real-spectrum pre/post-processing, the
+16/32-point coefficient butterflies, the staged large FFT, or transform
+normalization. This is the first complex-kernel leaf port, not a complete FFT
+executor.
 
 ## Inverse transform and waveform assembly — FUN_18012C740
 
