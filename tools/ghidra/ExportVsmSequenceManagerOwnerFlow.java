@@ -1,5 +1,5 @@
 // Trace the concrete SequenceManager "this" pointer into direct helper
-// calls and check whether any reachable method reads/calls S5API slots 6, 10, 21, 22 or 25.
+// calls and check whether reachable methods read/call all 28 resolved S5API export slots.
 // Static Ghidra analysis only; no vendor code is executed.
 import ghidra.app.decompiler.DecompInterface;
 import ghidra.app.decompiler.DecompileOptions;
@@ -28,6 +28,17 @@ public class ExportVsmSequenceManagerOwnerFlow extends GhidraScript {
     private static final String[] ARG_REGISTERS = {"RCX", "RDX", "R8", "R9"};
     private static final long SEQUENCE_MANAGER_VFTABLE = 0x18035b358L;
     private static final int SEQUENCE_MANAGER_VFTABLE_SLOTS = 54;
+    // Resolver order from FUN_180086750 / docs/S5API_VSM_ABI_MAP.md.
+    // The module handle is at owner +0x150; function slot 0 begins at +0x158.
+    private static final String[] S5API_EXPORT_NAMES = {
+        "Func_4cd84bb7", "Func_7b0b2f07", "Func_ab21a6d2", "Func_9cbce37f",
+        "Func_cfc85a30", "Func_5fd62874", "Func_68617beb", "Func_95d13855",
+        "Func_efe389ac", "Func_417eec3e", "Func_236a1ecf", "Func_95031259",
+        "Func_52f85f15", "Func_2db29822", "Func_47a12a73", "Func_34c88d60",
+        "Func_b8d5dd29", "Func_e7f8fafc", "Func_2c6cd280", "Func_b2d96da8",
+        "Func_133d38ab", "Func_6b47c126", "Func_0425ac3f", "Func_a5e8ddbb",
+        "Func_92864e29", "Func_0ecc5890", "Func_2c8b9800", "Func_2b8131bb"
+    };
     private static final int MAX_FUNCTION_STATES = 800;
     private static final int MAX_CALL_DEPTH = 5;
     private static final int WINDOW_BEFORE = 28;
@@ -300,7 +311,7 @@ public class ExportVsmSequenceManagerOwnerFlow extends GhidraScript {
             if (edges.isEmpty()) out.println("| - | - | no direct helper handoff retained owner provenance | - | - |");
             out.println();
 
-            out.println("## Positively owner-derived calls to S5API slots 6 / 10 / 21 / 22 / 25");
+            out.println("## Positively owner-derived calls to all 28 S5API export slots");
             out.println();
             out.println("| Export | Owner-relative slot | Caller | Entry | Call site | Form | Owner base |");
             out.println("|---|---:|---|---:|---:|---|---|");
@@ -312,7 +323,7 @@ public class ExportVsmSequenceManagerOwnerFlow extends GhidraScript {
                     escape(candidate.form), escape(candidate.ownerBase));
             }
             if (candidates.isEmpty()) {
-                out.println("| - | - | no owner-derived slot-6/10/21/22/25 call recovered | - | - | - | - |");
+                out.println("| - | - | no owner-derived S5API export-slot call recovered | - | - | - | - |");
             }
             out.println();
 
@@ -350,7 +361,7 @@ public class ExportVsmSequenceManagerOwnerFlow extends GhidraScript {
             out.println("- LEA, MOV, ADD and SUB register provenance is followed within each function.");
             out.println("- Windows x64 volatile registers are cleared after calls.");
             out.println("- Stack spills/reloads, indirect helper targets, arbitrary arithmetic, and hidden object-field pointer chains are not yet followed.");
-            out.println("- A zero candidate count means no slot-6/10/21/22/25 call was found in this bounded owner-provenance slice; it is not proof that no alternate dispatch path exists.");
+            out.println("- A zero candidate count means no call to any of the 28 export slots was found in this bounded owner-provenance slice; it is not proof that no alternate dispatch path exists.");
         }
         println("SequenceManager owner-flow report written: " + output.getAbsolutePath());
     }
@@ -396,17 +407,18 @@ public class ExportVsmSequenceManagerOwnerFlow extends GhidraScript {
     }
 
     private String exportNameForOwnerOffset(long offset) {
-        if (offset == 0x180L) return "Func_5fd62874 (slot 6)";
-        if (offset == 0x1a0L) return "Func_417eec3e (slot 10)";
-        if (offset == 0x1f8L) return "Func_133d38ab (slot 21)";
-        if (offset == 0x200L) return "Func_6b47c126 (slot 22)";
-        if (offset == 0x218L) return "Func_92864e29 (slot 25)";
-        return "unknown S5API export";
+        long delta = offset - 0x158L;
+        if (delta < 0 || (delta & 7L) != 0) return "unknown S5API export";
+        long slot = delta / 8L;
+        if (slot < 0 || slot >= S5API_EXPORT_NAMES.length) {
+            return "unknown S5API export";
+        }
+        return S5API_EXPORT_NAMES[(int)slot] + " (slot " + slot + ")";
     }
 
     private boolean isTargetSlot(long value) {
-        return value == 0x180L || value == 0x1a0L || value == 0x1f8L ||
-            value == 0x200L || value == 0x218L;
+        long delta = value - 0x158L;
+        return delta >= 0 && delta <= 27L * 8L && (delta & 7L) == 0;
     }
 
     private void clearVolatile(Map<String, Long> registers) {
