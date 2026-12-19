@@ -16,6 +16,12 @@ data class S5MegpoidNativeFftThirtyTwoFloatStageCall(
 object S5MegpoidNativeFftThirtyTwoFloatStagePlan {
     private const val FLOAT_BYTES = Float.SIZE_BYTES
 
+    /**
+     * [param2] is FUN_1800800C0's second argument. Zero selects the extra
+     * E820 call at workspace byte offset +0x780; nonzero selects E140 there.
+     * The 128-point FUN_18007FFF0 caller has no equivalent argument, so pass
+     * null for 128 and an explicit value for 512.
+     */
     fun build(
         fftSize: Int,
         param2: Int? = null
