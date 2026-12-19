@@ -19,7 +19,7 @@ object S5MegpoidNativeFftThirtyTwoFloatStagePlan {
     fun build(
         fftSize: Int,
         param2: Int = 0
-    ): List<S5MegpoidNativeFftThirtyFloatStageCall> {
+    ): List<S5MegpoidNativeFftThirtyTwoFloatStageCall> {
         require(fftSize == 128 || fftSize == 512) {
             "The recovered E820 call routing is currently verified only for 128- and 512-point paths."
         }
@@ -43,7 +43,7 @@ object S5MegpoidNativeFftThirtyTwoFloatStagePlan {
 
         return workByteOffsets.map { byteOffset ->
             require(byteOffset % FLOAT_BYTES == 0)
-            S5MegpoidNativeFftThirtyFloatStageCall(
+            S5MegpoidNativeFftThirtyTwoFloatStageCall(
                 workOffsetFloats = byteOffset / FLOAT_BYTES,
                 coefficientOffsetFloats = coefficientOffset
             )
