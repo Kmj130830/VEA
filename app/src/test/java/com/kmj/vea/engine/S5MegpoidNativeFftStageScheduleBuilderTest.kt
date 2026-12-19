@@ -8,7 +8,7 @@ class S5MegpoidNativeFftStageScheduleBuilderTest {
     @Test
     fun writesNativeBaseMetadataForSmallFftSizes() {
         assertArrayEquals(
-            intArrayOf(4, 1, 0),
+            intArrayOf(4, 1, 0, 0),
             S5MegpoidNativeFftStageScheduleBuilder.buildIntegerSchedule(16)
         )
         val fft32 = S5MegpoidNativeFftStageScheduleBuilder.buildIntegerSchedule(32)
