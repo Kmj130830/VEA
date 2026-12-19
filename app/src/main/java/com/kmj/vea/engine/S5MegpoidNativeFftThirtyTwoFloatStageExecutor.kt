@@ -21,11 +21,23 @@ object S5MegpoidNativeFftThirtyTwoFloatStageExecutor {
             param2 = param2
         )
 
+        // Validate every referenced range before mutating the workspace.
         for (call in calls) {
             val start = call.workOffsetFloats
             require(start >= 0 && start <= work.size - 32) {
                 "Workspace does not contain the complete 32-Float segment at offset $start."
             }
+            val coefficientOffset = call.coefficientOffsetFloats
+            require(
+                coefficientOffset >= 0 &&
+                    coefficientOffset <= coefficientTable.size - 10
+            ) {
+                "Coefficient table does not contain the native block at offset $coefficientOffset."
+            }
+        }
+
+        for (call in calls) {
+            val start = call.workOffsetFloats
             val end = start + 32
             val segment = work.copyOfRange(start, end)
             S5MegpoidNativeFftThirtyTwoFloatStageKernel.transformInPlace(
