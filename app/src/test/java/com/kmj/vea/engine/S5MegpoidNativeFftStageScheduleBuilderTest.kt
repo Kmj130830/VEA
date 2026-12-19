@@ -19,13 +19,14 @@ class S5MegpoidNativeFftStageScheduleBuilderTest {
 
     @Test
     fun emitsFirstStageOffsetsFor256And512PointPlans() {
-        val expectedPrefix = intArrayOf(64, 1, 0, 16, 0, 64, 32, 96)
+        val expected256Prefix = intArrayOf(64, 1, 0, 16, 0, 64, 32, 96)
+        val expected512Prefix = intArrayOf(128, 1, 0, 16, 0, 64, 32, 96)
 
         val fft256 = S5MegpoidNativeFftStageScheduleBuilder.buildIntegerSchedule(256)
         val fft512 = S5MegpoidNativeFftStageScheduleBuilder.buildIntegerSchedule(512)
 
-        assertArrayEquals(expectedPrefix, fft256.copyOfRange(0, expectedPrefix.size))
-        assertArrayEquals(expectedPrefix, fft512.copyOfRange(0, expectedPrefix.size))
+        assertArrayEquals(expected256Prefix, fft256.copyOfRange(0, expected256Prefix.size))
+        assertArrayEquals(expected512Prefix, fft512.copyOfRange(0, expected512Prefix.size))
         assertEquals(13, fft256.size)
         assertEquals(18, fft512.size)
     }
