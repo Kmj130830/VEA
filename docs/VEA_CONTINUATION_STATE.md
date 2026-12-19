@@ -703,6 +703,41 @@ inverse-state wrapper rather than treating them as the same object.
 
 ## Consolidated AI Megpoid operator preparation — 2026-12-19
 
+## Connected VTB2 explicit-phone to PCM route — 2026-12-19
+
+Added `S5MegpoidModelOperatorPreparation.processExplicitPhoneScheduleToPcm()`
+as one stateful orchestration boundary over the already model-backed
+AI Megpoid V7 path. It composes explicit note phonemes, native phone-category
+feature rows, Dense/normalization, Temporal/Alternate/residual sequence
+execution, the active 32-to-multipart projection, caller-supplied four-part
+modulation, optional caller-supplied carrier fusion, and the inverse-FFT /
+overlap-add PCM block session.
+
+A stateless preflight recreates the model-native phone rows and predicts the
+output position count using the configured Temporal/Alternate operators.
+It checks the caller's carrier workspace against that exact count before the
+residual history advances. The phone sequence session then shares this
+bundle's exact `sequencePipeline`, preserving residual history across
+sequential calls. PCM output is copied into
+`S5MegpoidIntegratedInferenceResult`; callers can reset bundle history plus
+the spectral-output/carrier sessions and workspaces at utterance boundaries.
+
+This closes a concrete VTB2 sequence-to-PCM orchestration gap, not the whole
+render graph. The caller still owns the per-frame multipart modulation
+(`F0`, `theta_ctr` and native threshold controls) and, when carrier fusion
+is enabled, the separate carrier inputs. No guessed values are supplied.
+The shared nine-layer VTMG parameter graph and the separate generic
+nine-stage `+0x3E8` frame graph remain distinct; no verified binding maps
+either graph into this VTB2 route yet. Therefore
+`S5MegpoidOperatorPreparationReport.fullForwardGraphBindingVerified`
+must remain false, and `SynthesisEngine.render()` still does not claim
+successful WAV output.
+
+A new result-contract test covers PCM defensive copying and finite/non-empty
+validation. Full Android unit tests and APK assembly for the new orchestration
+commit are pending CI.
+
+
 Added `S5MegpoidModelOperatorPreparation` and
 `PreparedMegpoidRuntime.prepareAllKnownModelOperators()`. The API eagerly
 prepares every model-backed operator-parameter domain currently identified
