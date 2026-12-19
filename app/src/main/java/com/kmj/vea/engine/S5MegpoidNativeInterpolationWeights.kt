@@ -60,15 +60,23 @@ object S5MegpoidNativeInterpolationWeightsBuilder {
         } else {
             parameters.currentFrequency
         }
+        // Native promotes the geometry/frequency expression to Double
+        // before floorf, then stores the integral result back to Float.
         val frequencyLimit = floor(
-            (parameters.geometryScalar.toFloat() * 0.5f) / safeFrequency
-        )
+            (parameters.geometryScalar.toFloat().toDouble() * 0.5) /
+                safeFrequency.toDouble()
+        ).toFloat()
         val normalizationDenominator = if (frequencyLimit <= 1.0f) {
             1.0f
         } else {
             frequencyLimit
         }
-        val normalizationScale = sqrt(2.0f / normalizationDenominator)
+        // The native literal 2.0 is Double; its quotient is rounded to Float
+        // before the square-root operation.
+        val normalizationRatio = (
+            2.0 / normalizationDenominator.toDouble()
+            ).toFloat()
+        val normalizationScale = sqrt(normalizationRatio)
         val positiveFrequencyGate = if (parameters.currentFrequency <= 0.0f) {
             0.0f
         } else {
