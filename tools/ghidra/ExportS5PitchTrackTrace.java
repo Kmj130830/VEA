@@ -289,6 +289,49 @@ public class ExportS5PitchTrackTrace extends GhidraScript {
                 }
             }
 
+            out.println("## Extended per-state phase-transform argument provenance");
+            out.println();
+            out.println("The windows below include 160 instructions before and 24 after each direct call.");
+            out.println("They are intended to expose the caller's last reaching assignments to XMM10/R15D");
+            out.println("and the state/output/input pointer setup. Instruction proximity is not, by itself,");
+            out.println("a complete register dataflow proof across branches or calls.");
+            out.println();
+            for (String targetHex : new String[] { "18012b310", "18012b330" }) {
+                monitor.checkCancelled();
+                Function target = findFunction(targetHex);
+                out.println("### Target " + targetHex + " (" +
+                    (target == null ? "not recovered" : target.getName() + " at " +
+                        target.getEntryPoint()) + ")");
+                out.println();
+                if (target == null) {
+                    out.println("- Target function was not recovered.");
+                    out.println();
+                    continue;
+                }
+                ReferenceIterator refs = currentProgram.getReferenceManager()
+                    .getReferencesTo(target.getEntryPoint());
+                boolean found = false;
+                while (refs.hasNext()) {
+                    monitor.checkCancelled();
+                    Reference reference = refs.next();
+                    if (!reference.getReferenceType().isCall()) continue;
+                    Function caller = currentProgram.getFunctionManager()
+                        .getFunctionContaining(reference.getFromAddress());
+                    if (caller == null) continue;
+                    found = true;
+                    out.println("#### " + caller.getName() + " at " +
+                        caller.getEntryPoint() + ", call " + reference.getFromAddress());
+                    out.println();
+                    ArrayList<Instruction> callerInstructions = instructionsOf(caller);
+                    int callIndex = instructionIndex(
+                        callerInstructions, reference.getFromAddress());
+                    printWindow(out, callerInstructions, callIndex, 160, 24);
+                    out.println();
+                }
+                if (!found) out.println("- No direct call reference recovered.");
+                out.println();
+            }
+
             out.println("## All calls inside the phone/frame loop");
             out.println();
             Function loop = findFunction("18003ab70");
