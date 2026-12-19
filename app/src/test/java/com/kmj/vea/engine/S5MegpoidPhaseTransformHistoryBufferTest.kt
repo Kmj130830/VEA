@@ -193,6 +193,97 @@ class S5MegpoidPhaseTransformHistoryBufferTest {
     }
 
     @Test
+    fun buildsPhaseDifferencesAgainstSelectedHistoricalReference() {
+        val history = S5MegpoidPhaseTransformHistoryBuffer(historyMask = 15)
+        history.appendFrame(floatArrayOf(0f, 1f, 2f, 3f))
+        history.appendFrame(floatArrayOf(4f, 5f, 6f, 7f))
+
+        val track = history.buildNativePhaseDifferenceTrack(
+            frameSampleCount = 4,
+            outputTrackLength = 4,
+            selector = 0,
+            lagFrameControl = 0,
+            lagSampleOffset = 0,
+            referenceSampleOffset = 0
+        )
+
+        assertEquals(4f, track.referencePhaseRadians, 0f)
+        assertEquals(true, track.referenceWasAvailable)
+        assertEquals(4, track.validPhaseSampleCount)
+        assertArrayEquals(floatArrayOf(0f, 1f, 2f, 3f), track.phaseDifferencesRadians, 0f)
+    }
+
+    @Test
+    fun usesZeroReferenceAndZeroFillsOutputOutsideLogicalHistory() {
+        val history = S5MegpoidPhaseTransformHistoryBuffer(historyMask = 7)
+        history.appendFrame(floatArrayOf(10f, 11f, 12f, 13f))
+
+        val track = history.buildNativePhaseDifferenceTrack(
+            frameSampleCount = 4,
+            outputTrackLength = 8,
+            selector = -1,
+            lagFrameControl = 0,
+            lagSampleOffset = 0,
+            referenceSampleOffset = 0
+        )
+
+        assertEquals(0f, track.referencePhaseRadians, 0f)
+        assertEquals(false, track.referenceWasAvailable)
+        assertEquals(4, track.validPhaseSampleCount)
+        assertArrayEquals(
+            floatArrayOf(10f, 11f, 12f, 13f, 0f, 0f, 0f, 0f),
+            track.phaseDifferencesRadians,
+            0f
+        )
+    }
+
+    @Test
+    fun readsNativeRingSlotEvenWhenLogicalSampleWasOverwritten() {
+        val history = S5MegpoidPhaseTransformHistoryBuffer(historyMask = 3)
+        history.appendFrame(floatArrayOf(0f, 1f, 2f, 3f))
+        history.appendFrame(floatArrayOf(4f, 5f, 6f, 7f))
+
+        val track = history.buildNativePhaseDifferenceTrack(
+            frameSampleCount = 4,
+            outputTrackLength = 4,
+            selector = -1,
+            lagFrameControl = 0,
+            lagSampleOffset = 0,
+            referenceSampleOffset = 0
+        )
+
+        assertEquals(4f, track.referencePhaseRadians, 0f)
+        assertEquals(true, track.referenceWasAvailable)
+        assertEquals(4, track.validPhaseSampleCount)
+        assertArrayEquals(floatArrayOf(0f, 1f, 2f, 3f), track.phaseDifferencesRadians, 0f)
+    }
+
+    @Test
+    fun appliesNativeLagOffsetsToPhaseDifferenceSamples() {
+        val history = S5MegpoidPhaseTransformHistoryBuffer(historyMask = 15)
+        history.appendFrame(floatArrayOf(0f, 1f, 2f, 3f))
+        history.appendFrame(floatArrayOf(4f, 5f, 6f, 7f))
+        history.appendFrame(floatArrayOf(8f, 9f, 10f, 11f))
+
+        val track = history.buildNativePhaseDifferenceTrack(
+            frameSampleCount = 4,
+            outputTrackLength = 6,
+            selector = 1,
+            lagFrameControl = 1,
+            lagSampleOffset = 2,
+            referenceSampleOffset = 1
+        )
+
+        assertEquals(7f, track.referencePhaseRadians, 0f)
+        assertEquals(6, track.validPhaseSampleCount)
+        assertArrayEquals(
+            floatArrayOf(-1f, 0f, 1f, 2f, 3f, 4f),
+            track.phaseDifferencesRadians,
+            0f
+        )
+    }
+
+    @Test
     fun acceptsSingleSlotNativeMask() {
         val history = S5MegpoidPhaseTransformHistoryBuffer(historyMask = 0)
         history.appendFrame(floatArrayOf(1f, 2f, 3f))
