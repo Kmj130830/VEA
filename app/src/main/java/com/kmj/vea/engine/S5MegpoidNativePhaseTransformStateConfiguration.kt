@@ -172,7 +172,7 @@ class S5MegpoidNativePhaseTransformStateConfiguration private constructor(
             val leftPadding =
                 (arguments.fftSize - arguments.frameSampleCount) / 2 // native signed division
             val ringMaskSeed = (
-                (lagBlocks.toLong() + 2L) * arguments.frameSampleCount.toLong() +
+                (lagBlocks.toLong() + 1L) * arguments.frameSampleCount.toLong() +
                     leftPadding.toLong() +
                     arguments.fftSize.toLong() +
                     arguments.frameSampleCount.toLong() - 1L
