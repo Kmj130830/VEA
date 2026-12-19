@@ -398,7 +398,7 @@ end   = max(0, min(H, (1 - (a - j)) * M) + N / 2)
 outputStart = (end <= M) ? (M - end) : 0
 sampleCount = end - start
 historySlot = (cursorAfterAppend - j - 1) & historyMask
-historySampleStart = start - outputStart
+historySampleStart = start
 ```
 
 Only entries with positive `sampleCount` are accumulated. The source
@@ -415,8 +415,30 @@ not allocate or index the underlying history ring. Its tests cover ordinary
 spans, nonzero output leading padding, unsigned cursor wrap, empty ranges,
 and ring-mask geometry.
 
-The inverse FFT itself, overlap-history bounds/window scheduling, and output
-frame geometry remain separate stages.
+### Sample-level overlap-add processor
+
+`S5MegpoidNativeOverlapAddProcessor.processFrame` now ports the observed
+C740 order while receiving all memory from its caller:
+
+1. Write `frameValuesToOverlap[i] * normalizedInverseFrame[i]` into
+   `history[(cursor & mask) * fftSize + i]` for all `fftSize` samples.
+2. Increment the 32-bit unsigned frame cursor.
+3. Clear exactly `frameSampleCount` output samples.
+4. For every positive overlap span, add
+   `history[historySlot * fftSize + historySampleStart + j]` into
+   `output[outputSampleStart + j]`.
+5. Multiply the output frame prefix by the supplied output-window vector.
+
+The +0x48 frame-value vector, normalized inverse frame, output buffer, output
+window, and +0x78 history storage are explicit arguments. This avoids assuming
+that the native +0x48 vector aliases the external `param_3` output pointer.
+The helper validates the caller-provided ring length against
+`(mask + 1) * fftSize`; it does not allocate, clear, or claim ownership of
+that storage. Tests cover current-frame write, previous-frame overlap-add,
+window application, cursor wrap, and undersized buffers.
+
+The inverse FFT itself, overlap-history allocation/lifetime, and output frame
+geometry remain separate questions.
 
 Several index/control fields in this structure are still opaque, and the
 complete transform schedule (including the batched implementation) has not
