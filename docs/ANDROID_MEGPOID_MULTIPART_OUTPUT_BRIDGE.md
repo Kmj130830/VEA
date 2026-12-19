@@ -301,14 +301,17 @@ root[0x16A] = int32(mean)       // amplitude
 root[0x16B] = int32(inverseStd) // scale
 ```
 
-Android exposes this as `S5MegpoidCarrierFrameControlBuilder`. It validates
-the matrix geometry and finite values, keeps the signed-int32 truncation
-toward zero explicit, and returns `amplitude` / `scale` values ready for
-the existing active carrier workspace.
+Android exposes this as `S5MegpoidCarrierFrameControlBuilder`. Production reuses
+the existing `S5MegpoidStatisticsKernel` implementation also used by the
+global feature normalizer: native sum/sum-of-squares reduction followed by
+the native mean/inverse-standard-deviation primitive. Unit tests inject the
+scalar reference backend. The builder validates matrix geometry and finite
+values, keeps signed-int32 truncation toward zero explicit, and returns
+`amplitude` / `scale` values for the active carrier workspace.
 
 The epsilon remains an explicit input because the exact source/value of
-render-root word `+0x15C` is not yet established. This helper also does not
-generate the upstream 32-channel matrix or claim parity with the native
-reduction order. It closes the arithmetic primitive only; `theta_ctr`,
+render-root word `+0x15C` is not yet established. This helper does not
+generate the upstream 32-channel matrix or claim parity with every native
+SIMD reduction route. It closes the scalar-control stage only; `theta_ctr`,
 stateful note/phone-to-frame generation, and end-to-end PCM comparison remain
 open.
