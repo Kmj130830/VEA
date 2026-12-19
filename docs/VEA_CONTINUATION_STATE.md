@@ -305,6 +305,35 @@ Current branch commit after trace expansion: `5ba6831`.
 The latest Android workflow for that script-only change is in progress; the
 last fully verified Android build remains head `5280f97`.
 
+## Inverse-transform frame normalization — 2026-12-19
+
+The expanded static report shows that the main `FUN_1800C7AD0` render loop
+eventually calls `FUN_18012C740` after the per-state phase transform outputs
+have been assembled into the inverse-transform input spectrum. C740 copies
+the one-sided spectrum to its own work array, optionally flips odd-bin signs,
+calls `FUN_180040630` in mode 1, divides the first `fftSize` Float samples
+by `float(fftSize)`, and then performs an overlap-history write/add and
+output-window multiply.
+
+Added `S5MegpoidNativeInverseFftFrameNormalizer`:
+- `normalizeInPlace` divides exactly the first fftSize samples in place.
+- `normalizedCopy` provides an owned convenience copy.
+- Any extra work-array tail is left untouched.
+- It deliberately permits NaN/Infinity sample values to propagate through
+  Float division, matching native arithmetic rather than adding DSP clamping.
+
+Tests cover normalization, untouched tail, source immutability for copy mode,
+non-finite propagation, signed zero, and invalid FFT geometry.
+
+Commits:
+- `f080c78`: add inverse FFT frame normalizer.
+- `24b7453`: test inverse FFT frame normalization.
+
+The code does not yet implement inverse FFT execution or overlap-add. The
+inverse state's setup/configuration helper `FUN_18012C730` is being added to
+the focused Ghidra trace so the ring length, cursor, window, and frame geometry
+can be established before porting the overlap stage.
+
 ## Next small steps
 
 1. Validate the latest recursive interpolation and one-sided spectrum handoff with Android Push/PR CI.
