@@ -121,6 +121,84 @@ class S5MegpoidNativeInterpolationWeightsBuilderTest {
     }
 
     @Test
+    fun recursiveBranchUsesPreviousRawKernelAndDoubleAccumulator() {
+        val result = S5MegpoidNativeInterpolationWeightsBuilder.buildRecursive(
+            phaseDifferencesRadians = floatArrayOf(0.5f, 0.25f, -0.5f),
+            perOutputMultipliers = floatArrayOf(2.0f, 0.5f, 1.0f),
+            parameters = S5MegpoidNativeInterpolationParameters(
+                geometryScalar = 8,
+                currentFrequency = 1.0f,
+                interpolationShapeCount = 1,
+                interpolationOffset = 0
+            ),
+            recursiveCoefficientA = 0.5,
+            recursiveCoefficientB = 0.25
+        )
+
+        assertArrayEquals(
+            floatArrayOf(0.22823207f, 0.15909472f, -0.22823207f),
+            result.rawKernelBuffer,
+            1e-6f
+        )
+        assertEquals(0.114116036740083, result.accumulatorTrace[0], 1e-12)
+        assertEquals(0.22219241071329343, result.accumulatorTrace[1], 1e-12)
+        assertEquals(0.02097943072643005, result.accumulatorTrace[2], 1e-12)
+        assertArrayEquals(
+            floatArrayOf(0.22823207f, 0.11109620f, 0.02097943f),
+            result.weightedOutput,
+            1e-6f
+        )
+    }
+
+    @Test
+    fun recursiveBranchStartsFromZeroHistoryForEachInvocation() {
+        val parameters = S5MegpoidNativeInterpolationParameters(
+            geometryScalar = 8,
+            currentFrequency = 1.0f,
+            interpolationShapeCount = 1,
+            interpolationOffset = 0
+        )
+
+        val first = S5MegpoidNativeInterpolationWeightsBuilder.buildRecursive(
+            phaseDifferencesRadians = floatArrayOf(0.5f, 0.25f),
+            perOutputMultipliers = floatArrayOf(1f, 1f),
+            parameters = parameters,
+            recursiveCoefficientA = 0.5,
+            recursiveCoefficientB = 0.25
+        )
+        val second = S5MegpoidNativeInterpolationWeightsBuilder.buildRecursive(
+            phaseDifferencesRadians = floatArrayOf(0.5f),
+            perOutputMultipliers = floatArrayOf(1f),
+            parameters = parameters,
+            recursiveCoefficientA = 0.5,
+            recursiveCoefficientB = 0.25
+        )
+
+        assertEquals(first.rawKernelBuffer[0], second.rawKernelBuffer[0], 0f)
+        assertEquals(first.accumulatorTrace[0], second.accumulatorTrace[0], 0.0)
+        assertEquals(first.weightedOutput[0], second.weightedOutput[0], 0f)
+    }
+
+    @Test
+    fun recursiveBranchRejectsNonFiniteCoefficients() {
+        val parameters = S5MegpoidNativeInterpolationParameters(
+            geometryScalar = 8,
+            currentFrequency = 1.0f,
+            interpolationShapeCount = 1,
+            interpolationOffset = 0
+        )
+        org.junit.Assert.assertThrows(IllegalArgumentException::class.java) {
+            S5MegpoidNativeInterpolationWeightsBuilder.buildRecursive(
+                phaseDifferencesRadians = floatArrayOf(0.5f),
+                perOutputMultipliers = floatArrayOf(1f),
+                parameters = parameters,
+                recursiveCoefficientA = Double.NaN,
+                recursiveCoefficientB = 0.25
+            )
+        }
+    }
+
+    @Test
     fun rejectsMismatchedAndNonFiniteInputs() {
         val parameters = S5MegpoidNativeInterpolationParameters(
             geometryScalar = 8,
