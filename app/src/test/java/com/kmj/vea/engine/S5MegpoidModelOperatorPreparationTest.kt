@@ -99,7 +99,8 @@ class S5MegpoidModelOperatorPreparationTest {
                         nativeTerminalMode = 0,
                         frameHiddenActivation = S5ApiFrameHiddenActivation.TANH,
                         clampLeakyReluToFour = false,
-                        finalTanhEnabled = true
+                        finalTanhEnabled = true,
+                        frameProjectionBranchIndex = 0
                     )
                 )
             }
