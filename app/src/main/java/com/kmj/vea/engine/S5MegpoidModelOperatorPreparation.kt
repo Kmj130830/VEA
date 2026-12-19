@@ -164,6 +164,46 @@ class S5MegpoidModelOperatorPreparation internal constructor(
         }
 
     /**
+     * Convenience entry point that prepares the native multipart modulation
+     * table from the selected VTB2 options and this frame's F0 / theta center.
+     * Both frame controls remain mandatory caller inputs; no pitch or phase
+     * values are synthesized by this wrapper.
+     */
+    fun processExplicitPhoneScheduleToPcmWithPitchControls(
+        schedule: VsmRenderSchedule,
+        phoneDescriptor: S5ApiDefaultPhoneFeatureDescriptor,
+        fundamentalFrequencyHz: Float,
+        thetaCenterRadians: Float,
+        spectralOutputSession: PreparedMegpoidSpectralOutputSession,
+        carrierFrame: S5MegpoidCarrierFusionFrameInput? = null,
+        epsilon: Float = S5MegpoidResidualBlockShape.DEFAULT_EPSILON,
+        eventControlForCategories2To13: Float? = null,
+        coordinateKernel: S5MegpoidMultipartCoordinateKernel =
+            S5MegpoidMultipartCoordinateKernel.SIMD_SSE_TABLE_TRUNCATION,
+        gemm: S5MegpoidGemmKernel = NativeS5MegpoidGemmKernel,
+        statistics: S5MegpoidStatisticsKernel = NativeS5MegpoidStatisticsKernel
+    ): S5MegpoidIntegratedInferenceResult {
+        ownerRuntime.requireOpenForOperatorBundle()
+        val modulation = ownerRuntime.runtimeOptions.buildMultipartOutputModulation(
+            positionCount = spectralOutputSession.complexBinCount,
+            fundamentalFrequencyHz = fundamentalFrequencyHz,
+            thetaCenterRadians = thetaCenterRadians,
+            coordinateKernel = coordinateKernel
+        )
+        return processExplicitPhoneScheduleToPcm(
+            schedule = schedule,
+            phoneDescriptor = phoneDescriptor,
+            modulation = modulation,
+            spectralOutputSession = spectralOutputSession,
+            carrierFrame = carrierFrame,
+            epsilon = epsilon,
+            eventControlForCategories2To13 = eventControlForCategories2To13,
+            gemm = gemm,
+            statistics = statistics
+        )
+    }
+
+    /**
      * Runs one explicit-phoneme note schedule through the connected active
      * VTB2 path:
      *
