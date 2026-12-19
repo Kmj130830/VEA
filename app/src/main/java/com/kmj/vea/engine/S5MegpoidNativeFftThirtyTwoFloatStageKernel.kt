@@ -92,6 +92,8 @@ object S5MegpoidNativeFftThirtyTwoFloatStageKernel {
         f20 = x[12] - x[29]
         f27 = f23 * f30 + f20 * f3
         f20 = f20 * f30 - f23 * f3
+        var f35 = 0f
+        var f25 = 0f
         var f38 = f27 + f19
         f19 = f19 - f27
         var f36 = f20 + f34
