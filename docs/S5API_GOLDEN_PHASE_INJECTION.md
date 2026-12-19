@@ -220,6 +220,47 @@ helper intentionally stops before the interpolation/sinc weighting, FFT
 execution, spectrum copy, and odd-bin sign inversion later in
 `FUN_18012B620`.
 
+The direct (non-recursive) interpolation-weight branch is also recovered
+at scalar level. With `frequency = param_4`,
+`geometry = state[+0x0C]`, `shapeCount = state[+0x84]`, and
+`shapeOffset = state[+0x88]`:
+
+```text
+safeFrequency = max(frequency, 1.0e-5)
+frequencyLimit = floor((float(geometry) * 0.5) / safeFrequency)
+normalizationScale = sqrt(2 / max(frequencyLimit, 1))
+positiveGate = 0 if frequency <= 0 else 1
+
+if shapeCount < 2:
+    denominator = 2 * sin(phaseDifference / 2)
+    kernel = (cos(phaseDifference / 2)
+              - cos((frequencyLimit + 0.5) * phaseDifference))
+             / denominator           if abs(denominator) > 1.0e-6
+    otherwise kernel = 0
+else:
+    taps = max(0, floor((frequencyLimit - shapeOffset) / shapeCount) + 1)
+    denominator = sin(shapeCount * phaseDifference / 2)
+    if taps <= 0: kernel = 0
+    elif abs(denominator) <= 1.0e-6:
+        kernel = sin(shapeOffset * phaseDifference) * taps
+    else:
+        kernel = sin(((taps - 1) * shapeCount / 2 + shapeOffset)
+                     * phaseDifference)
+                 * sin((shapeCount * phaseDifference / 2) * taps)
+                 / denominator
+
+kernelWeight = kernel * normalizationScale * 0.1 * positiveGate
+directOutput = kernelWeight * perOutputMultiplier
+```
+
+The Android `S5MegpoidNativeInterpolationWeightsBuilder.buildDirect`
+implements this branch for mode byte `+0x8C == 0`. It preserves the
+float-product then double-literal gain step from the scalar decompilation.
+The `+0x08` per-output vector is passed in as an opaque multiplier; its
+upstream semantic identity is not renamed to a guessed window type. The
+recursive branch selected when `+0x8C != 0` remains separate and is not
+implemented by this helper.
+
 Several index/control fields in this structure are still opaque, and the
 complete transform schedule (including the batched implementation) has not
 been differentially checked. VEA therefore keeps this stage separate from
