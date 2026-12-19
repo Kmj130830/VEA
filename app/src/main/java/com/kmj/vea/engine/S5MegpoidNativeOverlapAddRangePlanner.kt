@@ -65,7 +65,7 @@ object S5MegpoidNativeOverlapAddRangePlanner {
             plans += S5MegpoidNativeOverlapAddRange(
                 overlapIndex = overlapIndex,
                 historyFrameSlot = frameSlot,
-                historySampleStart = sourceStart - outputStart,
+                historySampleStart = sourceStart,
                 outputSampleStart = outputStart,
                 sampleCount = sampleCount
             )
