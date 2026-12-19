@@ -432,6 +432,25 @@ current output-frame pointer in its third argument (R8/RBX at callsite
 `0x1800CCAFD`). The next work is to trace creation of the wrapper stored at
 `+0x80` and preparation/ownership of the inner state's +0x48 frame-value
 vector before wiring this processor into the normal render path.
+## Native FFT executor path decomposition — 2026-12-19
+
+The existing report for `FUN_180040630` and `FUN_180082A30` establishes
+that the executor is a real-spectrum transform wrapper, not an opaque call
+to a generic library:
+- It maps `fftSize` to a plan-table index with `FUN_18007A000`.
+- The executor reads two size-specific plan/twiddle pointers at table strides
+  of 0x18 bytes (object +0x08 + index*0x18 and object +0x10 + index*0x18).
+- Mode 0 uses direction +1, then performs forward real-spectrum postprocessing.
+- Mode 1 performs one-sided real-spectrum preconditioning (including
+  endpoint setup and odd-bin imaginary sign changes) and uses direction -1.
+- `FUN_180082A30` dispatches direction -1 to `FUN_18007D700` and direction
+  +1 to `FUN_18007FCA0`, with real-spectrum recombination around that kernel.
+
+The exact twiddle descriptor format and how each plan buffer is initialized
+are not yet known. The focused Ghidra script now targets
+`FUN_18007A000`, `FUN_18007D700`, and `FUN_18007FCA0` before any FFT
+implementation work is started.
+
 ## Render-to-inverse-transform callsite mapping
 
 The disassembly of `FUN_1800C7AD0` at callsite `0x1800CCAFD` confirms
