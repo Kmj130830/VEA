@@ -464,8 +464,10 @@ lower/upper plan exponents with `FUN_18007A000`, grows the 0x18-stride
 descriptor table as needed through `FUN_18000CA10`, then iterates every
 exponent in the inclusive range and calls
 `FUN_18004EC80(entry, 1 << exponent)`. This matches the executor's per-size
-entry stride and the two pointer fields read at +0x08 and +0x10. The descriptor
-payload and exact internal allocation sizes are still unknown.
+entry stride and the two pointer fields read at +0x08 and +0x10. On table shrink, `FUN_180010110` calls `_aligned_free` on both entry
+pointer fields at +0x08 and +0x10 separately, then zeros them. Those are
+therefore two independently owned aligned buffers per 0x18-byte descriptor.
+Their sizes/types/contents remain unknown pending `FUN_18004EC80`.
 
 The next Ghidra targets now include `FUN_18004EC80`, `FUN_18000CA10`,
 `FUN_18007E820`, `FUN_18007DDC0`, `FUN_1800803F0`, and
