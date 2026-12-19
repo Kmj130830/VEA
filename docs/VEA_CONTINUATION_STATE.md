@@ -518,6 +518,7 @@ Android commits:
 - `d42633a`: port the integer schedule builder only.
 - `bcfee42`: tests for base metadata and recursive offset expansion.
 - `c985087`: correct the small-plan buffer length expectation.
+- `98ccd09`: correct the 512-point expected schedule prefix (`schedule[0]=128`, while the 256-point plan has 64). Earlier CI failures at line 28 were caused by this test fixture mismatch; the corrected 98ccd09 Push and PR runs both passed.
 
 Android coefficient-table implementation:
 - `b8d03a1`: add hierarchical Float coefficient table builder.
