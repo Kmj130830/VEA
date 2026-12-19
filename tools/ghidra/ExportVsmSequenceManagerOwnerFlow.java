@@ -34,8 +34,8 @@ public class ExportVsmSequenceManagerOwnerFlow extends GhidraScript {
         "Func_4cd84bb7", "Func_7b0b2f07", "Func_ab21a6d2", "Func_9cbce37f",
         "Func_cfc85a30", "Func_5fd62874", "Func_68617beb", "Func_95d13855",
         "Func_efe389ac", "Func_417eec3e", "Func_236a1ecf", "Func_95031259",
-        "Func_52f85f15", "Func_2db29822", "Func_47a12a73", "Func_34c88d60",
-        "Func_b8d5dd29", "Func_e7f8fafc", "Func_2c6cd280", "Func_b2d96da8",
+        "Func_52f85f15", "Func_2db29822", "Func_47a12a73", "Func_2c6cd280",
+        "Func_34c88d60", "Func_b8d5dd29", "Func_e7f8fafc", "Func_b2d96da8",
         "Func_133d38ab", "Func_6b47c126", "Func_0425ac3f", "Func_a5e8ddbb",
         "Func_92864e29", "Func_0ecc5890", "Func_2c8b9800", "Func_2b8131bb"
     };
