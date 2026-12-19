@@ -464,6 +464,10 @@ public class ExportS5PitchTrackTrace extends GhidraScript {
         println("S5API pitch-track trace written: " + output.getAbsolutePath());
     }
 
+    private String escape(String value) {
+        return value.replace("|", "\\|").replace("\n", " ");
+    }
+
     private String readCString(String hex, int maximumBytes) throws Exception {
         StringBuilder result = new StringBuilder();
         Address start = toAddr(hex);
