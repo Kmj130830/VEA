@@ -446,11 +446,33 @@ and +0x78 overlap history. This is distinct from the render-root offsets
 above. The previous continuation text that placed the inverse-state wrapper
 at render-root +0x20 was incorrect; it is corrected to +0x80.
 
-The Ghidra target list now also includes `FUN_1800925F0`, an API wrapper
-calling `FUN_180126C20`, and the `FUN_1800AE770/AE8E0/AE950` wrapper methods
-which call the render context accessor `FUN_1800C4730`. Their analysis is
-pending and should help trace owner construction without assuming the
-inverse-state allocation path.
+The Ghidra target list now also includes `FUN_1800925F0` (the large
+outer render method), `FUN_1800AE770/AE8E0/AE950` (render-context query
+wrappers), and the newly added `FUN_180127330` / `FUN_1801271A0` calls that
+bracket the render-entry invocation. The current artifact shows the outer
+method calls `FUN_180127330` immediately before `FUN_180126C20`, then passes
+a handle at outer object +0x1A128 and an output buffer at +0x1A130. This
+provides the next ownership/context boundary, but does not yet prove where
+the inverse-state wrapper at render-root +0x80 is allocated.
+
+## Outer render method call sequence
+
+The successful Ghidra artifact from run `50454331176` includes the larger
+caller `Func_92864e29` / `FUN_1800925F0`. At the synthesis frame callsite it
+does the following:
+- Calls `FUN_180127330(engineObject, renderHandle)`.
+- Calls `FUN_180126C20(engineObject, renderHandle, outerObject + 0x1A130)`.
+- The handle argument is loaded from outerObject +0x1A128; the output frame
+  buffer begins at outerObject +0x1A130.
+- `FUN_180126C20` validates its arguments, builds the local callback tuple,
+  and forwards to `FUN_1800AEC40`; that wrapper validates the render context
+  and calls `FUN_1800C7AD0` with the underlying renderer root.
+
+This still does not locate the constructor that stores the C740 inverse-state
+wrapper at renderer-root +0x80. The next focused trace adds `FUN_180127330`
+and `FUN_1801271A0` to identify the handle preparation/lifetime around the
+render call. It will distinguish the outer renderHandle from the per-render
+inverse-state wrapper rather than treating them as the same object.
 
 ## Next small steps
 
