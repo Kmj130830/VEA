@@ -534,7 +534,26 @@ pointer ownership.
 \nAndroid coefficient-table implementation:
 - `b8d03a1`: add hierarchical Float coefficient table builder.
 - `7ba416d`: tests for 8/16/32/64/256-point table layouts and recursive copy regions.
-\n## Direct 4/8-size FFT butterfly port — 2026-12-19
+\n## Native 16-Float butterfly and direction reorder — 2026-12-19
+
+Added `S5MegpoidNativeFftSixteenFloatButterfly.transformInPlace()`.
+It ports `FUN_18007DB00` exactly from its 16-Float input arithmetic,
+reading the single twiddle at coefficient table element [1] (native pointer
+offset +0x04). It then applies the output permutation from D700 for negative
+direction or FCA0 for positive direction. The core arithmetic is shared;
+only the final arrangement differs.
+
+Tests use input values 1..16 and the N=16 descriptor's cos(pi/4) coefficient,
+assert both direction-specific 16-value outputs, verify coefficient[1] is
+used rather than coefficient[0], preserve work-buffer tail values, and
+reject undersized arrays. Manual Kotlin compilation plus N=8 and N=16 test
+vectors passed locally. Android CI is pending.
+
+Commits:
+- `ad29b24`: 16-Float butterfly implementation.
+- `baee31c`: direction and buffer tests.
+
+## Direct 4/8-size FFT butterfly port — 2026-12-19
 
 Added `S5MegpoidNativeFftSmallButterfly.transformInPlace()`, with the
 direction enum `S5MegpoidNativeFftDirection`. It ports the direct scalar
