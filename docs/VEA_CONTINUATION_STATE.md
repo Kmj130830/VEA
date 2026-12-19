@@ -474,9 +474,15 @@ therefore two independently owned aligned buffers per 0x18-byte descriptor.
 - `entry +0x10`: 32-byte-aligned Float array of `N / 2` elements.
 Both buffers are zeroed. The first schedule buffer and second Float buffer
 are jointly passed to `FUN_180082220(N / 4, ...)` when initial schedule
-metadata indicates preparation is required. A later conditional writes
-additional 0.5-scaled sine/cosine values into the Float buffer with
-`2*pi/N` angular spacing. Its complete index meaning remains unresolved.
+metadata indicates preparation is required. This helper sets schedule
+entries [0] and [1] to N/4 and 1, then emits additional stage/offset values
+for larger schedules. The Float table starts with 1.0 and cos(pi/4), then
+uses `step = atanf(1.0) / (N / 8) = 2*pi/N` to build cosine/sine groups.
+The N/4 == 4 case has a special compact path; larger inputs build additional
+groups recursively. FUN_18004EC80 subsequently extends the Float buffer
+beyond its N/4 prepared prefix with more 0.5-scaled sine/cosine values.
+The exact integer schedule meaning and complete coefficient index map remain
+unresolved; do not port the arrays as plain interleaved twiddles.
 
 Android now has `S5MegpoidNativeFftPlanDescriptorLayout.forFftSize()`
 and tests for the confirmed allocation geometry. It calculates descriptor
@@ -487,6 +493,18 @@ does not allocate buffers or decode the integer schedule.
 The next Ghidra targets now include `FUN_18004EC80`, `FUN_18000CA10`, `FUN_180082220`,
 `FUN_18007E820`, `FUN_18007DDC0`, `FUN_1800803F0`, and
 `FUN_180080940`, alongside the existing direction kernels and staged cores.
+
+## FFT schedule builder trace — 2026-12-19
+
+Ghidra run `50458246022` succeeded (artifact `17297289264`, SHA-256
+`49ed33c730e4d68f2b8c2f57258e1d89277e3bef0c68fb811e76b82e76972089`).
+`FUN_180082220` receives `N/4`, a uint32 schedule buffer and a Float
+coefficient buffer. It sets schedule[0]=N/4 and schedule[1]=1; for larger
+inputs it emits more stage/offset schedule entries. It initializes the Float
+table with 1.0 and cos(pi/4), then builds cosine/sine groups with angular
+step 2*pi/N. FUN_18004EC80 adds a later 0.5-scaled coefficient extension.
+This is not enough to confidently name every schedule index, so no schedule
+array generation is ported yet.
 
 ## Native FFT executor path decomposition — 2026-12-19
 
