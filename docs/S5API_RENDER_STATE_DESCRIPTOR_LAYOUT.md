@@ -2353,3 +2353,75 @@ can be reconstructed from the current VTB2 package alone. The follow-up
 Ghidra trace now includes `FUN_180128ee0` and `FUN_180129910`; until
 that report is inspected, the Android implementation must retain these
 fields explicitly rather than assigning guessed names or defaulting them.
+
+
+### Concrete `FUN_180128ee0` state fields recovered — 2026-12-19
+
+The follow-up decompilation of `FUN_180128ee0` now establishes the
+0xB8-byte object's state layout up to its embedded FFT executor boundary.
+Offsets below are byte offsets from the concrete state pointer (not the
+one-qword wrapper returned by `FUN_1801292f0`).
+
+| State offset | Native initialization/use | Android interpretation |
+|---:|---|---|
+| `+0x00` | constructor argument 2 | frame hop/sample count |
+| `+0x04` | constructor argument 3 | window geometry |
+| `+0x08` | constructor argument 4 | FFT size |
+| `+0x0C` | `(int)constructor argument 5` | frequency-geometry scalar for interpolation |
+| `+0x10` | `ceil(windowGeometry / frameSampleCount) + 1` | phase-history lag block count |
+| `+0x14` | `(fftSize - frameSampleCount) / 2` | centered history-window left padding |
+| `+0x18` | `fftSize / 2` | half-spectrum size |
+| `+0x20` | vector built by `FUN_18012a9a0` | frame-window coefficients |
+| `+0x38` | `FUN_18004e580(..., fftSize, fftSize)` | embedded FFT executor/plan object |
+| `+0x40` | passed as the output/work argument to `FUN_180040630` | FFT working/output descriptor; exact internal ownership pending |
+| `+0x48` | separately aligned allocation, released by destructor | FFT-owned aligned storage; semantic subrole pending |
+| `+0x58` | ring vector allocated with `mask + 1` float elements | raw phase history |
+| `+0x70` | mask from the native OR-shift expansion | phase-history ring mask |
+| `+0x78` | initialized to zero, advanced per frame | 64-bit logical sample cursor |
+| `+0x80` | constructor argument 7 | odd complex-bin sign inversion flag |
+| `+0x84` | constructor argument 9 | interpolation shape count |
+| `+0x88` | constructor argument 10, falling back to argument 9 when below one | interpolation offset |
+| `+0x8C` | zero, set when recursive mode is configured | recursive interpolation selector |
+| `+0x90` | recursive coefficient A (Double) | recursive interpolation coefficient A |
+| `+0x98` | recursive coefficient B (Double) | recursive interpolation coefficient B |
+| `+0xA0` | optional vector allocated to `windowGeometry` floats | recursive raw-kernel buffer |
+
+The exact phase-history ring mask seed is
+`(lagBlocks + 1) * frameSampleCount + leftPadding + fftSize + frameSampleCount - 1`,
+where `lagBlocks = ceil(windowGeometry / frameSampleCount) + 1`.
+The native code spreads the highest set bit through the unsigned word with
+OR-shifts by 1, 2, 4, 8 and 16. The ring capacity is then `mask + 1`.
+The Android `S5MegpoidNativePhaseTransformStateConfiguration` now ports
+this equation and the same bit expansion. Its 1024-point / 320-sample
+geometry yields lagBlocks 5, leftPadding 352, and mask 4095. The additional
+1024/512 test crosses the rounding boundary and also yields mask 4095.
+
+The frame window is created with
+`S5MegpoidFrameWindowBuilder.build(windowGeometry, windowCoreLength, windowShapeMode)`,
+matching `FUN_18012a9a0(state + 0x20, argument 3, argument 6, argument 8)`.
+The existing Android builder therefore supplies the concrete frame-window
+values to the new state-configuration object; it does not allocate the
+native vector descriptor or FFT executor.
+
+For the recursive branch, a positive argument 11 requires argument 12 to
+equal 1 or native raises `E101B`. The constructor computes:
+`t = tan(argument11 * pi / argument5)`,
+`A = 1 / (1/t + 1)`,
+and `B = -((1 - 1/t) / (1/t + 1))`.
+When argument 11 is not positive, the recursive flag and both coefficients
+remain zero. The Android config preserves that distinction and exposes the
+exact A/B values to the already ported recursive interpolation kernel.
+
+The batched path passes the state count as argument 9 and the cyclic next
+state index as argument 10. Native only replaces argument 10 with argument
+9 when the index is below one; otherwise the index is preserved. The
+effective interpolation offset is therefore the next-state index for
+indices 1..N-1, and N for the wrap-to-zero case. The Kotlin builder now
+models this fallback exactly rather than using `max(stateCount, index)`.
+
+**Remaining execution boundary:** `FUN_18004e580` constructs the embedded
+FFT plan/executor at state `+0x38`, and `FUN_18002ace0` destroys it.
+Their implementations are now included in the next focused Ghidra run.
+Until that report is inspected, the Android config describes the plan size
+but does not claim to allocate the same native plan object or reproduce its
+workspace ownership.
