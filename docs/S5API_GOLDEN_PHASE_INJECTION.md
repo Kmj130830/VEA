@@ -343,9 +343,23 @@ is insufficient, the initializer calls `FUN_18000CA10` to grow the table.
 During a shrink, it walks the discarded 0x18-byte entries and calls
 `_aligned_free` separately on each entry's +0x08 and +0x10 fields, then
 zeros both pointers. Thus these two fields are independently owned aligned
-allocations, not inline scalar coefficients. Their exact byte lengths,
-element types, and contents are not yet known; `FUN_18004EC80` is the next
-target for recovering those details.
+allocations, not inline scalar coefficients.
+
+`FUN_18004EC80(entry, N)` initializes one descriptor:
+- `entry + 0x00`: stores the FFT size N.
+- `entry + 0x08`: 32-byte-aligned `uint32` buffer with
+  `int(sqrt(N / 2) + 2)` elements; it is zeroed before use.
+- `entry + 0x10`: 32-byte-aligned Float buffer with `N / 2` elements;
+  it is also zeroed before use.
+
+When the schedule-buffer metadata indicates the current size is not prepared,
+the initializer calls `FUN_180082220(N / 4, entry+0x08, entry+0x10)`.
+It then conditionally fills additional values in the Float buffer using
+`atanf(1.0)`, `cosf`, and `sinf`; the angular step is
+`(pi / 4) / (N / 8) = 2*pi/N), and the generated values are scaled by 0.5.
+The exact schedule semantics and complete second-buffer index map await
+decompilation of `FUN_180082220`; do not yet treat these as a generic
+interleaved twiddle array.
 
 The latest static report also resolves the major dispatch shape of the two
 complex kernels. Both have explicit 4- and 8-point base butterflies and a
