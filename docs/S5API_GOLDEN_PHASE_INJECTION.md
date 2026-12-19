@@ -190,6 +190,28 @@ The function then selects a lagged reference using the selector and the
 phase differences, executes the configured transform, copies the one-sided
 complex spectrum, and may invert both components for selected odd bins.
 
+The scalar decompilation also exposes the lag-window address calculation.
+Using `frameSamples = state[+0x00]`, the post-append cursor at `+0x78`,
+selector argument `selector`, and the three controls at `+0x10/+0x14/+0x18`:
+
+```text
+frameOrdinal = cursor / frameSamples
+historyStart = ((selector - 1 + (frameOrdinal - state[+0x10]))
+                * frameSamples) - state[+0x14]
+referenceCandidate = historyStart + state[+0x18]
+```
+
+The reference sample is read only when
+`0 <= referenceCandidate < cursor`; otherwise the scalar routine leaves its
+reference value at zero. Each output position uses
+`historyStart + outputIndex` with the same logical cursor bound, then reads
+the physical slot through the ring mask. This bounds check does not additionally
+require the absolute index to lie in the currently retained ring window; an
+older but logically in-range index can therefore address a slot that has since
+been overwritten. The Android `resolveNativeLagWindow` helper ports this
+address calculation and validity rule only. It does not yet read/difference
+phase samples or apply interpolation.
+
 Several index/control fields in this structure are still opaque, and the
 complete transform schedule (including the batched implementation) has not
 been differentially checked. VEA therefore keeps this stage separate from
