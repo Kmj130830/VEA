@@ -386,11 +386,15 @@ per-overlap-frame range calculations. It returns:
 - the signed history sample offset after subtracting output leading padding;
 - the output-frame start index and positive copy/add length.
 
-It preserves negative relative history sample offsets rather than wrapping them
-by the frame mask, because the native code masks the frame slot first and then
-uses flat pointer arithmetic for the sample offset. Tests cover normal two
-frame spans, a negative cross-slot history offset, unsigned cursor wrap,
-empty spans, and one-slot/power-of-two mask handling.
+It keeps the source history sample offset separate from destination
+leading padding. Expanding C740's pointer expression shows the source read
+starts at `historySlot * fftSize + sourceStart + j`; the output write starts
+at `outputStart + j`. The destination offset cancels out of the history
+pointer. Tests cover normal two-frame spans, nonzero output leading padding,
+unsigned cursor wrap, empty spans, and one-slot/power-of-two mask handling.
+The first implementation accidentally subtracted output padding from the
+source index; that was corrected after re-expanding the native C pointer
+expression.
 
 Commits:
 - `74d1d40`: add native waveform frame clearer.
