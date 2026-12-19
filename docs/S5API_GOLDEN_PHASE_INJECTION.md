@@ -337,9 +337,39 @@ buffer. The inverse helper performs a distinct operation:
 
 The Kotlin helper `S5MegpoidNativeInverseFftFrameNormalizer` now ports only
 step 4, preserving the exact Float division and leaving any extra scratch
-tail unchanged. The inverse FFT itself and the overlap-history addressing,
-window alignment, and output frame geometry remain separate stages pending
-the setup trace of `FUN_18012C730`.
+tail unchanged.
+
+The inverse-state fields observed in C740 are separate from the B620
+per-state phase-transform structure:
+
+| Inverse-state offset | Observed use |
+|---:|---|
+| `+0x08` | FFT size |
+| `+0x28` | transform-executor object passed as argument 1 |
+| `+0x30` | address of the executor's second-argument context |
+| `+0x38` | Float transform work-array pointer |
+| `+0x60` | output window vector |
+| `+0x78` | overlap-history ring pointer |
+| `+0x90` | odd-bin sign-inversion flag |
+| `+0x1C` | overlap-history ring mask |
+| `+0x20` | overlap-history write cursor |
+
+The history ring is indexed by frame slot and FFT sample:
+`((cursor & mask) * fftSize) + sampleIndex`. C740 writes the current frame's
+pre-clear output-buffer value multiplied by the normalized inverse-transform
+sample into the current ring slot, advances the frame cursor, clears/prepares
+the output buffer via `FUN_18000FA00`, sums prior overlapping ring slots,
+then multiplies the output frame by the window at +0x60. The arithmetic is
+visible, but the precise meaning of the `param_3` pre-clear frame values
+and the helper's clear semantics still need decompilation.
+
+The newly traced `FUN_18012C730` is **not** the inverse-state initializer:
+it only writes a Boolean flag at +0x1499 in the adjacent phase-state object
+used by `FUN_18012B150`. Likewise `FUN_18012B450` and `FUN_18012B470`
+copy arrays belonging to that adjacent object. Therefore the inverse-state
+allocation/initialization owner is still unknown. The inverse FFT itself,
+overlap-history bounds/window scheduling, and output frame geometry remain
+separate stages.
 
 Several index/control fields in this structure are still opaque, and the
 complete transform schedule (including the batched implementation) has not
