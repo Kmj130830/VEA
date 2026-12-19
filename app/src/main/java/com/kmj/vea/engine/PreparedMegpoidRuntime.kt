@@ -79,6 +79,12 @@ data class PreparedMegpoidRuntime(
         }
     }
 
+    private fun requireOpen() {
+        synchronized(nativeParameterLock) {
+            check(!closed) { "Prepared Megpoid runtime is closed." }
+        }
+    }
+
     /**
      * Output-transform inputs populated from the same selected VTB2
      * runtime-options object and the verified S5API blank-root defaults.
@@ -121,6 +127,160 @@ data class PreparedMegpoidRuntime(
         tensorDecoder = tensorDecoder,
         convertBanked = convertBanked
     )
+
+    /**
+     * Eagerly prepares every operator-parameter domain currently identified
+     * in the supplied AI Megpoid V7 package:
+     *
+     * - VTB2 Dense/Temporal/Alternate/Residual sequence operators and 8 blocks;
+     * - the selected 32-to-multipart output head and optional carrier fusion;
+     * - all nine shared VTMG named-layer projections and their native descriptor table;
+     * - the separate model-selected 9-stage generic S5API frame graph.
+     *
+     * The frame graph and VTMG plans are intentionally retained as separate
+     * components. Their descriptor bindings to the VTB2 sequence output have
+     * not been established, so this method does not fabricate a unified
+     * forward schedule or claim audio/WAV readiness.
+     */
+    fun prepareAllKnownModelOperators(
+        options: S5MegpoidOperatorPreparationOptions,
+        tensorDecoder: S5TypedTensorDecoder = NativeS5TypedTensorDecoder,
+        firstInputWorkspace: S5MegpoidWorkspaceSlot = S5MegpoidWorkspaceSlot.FIRST,
+        convertVtmgBanked: (FloatArray, Int, Int, Int, Int) -> FloatArray =
+            NativeS5TensorBridge::convertVtmgBankWeightsForV0Naive
+    ): S5MegpoidModelOperatorPreparation {
+        requireOpen()
+        check(runtimeOptions.alternateTransitionEnabled) {
+            "This preparation path requires the model-selected Alternate transition graph."
+        }
+        check(runtimeOptions.usesMultiPartOutputHead) {
+            "This preparation path requires the model-selected multipart output head."
+        }
+        require(residualBlocks.size == 8) {
+            "AI Megpoid V7 operator preparation requires all eight compiled residual blocks."
+        }
+
+        // Build the active VTB2 sequence graph from model-owned parameters.
+        val sequencePipeline = createMegpoidV7AlternateSequenceTransitionPipeline(
+            tensorDecoder = tensorDecoder,
+            firstInputWorkspace = firstInputWorkspace
+        )
+        val activeOutputStage = prepareActiveMultipartProjectionStage(tensorDecoder)
+        require(activeOutputStage.inputFeatures == 32 &&
+            activeOutputStage.outputFeatures == runtimeOptions.postResidualHeadFeatureWidth) {
+            "The active output projection does not match the selected VTB2 multipart geometry."
+        }
+
+        // Carrier is an optional native branch. A disabled branch is reported
+        // as not enabled rather than counted as missing operator preparation.
+        val carrierParameters = if (runtimeOptions.carrierFusionEnabled) {
+            prepareCarrierFusionActiveParameters(tensorDecoder)
+        } else {
+            null
+        }
+
+        // Decode and validate the nine shared named VTMG layers as independent
+        // reusable projections; do not guess their active renderer stage slots.
+        val sharedVtmgPlan = prepareSharedVtmgProjectionPlan(
+            tensorDecoder = tensorDecoder,
+            convertBanked = convertVtmgBanked
+        )
+        require(sharedVtmgPlan.layerNames.size == 9) {
+            "The shared VTMG graph must contain all nine named layers."
+        }
+
+        // The mode-selected generic frame graph has its own caller controls.
+        val genericFrameSession = modelPackage.createNativeFrameModelSessionWithProjection(
+            nativeTerminalMode = options.nativeTerminalMode,
+            hiddenActivation = options.frameHiddenActivation,
+            clampLeakyReluToFour = options.clampLeakyReluToFour,
+            finalTanhEnabled = options.finalTanhEnabled,
+            branchIndex = options.frameProjectionBranchIndex,
+            storagePrecision = S5ApiBlockMatrixStoragePrecision.FLOAT32,
+            tensorDecoder = tensorDecoder
+        )
+        require(genericFrameSession.stageCount == 9) {
+            "The selected AI Megpoid generic frame graph must contain nine stages."
+        }
+
+        // Allocate the persistent native descriptor-pair table last. Its
+        // ownership remains with this PreparedMegpoidRuntime and is released
+        // by close().
+        nativeNamedLayerParameterSet
+
+        val groups = listOf(
+            S5MegpoidOperatorPreparationGroup(
+                S5MegpoidOperatorPreparationDomain.VTB2_SEQUENCE_TRANSITIONS,
+                S5MegpoidOperatorPreparationState.PREPARED,
+                1,
+                "Dense + normalization + Temporal + Alternate sequence pipeline"
+            ),
+            S5MegpoidOperatorPreparationGroup(
+                S5MegpoidOperatorPreparationDomain.VTB2_RESIDUAL_BLOCKS,
+                S5MegpoidOperatorPreparationState.PREPARED,
+                residualBlocks.size,
+                "All eight VTB2 residual block parameter records compiled"
+            ),
+            S5MegpoidOperatorPreparationGroup(
+                S5MegpoidOperatorPreparationDomain.VTB2_MULTIPART_OUTPUT_HEAD,
+                S5MegpoidOperatorPreparationState.PREPARED,
+                1,
+                "Active 32-to-${activeOutputStage.outputFeatures} output projection"
+            ),
+            S5MegpoidOperatorPreparationGroup(
+                S5MegpoidOperatorPreparationDomain.VTB2_CARRIER_FUSION,
+                if (carrierParameters != null) {
+                    S5MegpoidOperatorPreparationState.PREPARED
+                } else {
+                    S5MegpoidOperatorPreparationState.NOT_ENABLED
+                },
+                if (carrierParameters != null) 1 else 0,
+                if (carrierParameters != null) {
+                    "Active carrier Dense/fusion parameters prepared"
+                } else {
+                    "Carrier fusion is disabled by this model's runtime options"
+                }
+            ),
+            S5MegpoidOperatorPreparationGroup(
+                S5MegpoidOperatorPreparationDomain.VTMG_NAMED_LAYER_PROJECTIONS,
+                S5MegpoidOperatorPreparationState.PREPARED,
+                sharedVtmgPlan.layerNames.size,
+                "All nine named VTMG layers decoded into operator-ready projection plans"
+            ),
+            S5MegpoidOperatorPreparationGroup(
+                S5MegpoidOperatorPreparationDomain.VTMG_NATIVE_DESCRIPTOR_TABLE,
+                S5MegpoidOperatorPreparationState.PREPARED,
+                9,
+                "Nine native weight/bias descriptor pairs allocated and retained by the runtime"
+            ),
+            S5MegpoidOperatorPreparationGroup(
+                S5MegpoidOperatorPreparationDomain.VTB2_GENERIC_FRAME_GRAPH,
+                S5MegpoidOperatorPreparationState.PREPARED,
+                genericFrameSession.stageCount,
+                "Model-selected initial bank, nine stages, terminal banks and projection stack prepared"
+            )
+        )
+        val report = S5MegpoidOperatorPreparationReport(
+            groups = groups,
+            unresolvedBindings = listOf(
+                "The nine VTMG layer tensors are not yet mapped to active renderer stage descriptors.",
+                "The separate 9-stage generic frame graph is not yet proven to consume the VTB2 sequence output.",
+                "The generic frame graph's caller prefix, pitch-grid controls and frame-local state still require live render-state inputs.",
+                "The final 128-wide generic frame feature vector is not yet verified as the VTB2 acoustic spectrum input.",
+                "Full inverse-FFT/overlap-add PCM parity and a complete singing WAV remain unverified."
+            )
+        )
+        check(report.allKnownOperatorParametersPrepared)
+        return S5MegpoidModelOperatorPreparation(
+            ownerRuntime = this,
+            sequencePipeline = sequencePipeline,
+            activeMultipartOutputStage = activeOutputStage,
+            carrierFusionActiveParameters = carrierParameters,
+            sharedVtmgGraphPlan = sharedVtmgPlan,
+            genericFrameSession = genericFrameSession,
+            report = report
+        )
+    }
 
     /**
      * Creates the complete model-backed AI Megpoid V7 Alternate sequence
