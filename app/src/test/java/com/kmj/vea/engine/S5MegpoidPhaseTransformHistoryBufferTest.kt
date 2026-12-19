@@ -106,6 +106,71 @@ class S5MegpoidPhaseTransformHistoryBufferTest {
     }
 
     @Test
+    fun resolvesNativeLagWindowFromCursorAndSelector() {
+        val history = S5MegpoidPhaseTransformHistoryBuffer(historyMask = 15)
+        history.appendFrame(floatArrayOf(0f, 1f, 2f, 3f))
+        history.appendFrame(floatArrayOf(4f, 5f, 6f, 7f))
+
+        val window = history.resolveNativeLagWindow(
+            frameSampleCount = 4,
+            outputTrackLength = 4,
+            selector = 0,
+            lagFrameControl = 0,
+            lagSampleOffset = 0,
+            referenceSampleOffset = 0
+        )
+
+        assertEquals(4L, window.historyStartSample)
+        assertEquals(4L, window.referenceSampleCandidate)
+        assertEquals(4L, window.referenceSampleIndex)
+        assertEquals(8L, window.cursorAfterFrameSamples)
+        assertEquals(4, window.outputTrackLength)
+    }
+
+    @Test
+    fun appliesNativeLagAndSampleOffsetsBeforeReferenceLookup() {
+        val history = S5MegpoidPhaseTransformHistoryBuffer(historyMask = 15)
+        history.appendFrame(floatArrayOf(0f, 1f, 2f, 3f))
+        history.appendFrame(floatArrayOf(4f, 5f, 6f, 7f))
+        history.appendFrame(floatArrayOf(8f, 9f, 10f, 11f))
+
+        val window = history.resolveNativeLagWindow(
+            frameSampleCount = 4,
+            outputTrackLength = 6,
+            selector = 1,
+            lagFrameControl = 1,
+            lagSampleOffset = 2,
+            referenceSampleOffset = 1
+        )
+
+        assertEquals(6L, window.historyStartSample)
+        assertEquals(7L, window.referenceSampleCandidate)
+        assertEquals(7L, window.referenceSampleIndex)
+        assertEquals(12L, window.cursorAfterFrameSamples)
+        assertEquals(6, window.outputTrackLength)
+    }
+
+    @Test
+    fun keepsInvalidNativeReferenceUnavailableInsteadOfWrappingItIntoRing() {
+        val history = S5MegpoidPhaseTransformHistoryBuffer(historyMask = 7)
+        history.appendFrame(floatArrayOf(0f, 1f, 2f, 3f))
+
+        val window = history.resolveNativeLagWindow(
+            frameSampleCount = 4,
+            outputTrackLength = 4,
+            selector = -1,
+            lagFrameControl = 0,
+            lagSampleOffset = 0,
+            referenceSampleOffset = 0
+        )
+
+        assertEquals(-4L, window.historyStartSample)
+        assertEquals(-4L, window.referenceSampleCandidate)
+        assertEquals(null, window.referenceSampleIndex)
+        assertEquals(4L, window.cursorAfterFrameSamples)
+    }
+
+    @Test
     fun acceptsSingleSlotNativeMask() {
         val history = S5MegpoidPhaseTransformHistoryBuffer(historyMask = 0)
         history.appendFrame(floatArrayOf(1f, 2f, 3f))
