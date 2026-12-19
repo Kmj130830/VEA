@@ -16,6 +16,7 @@ class S5MegpoidNativeFft512StageCallPlanTest {
                 S5MegpoidNativeFft512StageKernel.E820,
                 S5MegpoidNativeFft512StageKernel.E140,
                 S5MegpoidNativeFft512StageKernel.E140,
+                S5MegpoidNativeFft512StageKernel.FUN_180080940,
                 S5MegpoidNativeFft512StageKernel.E140,
                 S5MegpoidNativeFft512StageKernel.E820,
                 S5MegpoidNativeFft512StageKernel.E140,
@@ -34,21 +35,21 @@ class S5MegpoidNativeFft512StageCallPlanTest {
             calls.map { it.kernel }
         )
         assertEquals(
-            listOf(0, 0, 32, 64, 96, 128, 160, 192, 224, 256, 256, 288, 320, 352, 384, 480, 384, 416, 448),
+            listOf(0, 0, 32, 64, 96, 128, 128, 160, 192, 224, 256, 256, 288, 320, 352, 384, 480, 384, 416, 448),
             calls.map { it.workOffsetFloats }
         )
         assertEquals(
-            listOf(64, 120, 96, 120, 120, 120, 96, 120, 96, 64, 120, 96, 120, 120, 64, 120, 120, 96, 120),
+            listOf(64, 120, 96, 120, 120, 0, 120, 96, 120, 96, 64, 120, 96, 120, 120, 64, 120, 120, 96, 120),
             calls.map { it.coefficientOffsetFloats }
         )
         assertEquals(listOf(0x80, 0x80, 0x80), calls.mapNotNull { it.nativeLengthArgument })
-        assertEquals(19, calls.size)
+        assertEquals(20, calls.size)
     }
 
     @Test
     fun recordsConditionalInversePrepassAndE820ForParam2Zero() {
         val calls = S5MegpoidNativeFft512StageCallPlan.build(param2 = 0)
-        val conditional = calls.subList(14, 16)
+        val conditional = calls.subList(15, 17)
 
         assertEquals(
             listOf(
@@ -59,7 +60,7 @@ class S5MegpoidNativeFft512StageCallPlanTest {
         )
         assertEquals(listOf(384, 480), conditional.map { it.workOffsetFloats })
         assertEquals(listOf(0, 96), conditional.map { it.coefficientOffsetFloats })
-        assertEquals(19, calls.size)
+        assertEquals(20, calls.size)
     }
 
     @Test
