@@ -10,6 +10,9 @@ class S5MegpoidNativeFftRadixEightPrepassTest {
     fun matchesTheNative128FloatPrepassReferenceVector() {
         val work = FloatArray(130) { index ->
             (index - 64).toFloat() * 0.015625f + (index % 5).toFloat() * 0.003f
+        }.also {
+            it[128] = 42.25f
+            it[129] = -12.5f
         }
         val coefficients = FloatArray(160) { index ->
             0.25f - index.toFloat() * 0.002f + (index % 3).toFloat() * 0.001f
@@ -57,8 +60,8 @@ class S5MegpoidNativeFftRadixEightPrepassTest {
         )
 
         assertArrayEquals(expected, work.copyOfRange(0, 128), 2e-6f)
-        assertEquals(0.0f, work[128], 0f)
-        assertEquals(0.015625f + 4f * 0.003f, work[129], 0f)
+        assertEquals(42.25f, work[128], 0f)
+        assertEquals(-12.5f, work[129], 0f)
     }
 
     @Test
@@ -89,9 +92,10 @@ class S5MegpoidNativeFftRadixEightPrepassTest {
 
     @Test
     fun supportsThe64FloatRecursivePrepassGeometry() {
-        val work = FloatArray(64) { index -> index.toFloat() * 0.01f - 0.2f }
+        val work = FloatArray(65) { index -> index.toFloat() * 0.01f - 0.2f }.also {
+            it[64] = 123.5f
+        }
         val coefficients = FloatArray(96) { index -> 0.3f - index.toFloat() * 0.001f }
-        val beforeTail = work.copyOfRange(56, 64)
 
         S5MegpoidNativeFftRadixEightPrepass.transformInPlace(
             stageSize = 64,
@@ -100,7 +104,6 @@ class S5MegpoidNativeFftRadixEightPrepassTest {
             coefficientOffset = 16
         )
 
-        assertEquals(64, work.size)
-        assertArrayEquals(FloatArray(8) { work[56 + it] }, beforeTail, 1e3f)
+        assertEquals(123.5f, work[64], 0f)
     }
 }
