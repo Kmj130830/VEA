@@ -209,13 +209,30 @@ Push and PR runs:
 - [Push 50449840641](https://github.com/Kmj130830/VEA/actions/runs/50449840641)
 - [PR 50449842593](https://github.com/Kmj130830/VEA/actions/runs/50449842593)
 
+### Recursive recurrence validation refinement
+
+The recursive test now covers vector lengths 1 through 7. For each size it
+compares the builder against the exact sequential recurrence using the
+Float-stored raw kernel, Double accumulator, Float cast, and per-sample
+multiplier. This covers lengths shorter than one four-wide batch, exactly
+four values, and the scalar tail after four values without introducing SIMD
+implementation code.
+
+The expected accumulator trace in the three-value test was also corrected to
+derive from the Float values stored in the native alternate buffer, not from
+unrounded trigonometric intermediates.
+
+Additional commit:
+- `15fba40`: verify Float storage and recurrence scalar tails for lengths 1–7.
+
 ## Next small steps
 
-1. Run fresh Android Push/PR CI for the recursive recurrence and its tests.
-2. Compare the scalar and four-wide batch recurrence at vector lengths 1–7,
-   including the scalar tail, without introducing SIMD-specific code yet.
-3. Map state initialization and buffer lifetimes for +0x48/+0xA0, then port the
-   output-spectrum handoff separately from FFT internals.
+1. Run fresh Android Push/PR CI for the recursive recurrence, Float-boundary
+   expectations, and lengths 1–7.
+2. Inspect per-state initialization and buffer lifetime for +0x48/+0xA0,
+   including whether either pointer aliases or is reused between frames.
+3. Port the output-spectrum handoff separately from FFT internals, retaining
+   the FFT plan and descriptor boundaries as opaque inputs.
 4. Do not claim final synthesis until the configured transform/FFT,
    carrier/model-spectrum fusion, inverse FFT/overlap-add, and actual WAV
    output are connected and compared.
