@@ -431,8 +431,15 @@ direction's distinct output ordering and signs. The helper touches only the
 first `fftSize` Float values and rejects sizes outside 4 and 8. It deliberately
 does not implement `FUN_180082A30` real-spectrum pre/post-processing, the
 16/32-point coefficient butterflies, the staged large FFT, or transform
-normalization. This is the first complex-kernel leaf port, not a complete FFT
-executor.
+normalization. This is a small complex-kernel subset, not a complete FFT executor.
+
+The 16-Float branch is now ported as
+`S5MegpoidNativeFftSixteenFloatButterfly.transformInPlace`. It reproduces
+`FUN_18007DB00` using coefficient-table element [1] (native byte offset
++0x04), then applies the exact direction-specific reorder observed in
+D700/FCA0. The shared arithmetic and both output permutations are tested
+against fixed N=16 work vectors. It still excludes the N=32
+`FUN_18007E140` branch and all larger staged transforms.
 
 ## Inverse transform and waveform assembly — FUN_18012C740
 
