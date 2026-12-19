@@ -42,6 +42,7 @@ class S5MegpoidNativeFft512StageCallPlanTest {
             calls.map { it.coefficientOffsetFloats }
         )
         assertEquals(listOf(0x80, 0x80, 0x80), calls.mapNotNull { it.nativeLengthArgument })
+        assertEquals(19, calls.size)
     }
 
     @Test
@@ -66,7 +67,7 @@ class S5MegpoidNativeFft512StageCallPlanTest {
         for (mode in listOf(0, 1, -1)) {
             val calls = S5MegpoidNativeFft512StageCallPlan.build(mode)
             assertTrue(calls.all { it.workOffsetFloats >= 0 })
-            assertTrue(calls.all { it.workOffsetFloats + 32 <= 512 })
+            assertTrue(calls.all { it.workOffsetFloats + it.workspaceSpanFloats <= 512 })
             assertTrue(calls.all { it.coefficientOffsetFloats >= 0 })
             assertTrue(calls.all { it.coefficientOffsetFloats <= 120 })
         }
