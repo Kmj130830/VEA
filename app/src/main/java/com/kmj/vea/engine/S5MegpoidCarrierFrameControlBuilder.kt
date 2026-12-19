@@ -32,14 +32,20 @@ data class S5MegpoidCarrierFrameControls(
  *
  * This builds only the scalar controls. It does not produce the upstream
  * render-context feature matrix or claim bit-exact parity for the complete
- * native statistics dispatch.
+ * native statistics dispatch. FUN_1800ced10 calls FUN_1800d5a00 on the same
+ * render root; that initializer writes 0x358637bd (float32 1.0e-6) to word
+ * +0x15C / byte +0x570. The value is therefore a grounded default, not a
+ * caller-unknown constant.
  */
 object S5MegpoidCarrierFrameControlBuilder {
+    /** FUN_1800d5a00 stores float32 1.0e-6 at render-root byte offset +0x570 (+0x15C words). */
+    const val NATIVE_EPSILON_AT_ROOT_15C: Float = 1.0e-6f
+
     fun build(
         featureMatrix: FloatArray,
         descriptorCountAt20: Int,
         descriptorCountAt60: Int,
-        epsilonAtRoot15C: Float,
+        epsilonAtRoot15C: Float = NATIVE_EPSILON_AT_ROOT_15C,
         statistics: S5MegpoidStatisticsKernel = NativeS5MegpoidStatisticsKernel
     ): S5MegpoidCarrierFrameControls {
         require(descriptorCountAt20 > 0 && descriptorCountAt60 > 0) {
