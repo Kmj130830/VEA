@@ -131,20 +131,23 @@ object S5MegpoidNativeFftRadixEightPrepass {
         val finalLVar2 = quarter * 7
         val finalLVar1 = quarter * 3
 
-        fVar16 = work[lVar5 + 1] + work[lVar6 + 1]
-        fVar13 = work[lVar6 + 1] - work[lVar5 + 1]
+        // Ghidra resets lVar6 from 4 * quarter to quarter after the
+        // interior loop. The final butterfly uses this smaller index.
+        val finalLVar6 = quarter
+        fVar16 = work[lVar5 + 1] + work[finalLVar6 + 1]
+        fVar13 = work[finalLVar6 + 1] - work[lVar5 + 1]
         fVar10 = work[finalLVar1 + 1] + work[finalLVar2 + 1]
         fVar20 = work[finalLVar1 + 1] - work[finalLVar2 + 1]
-        fVar18 = work[lVar5] + work[lVar6]
+        fVar18 = work[lVar5] + work[finalLVar6]
         fVar9 = work[finalLVar1] - work[finalLVar2]
         fVar14 = work[finalLVar1] + work[finalLVar2]
-        fVar11 = work[lVar6] - work[lVar5]
+        fVar11 = work[finalLVar6] - work[lVar5]
         fVar12 = fVar9 + fVar13
 
-        work[lVar6 + 1] = fVar10 + fVar16
+        work[finalLVar6 + 1] = fVar10 + fVar16
         fVar13 = fVar13 - fVar9
         fVar9 = fVar11 - fVar20
-        work[lVar6] = fVar14 + fVar18
+        work[finalLVar6] = fVar14 + fVar18
         fVar20 = fVar20 + fVar11
         work[finalLVar1] = fVar18 - fVar14
         work[finalLVar1 + 1] = fVar16 - fVar10
