@@ -478,6 +478,12 @@ metadata indicates preparation is required. A later conditional writes
 additional 0.5-scaled sine/cosine values into the Float buffer with
 `2*pi/N` angular spacing. Its complete index meaning remains unresolved.
 
+Android now has `S5MegpoidNativeFftPlanDescriptorLayout.forFftSize()`
+and tests for the confirmed allocation geometry. It calculates descriptor
+size 0x18, pointer offsets +0x08/+0x10, 32-byte alignment, integer schedule
+count `int(sqrt(N / 2) + 2)`, and Float count `N / 2`. It intentionally
+does not allocate buffers or decode the integer schedule.
+
 The next Ghidra targets now include `FUN_18004EC80`, `FUN_18000CA10`, `FUN_180082220`,
 `FUN_18007E820`, `FUN_18007DDC0`, `FUN_1800803F0`, and
 `FUN_180080940`, alongside the existing direction kernels and staged cores.
