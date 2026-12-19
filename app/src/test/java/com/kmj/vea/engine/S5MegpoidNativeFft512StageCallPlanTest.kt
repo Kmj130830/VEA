@@ -27,6 +27,7 @@ class S5MegpoidNativeFft512StageCallPlanTest {
                 S5MegpoidNativeFft512StageKernel.E140,
                 S5MegpoidNativeFft512StageKernel.FUN_1800803F0,
                 S5MegpoidNativeFft512StageKernel.E140,
+                S5MegpoidNativeFft512StageKernel.E140,
                 S5MegpoidNativeFft512StageKernel.E820,
                 S5MegpoidNativeFft512StageKernel.E140
             ),
@@ -37,7 +38,7 @@ class S5MegpoidNativeFft512StageCallPlanTest {
             calls.map { it.workOffsetFloats }
         )
         assertEquals(
-            listOf(64, 120, 96, 120, 120, 120, 96, 120, 96, 64, 120, 96, 120, 120, 64, 120, 96, 120),
+            listOf(64, 120, 96, 120, 120, 120, 96, 120, 96, 64, 120, 96, 120, 120, 64, 120, 120, 96, 120),
             calls.map { it.coefficientOffsetFloats }
         )
         assertEquals(listOf(0x80, 0x80, 0x80), calls.mapNotNull { it.nativeLengthArgument })
