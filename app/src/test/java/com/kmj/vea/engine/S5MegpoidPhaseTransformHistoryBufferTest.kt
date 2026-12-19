@@ -231,7 +231,7 @@ class S5MegpoidPhaseTransformHistoryBufferTest {
         assertEquals(false, track.referenceWasAvailable)
         assertEquals(4, track.validPhaseSampleCount)
         assertArrayEquals(
-            floatArrayOf(10f, 11f, 12f, 13f, 0f, 0f, 0f, 0f),
+            floatArrayOf(0f, 0f, 0f, 0f, 10f, 11f, 12f, 13f),
             track.phaseDifferencesRadians,
             0f
         )
