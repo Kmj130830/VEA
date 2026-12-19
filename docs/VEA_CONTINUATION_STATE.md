@@ -478,11 +478,14 @@ metadata indicates preparation is required. This helper sets schedule
 entries [0] and [1] to N/4 and 1, then emits additional stage/offset values
 for larger schedules. The Float table starts with 1.0 and cos(pi/4), then
 uses `step = atanf(1.0) / (N / 8) = 2*pi/N` to build cosine/sine groups.
-The N/4 == 4 case has a special compact path; larger inputs build additional
+The N/8 == 4 case (the 32-point plan) has a special compact path; larger inputs build additional
 groups recursively. FUN_18004EC80 subsequently extends the Float buffer
 beyond its N/4 prepared prefix with more 0.5-scaled sine/cosine values.
-The exact integer schedule meaning and complete coefficient index map remain
-unresolved; do not port the arrays as plain interleaved twiddles.
+The coefficient buffer's hierarchy is now ported separately as
+`S5MegpoidNativeFftCoefficientTableBuilder.build()`. It reproduces the
+`FUN_180082220` Float prefix generation, the compact N/8==4 branch, the
+recursive coefficient-block copying, and the `FUN_18004EC80` suffix
+extension. It does not allocate plan buffers or run the FFT.
 
 Android now has `S5MegpoidNativeFftPlanDescriptorLayout.forFftSize()`
 and tests for the confirmed allocation geometry. It calculates descriptor
@@ -516,7 +519,10 @@ Android commits:
 - `bcfee42`: tests for base metadata and recursive offset expansion.
 - `c985087`: correct the small-plan buffer length expectation.
 
-## Native FFT executor path decomposition — 2026-12-19
+Android coefficient-table implementation:
+- `b8d03a1`: add hierarchical Float coefficient table builder.
+- `7ba416d`: tests for 8/16/32/64/256-point table layouts and recursive copy regions.
+\n## Native FFT executor path decomposition — 2026-12-19
 
 The existing report for `FUN_180040630` and `FUN_180082A30` establishes
 that the executor is a real-spectrum transform wrapper, not an opaque call
