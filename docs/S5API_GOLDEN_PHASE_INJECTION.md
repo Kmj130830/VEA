@@ -357,6 +357,12 @@ the initializer calls `FUN_180082220(N / 4, entry+0x08, entry+0x10)`.
 It then conditionally fills additional values in the Float buffer using
 `atanf(1.0)`, `cosf`, and `sinf`; the angular step is
 `(pi / 4) / (N / 8) = 2*pi/N), and the generated values are scaled by 0.5.
+Android now models this exact storage geometry in
+`S5MegpoidNativeFftPlanDescriptorLayout.forFftSize`: 24-byte descriptor,
+32-byte alignment, integer schedule count
+`int(sqrt(N/2) + 2)`, and Float count `N/2`. This helper computes lengths
+only; it does not allocate memory or assign semantics to the schedule.
+
 The exact schedule semantics and complete second-buffer index map await
 decompilation of `FUN_180082220`; do not yet treat these as a generic
 interleaved twiddle array.
