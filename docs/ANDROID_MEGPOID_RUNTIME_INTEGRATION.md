@@ -1089,6 +1089,51 @@ implemented. G2P remains paused.
 
 ## Model-native phoneme category use in the scheduled-note session — 2026-12-18
 
+## Explicit-phone VTB2 sequence to PCM orchestration — 2026-12-19
+
+`S5MegpoidModelOperatorPreparation.processExplicitPhoneScheduleToPcm()`
+now composes the already implemented model-selected AI Megpoid V7 VTB2
+path in one stateful call:
+
+1. Scheduled notes with explicit phone labels are aligned and prepared with
+   the selected model-native phone-category index.
+2. Dense + global normalization, the three Temporal stages, the three
+   Alternate reverse transitions and all eight residual blocks produce the
+   feature-major `[32][positions]` sequence output.
+3. The active 32-to-`D00*2` projection creates the eight multipart feature
+   planes for the selected `D00=4` route.
+4. The caller-supplied per-frame modulation rotates/accumulates those planes
+   into the native one-sided complex spectrum.
+5. When carrier fusion is enabled, the caller must provide the separate
+   same-frame carrier source/history values and workspace; the prepared
+   carrier parameters are injected when the frame has not supplied them.
+6. The checked inverse real FFT/overlap-add session returns one PCM block.
+
+The entry point validates the schedule rate, phone-row width, minimum
+residual-history input length, predicted final sequence position count,
+multipart modulation shape, FFT/bin geometry and carrier workspace geometry
+before advancing the stateful sequence path. The exact predicted sequence
+position count comes from the configured Temporal/Alternate operators, not a
+hard-coded 520. The output wrapper retains a defensive copy of the returned
+PCM samples and the originating phone/sequence result.
+
+The sequence session reuses the same residual pipeline owned by the prepared
+operator bundle. `resetHistories()` resets that state and the separately
+prepared generic frame session; callers can also pass their output/carrier
+sessions and workspace to reset their utterance-local overlap/history state.
+
+**Scope remains deliberately limited to the proven VTB2 branch.** The caller
+must supply the current frame's multipart modulation and, when enabled, the
+carrier inputs; this method does not invent `F0`, `theta_ctr`, carrier
+spectrum or the carrier Dense source vectors. It does not use the shared
+VTMG `pre1/pre2/conv1..3/cond1..3/linear` projections or the separate
+`+0x3E8` generic nine-stage frame model because the native descriptor/dataflow
+mapping between those graphs and the VTB2 sequence output is still not
+established. The public `SynthesisEngine.render()` therefore remains
+unavailable pending those upstream controls, graph identities and
+end-to-end WAV/reference-render parity.
+
+
 The PreparedMegpoidRuntime.createExplicitPhoneSequenceSession() factory
 now injects the category index parsed from the selected Megpoid VTB2 context
 into PreparedMegpoidExplicitPhoneSequenceSession. When present, that
