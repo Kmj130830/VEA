@@ -70,7 +70,7 @@ jobs:
             -analysisTimeoutPerFile 600 -deleteProject
           test -s build/vsm-owner-slots/ghidra/VSM_G2P_PHONE_ABI.md
 
-      - name: Trace selected S5API render-slot 6/10/21/22/25 candidate callsites
+      - name: Trace all 28 S5API export-slot candidate callsites
         shell: bash
         run: |
           set -euo pipefail
