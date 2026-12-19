@@ -520,7 +520,13 @@ Android commits:
 - `c985087`: correct the small-plan buffer length expectation.
 - `98ccd09`: correct the 512-point expected schedule prefix (`schedule[0]=128`, while the 256-point plan has 64). Earlier CI failures at line 28 were caused by this test fixture mismatch; the corrected 98ccd09 Push and PR runs both passed.
 
-Android coefficient-table implementation:
+Android now composes the integer and Float arrays into the logical
+`S5MegpoidNativeFftPlanDescriptorPayload` through
+`S5MegpoidNativeFftPlanDescriptorBuilder`. It also applies the final
+schedule[1] prepared-prefix metadata update from FUN_18004EC80. It returns
+ordinary Kotlin arrays only, not 32-byte-aligned native allocations or
+pointer ownership.
+\nAndroid coefficient-table implementation:
 - `b8d03a1`: add hierarchical Float coefficient table builder.
 - `7ba416d`: tests for 8/16/32/64/256-point table layouts and recursive copy regions.
 \n## Fixed-size FFT kernel and coefficient consumers — 2026-12-19
