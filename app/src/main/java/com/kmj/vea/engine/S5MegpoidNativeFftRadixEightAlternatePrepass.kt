@@ -150,7 +150,7 @@ object S5MegpoidNativeFftRadixEightAlternatePrepass {
         val finalSevenEighths = eighth * 7
 
         var finalF10 = work[eighth] - work[finalFiveEighths + 1]
-        val finalF9 = work[finalFiveEighths] + work[eighth + 1]
+        val finalF9Input = work[finalFiveEighths] + work[eighth + 1]
         val finalF11 = work[eighth + 1] - work[finalFiveEighths]
         val finalF13 = work[eighth] + work[finalFiveEighths + 1]
         var finalF12 = work[finalSevenEighths] + work[finalThreeEighths + 1]
@@ -158,8 +158,8 @@ object S5MegpoidNativeFftRadixEightAlternatePrepass {
         val finalF19 = work[finalThreeEighths] - work[finalSevenEighths + 1]
         val finalF24 = work[finalSevenEighths + 1] + work[finalThreeEighths]
 
-        val finalF17 = finalCoefficientA * finalF10 - finalCoefficientB * finalF9
-        val finalF14 = finalCoefficientA * finalF9 + finalCoefficientB * finalF10
+        val finalF17 = finalCoefficientA * finalF10 - finalCoefficientB * finalF9Input
+        val finalF14 = finalCoefficientA * finalF9Input + finalCoefficientB * finalF10
         finalF10 = finalCoefficientB * finalF19 - finalCoefficientA * finalF12
         val finalF9 = finalCoefficientB * finalF12 + finalCoefficientA * finalF19
         work[eighth] = finalF10 + finalF17
