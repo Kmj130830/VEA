@@ -163,9 +163,11 @@ word indexing):
 | `+0x0C` | geometry scalar used with the current frequency parameter |
 | `+0x10`, `+0x14`, `+0x18` | lag/history selection controls |
 | `+0x20` | input/control float-vector pointer |
-| `+0x30` | transform/FFT plan handle |
-| `+0x38` | transform helper descriptor passed with the plan |
-| `+0x48` | internal complex-spectrum scratch pointer |
+| `+0x30` | not assigned by the current B620 decompilation |
+| `+0x38` | first argument passed to `FUN_180040630`; exact object type pending helper decompilation |
+| `+0x40` | address of the second transform-executor argument / in-state transform workspace |
+| `+0x48` | complex-spectrum scratch/result pointer; copied to the caller after transform |
+| `+0xA0` | alternate raw-kernel buffer used by recursive interpolation |
 | `+0x58` | float history-ring pointer |
 | `+0x70` | 32-bit circular-ring mask |
 | `+0x78` | 64-bit monotonically increasing sample cursor; also the cumulative samples-written count |
@@ -289,6 +291,25 @@ Tests cover lengths 1 through 7 to exercise both four-wide batch-sized vectors
 and the scalar-tail lengths, while the Kotlin implementation deliberately
 remains scalar. The helper does not yet port the surrounding batch scheduler
 or FFT execution.
+
+### FFT output handoff and odd-bin sign inversion
+
+After the configured executor call, the scalar routine copies
+`fftSize / 2 + 1` complex-float bins from the state +0x48 result area to
+the caller's output buffer. The byte count is
+`(fftSize / 2 + 1) * 8`. If the one-byte flag at +0x80 is nonzero, it
+starts at complex-bin index 1 and advances by two; for each such odd bin it
+XORs the sign bit (`0x80000000`) of both the real and imaginary Float.
+This is a sign-bit operation, not a general arithmetic negation, and it
+preserves the non-sign payload bits.
+
+Android implements this output boundary in
+`S5MegpoidNativeSpectrumHandoff.copyOneSidedSpectrum`. It copies only the
+one-sided bin range, leaves even bins unchanged, and uses raw Float-bit XOR
+for both components of odd bins when enabled. The FFT executor itself and
+the ownership/initialization lifetime of the +0x38/+0x40 workspace and +0x48
+result allocation remain separate questions; no FFT math is ported by this
+handoff helper.
 
 Several index/control fields in this structure are still opaque, and the
 complete transform schedule (including the batched implementation) has not
