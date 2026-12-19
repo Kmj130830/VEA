@@ -1,0 +1,69 @@
+package com.kmj.vea.engine
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertThrows
+import org.junit.Test
+
+class S5MegpoidCarrierFrameControlBuilderTest {
+    @Test
+    fun derivesNativeInt32MeanAndInverseStdControls() {
+        val controls = S5MegpoidCarrierFrameControlBuilder.build(
+            featureMatrix = floatArrayOf(2f, 2f, 2f, 2f),
+            descriptorCountAt20 = 2,
+            descriptorCountAt60 = 2,
+            epsilonAtRoot15C = 0.25f
+        )
+
+        assertEquals(2, controls.meanWordInt32)
+        assertEquals(2, controls.inverseStdWordInt32)
+        assertEquals(4, controls.elementCount)
+        assertEquals(2f, controls.amplitude, 0f)
+        assertEquals(2f, controls.scale, 0f)
+    }
+
+    @Test
+    fun truncatesNegativeMeanTowardZeroLikeFloatToInt32() {
+        val controls = S5MegpoidCarrierFrameControlBuilder.build(
+            featureMatrix = floatArrayOf(-2.8f, -2.2f),
+            descriptorCountAt20 = 1,
+            descriptorCountAt60 = 2,
+            epsilonAtRoot15C = 0.16f
+        )
+
+        assertEquals(-2, controls.meanWordInt32)
+        assertEquals(-2f, controls.amplitude, 0f)
+    }
+
+    @Test
+    fun rejectsWrongDescriptorGeometry() {
+        assertThrows(IllegalArgumentException::class.java) {
+            S5MegpoidCarrierFrameControlBuilder.build(
+                featureMatrix = floatArrayOf(1f, 2f, 3f),
+                descriptorCountAt20 = 2,
+                descriptorCountAt60 = 2,
+                epsilonAtRoot15C = 0.1f
+            )
+        }
+    }
+
+    @Test
+    fun rejectsNonFiniteFeaturesAndDegenerateZeroEpsilon() {
+        assertThrows(IllegalArgumentException::class.java) {
+            S5MegpoidCarrierFrameControlBuilder.build(
+                featureMatrix = floatArrayOf(1f, Float.NaN),
+                descriptorCountAt20 = 1,
+                descriptorCountAt60 = 2,
+                epsilonAtRoot15C = 0.1f
+            )
+        }
+
+        assertThrows(IllegalArgumentException::class.java) {
+            S5MegpoidCarrierFrameControlBuilder.build(
+                featureMatrix = floatArrayOf(1f, 1f),
+                descriptorCountAt20 = 1,
+                descriptorCountAt60 = 2,
+                epsilonAtRoot15C = 0f
+            )
+        }
+    }
+}
