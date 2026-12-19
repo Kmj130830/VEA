@@ -45,6 +45,9 @@ public class ExportS5PitchTrackTrace extends GhidraScript {
         "1801292f0", // wrapper that allocates and constructs one phase/interpolation/FFT state
         "180128ee0", // initializes the concrete 0xb8-byte phase-transform state
         "180129910", // destroys the concrete phase-transform state internals
+        "18012a9a0", // builds the phase-transform frame window stored at state +0x20
+        "18004e580", // constructs the embedded FFT executor/plan at state +0x38
+        "18002ace0", // destroys the embedded FFT executor/plan
         "180129a80", // pointer-wrapper destructor for a per-state transform object
         "180129190", // constructs the separate carrier-spectrum state
         "180129450", // destroys the separate carrier-spectrum state
