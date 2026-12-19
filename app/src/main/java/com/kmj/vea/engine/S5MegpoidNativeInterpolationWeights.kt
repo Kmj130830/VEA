@@ -35,7 +35,7 @@ data class S5MegpoidNativeInterpolationWeights(
 object S5MegpoidNativeInterpolationWeightsBuilder {
     private const val MIN_FREQUENCY = 1.0e-5f
     private const val DENOMINATOR_EPSILON = 1.0e-6f
-    private const val KERNEL_GAIN = 0.1f
+    private const val KERNEL_GAIN = 0.1
 
     fun buildDirect(
         phaseDifferencesRadians: FloatArray,
@@ -134,7 +134,7 @@ object S5MegpoidNativeInterpolationWeightsBuilder {
             // precision before storing back to float.
             coefficient = (
                 (coefficient * normalizationScale).toDouble() *
-                    KERNEL_GAIN.toDouble() * positiveFrequencyGate.toDouble()
+                    KERNEL_GAIN * positiveFrequencyGate.toDouble()
                 ).toFloat()
             kernel[index] = coefficient
             weighted[index] = coefficient * perOutputMultipliers[index]
