@@ -54,6 +54,10 @@ public class ExportS5PitchTrackTrace extends GhidraScript {
         "18012b450", // phase-state update helper called by the render loop
         "18012b470", // phase-state update helper called by the render loop
         "18000fa00", // bounded frame-buffer initialization helper used by C740
+        "1800925f0", // API wrapper that calls FUN_180126C20
+        "1800ae770", // render-context wrapper using FUN_1800C4730
+        "1800ae8e0", // render-context wrapper using FUN_1800C4730
+        "1800ae950", // render-context wrapper using FUN_1800C4730
         "180126c20", // outer caller of the render entry wrapper
         "18012c730", // per-frame phase-state flag setter called before processing
         "18012c740", // inverse transform, normalization, overlap-add and output window
