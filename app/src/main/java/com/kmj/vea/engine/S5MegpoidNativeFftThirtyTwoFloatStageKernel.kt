@@ -154,6 +154,7 @@ object S5MegpoidNativeFftThirtyTwoFloatStageKernel {
 
         f6 = f9 - f30
         f30 = f30 + f9
+        work[7] = f4 - f7
         f7 = f22 - f19
         f19 = f19 + f22
         f4 = f35 + f11
