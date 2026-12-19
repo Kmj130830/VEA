@@ -734,8 +734,13 @@ must remain false, and `SynthesisEngine.render()` still does not claim
 successful WAV output.
 
 A new result-contract test covers PCM defensive copying and finite/non-empty
-validation. Full Android unit tests and APK assembly for the new orchestration
-commit are pending CI.
+validation. Android Push and PR CI passed for commit
+`67df6760d34319fc1f636804a753bc0c48fc62a8`; the follow-up
+F0/theta modulation overload also passed Push and PR CI at
+`8985b733e0fc5fd2b1e2c701a19ebbdde00f0f10`. Subsequent documentation,
+slot-map and scan-workflow changes passed Android Push/PR at head
+`65f23d20b7f49e2929ca1a8238d9865de6c9cc41`. These are build/unit-test
+results, not native-render or WAV parity.
 
 
 Added `S5MegpoidModelOperatorPreparation` and
@@ -775,9 +780,8 @@ Tests added for the seven-domain coverage report, rejection of incomplete
 coverage, and refusal to prepare the Alternate path when that mode is not
 selected. The operator-preparation bundle and these tests passed the PR
 workflow on prior head `14e0c88348fe2345648183bd4769dbb03c47b9c5`
-(unit tests and Debug APK assembly). The later branch-index-explicit head
-`c54fe81faa25e71b740df7ee9484ea3c574851de` is still undergoing Push/PR CI;
-do not mark that latest head validated until both runs finish.
+(unit tests and Debug APK assembly). The branch-index-explicit preparation API passed Push/PR CI at
+`c54fe81faa25e71b740df7ee9484ea3c574851de`.
 
 ### F940 alternate Radix-8 reference-vector correction
 
@@ -788,3 +792,46 @@ corrected to use float-element indexes `2*n` and `2*n+1`; the Kotlin test
 golden values were updated accordingly. The F940 Kotlin implementation
 already matched the corrected values in the captured differential output.
 Temporary test console logging was removed from Gradle and the test.
+
+
+## VSM S5API full export-slot tracing — 2026-12-19
+
+The VSM dynamic import table is now recorded using the **destination pointer
+slot order**, not the GetProcAddress call order. The module handle occupies
+owner `+0x150`; the 28 exported function pointers occupy `+0x158` through
+`+0x230) at an 8-byte stride. A non-sequential assignment was corrected:
+`Func_2c6cd280` is slot 15; `Func_34c88d60`, `Func_b8d5dd29` and
+`Func_e7f8fafc` are slots 16–18. The ABI map and SequenceManager owner-flow
+script now use this corrected mapping.
+
+`tools/ghidra/ExportVsmS5ApiOwnerSlots.java` was expanded from five
+selected offsets (slots 6/10/21/22/25) to all 28 exports. It checks both
+owner-relative addresses `+0x158..+0x230` and table-relative addresses
+`+0x08..+0xe0), but only classifies the latter as table-derived when the
+base register was traced through an LEA of owner `+0x150`. Unproven C++
+vtable displacement matches remain labelled as candidates.
+
+The first bounded SequenceManager-owner scan (workflow run
+`50492680132`) reached 102 owner-carrying function states across 88
+functions and found no positively owner-derived calls to any of the 28
+S5API slots. This is a negative result within that traversal only, not proof
+that the VSM does not call S5API. The expanded 28-slot candidate sweep is
+currently running in Ghidra workflows `50493980669` and
+`50494033576`; do not treat their candidate lists as verified callsites
+until base-object identity and return-value flow are established.
+
+The active VTMG construction entry remains:
+`Func_4cd84bb7` (`0x18008d470`) →
+`FUN_180068190` → nine `FUN_180064670` calls for
+`pre1/pre2/conv1/cond1/conv2/cond2/conv3/cond3/linear`.
+It creates real BlockMatrix weight/bias descriptors from the shared
+`VOCALOID7.vtmg`. The active Megpoid sequence path
+`Func_92864e29` → `FUN_180126c20` → `FUN_1800aec40` →
+`FUN_1800c7ad0` consumes the VTB2 Dense/Temporal/Alternate/Residual
+descriptor family. The return-object/dataflow mapping between these two
+families is still unresolved; do not bind VTMG matrices into the VTB2
+sequence operators by layer name or shape alone.
+
+The latest Android build and tests passed Push and PR for branch head
+`65f23d20b7f49e2929ca1a8238d9865de6c9cc41`. A passing build does not
+validate the static owner-slot candidate scan or full model-graph identity.
