@@ -77,12 +77,45 @@ workflows passed for commit `4d7277e3116edf3a89e3469a4e8531703b1baec8`.
 The cursor-layout correction commits after that build and therefore still need
 fresh CI validation.
 
+## Latest incremental implementation — 2026-12-19
+
+After the cursor-layout correction, `S5MegpoidPhaseTransformHistoryBuffer`
+gained `resolveNativeLagWindow()`. It ports only the scalar lag-address
+calculation, after a frame has been appended:
+
+```text
+frameOrdinal = cursor / frameSamples
+historyStart = ((selector - 1 + (frameOrdinal - lagFrameControl))
+                * frameSamples) - lagSampleOffset
+referenceCandidate = historyStart + referenceSampleOffset
+```
+
+The reference is valid only in the native logical range `[0, cursor)`.
+The physical ring mask is applied later when reading. The native range check
+does not require the address to belong to the currently retained ring window;
+an old logical address can map to a physical slot that has been overwritten.
+The Android helper returns the window start, candidate/valid reference index,
+post-frame cursor, and output length. It does not yet read phase values or
+compute phase differences.
+
+New tests cover the basic cursor/selector formula, lag and sample offsets,
+invalid negative reference addresses, and a logically in-range address whose
+physical slot has been overwritten. The helper and test code are committed,
+and the focused scalar formula has been recorded in
+`docs/S5API_GOLDEN_PHASE_INJECTION.md`.
+
+Latest commits in this microstep:
+- `9421943`: add native lag-window resolver.
+- `a732406`: test lag-window formula and offsets.
+- `85d7bf1`: cover overwritten-but-logically-valid reference addresses.
+- `b055804`: document scalar lag indexing.
+
 ## Next small steps
 
-1. Run/inspect CI for the latest cursor-layout correction.
-2. Add a separately tested pure lag-reference index helper only after encoding
-   the scalar formula and selector semantics from `FUN_18012B620`; keep it
-   separate from note/pitch conversion.
+1. Validate the latest cursor and lag-window changes with Android Push/PR CI.
+2. Add the next narrowly scoped operation: reading each in-range history sample
+   and subtracting the selected reference phase, with zero for out-of-range
+   output samples. Keep interpolation and FFT out of that change.
 3. Map interpolation mode and coefficient roles from scalar and batched
    implementations before porting that stage.
 4. Do not claim final synthesis until carrier/model-spectrum fusion, inverse
