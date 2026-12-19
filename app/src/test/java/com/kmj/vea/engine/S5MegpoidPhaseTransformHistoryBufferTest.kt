@@ -151,6 +151,28 @@ class S5MegpoidPhaseTransformHistoryBufferTest {
     }
 
     @Test
+    fun acceptsLogicallyInRangeReferenceEvenWhenItsPhysicalSlotWasOverwritten() {
+        val history = S5MegpoidPhaseTransformHistoryBuffer(historyMask = 3)
+        history.appendFrame(floatArrayOf(0f, 1f, 2f, 3f))
+        history.appendFrame(floatArrayOf(4f, 5f, 6f, 7f))
+
+        val window = history.resolveNativeLagWindow(
+            frameSampleCount = 4,
+            outputTrackLength = 4,
+            selector = -1,
+            lagFrameControl = 0,
+            lagSampleOffset = 0,
+            referenceSampleOffset = 0
+        )
+
+        // Native validity checks use [0, cursor), not the retained-window size.
+        assertEquals(0L, window.historyStartSample)
+        assertEquals(0L, window.referenceSampleIndex)
+        assertEquals(8L, window.cursorAfterFrameSamples)
+        assertArrayEquals(floatArrayOf(4f, 5f, 6f, 7f), history.copyPhysicalRing(), 0f)
+    }
+
+    @Test
     fun keepsInvalidNativeReferenceUnavailableInsteadOfWrappingItIntoRing() {
         val history = S5MegpoidPhaseTransformHistoryBuffer(historyMask = 7)
         history.appendFrame(floatArrayOf(0f, 1f, 2f, 3f))
