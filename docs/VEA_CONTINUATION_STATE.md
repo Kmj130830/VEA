@@ -565,6 +565,12 @@ used rather than coefficient[0], preserve work-buffer tail values, and
 reject undersized arrays. Manual Kotlin compilation plus N=8 and N=16 test
 vectors passed locally. Android CI is pending.
 
+The first Android CI exposed one incorrect test assertion, not a kernel
+calculation failure: the coefficient-sensitivity test compared final output
+index 8, which maps to an untwiddled core value. It now compares final output
+index 2, which maps to core[14] and depends on coefficient[1].
+- `6e5ff02`: correct that coefficient-sensitivity assertion.
+
 Commits:
 - `ad29b24`: 16-Float butterfly implementation.
 - `baee31c`: direction and buffer tests.
