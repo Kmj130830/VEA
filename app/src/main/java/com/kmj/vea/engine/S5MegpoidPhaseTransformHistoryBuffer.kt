@@ -12,9 +12,9 @@ package com.kmj.vea.engine
  * physical ring write. The native state does not keep a second independent
  * total-samples counter.
  *
- * This class ports only the sample-recording stage. Lag selection, phase
- * differencing, recursive interpolation, FFT execution and odd-bin inversion
- * remain in the separate native per-state transform and are not approximated.
+ * This class ports sample recording and lag-window address calculation only.
+ * It does not yet read the selected phase samples, compute phase differences,
+ * apply recursive interpolation, execute the FFT, or invert odd bins.
  */
 class S5MegpoidPhaseTransformHistoryBuffer(
     val historyMask: Int
