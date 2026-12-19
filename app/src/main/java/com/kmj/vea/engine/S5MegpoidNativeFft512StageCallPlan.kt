@@ -56,6 +56,12 @@ object S5MegpoidNativeFft512StageCallPlan {
             call(S5MegpoidNativeFft512StageKernel.E820, 0x080, e820CoefficientOffset),
             call(S5MegpoidNativeFft512StageKernel.E140, 0x100, e140CoefficientOffset),
             call(S5MegpoidNativeFft512StageKernel.E140, 0x180, e140CoefficientOffset),
+            call(
+                S5MegpoidNativeFft512StageKernel.FUN_180080940,
+                0x200,
+                alternatePrepassCoefficientOffset,
+                0x80
+            ),
             call(S5MegpoidNativeFft512StageKernel.E140, 0x200, e140CoefficientOffset),
             call(S5MegpoidNativeFft512StageKernel.E820, 0x280, e820CoefficientOffset),
             call(S5MegpoidNativeFft512StageKernel.E140, 0x300, e140CoefficientOffset),
