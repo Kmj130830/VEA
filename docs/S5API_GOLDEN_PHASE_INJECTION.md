@@ -119,22 +119,29 @@ current scalar in XMM3, and a selector as a stack argument. For multiple
 states, `FUN_18012B330` chooses scalar `FUN_18012B620` or batched
 `FUN_18012BB30` according to state count, state geometry and CPU capability.
 
-The scalar transform's state-relative accesses establish this partial layout:
+The scalar transform's state-relative accesses establish this partial layout.
+The offsets below are byte offsets from the state base (the decompiler types
+the base as `int*`, so expressions such as `param_1[0x16]` are four-byte
+word indexing):
 
-| State-relative location | Observed use |
+| State-relative byte offset | Observed use |
 |---:|---|
-| `+0x00` | samples per input frame; also used as the frame-history write stride |
+| `+0x00` | input samples per frame; history write stride |
 | `+0x04` | output track length |
-| `+0x08` | input/control float vector |
-| `+0x10` | FFT scratch/plan handle passed to the transform helper |
-| `+0x12` | destination complex-spectrum buffer pointer |
-| `+0x14` | parameter/configuration pair consumed by the transform helper |
-| `+0x16` | float history-ring pointer |
-| `+0x1A` | circular-ring mask |
-| `+0x1C` | current ring write cursor |
-| `+0x1E` | running number of phase samples written |
-| `+0x20` | output-bin sign/odd-bin inversion flag |
-| `+0x21..` | interpolation shape/count selectors and coefficients |
+| `+0x08` | FFT size; output copy uses `fftSize / 2 + 1` complex bins |
+| `+0x0C` | geometry scalar used with the current frequency parameter |
+| `+0x10`, `+0x14`, `+0x18` | lag/history selection controls |
+| `+0x20` | input/control float-vector pointer |
+| `+0x30` | transform/FFT plan handle |
+| `+0x38` | transform helper descriptor passed with the plan |
+| `+0x48` | internal complex-spectrum scratch pointer |
+| `+0x58` | float history-ring pointer |
+| `+0x68` | circular-ring mask |
+| `+0x70` | current ring write cursor |
+| `+0x78` | running number of phase samples written |
+| `+0x80` | odd-bin sign-inversion flag |
+| `+0x84`, `+0x88`, `+0x8C` | interpolation-shape count, offset and mode flag |
+| `+0x90`, `+0x98` | recursive interpolation coefficients |
 
 The function writes every current phase-track sample into the circular history
 ring using the mask at `+0x1A`, advances the sample cursor by the frame
