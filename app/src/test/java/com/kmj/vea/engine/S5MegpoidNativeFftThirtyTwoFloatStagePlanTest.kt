@@ -58,4 +58,11 @@ class S5MegpoidNativeFftThirtyTwoFloatStagePlanTest {
             S5MegpoidNativeFftThirtyTwoFloatStagePlan.build(1024)
         }
     }
+    @Test
+    fun requiresExplicitSecondArgumentFor512PointCaller() {
+        assertThrows(IllegalArgumentException::class.java) {
+            S5MegpoidNativeFftThirtyTwoFloatStagePlan.build(512)
+        }
+    }
+
 }
