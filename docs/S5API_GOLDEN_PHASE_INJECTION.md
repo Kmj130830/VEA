@@ -320,8 +320,10 @@ handoff helper does not port the executor or its FFT math.
 
 The main render loop in `FUN_1800C7AD0` calls the forward/model phase
 transform path (`FUN_18012B310` / `FUN_18012B330`) and later calls
-`FUN_18012C740` with the assembled one-sided spectrum and a frame output
-buffer. The inverse helper performs a distinct operation:
+`FUN_18012C740` at `0x1800CCAFD`. The callsite passes render-root +0x80
+as the inverse-state wrapper (RCX), render-root +0x4F8 as the source
+one-sided spectrum pointer (RDX), and RBX as the current output-frame pointer
+(R8). The inverse helper performs a distinct operation:
 
 1. It copies `fftSize / 2 + 1` complex bins into its own work array at
    state +0x38.
