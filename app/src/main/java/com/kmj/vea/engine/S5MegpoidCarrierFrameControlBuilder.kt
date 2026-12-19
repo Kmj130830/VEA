@@ -27,8 +27,9 @@ data class S5MegpoidCarrierFrameControls(
  * The matrix element count is descriptor(+0x20).count *
  * descriptor(+0x60).count. Production uses the same native S5 statistics
  * kernels as the global feature normalizer; tests can inject the scalar
- * reference backend. Epsilon is supplied explicitly because the source/value
- * of render-root word +0x15C has not yet been recovered.
+ * reference backend. The native epsilon at render-root word +0x15C is
+ * recovered from FUN_1800d5a00 and is the default; callers may override it
+ * only for differential tests or another verified renderer configuration.
  *
  * This builds only the scalar controls. It does not produce the upstream
  * render-context feature matrix or claim bit-exact parity for the complete
