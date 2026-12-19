@@ -1,6 +1,7 @@
 package com.kmj.vea.engine
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
 import org.junit.Test
 
@@ -93,6 +94,46 @@ class VsmComposedNotePitchFrameBuilderTest {
 
         // A valid DirectPitches sample does combine with the provider lane.
         assertEquals(-875f, snapshot.frameAt(1).composedPitchCents, 0f)
+    }
+
+    @Test
+    fun convertsComposedPitchFramesToVoicebankBoundedF0AndPreservesMissingFrames() {
+        val bounds = S5MegpoidFramePitchBounds.fromModelTree(
+            S5ModelObjectTree.parseUtf8("{}")
+        )
+        val sentinel = VsmComposedNotePitchFrameBuilder.NATIVE_MISSING_DIRECT_PITCH
+        val snapshot = VsmComposedNotePitchFrameBuilder.build(
+            noteMidiPitch = 69,
+            directPitchCentsByWindowFrame = floatArrayOf(0f, 1200f, -1200f, sentinel),
+            windowStartFrameIndex = 0L,
+            providerPitchContributionCentsByFrame = FloatArray(4)
+        )
+
+        assertEquals(440f, snapshot.fundamentalFrequencyHzAt(0, bounds)!!, 1e-4f)
+        assertEquals(880f, snapshot.fundamentalFrequencyHzAt(1, bounds)!!, 1e-3f)
+        assertEquals(220f, snapshot.fundamentalFrequencyHzAt(2, bounds)!!, 1e-4f)
+        assertNull(snapshot.fundamentalFrequencyHzAt(3, bounds))
+        assertEquals(
+            listOf(440f, 880f, 220f, null),
+            snapshot.copyFundamentalFrequencyHzByFrame(bounds)
+        )
+    }
+
+    @Test
+    fun rejectsOutOfRangeFundamentalFrequencyFrameIndex() {
+        val bounds = S5MegpoidFramePitchBounds.fromModelTree(
+            S5ModelObjectTree.parseUtf8("{}")
+        )
+        val snapshot = VsmComposedNotePitchFrameBuilder.build(
+            noteMidiPitch = 69,
+            directPitchCentsByWindowFrame = floatArrayOf(0f),
+            windowStartFrameIndex = 0L,
+            providerPitchContributionCentsByFrame = floatArrayOf(0f)
+        )
+
+        assertThrows(IllegalArgumentException::class.java) {
+            snapshot.fundamentalFrequencyHzAt(1, bounds)
+        }
     }
 
     @Test
