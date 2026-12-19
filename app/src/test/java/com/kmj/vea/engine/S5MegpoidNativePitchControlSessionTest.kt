@@ -46,6 +46,8 @@ class S5MegpoidNativePitchControlSessionTest {
             phaseHistoryFlagAt1F71 = true,
             phaseOverrideFlagAtDb2 = false
         )
+        assertEquals(1L, session.processedFrameCount)
+
         val second = session.processFrame(
             pitchCents = 1200f,
             phaseHistoryFlagAt1F71 = true,
@@ -56,7 +58,6 @@ class S5MegpoidNativePitchControlSessionTest {
         assertEquals(880f, second.fundamentalFrequencyHz, 1e-4f)
         assertEquals(4, first.excitation.providerExcitationSamples.size)
         assertEquals(4, second.excitation.providerExcitationSamples.size)
-        assertEquals(1L, session.processedFrameCount)
         assertEquals(2L, session.processedFrameCount)
 
         // The enabled history mode intentionally selects theta one frame newer
