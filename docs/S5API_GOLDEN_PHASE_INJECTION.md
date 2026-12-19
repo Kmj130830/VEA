@@ -333,8 +333,15 @@ implements this isolated mapping in `S5MegpoidNativeFftPlanIndex` using
 negative values because those are not valid FFT geometries in this path.
 The executor reads two per-size plan/twiddle pointers from the executor
 object's table at `object + 0x08 + index * 0x18` and
-`object + 0x10 + index * 0x18`. The precise descriptor fields and table
-allocation/initialization remain unresolved.
+`object + 0x10 + index * 0x18`. The table's range initializer is `FUN_180010110`. It computes a lower
+and upper exponent with `FUN_18007A000`, ensures the descriptor table can
+hold the inclusive exponent range, and calls
+`FUN_18004EC80(entry, 1 << exponent)` once for each exponent from lower to
+upper. The table entries have a 0x18-byte stride, matching the executor's
+two pointer reads at +0x08 and +0x10 within each entry. When current capacity
+is insufficient, the initializer calls `FUN_18000CA10` to grow the table.
+The exact payload ownership and allocation sizes within each descriptor are
+still unresolved.
 
 The latest static report also resolves the major dispatch shape of the two
 complex kernels. Both have explicit 4- and 8-point base butterflies and a
@@ -351,8 +358,8 @@ Both also call `FUN_18007DB00` for their shared small/medium-size path and
 complex FFT kernels. It performs real-spectrum split/recombination with the
 supplied per-size table values. Therefore the mode-1 call in C740 is not just
 a generic FFT call; its preconditioning, plan table, and direction-specific
-kernel path must be retained for native parity. The helper bodies that build
-or populate the plan table and the staged core internals are the next static
+kernel path must be retained for native parity. The descriptor initializer `FUN_18004EC80`, table-growth helper
+`FUN_18000CA10`, and staged-core helper bodies are now the next static
 targets. No Kotlin FFT replacement is introduced yet.
 
 ## Inverse transform and waveform assembly — FUN_18012C740
