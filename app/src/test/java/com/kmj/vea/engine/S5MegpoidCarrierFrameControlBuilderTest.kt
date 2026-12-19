@@ -12,7 +12,7 @@ class S5MegpoidCarrierFrameControlBuilderTest {
             descriptorCountAt20 = 2,
             descriptorCountAt60 = 2,
             epsilonAtRoot15C = 0.25f,
-        statistics = ReferenceS5MegpoidStatisticsKernel
+            statistics = ReferenceS5MegpoidStatisticsKernel
         )
 
         assertEquals(2, controls.meanWordInt32)
@@ -29,7 +29,7 @@ class S5MegpoidCarrierFrameControlBuilderTest {
             descriptorCountAt20 = 1,
             descriptorCountAt60 = 2,
             epsilonAtRoot15C = 0.16f,
-        statistics = ReferenceS5MegpoidStatisticsKernel
+            statistics = ReferenceS5MegpoidStatisticsKernel
         )
 
         assertEquals(-2, controls.meanWordInt32)
@@ -44,7 +44,7 @@ class S5MegpoidCarrierFrameControlBuilderTest {
                 descriptorCountAt20 = 2,
                 descriptorCountAt60 = 2,
                 epsilonAtRoot15C = 0.1f,
-            statistics = ReferenceS5MegpoidStatisticsKernel
+                statistics = ReferenceS5MegpoidStatisticsKernel
             )
         }
     }
@@ -57,7 +57,7 @@ class S5MegpoidCarrierFrameControlBuilderTest {
                 descriptorCountAt20 = 1,
                 descriptorCountAt60 = 2,
                 epsilonAtRoot15C = 0.1f,
-            statistics = ReferenceS5MegpoidStatisticsKernel
+                statistics = ReferenceS5MegpoidStatisticsKernel
             )
         }
 
@@ -67,7 +67,7 @@ class S5MegpoidCarrierFrameControlBuilderTest {
                 descriptorCountAt20 = 1,
                 descriptorCountAt60 = 2,
                 epsilonAtRoot15C = 0f,
-            statistics = ReferenceS5MegpoidStatisticsKernel
+                statistics = ReferenceS5MegpoidStatisticsKernel
             )
         }
     }
