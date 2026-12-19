@@ -60,6 +60,42 @@ class S5MegpoidNativePitchControlSessionTest {
         assertEquals(4, second.excitation.providerExcitationSamples.size)
         assertEquals(2L, session.processedFrameCount)
 
+        val referenceExcitation = S5MegpoidForwardExcitationSession(
+            excitationGenerator = S5MegpoidExcitationGenerator(
+                phaseScale = 32_000f,
+                periodScale = 16_000f,
+                sineDenominatorThreshold = Float.fromBits(0x358637bd),
+                wrapPhase = true,
+                gaussianNoise = { 0f }
+            ),
+            fftSize = 8,
+            hopSamples = 4,
+            frameWindow = FloatArray(8) { 1f },
+            nativeHistoryAlignment = true
+        )
+        val referenceFirst = referenceExcitation.processNativeProviderFrame(440f)
+        val referenceSecond = referenceExcitation.processNativeProviderFrame(880f)
+        assertArrayEquals(
+            referenceFirst.providerExcitationSamples,
+            first.excitation.providerExcitationSamples,
+            0f
+        )
+        assertArrayEquals(
+            referenceSecond.providerExcitationSamples,
+            second.excitation.providerExcitationSamples,
+            0f
+        )
+        assertArrayEquals(
+            referenceFirst.phaseTrajectorySamples,
+            first.excitation.phaseTrajectorySamples,
+            0f
+        )
+        assertArrayEquals(
+            referenceSecond.phaseTrajectorySamples,
+            second.excitation.phaseTrajectorySamples,
+            0f
+        )
+
         // The enabled history mode intentionally selects theta one frame newer
         // than the F0 lane. The first F0 read comes from the zero-filled slot.
         assertEquals(first.rawPhaseTrack.rawThetaCenterRadians,
