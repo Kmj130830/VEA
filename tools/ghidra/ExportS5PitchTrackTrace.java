@@ -289,6 +289,39 @@ public class ExportS5PitchTrackTrace extends GhidraScript {
                 }
             }
 
+            out.println("## Render-worker phase argument register origins");
+            out.println();
+            Function renderWorker = findFunction("1800c7ad0");
+            if (renderWorker == null) {
+                out.println("- FUN_1800c7ad0 was not recovered.");
+            } else {
+                ArrayList<Instruction> workerInstructions = instructionsOf(renderWorker);
+                out.println("### Render-worker entry block");
+                out.println();
+                out.println("The first 180 instructions expose the ABI register-save and argument-transfer prologue.");
+                out.println();
+                printWindow(out, workerInstructions, 0, 0, 179);
+                out.println();
+                out.println("### All XMM10 and R15D references in FUN_1800c7ad0");
+                out.println();
+                out.println("| Address | Instruction |");
+                out.println("|---:|---|");
+                int registerReferences = 0;
+                for (Instruction instruction : workerInstructions) {
+                    monitor.checkCancelled();
+                    String text = instruction.toString().toUpperCase();
+                    if (text.contains("XMM10") || text.contains("R15D")) {
+                        out.printf("| %s | `%s` |%n",
+                            instruction.getAddress(), instruction.toString());
+                        registerReferences++;
+                    }
+                }
+                if (registerReferences == 0) {
+                    out.println("| - | no XMM10/R15D references recovered |");
+                }
+                out.println();
+            }
+
             out.println("## Extended per-state phase-transform argument provenance");
             out.println();
             out.println("The windows below include 160 instructions before and 24 after each direct call.");
