@@ -17,8 +17,8 @@ object S5MegpoidNativeFftPlanDescriptorLayout {
     const val INT_BYTES = Int.SIZE_BYTES
 
     fun forFftSize(fftSize: Int): S5MegpoidNativeFftPlanDescriptorGeometry {
-        require(fftSize > 0) {
-            "Native FFT plan descriptor requires a positive FFT size."
+        require(fftSize >= 2 && (fftSize and (fftSize - 1)) == 0) {
+            "Native FFT plan descriptor requires a power-of-two FFT size of at least two."
         }
 
         val halfSize = fftSize ushr 1
