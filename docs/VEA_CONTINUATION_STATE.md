@@ -523,7 +523,30 @@ Android commits:
 Android coefficient-table implementation:
 - `b8d03a1`: add hierarchical Float coefficient table builder.
 - `7ba416d`: tests for 8/16/32/64/256-point table layouts and recursive copy regions.
-\n## Native FFT executor path decomposition — 2026-12-19
+\n## Fixed-size FFT kernel and coefficient consumers — 2026-12-19
+
+Ghidra artifact `17298055322` confirms the first coefficient-table reads
+in the complex kernels:
+- Direct size 4/8 branches are scalar butterflies.
+- The 16-point path in D700/FCA0 calls `FUN_18007DB00`, which reads the
+  first Float coefficient at table +0x04.
+- The 32-point branch calls `FUN_18007E140`, which reads coefficients at
+  +0x04/+0x08/+0x0C, then the direction wrapper reorders outputs.
+- The secondary 16-value butterfly `FUN_18007DDC0` uses +0x04/+0x08/+0x0C.
+- The 32-value staged butterfly `FUN_18007E820` reads multiple coefficient
+  values from +0x04 through +0x24.
+- Above 32, negative direction wraps the staged core with CB90/C1C0;
+  positive direction uses F170/B930.
+- At N >= 0x201, `FUN_180081080` recursively reduces the size with
+  `FUN_1800803F0`, then uses `FUN_1800800C0` and alternates
+  `FUN_180080940` / `FUN_1800803F0` on subsequent stages.
+
+This shows the generated Float buffer is consumed as a hierarchical
+coefficient table by several distinct fixed-size and staged butterflies.
+The map is not yet sufficient to reproduce their full indexing / arithmetic,
+so no complex FFT butterfly code is ported.
+
+## Native FFT executor path decomposition — 2026-12-19
 
 The existing report for `FUN_180040630` and `FUN_180082A30` establishes
 that the executor is a real-spectrum transform wrapper, not an opaque call
