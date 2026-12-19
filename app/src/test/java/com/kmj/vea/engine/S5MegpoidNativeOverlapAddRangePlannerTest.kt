@@ -41,7 +41,7 @@ class S5MegpoidNativeOverlapAddRangePlannerTest {
     }
 
     @Test
-    fun preservesNegativeRelativeHistoryOffsetForCrossSlotOverlap() {
+    fun keepsHistorySourceOffsetSeparateFromOutputPadding() {
         val plans = S5MegpoidNativeOverlapAddRangePlanner.buildPlans(
             frameSampleCount = 256,
             overlapHalfLimit = 128,
