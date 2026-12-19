@@ -248,6 +248,17 @@ data class PreparedMegpoidRuntime(
         )
 
     /**
+     * Creates a stateful VSM-pitch-to-Megpoid-excitation bridge using this
+     * installed voicebank's F0 bounds, native FFT gate and excitation defaults.
+     */
+    internal fun createNativeMegpoidPitchExcitationSession(
+        randomSeed: Int = S5MegpoidNativeMersenneTwister.DEFAULT_SEED
+    ): PreparedMegpoidPitchExcitationSession =
+        PreparedMegpoidPitchExcitationSession(
+            nativeSession = createNativeMegpoidForwardExcitationSession(randomSeed)
+        )
+
+    /**
      * Creates the separate FUN_18012b4a0 carrier/noise spectrum session.
      *
      * Native AI Megpoid primary-state construction supplies hopSamples from
