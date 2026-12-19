@@ -58,6 +58,11 @@ class S5MegpoidNativeFftRadixEightAlternatePrepassTest {
             coefficientTable = coefficients
         )
 
+        val mismatches = expected.indices.filter { kotlin.math.abs(expected[it] - work[it]) > 2e-6f }
+        println("F940_MISMATCHES=" + mismatches.take(24).joinToString { index ->
+            "$index:${expected[index]}->${work[index]}"
+        })
+        println("F940_ACTUAL=" + work.take(128).joinToString(","))
         assertArrayEquals(expected, work.copyOfRange(0, 128), 2e-6f)
         assertEquals(42.25f, work[128], 0f)
         assertEquals(-12.5f, work[129], 0f)
