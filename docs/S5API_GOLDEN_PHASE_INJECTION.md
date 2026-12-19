@@ -316,6 +316,30 @@ one-sided result. Creation, ownership, initialization and reuse lifetime of
 the +0x38 object, +0x40 context and +0x48 array are still unresolved. The
 handoff helper does not port the executor or its FFT math.
 
+### Executor direction and real-spectrum wrapper boundary
+
+The scalar `FUN_180040630` body shows two executor modes:
+- mode 0 calls `FUN_180082A30` with direction argument `+1`, then performs
+  the forward real-spectrum packing/postprocessing.
+- mode 1 prepares the one-sided complex input (including odd-bin imaginary
+  sign-bit inversion and endpoint/real-pair setup), then calls
+  `FUN_180082A30` with direction argument `-1`.
+
+The executor first computes a plan-table index with
+`FUN_18007A000(fftSize)`. It reads two per-size plan/twiddle pointers from
+the executor object's table at `object + 0x08 + index * 0x18` and
+`object + 0x10 + index * 0x18`. The exact descriptor fields and table
+initialization remain to be decompiled.
+
+`FUN_180082A30` is a real-transform wrapper around a complex FFT kernel:
+it uses the signed direction to choose between `FUN_18007D700` (negative
+direction) and `FUN_18007FCA0` (positive direction), and performs the
+real-spectrum split/recombination with the supplied per-size table values.
+Therefore the mode-1 call in C740 is not just a generic FFT call; its
+preconditioning and direction-specific kernel path must be retained for
+native parity. The two kernels and size-to-plan mapping are the next static
+targets; no Kotlin FFT replacement is introduced yet.
+
 ## Inverse transform and waveform assembly — FUN_18012C740
 
 The main render loop in `FUN_1800C7AD0` calls the forward/model phase
