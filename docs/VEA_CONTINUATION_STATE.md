@@ -364,7 +364,25 @@ but the meaning of the incoming `param_3` samples and the helper's clear mode
 remain open.
 
 The trace extension for `FUN_18000FA00`, `FUN_180126C20`, and
-`FUN_1800C4730` is pending.
+`FUN_1800C4730` completed successfully in workflow `50453456949`
+(artifact `17296025491`, SHA-256
+`b6d28f1fe5611eb25f405d5c2308285a805141255e2ffb2ab7d08978aca0751c`).
+
+The output clear call in C740 uses fill value zero and an end pointer of
+`output + frameSampleCount`; `FUN_18000FA00` therefore follows its
+`memset(..., 0, byteCount)` branch. Added
+`S5MegpoidNativeWaveformFrameClearer.clearZeroInPlace()` for exactly this
+frame-prefix clear, with tests for partial prefix, full buffer, zero length,
+NaN/Infinity cleanup, tail preservation, and invalid lengths.
+
+Commits:
+- `74d1d40`: add native waveform frame clearer.
+- `c74a67f`: test frame clearer.
+
+The inverse overlap ring's allocation/capacity and the precise
+`param_3` pre-clear frame-value producer remain unknown. The next work is to
+trace how the inverse state pointer at render-root +0x20 is created and how
+the per-frame input buffer is prepared before C740.
 ## Next small steps
 
 1. Validate the latest recursive interpolation and one-sided spectrum handoff with Android Push/PR CI.
