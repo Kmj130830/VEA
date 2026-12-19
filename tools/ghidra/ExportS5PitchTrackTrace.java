@@ -61,9 +61,19 @@ public class ExportS5PitchTrackTrace extends GhidraScript {
         "180127330", // render-model/state preparation immediately before render entry
         "1801271a0", // render-state query performed after the render call
         "18012b490", // renderer state query used by the context wrapper
+        "180010110", // second direct caller of the FFT-size plan-index helper
         "18007a000", // maps FFT size to an executor plan-table index
         "18007d700", // negative-direction complex FFT kernel used by the real FFT wrapper
         "18007fca0", // positive-direction complex FFT kernel used by the real FFT wrapper
+        "18007e140", // fixed-size permutation/initial stage helper called by both direction kernels
+        "18007db00", // shared permutation preparation called by both direction kernels
+        "18007cb90", // negative-direction large-FFT preparation
+        "18007f170", // positive-direction large-FFT preparation
+        "18007fff0", // small large-FFT core selected below size 0x81
+        "1800800c0", // middle large-FFT core selected below size 0x201
+        "180081080", // large FFT core selected at and above size 0x201
+        "18007c1c0", // negative-direction post-kernel real-spectrum stage
+        "18007b930", // positive-direction post-kernel real-spectrum stage
         "180126c20", // outer caller of the render entry wrapper
         "18012c730", // per-frame phase-state flag setter called before processing
         "18012c740", // inverse transform, normalization, overlap-add and output window
