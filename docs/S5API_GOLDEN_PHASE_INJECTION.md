@@ -367,9 +367,26 @@ The newly traced `FUN_18012C730` is **not** the inverse-state initializer:
 it only writes a Boolean flag at +0x1499 in the adjacent phase-state object
 used by `FUN_18012B150`. Likewise `FUN_18012B450` and `FUN_18012B470`
 copy arrays belonging to that adjacent object. Therefore the inverse-state
-allocation/initialization owner is still unknown. The inverse FFT itself,
-overlap-history bounds/window scheduling, and output frame geometry remain
-separate stages.
+allocation/initialization owner is still unknown.
+
+### Output-frame clear before overlap-add
+
+The C740 call passes a zero-valued local as the third argument to
+`FUN_18000FA00` and uses `param_3 + frameSampleCount` as the end pointer.
+The decompiled helper takes its zero-fill branch and calls
+`memset(output, 0, end - output)`, rounded to complete 32-bit words.
+Therefore this C740 invocation clears exactly the current frame's
+`frameSampleCount` Float values before accumulating prior ring slots.
+
+Android implements this invocation as
+`S5MegpoidNativeWaveformFrameClearer.clearZeroInPlace()`. It clears only
+the requested frame prefix, preserves any work-buffer tail, and rejects
+negative or out-of-range lengths. This helper models the zero-valued call
+site only; other fill modes in generic `FUN_18000FA00` are not exposed as
+part of the VEA synthesis contract.
+
+The inverse FFT itself, overlap-history bounds/window scheduling, and output
+frame geometry remain separate stages.
 
 Several index/control fields in this structure are still opaque, and the
 complete transform schedule (including the batched implementation) has not
