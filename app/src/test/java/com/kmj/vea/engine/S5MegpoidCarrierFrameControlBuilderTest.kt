@@ -6,6 +6,19 @@ import org.junit.Test
 
 class S5MegpoidCarrierFrameControlBuilderTest {
     @Test
+    fun usesRecoveredNativeEpsilonWhenNotOverridden() {
+        val controls = S5MegpoidCarrierFrameControlBuilder.build(
+            featureMatrix = floatArrayOf(2f, 2f, 2f, 2f),
+            descriptorCountAt20 = 2,
+            descriptorCountAt60 = 2,
+            statistics = ReferenceS5MegpoidStatisticsKernel
+        )
+
+        assertEquals(1.0e-6f, S5MegpoidCarrierFrameControlBuilder.NATIVE_EPSILON_AT_ROOT_15C, 0f)
+        assertEquals(1000, controls.inverseStdWordInt32)
+    }
+
+    @Test
     fun derivesNativeInt32MeanAndInverseStdControls() {
         val controls = S5MegpoidCarrierFrameControlBuilder.build(
             featureMatrix = floatArrayOf(2f, 2f, 2f, 2f),
