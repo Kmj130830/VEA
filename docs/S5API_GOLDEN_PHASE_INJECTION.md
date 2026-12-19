@@ -416,9 +416,13 @@ the staged core and `FUN_18007C1C0` afterward; the positive direction uses
 `FUN_180080940`/`FUN_1800803F0` across later stages. This is a staged
 mixed-radix implementation, not one uniform butterfly loop.
 
-The plan coefficient builder added to Android reproduces the table-generation
-side only. No Kotlin butterfly kernel or complete FFT executor is introduced
-yet.
+Android now also assembles the integer schedule and Float coefficient arrays into
+`S5MegpoidNativeFftPlanDescriptorPayload` via
+`S5MegpoidNativeFftPlanDescriptorBuilder`. It applies the post-initialization
+metadata update to schedule[1] when the suffix-extension branch is entered.
+This returns logical payload data only: it does not allocate 32-byte-aligned
+native buffers, own native pointers, or execute the FFT. No Kotlin butterfly
+kernel or complete FFT executor is introduced yet.
 
 ## Inverse transform and waveform assembly — FUN_18012C740
 
