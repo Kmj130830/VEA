@@ -44,7 +44,9 @@ public class ExportS5PitchTrackTrace extends GhidraScript {
         "18012b310", // per-state phase transform dispatcher
         "18012b620", // scalar per-state phase-history/FFT transform
         "18012b330", // multi-state phase transform dispatcher
-        "18012bb30"  // batched per-state phase transform
+        "18012bb30", // batched per-state phase transform
+        "180040630", // configured transform/FFT executor called by the phase transform
+        "1800c7ad0"   // raw phase producer and phase-transform state caller
     };
 
     @Override
