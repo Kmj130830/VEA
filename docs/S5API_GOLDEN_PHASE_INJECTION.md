@@ -167,19 +167,28 @@ word indexing):
 | `+0x38` | transform helper descriptor passed with the plan |
 | `+0x48` | internal complex-spectrum scratch pointer |
 | `+0x58` | float history-ring pointer |
-| `+0x68` | circular-ring mask |
-| `+0x70` | current ring write cursor |
-| `+0x78` | running number of phase samples written |
+| `+0x70` | 32-bit circular-ring mask |
+| `+0x78` | 64-bit monotonically increasing sample cursor; also the cumulative samples-written count |
 | `+0x80` | odd-bin sign-inversion flag |
 | `+0x84`, `+0x88`, `+0x8C` | interpolation-shape count, offset and mode flag |
 | `+0x90`, `+0x98` | recursive interpolation coefficients |
 
-The function writes every current phase-track sample into the circular history
-ring using the mask at `+0x1A`, advances the sample cursor by the frame
-length, selects a lagged reference phase, and derives output values from
-historical phase differences. It then executes the configured transform,
-copies the one-sided complex spectrum, and may invert the signs of both
-components for selected odd bins.
+The scalar decompilation confirms the byte offsets directly despite the
+decompiler expressing the state base as `int*`:
+
+- `param_1[0x1C]` is the 32-bit ring mask at byte offset `+0x70`.
+- The 64-bit value dereferenced at `param_1 + 0x1E` is the sample cursor at
+  byte offset `+0x78`.
+- Each sample is written to
+  `history[((uint32_t)cursor + sampleIndex) & mask]`.
+- After the frame write, the same 64-bit cursor is incremented by the frame
+  sample count. It is not reduced modulo the ring capacity.
+- `+0x68` is not the ring mask in this function and remains unassigned here.
+
+The function then selects a lagged reference using the selector and the
+`+0x10 / +0x14 / +0x18` controls, derives output values from historical
+phase differences, executes the configured transform, copies the one-sided
+complex spectrum, and may invert both components for selected odd bins.
 
 Several index/control fields in this structure are still opaque, and the
 complete transform schedule (including the batched implementation) has not
@@ -197,15 +206,16 @@ confirmed fields from the per-state object:
 | Native state offset | Android representation |
 |---:|---|
 | `+0x58` | float ring storage |
-| `+0x68` | explicit ring mask; capacity is mask + 1 |
-| `+0x70` | logical sample write cursor |
-| `+0x78` | total phase samples written |
+| `+0x70` | ring mask; capacity is mask + 1 |
+| `+0x78` | one 64-bit logical sample cursor / cumulative sample count |
 
 Each input frame is copied in sample order to
-`history[(writeCursor + sampleIndex) & mask]`. The logical cursor and
-total-sample count advance by the frame length, while the mask is applied
-per sample to address the circular storage. The implementation validates
-the power-of-two mask, finite input values, and counter overflow. Tests cover
+`history[((uint32_t)cursor + sampleIndex) & mask]`. The single 64-bit
+cursor at `+0x78` advances by the frame length and is not reduced on ring
+wrap; the `+0x70` mask is applied only to each physical ring index. The
+Android `totalSamplesWritten` property is now an alias of this same cursor,
+not an independently stored native field. The implementation validates the
+power-of-two mask, finite input values, and counter overflow. Tests cover
 multi-frame appends, ring wrap, a frame longer than the retained capacity,
 reset, and invalid geometry.
 
