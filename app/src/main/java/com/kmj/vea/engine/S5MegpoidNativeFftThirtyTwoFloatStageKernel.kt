@@ -13,6 +13,30 @@ package com.kmj.vea.engine
  * the caller's responsibility.
  */
 object S5MegpoidNativeFftThirtyTwoFloatStageKernel {
+    /**
+     * FUN_18007FFF0 / FUN_1800800C0 pass the coefficient block at
+     * param_5 + (param_4 - 0x20) * sizeof(Float). The FFT plan builder stores
+     * its quarter-size in the first integer schedule slot (param_4).
+     */
+    fun coefficientOffsetForQuarterSize(quarterSize: Int): Int {
+        require(quarterSize >= 32 && (quarterSize and (quarterSize - 1)) == 0) {
+            "The native 32-Float stage requires a power-of-two quarter-size of at least 32."
+        }
+        return quarterSize - 32
+    }
+
+    fun transformForQuarterSize(
+        work: FloatArray,
+        coefficientTable: FloatArray,
+        quarterSize: Int
+    ) {
+        transformInPlace(
+            work = work,
+            coefficientTable = coefficientTable,
+            coefficientOffset = coefficientOffsetForQuarterSize(quarterSize)
+        )
+    }
+
     fun transformInPlace(
         work: FloatArray,
         coefficientTable: FloatArray,
