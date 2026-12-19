@@ -295,11 +295,17 @@ state transition.
 
 The raw midpoint is not yet the final multipart control. The hot path writes
 the current centre and F0 into a two-value history ring at root `+0xCD6`,
-then reads a lagged entry. The selected ring index depends on root
-`+0x180`, the phase/override flags at byte offsets `+0x1F71` and
-`+0xDB2`, and the current cursor. A separate `FUN_18012B310` route is also
-invoked when the +0x1F71 path has a prepared state. That history/override
-selection remains a distinct integration step.
+then reads a lagged entry. The ring length is `root[0x180] + 1`; after
+advancing the cursor, F0 is read from `cursor - delay - 1`. Theta is read
+from `cursor - delay` only when byte flag `+0x1F71` is true and byte flag
+`+0xDB2` is false; otherwise it uses the same slot as F0. The Android
+`S5MegpoidThetaCenterHistoryBuffer` now ports that two-value ring, startup
+zero slots, cursor wrap, and the conditional one-frame theta/F0 alignment.
+
+A separate `FUN_18012B310` route is also invoked when the +0x1F71 path has
+a prepared state. The upstream phase-track override that may run before the
+ring write, and this additional prepared-state route, remain distinct
+integration work.
 
 The `FUN_1800CCDB0(..., "theta_ctr", ...)` call is a debug dump through the
 file-writing helper, not a model-option lookup. This distinction prevents
