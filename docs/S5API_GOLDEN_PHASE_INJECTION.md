@@ -385,6 +385,32 @@ negative or out-of-range lengths. This helper models the zero-valued call
 site only; other fill modes in generic `FUN_18000FA00` are not exposed as
 part of the VEA synthesis contract.
 
+### Overlap-add range planning
+
+The C740 overlap loop iterates the configured overlap-frame count and computes
+the source/output intersection for each prior frame. With
+`M = frameSampleCount`, `H = overlapHalfLimit`,
+`N = fftSize`, and `a = alignmentOffset`, iteration `j` computes:
+
+```text
+start = max(0, min(H, -((a - j) * M)) + N / 2)
+end   = max(0, min(H, (1 - (a - j)) * M) + N / 2)
+outputStart = (end <= M) ? (M - end) : 0
+sampleCount = end - start
+historySlot = (cursorAfterAppend - j - 1) & historyMask
+historySampleStart = start - outputStart
+```
+
+Only entries with positive `sampleCount` are accumulated. The planner
+preserves a signed `historySampleStart`: in some overlap arrangements this
+can be negative relative to the selected frame slot, and the original code
+uses flat pointer arithmetic rather than re-masking the sample offset. The
+Android `S5MegpoidNativeOverlapAddRangePlanner` returns these source/output
+spans and unsigned history frame slots but deliberately does not allocate,
+index, or wrap the underlying history ring. Its tests cover ordinary spans,
+cross-slot negative relative offsets, unsigned cursor wrap, empty ranges,
+and ring-mask geometry.
+
 The inverse FFT itself, overlap-history bounds/window scheduling, and output
 frame geometry remain separate stages.
 
