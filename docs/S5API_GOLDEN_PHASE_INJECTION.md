@@ -255,11 +255,37 @@ directOutput = kernelWeight * perOutputMultiplier
 
 The Android `S5MegpoidNativeInterpolationWeightsBuilder.buildDirect`
 implements this branch for mode byte `+0x8C == 0`. It preserves the
-float-product then double-literal gain step from the scalar decompilation.
-The `+0x08` per-output vector is passed in as an opaque multiplier; its
-upstream semantic identity is not renamed to a guessed window type. The
-recursive branch selected when `+0x8C != 0` remains separate and is not
-implemented by this helper.
+native float/double boundaries in the normalization and gain stages. The
+`+0x08` per-output vector is passed in as an opaque multiplier; its upstream
+semantic identity is not renamed to a guessed window type.
+
+### Recursive mode — `+0x8C != 0`
+
+The scalar decompilation confirms that recursive mode writes the unmultiplied
+kernel value to the alternate buffer at `+0xA0`, then performs a sequential
+double-precision recurrence into the ordinary scratch buffer at `+0x48`.
+Both recurrence histories start at zero for each transform call:
+
+```text
+previousRawKernel = 0.0
+previousAccumulator = 0.0
+
+for i in output positions:
+    rawKernel = float(alternateBuffer[i])
+    accumulator = (rawKernel + previousRawKernel) * double(state[+0x90])
+                  + previousAccumulator * double(state[+0x98])
+    scratchOutput[i] = float(accumulator) * inputMultiplier[i]
+    previousRawKernel = rawKernel
+    previousAccumulator = accumulator
+```
+
+The cast to float occurs before multiplication by the per-output multiplier.
+The scalar path and the unrolled batch path use the same dependency order;
+the batch function initializes the two double histories per state and then
+processes four values at a time plus a scalar tail. The Android
+`buildRecursive` helper ports this recurrence while keeping the raw-kernel
+buffer, double accumulator trace, and final float output separately visible.
+It does not yet port the surrounding batch scheduler or FFT execution.
 
 Several index/control fields in this structure are still opaque, and the
 complete transform schedule (including the batched implementation) has not
@@ -290,13 +316,13 @@ power-of-two mask, finite input values, and counter overflow. Tests cover
 multi-frame appends, ring wrap, a frame longer than the retained capacity,
 reset, and invalid geometry.
 
-The storage, lag-window selection, reference lookup, and phase-difference
-input track are now represented in Android. The following native operations
-remain outside this component: interpolation/sinc weighting (including the
-`+0x84/+0x88/+0x8C` mode controls and `+0x90/+0x98` recursive coefficients),
-the configured FFT, one-sided complex-spectrum copy, and odd-bin sign
-inversion. The +0x10/+0x14/+0x18 address roles are now known well enough to
-calculate the lag window, but complete mode/selector behavior still needs
-differential verification. This stage is not yet connected to the user-note
-path because the per-state descriptor/activation and transform geometry must
-be prepared first.
+The storage, lag-window selection, reference lookup, phase-difference
+input track, direct kernel weights, and recursive weighting recurrence are now
+represented in Android as separate helpers. The following native operations
+remain outside this component: the per-state descriptor/activation and full
+batch scheduler, configured FFT execution, one-sided complex-spectrum copy,
+and odd-bin sign inversion. The +0x10/+0x14/+0x18 address roles are known well
+enough to calculate the lag window, but complete mode/selector behavior still
+needs differential verification. This stage is not yet connected to the
+user-note path because the per-state descriptor/activation and transform
+geometry must be prepared first.
