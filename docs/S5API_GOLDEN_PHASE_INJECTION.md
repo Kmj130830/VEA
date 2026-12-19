@@ -340,8 +340,12 @@ hold the inclusive exponent range, and calls
 upper. The table entries have a 0x18-byte stride, matching the executor's
 two pointer reads at +0x08 and +0x10 within each entry. When current capacity
 is insufficient, the initializer calls `FUN_18000CA10` to grow the table.
-The exact payload ownership and allocation sizes within each descriptor are
-still unresolved.
+During a shrink, it walks the discarded 0x18-byte entries and calls
+`_aligned_free` separately on each entry's +0x08 and +0x10 fields, then
+zeros both pointers. Thus these two fields are independently owned aligned
+allocations, not inline scalar coefficients. Their exact byte lengths,
+element types, and contents are not yet known; `FUN_18004EC80` is the next
+target for recovering those details.
 
 The latest static report also resolves the major dispatch shape of the two
 complex kernels. Both have explicit 4- and 8-point base butterflies and a
