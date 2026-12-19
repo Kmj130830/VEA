@@ -467,9 +467,18 @@ exponent in the inclusive range and calls
 entry stride and the two pointer fields read at +0x08 and +0x10. On table shrink, `FUN_180010110` calls `_aligned_free` on both entry
 pointer fields at +0x08 and +0x10 separately, then zeros them. Those are
 therefore two independently owned aligned buffers per 0x18-byte descriptor.
-Their sizes/types/contents remain unknown pending `FUN_18004EC80`.
+`FUN_18004EC80(entry, N)` establishes their geometry:
+- `entry +0x00`: FFT size N.
+- `entry +0x08`: 32-byte-aligned uint32 array of
+  `int(sqrt(N / 2) + 2)` elements.
+- `entry +0x10`: 32-byte-aligned Float array of `N / 2` elements.
+Both buffers are zeroed. The first schedule buffer and second Float buffer
+are jointly passed to `FUN_180082220(N / 4, ...)` when initial schedule
+metadata indicates preparation is required. A later conditional writes
+additional 0.5-scaled sine/cosine values into the Float buffer with
+`2*pi/N` angular spacing. Its complete index meaning remains unresolved.
 
-The next Ghidra targets now include `FUN_18004EC80`, `FUN_18000CA10`,
+The next Ghidra targets now include `FUN_18004EC80`, `FUN_18000CA10`, `FUN_180082220`,
 `FUN_18007E820`, `FUN_18007DDC0`, `FUN_1800803F0`, and
 `FUN_180080940`, alongside the existing direction kernels and staged cores.
 
