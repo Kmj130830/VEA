@@ -164,9 +164,9 @@ word indexing):
 | `+0x10`, `+0x14`, `+0x18` | lag/history selection controls |
 | `+0x20` | input/control float-vector pointer |
 | `+0x30` | not assigned by the current B620 decompilation |
-| `+0x38` | first argument passed to `FUN_180040630`; exact object type pending helper decompilation |
-| `+0x40` | address of the second transform-executor argument / in-state transform workspace |
-| `+0x48` | complex-spectrum scratch/result pointer; copied to the caller after transform |
+| `+0x38` | transform-executor object; passed as the first argument to `FUN_180040630` |
+| `+0x40` | address of the executor's second-argument context object |
+| `+0x48` | Float work-array pointer stored at context `+0x08`; transformed in place, then copied as complex bins |
 | `+0xA0` | alternate raw-kernel buffer used by recursive interpolation |
 | `+0x58` | float history-ring pointer |
 | `+0x70` | 32-bit circular-ring mask |
@@ -306,10 +306,15 @@ preserves the non-sign payload bits.
 Android implements this output boundary in
 `S5MegpoidNativeSpectrumHandoff.copyOneSidedSpectrum`. It copies only the
 one-sided bin range, leaves even bins unchanged, and uses raw Float-bit XOR
-for both components of odd bins when enabled. The FFT executor itself and
-the ownership/initialization lifetime of the +0x38/+0x40 workspace and +0x48
-result allocation remain separate questions; no FFT math is ported by this
-handoff helper.
+for both components of odd bins when enabled. The additional Ghidra trace of `FUN_180040630` confirms its argument
+roles: the +0x38 object is used to select the transform plan table through
+its own +0x08 field; the second argument is the address +0x40, and the
+executor obtains its Float work array from that context's +0x08 field
+(state +0x48). The executor runs the core transform in place on that array
+and performs its mode-0 real-spectrum postprocessing before B620 copies the
+one-sided result. Creation, ownership, initialization and reuse lifetime of
+the +0x38 object, +0x40 context and +0x48 array are still unresolved. The
+handoff helper does not port the executor or its FFT math.
 
 Several index/control fields in this structure are still opaque, and the
 complete transform schedule (including the batched implementation) has not
