@@ -30,16 +30,44 @@ class PreparedMegpoidPitchExcitationSessionTest {
     @Test
     fun consecutivePitchWindowsShareOneNativeExcitationHistory() {
         val native = nativeSession()
+        val reference = nativeSession()
         val prepared = PreparedMegpoidPitchExcitationSession(native)
+        val firstWindow = pitchWindow(floatArrayOf(0f, 100f), 0L)
+        val secondWindow = pitchWindow(floatArrayOf(200f), 2L)
 
-        val first = prepared.process(pitchWindow(floatArrayOf(0f, 100f), 0L))
-        val second = prepared.process(pitchWindow(floatArrayOf(200f), 2L))
+        val first = prepared.process(firstWindow)
+        val second = prepared.process(secondWindow)
+        val expected = reference.processNativeProviderFramesFromComposedPitch(firstWindow) +
+            reference.processNativeProviderFramesFromComposedPitch(secondWindow)
 
         assertEquals(2, first.size)
         assertEquals(1, second.size)
+        assertEquals(3, expected.size)
         assertEquals(3L, prepared.processedFrameCount)
         assertEquals(3L, native.processedFrameCount)
-        assertArrayEquals(native.copyHistoryOldestToNewest(), native.copyHistoryOldestToNewest(), 0f)
+        val actual = first + second
+        for (index in actual.indices) {
+            assertArrayEquals(
+                expected[index].phaseTrajectorySamples,
+                actual[index].phaseTrajectorySamples,
+                0f
+            )
+            assertArrayEquals(
+                expected[index].providerExcitationSamples,
+                actual[index].providerExcitationSamples,
+                0f
+            )
+            assertArrayEquals(
+                expected[index].interleavedSpectrum!!,
+                actual[index].interleavedSpectrum!!,
+                0f
+            )
+        }
+        assertArrayEquals(
+            reference.copyHistoryOldestToNewest(),
+            native.copyHistoryOldestToNewest(),
+            0f
+        )
     }
 
     @Test
