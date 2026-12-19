@@ -1117,6 +1117,13 @@ position count comes from the configured Temporal/Alternate operators, not a
 hard-coded 520. The output wrapper retains a defensive copy of the returned
 PCM samples and the originating phone/sequence result.
 
+The companion
+`processExplicitPhoneScheduleToPcmWithPitchControls()` overload builds the
+native multipart coefficient table directly from VTB2 runtime options and
+the caller's current `fundamentalFrequencyHz` and `thetaCenterRadians`.
+It uses the installed model's part count, frequency step, D02/D03 thresholds
+and optional gating flags; it does not infer either frame control.
+
 The sequence session reuses the same residual pipeline owned by the prepared
 operator bundle. `resetHistories()` resets that state and the separately
 prepared generic frame session; callers can also pass their output/carrier
