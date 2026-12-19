@@ -71,7 +71,7 @@ class S5MegpoidNativeFftCoefficientTableBuilderTest {
 
     @Test
     fun keepsPowerOfTwoCoefficientTablesInBoundsAndFinite() {
-        for (fftSize in listOf(8, 16, 32, 64, 128, 256, 512, 1024, 2048, 4096, 8192)) {
+        for (fftSize in listOf(2, 4, 8, 16, 32, 64, 128, 256, 512, 1024, 2048, 4096, 8192)) {
             val table = S5MegpoidNativeFftCoefficientTableBuilder.build(fftSize)
             assertEquals(fftSize / 2, table.size)
             assertTrue("Non-finite coefficient for fftSize=$fftSize", table.all { it.isFinite() })
@@ -79,12 +79,14 @@ class S5MegpoidNativeFftCoefficientTableBuilderTest {
     }
 
     @Test
-    fun rejectsNonPositiveFftSizes() {
-        org.junit.Assert.assertThrows(IllegalArgumentException::class.java) {
-            S5MegpoidNativeFftCoefficientTableBuilder.build(0)
-        }
-        org.junit.Assert.assertThrows(IllegalArgumentException::class.java) {
-            S5MegpoidNativeFftCoefficientTableBuilder.build(-8)
+    fun rejectsNonRadixTwoFftSizes() {
+        for (fftSize in listOf(0, -8, 1, 3, 6, 12)) {
+            org.junit.Assert.assertThrows(
+                "Expected invalid FFT size to be rejected: $fftSize",
+                IllegalArgumentException::class.java
+            ) {
+                S5MegpoidNativeFftCoefficientTableBuilder.build(fftSize)
+            }
         }
     }
 }
