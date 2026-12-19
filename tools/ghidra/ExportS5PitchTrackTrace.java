@@ -42,8 +42,10 @@ public class ExportS5PitchTrackTrace extends GhidraScript {
         "180077520", // post-frame vector projection
         "18003be50", // fast-exp helper used by pitch-distribution construction
         "1800d5a00", // allocates and configures the render-root per-state phase-transform object
-        "1801292f0", // constructs one per-state phase/interpolation/FFT transform object
-        "180129a80", // destroys a per-state transform object
+        "1801292f0", // wrapper that allocates and constructs one phase/interpolation/FFT state
+        "180128ee0", // initializes the concrete 0xb8-byte phase-transform state
+        "180129910", // destroys the concrete phase-transform state internals
+        "180129a80", // pointer-wrapper destructor for a per-state transform object
         "180129190", // constructs the separate carrier-spectrum state
         "180129450", // destroys the separate carrier-spectrum state
         "18012b310", // per-state phase transform dispatcher
