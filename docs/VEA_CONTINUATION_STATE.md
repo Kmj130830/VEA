@@ -135,15 +135,46 @@ Commits:
 - `294fe2a`: add native phase-difference track builder.
 - `7bfdb36`: test the reference, offsets, zero-fill and ring-overwrite cases.
 
+## Direct native interpolation weights — 2026-12-19
+
+Added `S5MegpoidNativeInterpolationWeightsBuilder.buildDirect()` for the
+non-recursive branch of `FUN_18012B620` (state mode byte +0x8C is zero).
+The code follows the scalar decompilation:
+
+- Clamp the frequency denominator input to at least `1.0e-5`, but retain the
+  separate positive-frequency gate (`frequency <= 0` yields zero).
+- Compute `frequencyLimit = floor((geometryScalar * 0.5) / safeFrequency)`.
+- Compute `sqrt(2 / max(frequencyLimit, 1))) normalization.
+- For shape count < 2, calculate the two-cosine / doubled-sine ratio with the
+  native `1.0e-6` denominator threshold.
+- For shape count >= 2, calculate the native tap count and generalized sine
+  ratio, including its small-denominator fallback.
+- Apply the normalization and `0.1` gain, then multiply by the per-output
+  float vector at native state +0x08. That vector remains semantically opaque.
+
+The native direct path multiplies a float result by the normalization first,
+then applies its `0.1` literal and positive gate before storing float output.
+The Android helper preserves this float/double precision boundary. The
+recursive branch (mode byte +0x8C nonzero), its alternate output pointer, and
+its two double recurrence coefficients are not part of this implementation.
+
+New unit tests cover the single-shape branch, generalized multi-shape branch,
+small-denominator fallback, empty tap range, zero-phase singularity,
+non-positive frequency gate, multiplier application, and malformed inputs.
+
+Commits:
+- `b1a85c7`: add direct interpolation weight builder.
+- `ca9c7b5`: add direct interpolation tests.
+- `fa14766`, `8723547`, `efce229`: preserve the native gain precision and signed integer controls.
+- `e62722b`: correct a previous phase-difference test expectation; native output is left-aligned to the computed history start and earlier negative indices remain zero.
+- Current helper/test validation is pending.
+
 ## Next small steps
 
-1. Validate the phase-difference builder and tests through Android Push/PR CI.
-2. Extract the next stage's exact interpolation/sinc weighting and output
-   multiplier into a pure helper, preserving float32 operation order.
-3. Map recursive interpolation mode and coefficient roles from scalar and
-   batched implementations before porting that branch.
-4. Do not claim final synthesis until carrier/model-spectrum fusion, inverse
-   FFT/overlap-add, and actual WAV output are connected and compared.
+1. Validate the phase-difference output-window correction and direct interpolation helper through Android Push/PR CI.
+2. Reconcile scalar and batch output sizing / tail handling, then port only the direct path's remaining output-copy boundary.
+3. Inspect the recursive interpolation branch and map its alternate buffer and double coefficients separately before implementing it.
+4. Do not claim final synthesis until the configured transform/FFT, carrier/model-spectrum fusion, inverse FFT/overlap-add, and actual WAV output are connected and compared.
 
 ## Important boundaries
 
