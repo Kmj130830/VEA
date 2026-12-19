@@ -2300,3 +2300,56 @@ Unit tests cover the full gate predicate, file-output/golden-mode overrides,
 and equivalence of generated provider samples, history and cursors between
 the skip and non-skip branches. This does not implement the separate neural
 forward pass or final spectrum/PCM renderer.
+
+## Per-state phase-transform object construction and dispatch — 2026-12-19
+
+The render-root phase-transform object used by `FUN_1800c7ad0` is now
+traced to its actual creator. During render-root setup,
+`FUN_1800d5a00` calls the exported-wrapper target
+`FUN_1801292f0`; this wrapper allocates a 0xB8-byte concrete state and
+forwards the twelve constructor parameters to `FUN_180128ee0`.
+The pointer-wrapper destructor `FUN_180129a80` calls
+`FUN_180129910` on the concrete state before the wrapper releases it.
+
+The Windows x64 call setup at `FUN_1800d7e82` and
+`FUN_1800d8104` establishes the following constructor argument map.
+Argument 1 is the out-pointer wrapper and is not part of the concrete state
+configuration:
+
+| `FUN_1801292f0` argument | Source in `FUN_1800d5a00` | Source render-root byte offset | Current interpretation |
+|---:|---|---:|---|
+| 2 | `root[3]` | `+0x0C` | sample/output frame length |
+| 3 | `root[1]` | `+0x04` | native geometry value |
+| 4 | `root[1]` | `+0x04` | the same geometry value, passed a second time |
+| 5 | `float(root[4])` | `+0x10` | preserved native float scalar |
+| 6 | `root[0x187]` | `+0x61C` | frame-window core length |
+| 7 | `(byte)root[0x188]` | `+0x620` | alternating complex-bin sign flag |
+| 8 | `root[0xD06]` | `+0x3418` | frame-window shape mode |
+| 9 | `root[0xD00]` in multi-state mode, otherwise zero | `+0x3400` | state count |
+| 10 | next state index (wraps to zero), otherwise zero | local loop state | per-state selector/index |
+| 11 | `(float)*(double *)(root + 0x3560)` | `+0x3560` | an independent double converted to float; semantic name unresolved |
+| 12 | `root[0xD5A]` | `+0x3568` | an independent int32; semantic name unresolved |
+
+The single-state call at `0x1800d7e82` explicitly zeroes arguments 9
+and 10. In multi-state mode, the loop sets argument 9 to the number of
+states and argument 10 to the cyclic next-state index. The transform state
+pointers are stored in the render-root vector `+0x3420..+0x3428`;
+each output descriptor is 0x18 bytes and the descriptor vector is rooted
+at `+0x3438`. The single-state path stores its object pointer at
+`+0x3328` and creates the associated output descriptor at `+0x3330`.
+
+The root constructor `FUN_1800bca40` zero-initializes these state/vector
+pointers and initializes `+0x36C8` to zero. The render-state refresh and
+copy paths `FUN_1800d5a00`, `FUN_1800becd0`, `FUN_1800c47a0`, and
+`FUN_1800d8940` create, replace, copy or destroy these resources.
+`FUN_1800c7ad0` invokes the per-state scalar or batch phase transform
+using the object and output regions. Thus this transform is part of the
+active render-state forward path, not a detached diagnostic object.
+
+**Still unresolved:** the meanings of constructor arguments 11 and 12,
+the full field layout written by `FUN_180128ee0`, the exact role of its
+0xB8-byte allocation members, and whether all transform-state configurations
+can be reconstructed from the current VTB2 package alone. The follow-up
+Ghidra trace now includes `FUN_180128ee0` and `FUN_180129910`; until
+that report is inspected, the Android implementation must retain these
+fields explicitly rather than assigning guessed names or defaulting them.
