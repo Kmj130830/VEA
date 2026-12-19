@@ -31,6 +31,10 @@ class S5MegpoidNativePitchControlSession internal constructor(
     private val thetaHistory: S5MegpoidThetaCenterHistoryBuffer,
     private val pitchBounds: S5MegpoidFramePitchBounds
 ) {
+    /** Number of completed excitation frames in this utterance-local session. */
+    val processedFrameCount: Long
+        get() = excitationSession.processedFrameCount
+
     /**
      * Processes one callback pitch value. The two ring-selection flags are
      * supplied by the active render state on each frame; they are not inferred
