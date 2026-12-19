@@ -12,8 +12,8 @@ class S5MegpoidNativeOverlapAddProcessorTest {
         val history = FloatArray(4 * fftSize)
         // Previous frame occupies history slot 0. The current frame will be
         // written to slot 1 from the supplied pre-overlap values.
-        for (i in 0 until fftSize) {
-            history[0 * fftSize + i] = (i + 1) * 100f
+        for (i in 0 until 4) {
+            history[0 * fftSize + 4 + i] = (i + 1) * 100f
         }
         val output = floatArrayOf(9f, 9f, 9f, 9f, 123f, 124f)
 
