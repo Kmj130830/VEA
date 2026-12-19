@@ -75,6 +75,34 @@ class S5MegpoidNativePitchControlSession internal constructor(
         )
     }
 
+    /**
+     * Feeds one owned VSM-composed Note pitch window through all recovered
+     * per-frame consumers in absolute frame order.
+     *
+     * The snapshot already contains MIDI baseline + DirectPitches + provider
+     * contribution. This method does not perform G2P, event scheduling, the
+     * optional golden theta override, or the later per-state phase transform.
+     * Render-state selector flags stay explicit and constant for this window.
+     */
+    @Synchronized
+    internal fun processComposedPitchWindow(
+        pitchWindow: VsmComposedNotePitchFrameSnapshot,
+        phaseHistoryFlagAt1F71: Boolean,
+        phaseOverrideFlagAtDb2: Boolean,
+        phaseTrackingEnabled: Boolean = true
+    ): List<S5MegpoidNativePitchControlFrame> {
+        val frames = ArrayList<S5MegpoidNativePitchControlFrame>(pitchWindow.frameCount)
+        for (frameIndex in 0 until pitchWindow.frameCount) {
+            frames += processFrame(
+                pitchCents = pitchWindow.frameAt(frameIndex).composedPitchCents,
+                phaseHistoryFlagAt1F71 = phaseHistoryFlagAt1F71,
+                phaseOverrideFlagAtDb2 = phaseOverrideFlagAtDb2,
+                phaseTrackingEnabled = phaseTrackingEnabled
+            )
+        }
+        return frames
+    }
+
     /** Resets all three stateful consumers at an utterance/render-state boundary. */
     @Synchronized
     fun reset(
