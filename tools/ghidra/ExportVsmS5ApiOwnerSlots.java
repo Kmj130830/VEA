@@ -346,12 +346,13 @@ public class ExportVsmS5ApiOwnerSlots extends GhidraScript {
             out.println("- Distinct candidate caller functions: " + functions.size());
             out.println("- Context functions: " + contextFunctions.size());
             int tableDerivedCalls = 0;
+            int registerIndirectCalls = 0;
             for (CallRecord call : calls) {
-                if (call.kind.contains("LEA-derived") || call.kind.contains("LEA-derived S5API")) {
-                    tableDerivedCalls++;
-                }
+                if (call.kind.contains("LEA-derived")) tableDerivedCalls++;
+                if (call.kind.contains("register-indirect")) registerIndirectCalls++;
             }
             out.println("- LEA-derived +0x150-relative slot candidates: " + tableDerivedCalls);
+            out.println("- Tracked register-indirect candidate calls: " + registerIndirectCalls);
             out.println("- All rows remain candidates until their base object is traced to the SequenceManager owner.");
             out.println("- Even an LEA-derived +0x150 offset is not proof until the base object is identified.");
         }
@@ -477,6 +478,17 @@ public class ExportVsmS5ApiOwnerSlots extends GhidraScript {
     }
 
     private String callRegister(Instruction instruction) {
+        if (instruction.getNumOperands() < 1) return null;
+        // CALL qword ptr [reg+disp] is a memory-indirect vtable dispatch.
+        // Only CALL reg can consume a function pointer previously loaded from
+        // a tracked slot. Treating the memory base as the callee register
+        // creates false positives when an interface object's vtable is read.
+        String representation = instruction.getDefaultOperandRepresentation(0).trim();
+        if (representation.indexOf('[') >= 0 || representation.indexOf(']') >= 0 ||
+            representation.indexOf('+') >= 0 || representation.indexOf('*') >= 0 ||
+            representation.indexOf(',') >= 0) {
+            return null;
+        }
         return destinationRegister(instruction);
     }
 
