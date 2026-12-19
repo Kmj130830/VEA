@@ -401,14 +401,18 @@ historySlot = (cursorAfterAppend - j - 1) & historyMask
 historySampleStart = start - outputStart
 ```
 
-Only entries with positive `sampleCount` are accumulated. The planner
-preserves a signed `historySampleStart`: in some overlap arrangements this
-can be negative relative to the selected frame slot, and the original code
-uses flat pointer arithmetic rather than re-masking the sample offset. The
-Android `S5MegpoidNativeOverlapAddRangePlanner` returns these source/output
-spans and unsigned history frame slots but deliberately does not allocate,
-index, or wrap the underlying history ring. Its tests cover ordinary spans,
-cross-slot negative relative offsets, unsigned cursor wrap, empty ranges,
+Only entries with positive `sampleCount` are accumulated. The source
+history index is `start`; the output leading offset is applied only to the
+destination pointer. Expanding the native pointer expression cancels the
+destination offset:
+`(start - outputStart) - outputBase + (outputBase + outputStart + j) = start + j`.
+Therefore the history read is
+`history[historySlot * fftSize + start + j]`, while the output write is
+`output[outputStart + j]`. The Android
+`S5MegpoidNativeOverlapAddRangePlanner` returns these independent source and
+destination spans plus the unsigned history frame slot, but deliberately does
+not allocate or index the underlying history ring. Its tests cover ordinary
+spans, nonzero output leading padding, unsigned cursor wrap, empty ranges,
 and ring-mask geometry.
 
 The inverse FFT itself, overlap-history bounds/window scheduling, and output
