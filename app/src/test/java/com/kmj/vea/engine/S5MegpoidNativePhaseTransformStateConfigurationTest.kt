@@ -117,6 +117,44 @@ class S5MegpoidNativePhaseTransformStateConfigurationTest {
     }
 
     @Test
+    fun createsMatchingHistoryRingAndRunsDirectInterpolation() {
+        val config = S5MegpoidNativePhaseTransformStateConfiguration.build(arguments())
+        val history = config.createHistoryBuffer()
+        val frame = config.interpolatePhaseDifferences(
+            phaseDifferencesRadians = FloatArray(config.fftSize) { 0.01f },
+            currentFrequencyHz = 440f
+        )
+
+        assertEquals(config.phaseHistoryCapacity, history.capacity)
+        assertFalse(frame.recursive)
+        assertEquals(config.fftSize, frame.sampleCount)
+        assertEquals(null, frame.copyRecursiveAccumulatorTrace())
+        val window = config.copyFrameWindow()
+        val weighted = frame.copyWeightedOutput()
+        assertEquals(0f, weighted.first(), 0f)
+        assertEquals(0f, weighted.last(), 0f)
+        assertEquals(0f, window.first(), 0f)
+        assertEquals(0f, window.last(), 0f)
+    }
+
+    @Test
+    fun runsRecursiveInterpolationWithConstructorDerivedCoefficients() {
+        val config = S5MegpoidNativePhaseTransformStateConfiguration.build(
+            arguments(recursiveFrequency = 1f, recursiveMode = 1)
+        )
+        val frame = config.interpolatePhaseDifferences(
+            phaseDifferencesRadians = FloatArray(config.fftSize) { 0.005f },
+            currentFrequencyHz = 440f
+        )
+
+        assertTrue(frame.recursive)
+        assertEquals(config.fftSize, frame.sampleCount)
+        assertEquals(config.fftSize, frame.copyRawKernelWeights().size)
+        assertEquals(config.fftSize, frame.copyRecursiveAccumulatorTrace()!!.size)
+        assertTrue(frame.copyWeightedOutput().all { it.isFinite() })
+    }
+
+    @Test
     fun rejectsRecursiveModeWhenNativeModeSelectorIsNotOne() {
         assertThrows(IllegalArgumentException::class.java) {
             S5MegpoidNativePhaseTransformStateConfiguration.build(
