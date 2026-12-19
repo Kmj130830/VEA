@@ -367,9 +367,13 @@ values.
 This confirms the second buffer is a structured coefficient table and the
 first is an integer stage schedule, not simply a generic interleaved twiddle
 array. The exact stage-index meaning and full coefficient index map still
-need to be derived before porting either builder. Android models only the
-confirmed storage geometry in `S5MegpoidNativeFftPlanDescriptorLayout`;
-it does not allocate the arrays or assign schedule semantics.
+need to be derived before porting the coefficient builder. Android now ports
+the integer half of `FUN_180082220` in
+`S5MegpoidNativeFftStageScheduleBuilder.buildIntegerSchedule`: it creates
+the zeroed schedule buffer, writes the two metadata entries, and reproduces
+the recursive stage/offset expansion. It does not generate the Float
+coefficient buffer or allocate descriptor storage. The storage geometry
+remains modeled separately in `S5MegpoidNativeFftPlanDescriptorLayout`.
 
 The latest static report also resolves the major dispatch shape of the two
 complex kernels. Both have explicit 4- and 8-point base butterflies and a
