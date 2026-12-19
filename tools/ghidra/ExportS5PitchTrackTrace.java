@@ -46,7 +46,12 @@ public class ExportS5PitchTrackTrace extends GhidraScript {
         "18012b330", // multi-state phase transform dispatcher
         "18012bb30", // batched per-state phase transform
         "180040630", // configured transform/FFT executor called by the phase transform
-        "1800c7ad0"   // raw phase producer and phase-transform state caller
+        "180082a30", // low-level transform primitive selected by the executor
+        "18012b150", // nearby phase-transform helper; inspect allocation/setup role
+        "18012b4a0", // nearby phase-transform helper; inspect allocation/setup role
+        "18012c740", // additional caller of the configured transform executor
+        "1800aec40", // outer caller of the raw phase producer
+        "1800c7ad0"  // raw phase producer and phase-transform state caller
     };
 
     @Override
