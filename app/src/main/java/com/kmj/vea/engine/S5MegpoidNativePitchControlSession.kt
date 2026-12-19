@@ -1,7 +1,7 @@
 package com.kmj.vea.engine
 
 /**
- * One native-order pitch/control step shared by excitation and the raw phase path.
+ * One per-frame pitch/control result shared by excitation and the raw phase path.
  *
  * This session deliberately stops before FUN_18012B310 / FUN_18012B620.
  * [delayedThetaAndF0] is the delayed raw theta/F0 pair selected from the
@@ -17,9 +17,9 @@ data class S5MegpoidNativePitchControlFrame(
 )
 
 /**
- * Coordinates the already recovered per-frame pitch consumers:
- * VSM frame-state cents -> native F0 conversion -> excitation +0xB8 hop,
- * raw phase-track generation, then the delayed theta/F0 ring selection.
+ * Coordinates the already recovered per-frame pitch consumers. One converted
+ * F0 is fanned out to the excitation +0xB8 hop and raw phase-track producer;
+ * the independent delayed theta/F0 ring is then updated from the raw phase.
  *
  * [historyDelayFrames] is the render-state root word +0x180 value. It stays an
  * explicit constructor input because it is render-state geometry, not a
