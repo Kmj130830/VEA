@@ -1,6 +1,6 @@
-// Focused static trace for VSM accesses to S5API owner slots 6, 10, 21, 22 and 25.
-// Recognizes owner-relative slots (+0x180/+0x1a0/+0x1f8/+0x200/+0x218)
-// and LEA-derived owner+0x150 table-base offsets (+0x30/+0x50/+0xa8/+0xb0/+0xc8).
+// Static displacement-candidate sweep for all 28 S5API export slots in VSM.
+// Recognizes owner-relative function-pointer offsets (+0x158..+0x230)
+// and LEA-derived owner+0x150 table-base offsets (+0x08..+0xe0).
 // Register loads and subsequent CALL reg forms are tracked
 // within a function. Candidate offsets are never treated as proof of owner
 // identity without the accompanying base-register provenance.
@@ -26,12 +26,27 @@ import java.util.Map;
 
 public class ExportVsmS5ApiOwnerSlots extends GhidraScript {
     private static final long OWNER_TABLE_BASE_OFFSET = 0x150L;
-    private static final long[] OWNER_SLOT_OFFSETS = {
-        0x180L, 0x1a0L, 0x1f8L, 0x200L, 0x218L
+    private static final int EXPORT_SLOT_COUNT = 28;
+    private static final long[] OWNER_SLOT_OFFSETS = new long[EXPORT_SLOT_COUNT];
+    private static final long[] TABLE_SLOT_OFFSETS = new long[EXPORT_SLOT_COUNT];
+    // Destination indexes recovered from FUN_180086750 / docs/S5API_VSM_ABI_MAP.md.
+    // The module handle is owner +0x150; function slot 0 is owner +0x158.
+    // This is destination order, not GetProcAddress call order: slot 15 is Func_2c6cd280.
+    private static final String[] S5API_EXPORT_NAMES = {
+        "Func_4cd84bb7", "Func_7b0b2f07", "Func_ab21a6d2", "Func_9cbce37f",
+        "Func_cfc85a30", "Func_5fd62874", "Func_68617beb", "Func_95d13855",
+        "Func_efe389ac", "Func_417eec3e", "Func_236a1ecf", "Func_95031259",
+        "Func_52f85f15", "Func_2db29822", "Func_47a12a73", "Func_2c6cd280",
+        "Func_34c88d60", "Func_b8d5dd29", "Func_e7f8fafc", "Func_b2d96da8",
+        "Func_133d38ab", "Func_6b47c126", "Func_0425ac3f", "Func_a5e8ddbb",
+        "Func_92864e29", "Func_0ecc5890", "Func_2c8b9800", "Func_2b8131bb"
     };
-    private static final long[] TABLE_SLOT_OFFSETS = {
-        0x30L, 0x50L, 0xa8L, 0xb0L, 0xc8L
-    };
+    static {
+        for (int slot = 0; slot < EXPORT_SLOT_COUNT; slot++) {
+            OWNER_SLOT_OFFSETS[slot] = OWNER_TABLE_BASE_OFFSET + 8L * (slot + 1L);
+            TABLE_SLOT_OFFSETS[slot] = 8L * (slot + 1L);
+        }
+    }
     private static final int WINDOW_BEFORE = 36;
 
     private static final class CallRecord {
@@ -198,7 +213,7 @@ public class ExportVsmS5ApiOwnerSlots extends GhidraScript {
 
         try (PrintWriter out = new PrintWriter(Files.newBufferedWriter(
                 output.toPath(), StandardCharsets.UTF_8))) {
-            out.println("# VSM S5API slot 6/10/21/22/25 offset-candidate trace");
+            out.println("# VSM all 28 S5API export-slot offset-candidate trace");
             out.println();
             out.println("> Static Ghidra analysis only. VSM.dll and S5API.dll are not executed.");
             out.println();
@@ -209,17 +224,17 @@ public class ExportVsmS5ApiOwnerSlots extends GhidraScript {
             out.println();
             out.println("## Scope and interpretation");
             out.println();
-            out.println("The S5API resolver stores slot 6 / Func_5fd62874 at owner +0x180,");
-            out.println("slot 10 / Func_417eec3e at owner +0x1A0, slot 21 / Func_133d38ab");
-            out.println("at owner +0x1F8, slot 22 / Func_6b47c126 at owner +0x200, and");
-            out.println("slot 25 / Func_92864e29 at owner +0x218. With the table at +0x150,");
-            out.println("the respective table-relative offsets are +0x30/+0x50/+0xA8/+0xB0/+0xC8.");
-            out.println("The scan reports either addressing form.");
+            out.println("The resolver stores all 28 function pointers from owner +0x158");
+            out.println("through owner +0x230 in 8-byte increments. With the inline table");
+            out.println("base at owner +0x150, these are table-relative offsets +0x08");
+            out.println("through +0xe0. Function names follow the corrected destination");
+            out.println("indexes from FUN_180086750; slot 15 is Func_2c6cd280.");
             out.println();
             out.println("Those numeric offsets also occur in ordinary C++ objects and");
-            out.println("interface vtables. A displacement match is a candidate only; the");
-            out.println("base pointer must still be traced to the per-sequence owner created");
-            out.println("by FUN_180039a80 or to its inline +0x150 table.");
+            out.println("interface vtables. A displacement match is only a candidate;");
+            out.println("the base pointer must still be traced to the actual owner created");
+            out.println("by the SequenceManager construction and loader path.");
+
             out.println();
             out.println("## Candidate indirect calls");
             out.println();
@@ -364,8 +379,7 @@ public class ExportVsmS5ApiOwnerSlots extends GhidraScript {
             if (base != null && ownerOffset >= 0L) {
                 String provenance = tableBases.containsKey(base)
                     ? tableBases.get(base) : "base register " + base + " (object identity unverified)";
-                String kind = (displacement == 0x30L || displacement == 0x50L ||
-                    displacement == 0xa8L || displacement == 0xb0L || displacement == 0xc8L)
+                String kind = tableBases.containsKey(base)
                     ? "direct call via LEA-derived +0x150-relative offset (object identity unverified)"
                     : "direct call via unproven object-base offset";
                 return new CallRecord(caller, instruction, ownerOffset, provenance, kind);
@@ -390,8 +404,7 @@ public class ExportVsmS5ApiOwnerSlots extends GhidraScript {
             }
             long ownerOffset = normalizeOffset(displacement, base, tableBases);
             if (base != null && ownerOffset >= 0L) {
-                String kind = (displacement == 0x30L || displacement == 0x50L ||
-                    displacement == 0xa8L || displacement == 0xb0L || displacement == 0xc8L)
+                String kind = tableBases.containsKey(base)
                     ? "LEA-derived +0x150-relative candidate base"
                     : "unproven object-base offset";
                 return new MemorySlot(ownerOffset, base, kind);
@@ -401,38 +414,42 @@ public class ExportVsmS5ApiOwnerSlots extends GhidraScript {
     }
 
     private boolean isTargetOwnerOffset(long offset) {
-        for (long candidate : OWNER_SLOT_OFFSETS) if (candidate == offset) return true;
+        for (long candidate : OWNER_SLOT_OFFSETS) {
+            if (candidate == offset) return true;
+        }
         return false;
     }
 
+    private int slotIndexForOwnerOffset(long offset) {
+        for (int slot = 0; slot < OWNER_SLOT_OFFSETS.length; slot++) {
+            if (OWNER_SLOT_OFFSETS[slot] == offset) return slot;
+        }
+        return -1;
+    }
+
     private String exportNameForOwnerOffset(long offset) {
-        if (offset == 0x180L) return "Func_5fd62874";
-        if (offset == 0x1a0L) return "Func_417eec3e";
-        if (offset == 0x1f8L) return "Func_133d38ab";
-        if (offset == 0x200L) return "Func_6b47c126";
-        if (offset == 0x218L) return "Func_92864e29";
-        return "unknown";
+        int slot = slotIndexForOwnerOffset(offset);
+        return slot >= 0 ? S5API_EXPORT_NAMES[slot] : "unknown";
     }
 
     private String slotNumberForOwnerOffset(long offset) {
-        if (offset == 0x180L) return "6";
-        if (offset == 0x1a0L) return "10";
-        if (offset == 0x1f8L) return "21";
-        if (offset == 0x200L) return "22";
-        if (offset == 0x218L) return "25";
-        return "?";
+        int slot = slotIndexForOwnerOffset(offset);
+        return slot >= 0 ? Integer.toString(slot) : "?";
     }
 
     private long normalizeOffset(long displacement, String base, Map<String, String> tableBases) {
+        // Direct owner-relative address, without assuming any table base.
         for (long ownerOffset : OWNER_SLOT_OFFSETS) {
             if (displacement == ownerOffset) return ownerOffset;
         }
+        // A table-relative offset is accepted only when this register is a
+        // tracked LEA-derived owner +0x150 table base.
         if (base != null && tableBases.containsKey(base)) {
-            if (displacement == TABLE_SLOT_OFFSETS[0]) return 0x180L;
-            if (displacement == TABLE_SLOT_OFFSETS[1]) return 0x1a0L;
-            if (displacement == TABLE_SLOT_OFFSETS[2]) return 0x1f8L;
-            if (displacement == TABLE_SLOT_OFFSETS[3]) return 0x200L;
-            if (displacement == TABLE_SLOT_OFFSETS[4]) return 0x218L;
+            for (int slot = 0; slot < TABLE_SLOT_OFFSETS.length; slot++) {
+                if (displacement == TABLE_SLOT_OFFSETS[slot]) {
+                    return OWNER_SLOT_OFFSETS[slot];
+                }
+            }
         }
         return -1L;
     }
