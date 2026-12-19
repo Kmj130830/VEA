@@ -107,3 +107,45 @@ Evidence: static Ghidra/decompiler output for `FUN_1800cd0f0`,
 `S5API.dll`, with corresponding callsite/disassembly windows in the
 renderer-core analysis artifact. No Windows renderer execution or golden
 reference audio comparison was performed.
+
+## Downstream per-state phase transform boundary — FUN_18012B620
+
+The renderer also has a separate per-state transform after constructing the
+raw phase track. When the phase-history flag at root byte `+0x1F71` is set
+and the state handle at root `+0x3328` is valid, the caller invokes
+`FUN_18012B310`, which forwards to `FUN_18012B620`. Its call supplies the
+per-state data at `+0x3330`, the phase-track pointer at `+0x1F80`, a
+current scalar in XMM3, and a selector as a stack argument. For multiple
+states, `FUN_18012B330` chooses scalar `FUN_18012B620` or batched
+`FUN_18012BB30` according to state count, state geometry and CPU capability.
+
+The scalar transform's state-relative accesses establish this partial layout:
+
+| State-relative location | Observed use |
+|---:|---|
+| `+0x00` | samples per input frame; also used as the frame-history write stride |
+| `+0x04` | output track length |
+| `+0x08` | input/control float vector |
+| `+0x10` | FFT scratch/plan handle passed to the transform helper |
+| `+0x12` | destination complex-spectrum buffer pointer |
+| `+0x14` | parameter/configuration pair consumed by the transform helper |
+| `+0x16` | float history-ring pointer |
+| `+0x1A` | circular-ring mask |
+| `+0x1C` | current ring write cursor |
+| `+0x1E` | running number of phase samples written |
+| `+0x20` | output-bin sign/odd-bin inversion flag |
+| `+0x21..` | interpolation shape/count selectors and coefficients |
+
+The function writes every current phase-track sample into the circular history
+ring using the mask at `+0x1A`, advances the sample cursor by the frame
+length, selects a lagged reference phase, and derives output values from
+historical phase differences. It then executes the configured transform,
+copies the one-sided complex spectrum, and may invert the signs of both
+components for selected odd bins.
+
+Several index/control fields in this structure are still opaque, and the
+complete transform schedule (including the batched implementation) has not
+been differentially checked. VEA therefore keeps this stage separate from
+`S5MegpoidPhaseTrackAccumulator` and
+`S5MegpoidThetaCenterHistoryBuffer`; those two utilities do not yet claim to
+produce the final value consumed by multipart modulation.
