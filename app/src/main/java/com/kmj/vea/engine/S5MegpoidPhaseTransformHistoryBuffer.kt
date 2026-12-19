@@ -129,6 +129,64 @@ class S5MegpoidPhaseTransformHistoryBuffer(
         )
     }
 
+    /**
+     * Reads the native lagged reference and builds only the phase-difference
+     * input track consumed by the scalar transform's interpolation stage.
+     *
+     * An unavailable reference is represented by 0.0, as in the native local
+     * initialization. Output samples outside [0, cursor) remain 0.0.
+     */
+    @Synchronized
+    fun buildNativePhaseDifferenceTrack(
+        frameSampleCount: Int,
+        outputTrackLength: Int,
+        selector: Int,
+        lagFrameControl: Int,
+        lagSampleOffset: Int,
+        referenceSampleOffset: Int
+    ): S5MegpoidPhaseDifferenceTrack {
+        val window = resolveNativeLagWindow(
+            frameSampleCount = frameSampleCount,
+            outputTrackLength = outputTrackLength,
+            selector = selector,
+            lagFrameControl = lagFrameControl,
+            lagSampleOffset = lagSampleOffset,
+            referenceSampleOffset = referenceSampleOffset
+        )
+        val cursor = sampleCursorSamplesValue
+        val referenceIndex = window.referenceSampleIndex
+        val referenceAvailable = referenceIndex != null
+        val referencePhase = referenceIndex?.let(::readNativeHistorySample) ?: 0f
+        val differences = FloatArray(outputTrackLength)
+        var validCount = 0
+
+        for (outputIndex in differences.indices) {
+            val sampleIndex = Math.addExact(
+                window.historyStartSample,
+                outputIndex.toLong()
+            )
+            if (sampleIndex >= 0L && sampleIndex < cursor) {
+                differences[outputIndex] =
+                    readNativeHistorySample(sampleIndex) - referencePhase
+                validCount += 1
+            }
+        }
+
+        return S5MegpoidPhaseDifferenceTrack(
+            window = window,
+            referencePhaseRadians = referencePhase,
+            referenceWasAvailable = referenceAvailable,
+            phaseDifferencesRadians = differences,
+            validPhaseSampleCount = validCount
+        )
+    }
+
+    /** The caller performs native signed-range validation before this lookup. */
+    private fun readNativeHistorySample(logicalSampleIndex: Long): Float {
+        val physicalIndex = logicalSampleIndex.toInt() and historyMask
+        return history[physicalIndex]
+    }
+
     /** Copies the physical ring storage in native index order [0..mask]. */
     @Synchronized
     fun copyPhysicalRing(): FloatArray = history.copyOf()
@@ -168,4 +226,13 @@ data class S5MegpoidPhaseHistoryWindow(
     val referenceSampleIndex: Long?,
     val cursorAfterFrameSamples: Long,
     val outputTrackLength: Int
+)
+
+/** Phase-difference vector prepared for the native interpolation/transform stage. */
+data class S5MegpoidPhaseDifferenceTrack(
+    val window: S5MegpoidPhaseHistoryWindow,
+    val referencePhaseRadians: Float,
+    val referenceWasAvailable: Boolean,
+    val phaseDifferencesRadians: FloatArray,
+    val validPhaseSampleCount: Int
 )
