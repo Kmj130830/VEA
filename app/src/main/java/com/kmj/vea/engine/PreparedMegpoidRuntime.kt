@@ -79,7 +79,7 @@ data class PreparedMegpoidRuntime(
         }
     }
 
-    private fun requireOpen() {
+    internal fun requireOpenForOperatorBundle() {
         synchronized(nativeParameterLock) {
             check(!closed) { "Prepared Megpoid runtime is closed." }
         }
@@ -149,7 +149,7 @@ data class PreparedMegpoidRuntime(
         convertVtmgBanked: (FloatArray, Int, Int, Int, Int) -> FloatArray =
             NativeS5TensorBridge::convertVtmgBankWeightsForV0Naive
     ): S5MegpoidModelOperatorPreparation {
-        requireOpen()
+        requireOpenForOperatorBundle()
         check(runtimeOptions.alternateTransitionEnabled) {
             "This preparation path requires the model-selected Alternate transition graph."
         }
@@ -206,7 +206,7 @@ data class PreparedMegpoidRuntime(
         // Allocate the persistent native descriptor-pair table last. Its
         // ownership remains with this PreparedMegpoidRuntime and is released
         // by close().
-        nativeNamedLayerParameterSet
+        val nativeParameterSet = nativeNamedLayerParameterSet
 
         val groups = listOf(
             S5MegpoidOperatorPreparationGroup(
@@ -273,6 +273,7 @@ data class PreparedMegpoidRuntime(
         check(report.allKnownOperatorParametersPrepared)
         return S5MegpoidModelOperatorPreparation(
             ownerRuntime = this,
+            nativeParameterSet = nativeParameterSet,
             sequencePipeline = sequencePipeline,
             activeMultipartOutputStage = activeOutputStage,
             carrierFusionActiveParameters = carrierParameters,
