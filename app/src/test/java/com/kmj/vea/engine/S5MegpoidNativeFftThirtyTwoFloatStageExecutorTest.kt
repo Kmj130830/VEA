@@ -105,4 +105,56 @@ class S5MegpoidNativeFftThirtyTwoFloatStageExecutorTest {
 
         assertArrayEquals(before, work, 0f)
     }
+    @Test
+    fun executesTheConditional512PointE820BlockAtOffset480WhenParam2IsZero() {
+        val original = FloatArray(512) { (it + 1).toFloat() * 0.0234375f }
+        val actual = original.copyOf()
+        val table = coefficientTable()
+        val calls = S5MegpoidNativeFftThirtyTwoFloatStageExecutor.execute(
+            work = actual,
+            coefficientTable = table,
+            fftSize = 512,
+            param2 = 0
+        )
+
+        assertEquals(listOf(32, 160, 224, 288, 480, 416), calls.map { it.workOffsetFloats })
+        val expected = original.copyOfRange(480, 512)
+        S5MegpoidNativeFftThirtyTwoFloatStageKernel.transformInPlace(
+            work = expected,
+            coefficientTable = table,
+            coefficientOffset = 96
+        )
+        assertArrayEquals(expected, actual.copyOfRange(480, 512), 0f)
+    }
+
+    @Test
+    fun executesThe128PointE820BlockAtOffset32() {
+        val original = FloatArray(128) { (it - 50).toFloat() * 0.015625f }
+        val actual = original.copyOf()
+        val table = FloatArray(16).also {
+            it[1] = 0.923879504f
+            it[4] = 0.980785251f
+            it[5] = 0.195090324f
+            it[6] = 0.707106769f
+            it[7] = -0.382683426f
+            it[8] = 0.980785251f
+            it[9] = 0.195090324f
+        }
+
+        val calls = S5MegpoidNativeFftThirtyTwoFloatStageExecutor.execute(
+            work = actual,
+            coefficientTable = table,
+            fftSize = 128
+        )
+
+        assertEquals(listOf(32), calls.map { it.workOffsetFloats })
+        val expected = original.copyOfRange(32, 64)
+        S5MegpoidNativeFftThirtyTwoFloatStageKernel.transformInPlace(
+            work = expected,
+            coefficientTable = table,
+            coefficientOffset = 0
+        )
+        assertArrayEquals(expected, actual.copyOfRange(32, 64), 0f)
+    }
+
 }
