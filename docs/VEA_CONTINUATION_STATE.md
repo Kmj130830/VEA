@@ -169,12 +169,56 @@ Commits:
 - `e62722b`: correct a previous phase-difference test expectation; native output is left-aligned to the computed history start and earlier negative indices remain zero.
 - Current helper/test validation is pending.
 
+## Recursive native interpolation recurrence — 2026-12-19
+
+Ghidra output for `FUN_18012B620` confirms the recursive branch when the
+mode byte at state +0x8C is nonzero:
+
+- Per-position raw kernel values are written to the alternate output buffer
+  at +0xA0; unlike direct mode, they are not multiplied by the +0x20 input
+  vector at this point.
+- The recursive branch then writes the filtered result to the ordinary
+  transform scratch buffer at +0x48.
+- Both recurrence histories are zero-initialized per transform invocation.
+- For each position:
+  `acc = (rawKernel + previousRawKernel) * coeffA + previousAcc * coeffB`.
+- Coefficients are the two Double values at +0x90 and +0x98.
+- Native casts `acc` to Float, then multiplies by the corresponding +0x20
+  input-vector element.
+- The scalar routine and unrolled batch routine use the same dependency
+  order. Batch processes four positions at a time and uses a scalar tail.
+
+Added `S5MegpoidNativeInterpolationWeightsBuilder.buildRecursive()`.
+It reuses the direct scalar kernel generation for the unmultiplied values,
+then returns the +0xA0 raw-kernel buffer, a Double accumulator trace, and the
+final Float weighted output separately. It validates finite coefficients and
+relies on the shared kernel stage for array-size and finite input validation.
+
+New tests verify a three-sample recurrence against expected Double accumulator
+values, Float output conversion/multiplication, zero-history initialization
+for each invocation, and rejection of non-finite coefficients.
+
+Commits:
+- `440b74b`: add recursive interpolation recurrence.
+- `b24e434`: test recursive recurrence and per-call reset.
+- `ed96d43`: match native normalization promotion/rounding order.
+- Current Push/PR validation for this recursive addition is pending.
+
+The previous direct interpolation and phase-difference fix had successful
+Push and PR runs:
+- [Push 50449840641](https://github.com/Kmj130830/VEA/actions/runs/50449840641)
+- [PR 50449842593](https://github.com/Kmj130830/VEA/actions/runs/50449842593)
+
 ## Next small steps
 
-1. Validate the phase-difference output-window correction and direct interpolation helper through Android Push/PR CI.
-2. Reconcile scalar and batch output sizing / tail handling, then port only the direct path's remaining output-copy boundary.
-3. Inspect the recursive interpolation branch and map its alternate buffer and double coefficients separately before implementing it.
-4. Do not claim final synthesis until the configured transform/FFT, carrier/model-spectrum fusion, inverse FFT/overlap-add, and actual WAV output are connected and compared.
+1. Run fresh Android Push/PR CI for the recursive recurrence and its tests.
+2. Compare the scalar and four-wide batch recurrence at vector lengths 1–7,
+   including the scalar tail, without introducing SIMD-specific code yet.
+3. Map state initialization and buffer lifetimes for +0x48/+0xA0, then port the
+   output-spectrum handoff separately from FFT internals.
+4. Do not claim final synthesis until the configured transform/FFT,
+   carrier/model-spectrum fusion, inverse FFT/overlap-add, and actual WAV
+   output are connected and compared.
 
 ## Important boundaries
 
