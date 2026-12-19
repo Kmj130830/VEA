@@ -77,6 +77,58 @@ class S5MegpoidPhaseTransformHistoryBuffer(
         )
     }
 
+    /**
+     * Resolves the scalar FUN_18012B620 history window after the current frame
+     * has already been appended.
+     *
+     * Native formula:
+     *   base = ((selector - 1 + (cursor / frameSamples - lagFrameControl))
+     *           * frameSamples) - lagSampleOffset
+     *   reference = base + referenceSampleOffset
+     *
+     * The reference is available only when it is in [0, cursor). The native
+     * routine substitutes 0.0 for an unavailable reference sample.
+     */
+    @Synchronized
+    fun resolveNativeLagWindow(
+        frameSampleCount: Int,
+        outputTrackLength: Int,
+        selector: Int,
+        lagFrameControl: Int,
+        lagSampleOffset: Int,
+        referenceSampleOffset: Int
+    ): S5MegpoidPhaseHistoryWindow {
+        require(frameSampleCount > 0) {
+            "Native phase-history frame sample count must be positive."
+        }
+        require(outputTrackLength >= 0) {
+            "Native phase-history output length cannot be negative."
+        }
+
+        val cursor = sampleCursorSamplesValue
+        val frameOrdinal = cursor / frameSampleCount.toLong()
+        val selectorAndLag = Math.subtractExact(
+            Math.addExact(selector.toLong(), -1L),
+            lagFrameControl.toLong()
+        )
+        val selectedFrameOrdinal = Math.addExact(selectorAndLag, frameOrdinal)
+        val frameAlignedStart = Math.multiplyExact(
+            selectedFrameOrdinal,
+            frameSampleCount.toLong()
+        )
+        val historyStart = Math.subtractExact(frameAlignedStart, lagSampleOffset.toLong())
+        val referenceCandidate = Math.addExact(historyStart, referenceSampleOffset.toLong())
+        val validReference = referenceCandidate.takeIf { it >= 0L && it < cursor }
+
+        return S5MegpoidPhaseHistoryWindow(
+            historyStartSample = historyStart,
+            referenceSampleCandidate = referenceCandidate,
+            referenceSampleIndex = validReference,
+            cursorAfterFrameSamples = cursor,
+            outputTrackLength = outputTrackLength
+        )
+    }
+
     /** Copies the physical ring storage in native index order [0..mask]. */
     @Synchronized
     fun copyPhysicalRing(): FloatArray = history.copyOf()
@@ -107,4 +159,13 @@ data class S5MegpoidPhaseTransformHistoryAppend(
     val endCursorSamples: Long,
     val frameSampleCount: Int,
     val totalSamplesWritten: Long
+)
+
+/** Scalar native phase-history window address calculation (before phase differencing). */
+data class S5MegpoidPhaseHistoryWindow(
+    val historyStartSample: Long,
+    val referenceSampleCandidate: Long,
+    val referenceSampleIndex: Long?,
+    val cursorAfterFrameSamples: Long,
+    val outputTrackLength: Int
 )
