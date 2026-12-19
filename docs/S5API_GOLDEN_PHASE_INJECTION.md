@@ -187,3 +187,33 @@ been differentially checked. VEA therefore keeps this stage separate from
 `S5MegpoidPhaseTrackAccumulator` and
 `S5MegpoidThetaCenterHistoryBuffer`; those two utilities do not yet claim to
 produce the final value consumed by multipart modulation.
+
+## Android phase-transform history write stage — 2026-12-19
+
+The first stateful storage component for the downstream transform is now
+ported as `S5MegpoidPhaseTransformHistoryBuffer`. It models only the
+confirmed fields from the per-state object:
+
+| Native state offset | Android representation |
+|---:|---|
+| `+0x58` | float ring storage |
+| `+0x68` | explicit ring mask; capacity is mask + 1 |
+| `+0x70` | logical sample write cursor |
+| `+0x78` | total phase samples written |
+
+Each input frame is copied in sample order to
+`history[(writeCursor + sampleIndex) & mask]`. The logical cursor and
+total-sample count advance by the frame length, while the mask is applied
+per sample to address the circular storage. The implementation validates
+the power-of-two mask, finite input values, and counter overflow. Tests cover
+multi-frame appends, ring wrap, a frame longer than the retained capacity,
+reset, and invalid geometry.
+
+This closes the ring-write/storage stage only. It does not select the lagged
+reference phase, calculate phase differences, apply the recursive
+interpolation coefficients, execute the configured FFT, or perform odd-bin
+sign inversion. It is not yet connected to the user-note path because the
+per-state descriptor/activation and the exact later-transform input values
+must be prepared first. The `+0x90/+0x98` coefficient semantics and the
+`+0x10/+0x14/+0x18` lag/index controls remain unresolved; they are not
+guessed by the Android implementation.
