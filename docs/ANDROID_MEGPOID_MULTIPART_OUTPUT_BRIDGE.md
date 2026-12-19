@@ -309,8 +309,11 @@ scalar reference backend. The builder validates matrix geometry and finite
 values, keeps signed-int32 truncation toward zero explicit, and returns
 `amplitude` / `scale` values for the active carrier workspace.
 
-The epsilon remains an explicit input because the exact source/value of
-render-root word `+0x15C` is not yet established. This helper does not
+The native epsilon is now resolved: `FUN_1800CED10` calls
+`FUN_1800D5A00` on the same render root, and that initializer writes
+bit pattern `0x358637bd` to word `+0x15C` / byte `+0x570`
+(float32 `1.0e-6`). The builder now uses this as its default; an explicit
+override remains available for controlled comparisons. This helper does not
 generate the upstream 32-channel matrix or claim parity with every native
 SIMD reduction route. It closes the scalar-control stage only; `theta_ctr`,
 stateful note/phone-to-frame generation, and end-to-end PCM comparison remain
