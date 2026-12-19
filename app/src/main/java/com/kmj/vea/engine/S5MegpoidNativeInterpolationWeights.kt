@@ -1,0 +1,146 @@
+package com.kmj.vea.engine
+
+import kotlin.math.abs
+import kotlin.math.cos
+import kotlin.math.floor
+import kotlin.math.sin
+import kotlin.math.sqrt
+
+/**
+ * Parameters read by FUN_18012B620 for the direct (non-recursive) weighting
+ * branch. Integer fields retain the native int-to-float conversion points.
+ */
+data class S5MegpoidNativeInterpolationParameters(
+    val geometryScalar: Int,
+    val currentFrequency: Float,
+    val interpolationShapeCount: Int,
+    val interpolationOffset: Int
+)
+
+/** Result of the scalar direct interpolation-weight stage. */
+data class S5MegpoidNativeInterpolationWeights(
+    val frequencyLimit: Float,
+    val normalizationScale: Float,
+    val interpolationTapCount: Float,
+    val kernelWeights: FloatArray,
+    val weightedOutput: FloatArray
+)
+
+/**
+ * Ports the direct weighting branch in FUN_18012B620.
+ *
+ * This covers only the branch selected when the native mode byte at state
+ * +0x8C is zero. It does not model the recursive coefficient/filter path.
+ */
+object S5MegpoidNativeInterpolationWeightsBuilder {
+    private const val MIN_FREQUENCY = 1.0e-5f
+    private const val DENOMINATOR_EPSILON = 1.0e-6f
+    private const val KERNEL_GAIN = 0.1f
+
+    fun buildDirect(
+        phaseDifferencesRadians: FloatArray,
+        perOutputMultipliers: FloatArray,
+        parameters: S5MegpoidNativeInterpolationParameters
+    ): S5MegpoidNativeInterpolationWeights {
+        require(phaseDifferencesRadians.size == perOutputMultipliers.size) {
+            "Native interpolation requires one multiplier for each output sample."
+        }
+        require(parameters.geometryScalar >= 0) {
+            "Native interpolation geometry scalar cannot be negative."
+        }
+        require(parameters.interpolationShapeCount >= 0) {
+            "Native interpolation shape count cannot be negative."
+        }
+        require(parameters.interpolationOffset >= 0) {
+            "Native interpolation offset cannot be negative."
+        }
+        require(parameters.currentFrequency.isFinite()) {
+            "Native interpolation frequency must be finite."
+        }
+        require(phaseDifferencesRadians.all { it.isFinite() }) {
+            "Native phase-difference input contains a non-finite value."
+        }
+        require(perOutputMultipliers.all { it.isFinite() }) {
+            "Native interpolation multiplier contains a non-finite value."
+        }
+
+        val safeFrequency = if (parameters.currentFrequency <= MIN_FREQUENCY) {
+            MIN_FREQUENCY
+        } else {
+            parameters.currentFrequency
+        }
+        val frequencyLimit = floor(
+            (parameters.geometryScalar.toFloat() * 0.5f) / safeFrequency
+        )
+        val normalizationDenominator = if (frequencyLimit <= 1.0f) {
+            1.0f
+        } else {
+            frequencyLimit
+        }
+        val normalizationScale = sqrt(2.0f / normalizationDenominator)
+        val positiveFrequencyGate = if (parameters.currentFrequency <= 0.0f) {
+            0.0f
+        } else {
+            1.0f
+        }
+
+        val shapeCount = parameters.interpolationShapeCount
+        val shapeCountFloat = shapeCount.toFloat()
+        val interpolationTapCount = if (shapeCount < 2) {
+            0.0f
+        } else {
+            val count = floor(
+                (frequencyLimit - parameters.interpolationOffset.toFloat()) /
+                    shapeCountFloat
+            ) + 1.0f
+            if (count <= 0.0f) 0.0f else count
+        }
+
+        val kernel = FloatArray(phaseDifferencesRadians.size)
+        val weighted = FloatArray(phaseDifferencesRadians.size)
+        for (index in phaseDifferencesRadians.indices) {
+            val difference = phaseDifferencesRadians[index]
+            var coefficient = 0.0f
+
+            if (shapeCount < 2) {
+                val halfDifference = difference * 0.5f
+                val sineHalf = sin(halfDifference)
+                val denominator = sineHalf + sineHalf
+                if (DENOMINATOR_EPSILON < abs(denominator)) {
+                    val cosineHalf = cos(halfDifference)
+                    val cosineLimit = cos((frequencyLimit + 0.5f) * difference)
+                    coefficient = (cosineHalf - cosineLimit) / denominator
+                }
+            } else if (interpolationTapCount > 0.0f) {
+                val halfShapeDifference = shapeCountFloat * 0.5f * difference
+                val denominator = sin(halfShapeDifference)
+                if (abs(denominator) <= DENOMINATOR_EPSILON) {
+                    coefficient = sin(
+                        difference * parameters.interpolationOffset.toFloat()
+                    ) * interpolationTapCount
+                } else {
+                    val upperShape = (
+                        (interpolationTapCount - 1.0f) * shapeCountFloat * 0.5f +
+                            parameters.interpolationOffset.toFloat()
+                        ) * difference
+                    val upperSine = sin(upperShape)
+                    val repeatedSine = sin(halfShapeDifference * interpolationTapCount)
+                    coefficient = (upperSine * repeatedSine) / denominator
+                }
+            }
+
+            coefficient = coefficient * normalizationScale * KERNEL_GAIN *
+                positiveFrequencyGate
+            kernel[index] = coefficient
+            weighted[index] = coefficient * perOutputMultipliers[index]
+        }
+
+        return S5MegpoidNativeInterpolationWeights(
+            frequencyLimit = frequencyLimit,
+            normalizationScale = normalizationScale,
+            interpolationTapCount = interpolationTapCount,
+            kernelWeights = kernel,
+            weightedOutput = weighted
+        )
+    }
+}
