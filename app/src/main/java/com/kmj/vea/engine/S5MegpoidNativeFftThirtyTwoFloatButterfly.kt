@@ -90,10 +90,10 @@ object S5MegpoidNativeFftThirtyTwoFloatButterfly {
         val fVar35Pair = work[7] - work[23]
         val fVar33 = (fVar22Reduced + fVar12Reduced) * fVar18
         val fVar37 = work[6] + work[22]
-        val fVar7Pair = work[6] - work[22]
+        val fVar7PairDifference = work[6] - work[22]
         val fVar12Triple = fVar14Pair + fVar37
-        val fVar17Pair = fVar7Pair - fVar27
-        val fVar27Pair = fVar27 + fVar7Pair
+        val fVar17Pair = fVar7PairDifference - fVar27
+        val fVar27Pair = fVar27 + fVar7PairDifference
         val fVar22Pair = fVar20Pair + fVar35Pair
         val fVar35Reduced = fVar35Pair - fVar20Pair
         val fVar37Reduced = fVar37 - fVar14Pair
@@ -145,7 +145,7 @@ object S5MegpoidNativeFftThirtyTwoFloatButterfly {
         val fVar7Sext = fVar29Reduced - fVar38Reduced
         val fVar38Quint = fVar38Reduced + fVar29Reduced
         val fVar10Sept = fVar24Reduced + fVar31Reduced
-        val fVar31Reduced = fVar31Reduced - fVar24Reduced
+        val fVar31ReducedFinal = fVar31Reduced - fVar24Reduced
         val fVar3Quad = (fVar7Sext - fVar16Quad) * fVar18
         val fVar5Quad = (fVar38Quint - fVar32Quad) * fVar18
         val fVar17Quint = (fVar32Quad + fVar38Quint) * fVar18
@@ -156,8 +156,8 @@ object S5MegpoidNativeFftThirtyTwoFloatButterfly {
         core[11] = fVar10Sept - fVar18Reduced
         core[8] = fVar3Quad + fVar7Sept
         core[10] = fVar7Sept - fVar3Quad
-        core[13] = fVar5Quad + fVar31Reduced
-        core[15] = fVar31Reduced - fVar5Quad
+        core[13] = fVar5Quad + fVar31ReducedFinal
+        core[15] = fVar31ReducedFinal - fVar5Quad
         core[14] = fVar17Quint + fVar26ReducedAgain
         val fVar5Quint = fVar13 + fVar1
         core[12] = fVar26ReducedAgain - fVar17Quint
