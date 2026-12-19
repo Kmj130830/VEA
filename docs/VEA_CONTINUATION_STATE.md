@@ -248,23 +248,44 @@ Commits:
 - `404b5b0`: test one-sided spectrum handoff.
 - `16f6b97`: expand Ghidra trace to include the FFT executor and render-state caller.
 
-The B620 call shows +0x38 as the first argument to `FUN_180040630`, +0x40
-as the second argument address, and +0x48 as the complex result copied out.
-The prior claim that +0x30 is the plan and +0x38 a helper descriptor is not
-supported by this decompilation; the documentation now leaves +0x30
-unassigned and marks +0x38's exact object type pending the helper trace.
-The recursive raw-kernel buffer at +0xA0 is now documented.
+The B620 call and the successful decompilation of `FUN_180040630`
+clarify the executor fields:
+- +0x38: transform-executor object passed as argument 1; its own +0x08
+  selects plan/twiddle tables.
+- +0x40: address of the second-argument context object.
+- +0x48: Float work-array pointer stored in that context at +0x08; the
+  executor transforms this array in place and B620 copies its one-sided
+  complex result afterward.
+- +0x30: still unassigned by these callsites.
+Allocation and ownership lifetimes remain open. The recursive raw-kernel
+buffer at +0xA0 is separate.
+
+## Transform executor call contract — 2026-12-19
+
+The added Ghidra target `FUN_180040630` resolved the B620 call arguments.
+The state +0x38 object is passed as executor argument 1; the executor reads
+its +0x08 field to select a transform plan. State +0x40 is passed as the
+second-argument context address, and the executor reads the actual Float work
+array through context +0x08 (state +0x48). The transform modifies that array
+in place; B620 then copies the one-sided complex bins from the same state
++0x48 pointer. B620 invokes executor mode 0.
+
+The helper itself calls a lower-level transform primitive and performs
+additional real-spectrum packing/postprocessing for mode 0. This means the
+Kotlin spectrum handoff is only the final copy and odd-bin flag stage, not an
+implementation of the FFT executor.
+
+Evidence artifact:
+- Workflow `50450570395` succeeded; artifact `VEA-S5API-pitch-track-trace`
+  ID `17293644470`, containing decompilation of `FUN_180040630` and
+  `FUN_1800C7AD0`.
 
 ## Next small steps
 
-1. Validate recursive interpolation and one-sided handoff with fresh Android
-   Push/PR CI.
-2. Decompile `FUN_180040630` to identify its +0x38/+0x40 argument roles and
-   determine whether it performs in-place or out-of-place transform work.
-3. Trace state construction for +0x48/+0xA0 to establish allocation,
-   initialization, ownership, and per-frame reuse before wiring these buffers.
-4. Keep FFT implementation, inverse FFT/overlap-add, carrier fusion and WAV
-   output separate until their native contracts are verified.
+1. Validate the latest recursive interpolation and one-sided spectrum handoff with Android Push/PR CI.
+2. Trace allocation/setup references for the +0x38 executor object, +0x40 context, +0x48 work array and +0xA0 raw-kernel array; establish ownership and frame reuse.
+3. Inspect the low-level transform primitive selected by `FUN_180040630` and its plan table, without substituting a generic FFT implementation.
+4. Keep inverse FFT/overlap-add, carrier fusion and WAV output separate until their native contracts are verified.
 
 ## Important boundaries
 
