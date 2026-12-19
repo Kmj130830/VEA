@@ -159,7 +159,7 @@ object S5MegpoidNativeFftThirtyTwoFloatButterfly {
         core[13] = fVar5Quad + fVar31ReducedFinal
         core[15] = fVar31ReducedFinal - fVar5Quad
         core[14] = fVar17Quint + fVar26ReducedAgain
-        val fVar5Quint = fVar13 + fVar1
+        val fVar5Quint = fVar13Triple + fVar1
         core[12] = fVar26ReducedAgain - fVar17Quint
         val fVar18Triple = fVar11Triple + fVar2
         val fVar2Reduced = fVar2 - fVar11Triple
