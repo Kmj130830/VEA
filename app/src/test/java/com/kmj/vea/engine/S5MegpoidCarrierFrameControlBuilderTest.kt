@@ -11,7 +11,8 @@ class S5MegpoidCarrierFrameControlBuilderTest {
             featureMatrix = floatArrayOf(2f, 2f, 2f, 2f),
             descriptorCountAt20 = 2,
             descriptorCountAt60 = 2,
-            epsilonAtRoot15C = 0.25f
+            epsilonAtRoot15C = 0.25f,
+        statistics = ReferenceS5MegpoidStatisticsKernel
         )
 
         assertEquals(2, controls.meanWordInt32)
@@ -27,7 +28,8 @@ class S5MegpoidCarrierFrameControlBuilderTest {
             featureMatrix = floatArrayOf(-2.8f, -2.2f),
             descriptorCountAt20 = 1,
             descriptorCountAt60 = 2,
-            epsilonAtRoot15C = 0.16f
+            epsilonAtRoot15C = 0.16f,
+        statistics = ReferenceS5MegpoidStatisticsKernel
         )
 
         assertEquals(-2, controls.meanWordInt32)
@@ -41,7 +43,8 @@ class S5MegpoidCarrierFrameControlBuilderTest {
                 featureMatrix = floatArrayOf(1f, 2f, 3f),
                 descriptorCountAt20 = 2,
                 descriptorCountAt60 = 2,
-                epsilonAtRoot15C = 0.1f
+                epsilonAtRoot15C = 0.1f,
+            statistics = ReferenceS5MegpoidStatisticsKernel
             )
         }
     }
@@ -53,7 +56,8 @@ class S5MegpoidCarrierFrameControlBuilderTest {
                 featureMatrix = floatArrayOf(1f, Float.NaN),
                 descriptorCountAt20 = 1,
                 descriptorCountAt60 = 2,
-                epsilonAtRoot15C = 0.1f
+                epsilonAtRoot15C = 0.1f,
+            statistics = ReferenceS5MegpoidStatisticsKernel
             )
         }
 
@@ -62,7 +66,8 @@ class S5MegpoidCarrierFrameControlBuilderTest {
                 featureMatrix = floatArrayOf(1f, 1f),
                 descriptorCountAt20 = 1,
                 descriptorCountAt60 = 2,
-                epsilonAtRoot15C = 0f
+                epsilonAtRoot15C = 0f,
+            statistics = ReferenceS5MegpoidStatisticsKernel
             )
         }
     }
