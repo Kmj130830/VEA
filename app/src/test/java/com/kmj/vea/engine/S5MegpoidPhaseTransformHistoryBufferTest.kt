@@ -1,0 +1,117 @@
+package com.kmj.vea.engine
+
+import org.junit.Assert.assertArrayEquals
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertThrows
+import org.junit.Test
+
+class S5MegpoidPhaseTransformHistoryBufferTest {
+    @Test
+    fun appendsMultipleFramesAndReturnsChronologicalRetainedWindow() {
+        val history = S5MegpoidPhaseTransformHistoryBuffer(historyMask = 7)
+
+        val first = history.appendFrame(floatArrayOf(0f, 1f, 2f))
+        val second = history.appendFrame(floatArrayOf(3f, 4f, 5f, 6f))
+
+        assertEquals(0L, first.startCursorSamples)
+        assertEquals(3L, first.endCursorSamples)
+        assertEquals(3, first.frameSampleCount)
+        assertEquals(3L, first.totalSamplesWritten)
+
+        assertEquals(3L, second.startCursorSamples)
+        assertEquals(7L, second.endCursorSamples)
+        assertEquals(4, second.frameSampleCount)
+        assertEquals(7L, second.totalSamplesWritten)
+
+        assertEquals(7L, history.writeCursorSamples)
+        assertEquals(7L, history.totalSamplesWritten)
+        assertArrayEquals(
+            floatArrayOf(0f, 1f, 2f, 3f, 4f, 5f, 6f),
+            history.copyRetainedHistoryOldestToNewest(),
+            0f
+        )
+    }
+
+    @Test
+    fun wrapsPhysicalRingWhilePreservingLogicalSampleCursor() {
+        val history = S5MegpoidPhaseTransformHistoryBuffer(historyMask = 3)
+
+        history.appendFrame(floatArrayOf(10f, 11f, 12f))
+        val appended = history.appendFrame(floatArrayOf(13f, 14f, 15f))
+
+        assertEquals(3L, appended.startCursorSamples)
+        assertEquals(6L, appended.endCursorSamples)
+        assertEquals(6L, history.writeCursorSamples)
+        assertEquals(6L, history.totalSamplesWritten)
+        assertArrayEquals(
+            floatArrayOf(12f, 13f, 14f, 15f),
+            history.copyRetainedHistoryOldestToNewest(),
+            0f
+        )
+        assertArrayEquals(
+            floatArrayOf(14f, 15f, 12f, 13f),
+            history.copyPhysicalRing(),
+            0f
+        )
+    }
+
+    @Test
+    fun frameLongerThanRingRetainsOnlyItsNewestSamples() {
+        val history = S5MegpoidPhaseTransformHistoryBuffer(historyMask = 1)
+
+        history.appendFrame(floatArrayOf(1f, 2f, 3f, 4f, 5f))
+
+        assertEquals(5L, history.writeCursorSamples)
+        assertEquals(5L, history.totalSamplesWritten)
+        assertArrayEquals(
+            floatArrayOf(4f, 5f),
+            history.copyRetainedHistoryOldestToNewest(),
+            0f
+        )
+    }
+
+    @Test
+    fun resetClearsRingAndBothLogicalCounters() {
+        val history = S5MegpoidPhaseTransformHistoryBuffer(historyMask = 3)
+        history.appendFrame(floatArrayOf(1f, 2f, 3f, 4f, 5f))
+
+        history.reset()
+
+        assertEquals(0L, history.writeCursorSamples)
+        assertEquals(0L, history.totalSamplesWritten)
+        assertArrayEquals(FloatArray(4), history.copyPhysicalRing(), 0f)
+        assertArrayEquals(FloatArray(0), history.copyRetainedHistoryOldestToNewest(), 0f)
+    }
+
+    @Test
+    fun rejectsNonPowerOfTwoMasksAndInvalidFrames() {
+        assertThrows(IllegalArgumentException::class.java) {
+            S5MegpoidPhaseTransformHistoryBuffer(historyMask = -1)
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            S5MegpoidPhaseTransformHistoryBuffer(historyMask = 2)
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            S5MegpoidPhaseTransformHistoryBuffer(historyMask = Int.MAX_VALUE)
+        }
+
+        val history = S5MegpoidPhaseTransformHistoryBuffer(historyMask = 3)
+        assertThrows(IllegalArgumentException::class.java) {
+            history.appendFrame(floatArrayOf())
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            history.appendFrame(floatArrayOf(1f, Float.NaN))
+        }
+        assertEquals(0L, history.totalSamplesWritten)
+    }
+
+    @Test
+    fun acceptsSingleSlotNativeMask() {
+        val history = S5MegpoidPhaseTransformHistoryBuffer(historyMask = 0)
+        history.appendFrame(floatArrayOf(1f, 2f, 3f))
+
+        assertArrayEquals(floatArrayOf(3f), history.copyRetainedHistoryOldestToNewest(), 0f)
+        assertArrayEquals(floatArrayOf(3f), history.copyPhysicalRing(), 0f)
+        assertEquals(3L, history.writeCursorSamples)
+    }
+}
