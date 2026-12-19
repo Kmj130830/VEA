@@ -40,7 +40,11 @@ public class ExportS5PitchTrackTrace extends GhidraScript {
         "18003e920", // two pre-projections and Gaussian pitch-tail caller
         "180076080", // stateful frame preparation
         "180077520", // post-frame vector projection
-        "18003be50"  // fast-exp helper used by pitch-distribution construction
+        "18003be50", // fast-exp helper used by pitch-distribution construction
+        "18012b310", // per-state phase transform dispatcher
+        "18012b620", // scalar per-state phase-history/FFT transform
+        "18012b330", // multi-state phase transform dispatcher
+        "18012bb30"  // batched per-state phase transform
     };
 
     @Override
