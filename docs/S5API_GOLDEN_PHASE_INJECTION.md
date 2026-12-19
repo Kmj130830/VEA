@@ -87,6 +87,37 @@ The label `theta_ctr` is therefore a diagnostic field name in the dump
 path, not a VTB2 property lookup and not proof that the renderer gets
 theta from a voicebank tensor.
 
+## Phase-state initialization and transform activation
+
+The render-state initializer clears the previous phase and previous F0 to
+zero, then allocates the raw phase array to the configured frame sample
+count. When the phase-randomization flag at root word `+0x7E6` is enabled,
+it seeds the initial phase from the stateful generator rooted at `+0x7E7`;
+otherwise the zero initialization remains.
+
+The same initializer sets up the two-value delayed theta/F0 ring when the
+phase-transform configuration is active:
+
+- root word `+0xCD2` is initialized to `root[0x180] + 1` slots;
+- root word `+0xCD3` is set to 2 floats per slot;
+- root word `+0xCD4` (the write cursor) is reset to zero;
+- the backing float array at root `+0xCD6` is allocated as
+  `(root[0x180] + 1) * 2` values and starts zero-filled.
+
+The model/configuration loader writes the phase-related activation flags,
+including root byte `+0x1F71`. When that flag is set, the initializer
+prepares a single transform state for the ordinary configuration, or a list
+of states when the configured state count is at least two. The render hot
+path later dispatches through `FUN_18012B310` for one state or
+`FUN_18012B330` for multiple states. That multi-state wrapper falls back
+to scalar processing unless its geometry and CPU-feature checks permit the
+batched `FUN_18012BB30` route.
+
+This makes the stage ordering explicit: raw F0-to-phase generation, optional
+golden theta-track replacement, delayed theta/F0 selection, then the
+per-state `FUN_18012B620` transform. The latter is not simply another
+F0-to-theta conversion.
+
 ## VEA implementation boundary
 
 - `S5MegpoidPhaseTrackAccumulator` remains the normal stateful raw phase
