@@ -259,6 +259,58 @@ reconstruction of the vendor plan tables. The exact native initialization
 history, frame-validity gate, hop/window parity and mapping from generated
 excitation spectra into the active model feature tensors remain unverified.
 
+## Stateful raw theta-centre phase track — 2026-12-19
+
+The current S5API hot-path decompilation resolves the upstream producer of
+the raw phase centre used by multipart modulation. It is not loaded as a
+standalone VTB2 scalar. In `FUN_1800C7AD0`, when phase tracking is enabled,
+the renderer generates a per-sample phase array from three pieces of state:
+
+- root word `+0x7DE`: previous frame's ending phase in radians;
+- root word `+0x7DF`: previous frame's F0 in Hz;
+- the current F0 scalar passed to `FUN_1800C7AD0`.
+
+For `N = root[3]` samples at `Fs = root[4]`, the recovered float32 update
+order is:
+
+```text
+deltaF = (currentF0 - previousF0) / N
+for i in 0 until N:
+    f_i = i * deltaF + previousF0
+    phase = fmodf(phase + (f_i * 6.2831855f) / Fs, 6.2831855f)
+    if phase < 0: phase += 6.2831855f
+    phaseTrack[i] = phase
+
+previousPhase = phaseTrack[N - 1]
+previousF0 = currentF0
+rawThetaCentre = phaseTrack[N / 2]
+```
+
+The integer division in `N / 2` selects the native midpoint sample. The
+native initializer `FUN_1800D5A00` resets previous phase and F0 to zero.
+When its copied phase-randomization flag is set, it obtains a randomized
+initial phase from the state at root `+0x7E7`; VEA's accumulator therefore
+accepts an initial phase explicitly rather than inventing the vendor RNG
+state transition.
+
+The raw midpoint is not yet the final multipart control. The hot path writes
+the current centre and F0 into a two-value history ring at root `+0xCD6`,
+then reads a lagged entry. The selected ring index depends on root
+`+0x180`, the phase/override flags at byte offsets `+0x1F71` and
+`+0xDB2`, and the current cursor. A separate `FUN_18012B310` route is also
+invoked when the +0x1F71 path has a prepared state. That history/override
+selection remains a distinct integration step.
+
+The `FUN_1800CCDB0(..., "theta_ctr", ...)` call is a debug dump through the
+file-writing helper, not a model-option lookup. This distinction prevents
+mistaking the debug label for the source of the phase value.
+
+Android now has `S5MegpoidPhaseTrackAccumulator`, which ports the raw
+stateful F0-to-phase integration, native sample ordering, midpoint selection,
+float wrapping, state carry and disabled-path behavior. Its result is
+explicitly named `rawThetaCenterRadians`; it is not yet wired as the final
+per-frame `theta_ctr` until the downstream history/override ring is ported.
+
 ## Still missing before note-to-WAV synthesis
 
 1. Port the stateful frame-feature path after
