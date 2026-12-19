@@ -114,6 +114,7 @@ data class S5MegpoidOperatorPreparationReport(
  */
 class S5MegpoidModelOperatorPreparation internal constructor(
     private val ownerRuntime: PreparedMegpoidRuntime,
+    private val nativeParameterSet: S5MegpoidNativeParameterSet,
     val sequencePipeline: S5MegpoidAlternateSequenceTransitionPipeline,
     val activeMultipartOutputStage: S5MegpoidActiveMultipartProjectionStage,
     val carrierFusionActiveParameters: S5MegpoidCarrierFusionActiveParameters?,
@@ -123,7 +124,10 @@ class S5MegpoidModelOperatorPreparation internal constructor(
 ) {
     /** Runtime-owned native table containing all nine VTMG weight/bias pairs. */
     val nativeNamedLayerParameterSet: S5MegpoidNativeParameterSet
-        get() = ownerRuntime.nativeNamedLayerParameterSet
+        get() {
+            ownerRuntime.requireOpenForOperatorBundle()
+            return nativeParameterSet
+        }
 
     /** Reset both independently stateful operator graphs at an utterance boundary. */
     fun resetHistories() {
