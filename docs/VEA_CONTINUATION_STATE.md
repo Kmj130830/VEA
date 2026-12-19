@@ -421,6 +421,10 @@ Commits:
 - `deb11b0`: add sample-level overlap-add processor.
 - `c1e99e7`: test current frame storage, previous-frame accumulation,
   output window, unsigned cursor wrap and undersized buffers.
+- `54da0a8`: seed the prior-frame test data at the exact native source span
+  (history slot 0, sample indices 4–7).
+- `4c44963`: rename the source-offset test to describe the corrected
+  source/destination separation.
 
 The C7AD0 callsite passes the inverse-state wrapper from render-root
 `+0x80` to C740, the source spectrum from render-root `+0x4F8`, and the
