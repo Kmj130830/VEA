@@ -3,9 +3,9 @@ package com.kmj.vea.engine
 /**
  * Builds the integer stage/offset schedule written by FUN_180082220.
  *
- * The companion Float coefficient buffer is intentionally not built here.
- * The native routine fills that buffer with a separate, recursive
- * sine/cosine layout whose complete indexing contract is still under study.
+ * The companion Float coefficient buffer is built separately by
+ * S5MegpoidNativeFftCoefficientTableBuilder. This class models only the
+ * integer schedule writes performed by FUN_180082220.
  */
 object S5MegpoidNativeFftStageScheduleBuilder {
     fun buildIntegerSchedule(fftSize: Int): IntArray {
