@@ -329,11 +329,42 @@ Commits:
 - `f080c78`: add inverse FFT frame normalizer.
 - `24b7453`: test inverse FFT frame normalization.
 
-The code does not yet implement inverse FFT execution or overlap-add. The
-inverse state's setup/configuration helper `FUN_18012C730` is being added to
-the focused Ghidra trace so the ring length, cursor, window, and frame geometry
-can be established before porting the overlap stage.
+The exact C740 inverse-state fields are now partially mapped:
+- +0x08 FFT size; +0x28 executor object; +0x30 executor context address;
+  +0x38 Float work-array pointer.
+- +0x60 output window; +0x78 overlap-history ring pointer.
+- +0x1C ring mask; +0x20 frame write cursor; +0x90 odd-bin sign flag.
+- Ring writes use `((cursor & mask) * fftSize) + sampleIndex`, then the
+  cursor advances per frame. C740 clears/prepares the output frame, sums
+  prior overlapping ring slots, and applies the output window.
 
+Important correction: `FUN_18012C730` is not the inverse-state initializer;
+it only sets byte +0x1499 in the adjacent B150 phase-state object.
+`FUN_18012B450` and `FUN_18012B470` are array-copy helpers for that adjacent
+object. The actual inverse-state allocation/initialization owner remains
+unknown. The Ghidra trace is being extended with the clear helper
+`FUN_18000FA00`, the render wrapper caller `FUN_180126C20`, and context
+accessor `FUN_1800C4730` to narrow that ownership boundary.
+
+## Inverse overlap-state field map refinement
+
+The expanded trace confirms the C740 state layout and corrects an earlier
+assumption about C730. C730 only sets the adjacent B150 object's flag at
++0x1499; it does not initialize the inverse transform state. B450/B470 copy
+arrays from the adjacent object. C740's own overlap-history fields are
++0x78 pointer, +0x1C mask, and +0x20 cursor. The index for each sample is
+`((cursor & mask) * fftSize) + sampleIndex`; the cursor is advanced once
+per inverse frame.
+
+The inverse output process writes current pre-clear-frame values times the
+normalized inverse sample into the current history slot, prepares/clears the
+output frame using `FUN_18000FA00`, sums prior overlapping slots, and applies
+the +0x60 window. This expression is directly visible in the decompilation,
+but the meaning of the incoming `param_3` samples and the helper's clear mode
+remain open.
+
+The trace extension for `FUN_18000FA00`, `FUN_180126C20`, and
+`FUN_1800C4730` is pending.
 ## Next small steps
 
 1. Validate the latest recursive interpolation and one-sided spectrum handoff with Android Push/PR CI.
