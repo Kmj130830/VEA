@@ -42,7 +42,7 @@ class S5MegpoidNativeFft512StageCallPlanTest {
             listOf(64, 120, 96, 120, 120, 0, 120, 96, 120, 96, 64, 120, 96, 120, 120, 64, 120, 120, 96, 120),
             calls.map { it.coefficientOffsetFloats }
         )
-        assertEquals(listOf(0x80, 0x80, 0x80), calls.mapNotNull { it.nativeLengthArgument })
+        assertEquals(listOf(0x80, 0x80, 0x80, 0x80), calls.mapNotNull { it.nativeLengthArgument })
         assertEquals(20, calls.size)
     }
 
