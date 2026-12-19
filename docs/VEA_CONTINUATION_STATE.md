@@ -422,9 +422,32 @@ Commits:
 - `c1e99e7`: test current frame storage, previous-frame accumulation,
   output window, unsigned cursor wrap and undersized buffers.
 
-The next work is to trace the inverse-state pointer at render-root +0x20 and
-the per-frame +0x48 frame-value vector producer before wiring this processor
-into the normal render path.
+The C7AD0 callsite passes the inverse-state wrapper from render-root
+`+0x80` to C740, the source spectrum from render-root `+0x4F8`, and the
+current output-frame pointer in its third argument (R8/RBX at callsite
+`0x1800CCAFD`). The next work is to trace creation of the wrapper stored at
+`+0x80` and preparation/ownership of the inner state's +0x48 frame-value
+vector before wiring this processor into the normal render path.
+## Render-to-inverse-transform callsite mapping
+
+The disassembly of `FUN_1800C7AD0` at callsite `0x1800CCAFD` confirms
+the three C740 arguments:
+- RCX = render-root `+0x80`: inverse-state wrapper pointer.
+- RDX = render-root `+0x4F8`: source one-sided spectrum pointer.
+- R8 = RBX: current frame output pointer.
+
+C740 then dereferences its first argument to reach the inverse state whose
+internal fields include +0x38 transform work array, +0x48 frame-value vector,
+and +0x78 overlap history. This is distinct from the render-root offsets
+above. The previous continuation text that placed the inverse-state wrapper
+at render-root +0x20 was incorrect; it is corrected to +0x80.
+
+The Ghidra target list now also includes `FUN_1800925F0`, an API wrapper
+calling `FUN_180126C20`, and the `FUN_1800AE770/AE8E0/AE950` wrapper methods
+which call the render context accessor `FUN_1800C4730`. Their analysis is
+pending and should help trace owner construction without assuming the
+inverse-state allocation path.
+
 ## Next small steps
 
 1. Validate the latest recursive interpolation and one-sided spectrum handoff with Android Push/PR CI.
