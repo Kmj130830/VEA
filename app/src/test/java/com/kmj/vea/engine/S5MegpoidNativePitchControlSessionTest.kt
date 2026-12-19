@@ -1,0 +1,124 @@
+package com.kmj.vea.engine
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class S5MegpoidNativePitchControlSessionTest {
+    private fun session(historyDelayFrames: Int = 1): S5MegpoidNativePitchControlSession {
+        val excitation = S5MegpoidForwardExcitationSession(
+            excitationGenerator = S5MegpoidExcitationGenerator(
+                phaseScale = 32_000f,
+                periodScale = 16_000f,
+                sineDenominatorThreshold = Float.fromBits(0x358637bd),
+                wrapPhase = true,
+                gaussianNoise = { 0f }
+            ),
+            fftSize = 8,
+            hopSamples = 4,
+            frameWindow = FloatArray(8) { 1f },
+            nativeHistoryAlignment = true
+        )
+        val pitchBounds = S5MegpoidFramePitchBounds(
+            minimumPitchCents = -1049f,
+            maximumPitchCents = 1200f,
+            minimumAllowedPitchCents = -3600f,
+            maximumAllowedPitchCents = 1200f
+        )
+        return S5MegpoidNativePitchControlSession(
+            excitationSession = excitation,
+            phaseTrackAccumulator = S5MegpoidPhaseTrackAccumulator(
+                frameSamples = 4,
+                sampleRateHz = 32_000
+            ),
+            thetaHistory = S5MegpoidThetaCenterHistoryBuffer(historyDelayFrames),
+            pitchBounds = pitchBounds
+        )
+    }
+
+    @Test
+    fun sendsOneConvertedF0ToExcitationAndRawPhaseBeforeDelayedSelection() {
+        val session = session(historyDelayFrames = 1)
+
+        val first = session.processFrame(
+            pitchCents = 0f,
+            phaseHistoryFlagAt1F71 = true,
+            phaseOverrideFlagAtDb2 = false
+        )
+        val second = session.processFrame(
+            pitchCents = 1200f,
+            phaseHistoryFlagAt1F71 = true,
+            phaseOverrideFlagAtDb2 = false
+        )
+
+        assertEquals(440f, first.fundamentalFrequencyHz, 1e-5f)
+        assertEquals(880f, second.fundamentalFrequencyHz, 1e-4f)
+        assertEquals(4, first.excitation.providerExcitationSamples.size)
+        assertEquals(4, second.excitation.providerExcitationSamples.size)
+        assertEquals(1L, first.excitation.processedFrameCount)
+        assertEquals(2L, second.excitation.processedFrameCount)
+
+        // The enabled history mode intentionally selects theta one frame newer
+        // than the F0 lane. The first F0 read comes from the zero-filled slot.
+        assertEquals(first.rawPhaseTrack.rawThetaCenterRadians,
+            first.delayedThetaAndF0.thetaCenterRadians, 0f)
+        assertEquals(0f, first.delayedThetaAndF0.fundamentalFrequencyHz, 0f)
+        assertEquals(second.rawPhaseTrack.rawThetaCenterRadians,
+            second.delayedThetaAndF0.thetaCenterRadians, 0f)
+        assertEquals(440f, second.delayedThetaAndF0.fundamentalFrequencyHz, 1e-5f)
+        assertTrue(first.rawPhaseTrack.phaseTrackingEnabled)
+        assertTrue(second.rawPhaseTrack.phaseTrackingEnabled)
+    }
+
+    @Test
+    fun usesCallbackNanClampBeforeF0ConversionAndCanDisableRawPhaseAdvance() {
+        val session = session(historyDelayFrames = 0)
+
+        val frame = session.processFrame(
+            pitchCents = Float.NaN,
+            phaseHistoryFlagAt1F71 = false,
+            phaseOverrideFlagAtDb2 = false,
+            phaseTrackingEnabled = false
+        )
+
+        assertEquals(-6900f, frame.clampedPitchCents, 0f)
+        assertEquals(
+            S5MegpoidFramePitchConverter.fromPitchCents(-6900f,
+                S5MegpoidFramePitchBounds(
+                    minimumPitchCents = -1049f,
+                    maximumPitchCents = 1200f,
+                    minimumAllowedPitchCents = -3600f,
+                    maximumAllowedPitchCents = 1200f
+                )
+            ),
+            frame.fundamentalFrequencyHz,
+            0f
+        )
+        assertFalse(frame.rawPhaseTrack.phaseTrackingEnabled)
+        assertEquals(0f, frame.rawPhaseTrack.rawThetaCenterRadians, 0f)
+        assertEquals(0f, frame.delayedThetaAndF0.thetaCenterRadians, 0f)
+        assertEquals(frame.fundamentalFrequencyHz,
+            frame.delayedThetaAndF0.fundamentalFrequencyHz, 0f)
+    }
+
+    @Test
+    fun resetClearsExcitationPhaseStateRawPhaseStateAndThetaHistoryTogether() {
+        val session = session(historyDelayFrames = 1)
+        session.processFrame(0f, true, false)
+        session.processFrame(1200f, true, false)
+
+        session.reset(
+            excitationInitialPhaseRadians = 0.2f,
+            rawPhaseInitialRadians = 0.5f,
+            initialPreviousFrequencyHz = 330f
+        )
+
+        val afterReset = session.processFrame(0f, true, false)
+        assertEquals(1L, afterReset.excitation.processedFrameCount)
+        assertEquals(330f, afterReset.rawPhaseTrack.previousFrequencyHz, 0f)
+        assertEquals(0f, afterReset.delayedThetaAndF0.fundamentalFrequencyHz, 0f)
+        assertEquals(afterReset.rawPhaseTrack.rawThetaCenterRadians,
+            afterReset.delayedThetaAndF0.thetaCenterRadians, 0f)
+    }
+}
