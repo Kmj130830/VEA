@@ -520,6 +520,11 @@ Android commits:
 - `c985087`: correct the small-plan buffer length expectation.
 - `98ccd09`: correct the 512-point expected schedule prefix (`schedule[0]=128`, while the 256-point plan has 64). Earlier CI failures at line 28 were caused by this test fixture mismatch; the corrected 98ccd09 Push and PR runs both passed.
 
+The final payload composer and additional coverage are now committed:
+- `c64f180`: `S5MegpoidNativeFftPlanDescriptorBuilder` + payload data class.
+- `746350d`: tests for final prepared-prefix metadata at N=4/8/512.
+- `0894e27`: correct stage-schedule builder comment now that Float builder exists.
+- `a0dadcf`: test coefficient-table sizes and finite values across power-of-two plans through 8192.
 Android now composes the integer and Float arrays into the logical
 `S5MegpoidNativeFftPlanDescriptorPayload` through
 `S5MegpoidNativeFftPlanDescriptorBuilder`. It also applies the final
