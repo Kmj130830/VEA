@@ -285,7 +285,10 @@ the batch function initializes the two double histories per state and then
 processes four values at a time plus a scalar tail. The Android
 `buildRecursive` helper ports this recurrence while keeping the raw-kernel
 buffer, double accumulator trace, and final float output separately visible.
-It does not yet port the surrounding batch scheduler or FFT execution.
+Tests cover lengths 1 through 7 to exercise both four-wide batch-sized vectors
+and the scalar-tail lengths, while the Kotlin implementation deliberately
+remains scalar. The helper does not yet port the surrounding batch scheduler
+or FFT execution.
 
 Several index/control fields in this structure are still opaque, and the
 complete transform schedule (including the batched implementation) has not
