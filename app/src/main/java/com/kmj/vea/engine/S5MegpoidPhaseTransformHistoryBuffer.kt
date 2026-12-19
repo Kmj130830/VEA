@@ -34,14 +34,12 @@ class S5MegpoidPhaseTransformHistoryBuffer(
     }
 
     /** Logical sample position to which the next frame will be appended. */
-    @Synchronized
     val writeCursorSamples: Long
-        get() = writeCursorSamplesValue
+        @Synchronized get() = writeCursorSamplesValue
 
     /** Total phase samples appended since the current transform state was reset. */
-    @Synchronized
     val totalSamplesWritten: Long
-        get() = totalSamplesWrittenValue
+        @Synchronized get() = totalSamplesWrittenValue
 
     /**
      * Writes a complete raw/overridden phase track in sample order.
