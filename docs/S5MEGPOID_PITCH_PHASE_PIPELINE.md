@@ -16,8 +16,12 @@ VSM-composed Note pitch cents
   -> native pitch clamp and cents-to-F0 conversion
   -> excitation provider hop
   -> raw phase-track generation from current/previous F0
+  -> midpoint phase sample + current F0
   -> delayed theta/F0 history selection
-  -> when root +0x1F71 is enabled:
+       -> selected theta_ctr + delayed F0
+       -> typed VTB2 multipart modulation table
+       -> active multipart output-head accumulation
+  -> separately, when root +0x1F71 is enabled:
        FUN_18012B310 / FUN_18012B620 per-state phase transform
          -> phase history append and lag/reference selection
          -> direct or recursive interpolation
@@ -29,6 +33,16 @@ The \`S5MegpoidNativePitchPhasePipelineSession\` passes the same frame F0 and
 raw phase track from the pitch-control result into the per-state transform.
 It also validates the transform's next history-window coordinates before
 advancing excitation, pitch, or raw-phase state.
+
+The ordinary multipart theta_ctr is a different branch. Native reads the
+midpoint sample from the accumulated raw phase track, stores it with current
+F0 in the +0xCD6 two-float ring, then selects delayed theta/F0 using
++0x1F71 and +0xDB2. That selected pair is now accepted directly by
+S5MegpoidRuntimeOptionsDescriptor.buildMultipartOutputModulation() and
+the typed processExplicitPhoneScheduleToPcmWithPitchControls(...,
+delayedThetaAndF0, ...) entry point. The same pair can therefore reach the
+VTB2 multipart output rotation without reconstructing or re-pairing scalar
+controls at the call site.
 
 ## Render-state gate
 
@@ -60,13 +74,14 @@ editor input remain explicit in
 
 ## Deliberate non-claims / remaining work
 
-- The transform uses \`S5MegpoidForwardRealFft\` as a portable reference kernel.
-  This is not yet the embedded vendor \`FUN_180040630\` executor, aligned plan
+- The transform uses `S5MegpoidForwardRealFft` as a portable reference kernel.
+  This is not yet the embedded vendor `FUN_180040630` executor, aligned plan
   table, workspace lifecycle, or differential numeric parity.
-- The per-state B620 complex spectrum is not automatically substituted for
-  the delayed raw \`theta_ctr\`, the multipart output-head feature tensor, or
-  the final VTB2 acoustic spectrum.
-- The VTMG \`pre1/pre2/convN/condN/linear\` tensors and the generic nine-stage
+- The B620 one-sided complex spectrum is separate from scalar `theta_ctr`.
+  Its complete downstream consumer path and native FFT numeric parity remain
+  open; it is not assumed to be the multipart rotation input or final acoustic
+  spectrum.
+- The VTMG `pre1/pre2/convN/condN/linear` tensors and the generic nine-stage
   frame graph remain separate until an active renderer descriptor mapping is
   proven from native call/dataflow evidence.
 - The complete note/phoneme-to-feature conditioning, live render-state
