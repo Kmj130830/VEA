@@ -87,20 +87,22 @@ object S5MegpoidNativeFftReverseDirectionPreStage {
             recurrenceOne = (c5 + recurrenceOne) * coefficientTwo
             recurrenceFour = (c6 + recurrenceFour) * coefficientThree
             val x24 = work[rightBase + l2 - 2] + work[rightBase - 2 - l2]
-            val x35 = work[rightBase - 2 - l2] - work[rightBase + l2 - 2]
+            val x30 = work[rightBase - 2 - l2] - work[rightBase + l2 - 2]
             val x9 = work[rightBase + 1 - l2] - work[rightBase + l2 + 1]
             val x18 = work[rightBase + 1 - l2] + work[rightBase + l2 + 1]
             recurrenceThree = (c7 + recurrenceThree) * coefficientThree
             val x11 = work[rightBase + l2 * 2] + work[rightBase]
             val x20 = work[rightBase - l2] + work[rightBase + l2]
             val x33 = work[rightBase - l2] - work[rightBase + l2]
+            val x32 = work[rightBase] - work[rightBase + l2 * 2]
             val x28 = work[rightBase] - work[rightBase + l2 * 2]
             val x16 = work[rightBase - 2] + work[rightBase + l2 * 2 - 2]
             val x26 = work[rightBase - 2] - work[rightBase + l2 * 2 - 2]
             val x14 = work[rightBase + l2 * 2 - 1] + work[rightBase - 1]
-            val x30 = work[rightBase - 1] - work[rightBase + l2 * 2 - 1]
+            val x26 = work[rightBase - 1] - work[rightBase + l2 * 2 - 1]
             val x19 = work[rightBase + l2 * 2 + 1] + work[rightBase + 1]
             val x31 = work[rightBase + 1] - work[rightBase + l2 * 2 + 1]
+            val x34 = work[rightBase + l2 - 1] - work[rightBase - 1 - l2]
 
             work[rightBase - 2 - l2] = x16 + x24
             work[rightBase - 1 - l2] = x22 - x14
