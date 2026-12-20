@@ -179,9 +179,9 @@ object S5MegpoidNativeFftReverseDirectionPreStage {
         }
 
         val f11 = (recurrenceOne + coefficientOne) * coefficientTwo
-        val f10 = (recurrenceTwo + coefficientOne) * coefficientTwo
+        val tailF10 = (recurrenceTwo + coefficientOne) * coefficientTwo
         val f14 = (recurrenceFour - coefficientOne) * coefficientThree
-        val f12 = (recurrenceThree - coefficientOne) * coefficientThree
+        val tailF12 = (recurrenceThree - coefficientOne) * coefficientThree
         val l5 = q * 5
         val l7 = q * 7
         val l3 = q * 3
@@ -202,10 +202,10 @@ object S5MegpoidNativeFftReverseDirectionPreStage {
         val a23b = a23 - a21
         work[l3 - 1] = a27 + a15
         work[l3 - 2] = a19 - a25
-        work[l5 - 2] = f10 * a29 - f11 * a31
-        work[l5 - 1] = f10 * a31 + f11 * a29
-        work[l7 - 2] = f12 * a23b + f14 * a9b
-        work[l7 - 1] = f14 * a23b - f12 * a9b
+        work[l5 - 2] = tailF10 * a29 - f11 * a31
+        work[l5 - 1] = tailF10 * a31 + f11 * a29
+        work[l7 - 2] = tailF12 * a23b + f14 * a9b
+        work[l7 - 1] = f14 * a23b - tailF12 * a9b
 
         val b15 = work[l5] + work[q]
         val b21 = work[q] - work[l5]
@@ -244,10 +244,10 @@ object S5MegpoidNativeFftReverseDirectionPreStage {
         work[l3 + 2] = c15 - c27
         val c19b = c19 - c17
         val c21b = c21 - c29
-        work[l5 + 2] = f11 * c25 - f10 * c8b
-        work[l5 + 3] = f11 * c8b + f10 * c25
-        work[l7 + 3] = f12 * c19b - f14 * c21b
-        work[l7 + 2] = f14 * c19b + f12 * c21b
+        work[l5 + 2] = f11 * c25 - tailF10 * c8b
+        work[l5 + 3] = f11 * c8b + tailF10 * c25
+        work[l7 + 3] = tailF12 * c19b - f14 * c21b
+        work[l7 + 2] = f14 * c19b + tailF12 * c21b
 
         require(work.take(fftSize).all { it.isFinite() }) {
             "The reverse-direction FFT pre-stage produced a non-finite value."
