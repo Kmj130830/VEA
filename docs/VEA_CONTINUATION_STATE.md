@@ -945,9 +945,11 @@ New typed handoff code:
 - `S5MegpoidModelOperatorPreparation.processExplicitPhoneScheduleToPcmWithPitchControls(..., delayedThetaAndF0, ...)`.
 
 The runtime-options test compares every modulation table field from the typed
-pair overload against the existing scalar-input builder. Android CI for this
-new overload is still to be checked; do not mark it verified until the latest
-run completes.
+pair overload against the existing scalar-input builder. The model-operator
+preparation also accepts the full `S5MegpoidNativePitchPhasePipelineFrame` and
+routes its `pitchControl.delayedThetaAndF0` pair directly into the VTB2
+multipart path. The Android workflow for the latest code commit is queued or
+running and must pass before this overload is marked verified.
 
 ### New incremental implementation — VSM pitch-window bridge
 
