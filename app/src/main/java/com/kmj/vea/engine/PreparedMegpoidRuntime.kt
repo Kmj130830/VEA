@@ -449,12 +449,35 @@ data class PreparedMegpoidRuntime(
      * geometry are checked against the selected model before any state is
      * allocated. The render-root theta delay remains explicit.
      */
+    /**
+     * Creates the recovered positive-direction forward real FFT path for the
+     * supplied Megpoid model size. The 1024-point path includes F170, the
+     * FUN_180081080/FUN_1800800C0 staged core, and the 1024 B930 reorder.
+     *
+     * Numeric parity against the vendor FFT executor remains under validation;
+     * callers must opt into this adapter explicitly.
+     */
+    fun createNativeMegpoidForwardRealFftKernel(): S5MegpoidForwardRealFftKernel {
+        val fftSize = spectrumOutputShape.fftSize
+        require(fftSize == 4 || fftSize == 8 || fftSize == 16 ||
+            fftSize == 32 || fftSize == 1024) {
+            "No composed native forward FFT kernel is registered for size $fftSize."
+        }
+        return S5MegpoidNativeForwardRealFftAdapter(
+            fftSize = fftSize,
+            plan = S5MegpoidNativeFftPlanDescriptorBuilder.build(fftSize),
+            complexKernel = S5MegpoidNativeFftComplexDirectionKernelSelector
+        )
+    }
+
     fun createNativeMegpoidPitchPhasePipelineSession(
         historyDelayFrames: Int,
         phaseTransformConfiguration: S5MegpoidNativePhaseTransformStateConfiguration,
         initialRawPhaseRadians: Float = 0f,
         initialPreviousFrequencyHz: Float = 0f,
-        randomSeed: Int = S5MegpoidNativeMersenneTwister.DEFAULT_SEED
+        randomSeed: Int = S5MegpoidNativeMersenneTwister.DEFAULT_SEED,
+        forwardFftKernel: S5MegpoidForwardRealFftKernel =
+            S5MegpoidForwardRealFft(phaseTransformConfiguration.fftSize)
     ): S5MegpoidNativePitchPhasePipelineSession {
         require(phaseTransformConfiguration.frameSampleCount == runtimeOptions.param3) {
             "Phase-transform frame hop does not match the selected VTB2 param[3]."
@@ -472,8 +495,12 @@ data class PreparedMegpoidRuntime(
             initialPreviousFrequencyHz = initialPreviousFrequencyHz,
             randomSeed = randomSeed
         )
+        require(forwardFftKernel.fftSize == phaseTransformConfiguration.fftSize) {
+            "Injected forward FFT size must match the native phase-transform configuration."
+        }
         val phaseTransform = S5MegpoidNativePerStatePhaseTransformSession(
-            configuration = phaseTransformConfiguration
+            configuration = phaseTransformConfiguration,
+            forwardFft = forwardFftKernel
         )
         return S5MegpoidNativePitchPhasePipelineSession(
             pitchControlSession = pitchControl,
