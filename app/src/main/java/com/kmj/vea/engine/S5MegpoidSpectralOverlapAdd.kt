@@ -78,6 +78,10 @@ class S5MegpoidSpectralOverlapAdd(
         require(inverseFft.fftSize == fftSize && inverseFft.binCount == fftSize / 2 + 1) {
             "The injected inverse FFT kernel does not match the overlap-add FFT geometry."
         }
+        require(inverseFft.postTransformScale.isFinite() &&
+            inverseFft.postTransformScale > 0f) {
+            "The inverse FFT post-transform scale must be finite and positive."
+        }
     }
 
     /** Number of samples emitted by each processSpectrum/processFrame call. */
@@ -90,8 +94,19 @@ class S5MegpoidSpectralOverlapAdd(
 
     /** Converts model-produced complex bins and emits one output block. */
     @Synchronized
-    fun processSpectrum(interleavedSpectrum: FloatArray): FloatArray =
-        processFrame(inverseFft.transform(interleavedSpectrum, alternatingBinSignAt90))
+    fun processSpectrum(interleavedSpectrum: FloatArray): FloatArray {
+        val inverseFrame = inverseFft.transform(
+            interleavedSpectrum,
+            alternatingBinSignAt90
+        )
+        val scale = inverseFft.postTransformScale
+        val outputFrame = if (scale == 1f) {
+            inverseFrame
+        } else {
+            FloatArray(fftSize) { sample -> inverseFrame[sample] * scale }
+        }
+        return processFrame(outputFrame)
+    }
 
     /**
      * Accepts an already inverse-transformed N-sample frame.
