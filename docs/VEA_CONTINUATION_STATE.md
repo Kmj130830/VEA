@@ -929,7 +929,7 @@ Completion requires:
 
 ### New incremental implementation — VSM pitch-window bridge
 
-\`S5MegpoidNativePitchPhasePipelineSession.processComposedPitchWindow()\` now
+`S5MegpoidNativePitchPhasePipelineSession.processComposedPitchWindow()` now
 accepts the owned VSM-composed pitch snapshot and one explicit phase selector
 per frame. It runs pitch-control and the conditional B620 phase path in the
 same frame order. Before processing the first frame, it validates the selector
@@ -939,7 +939,7 @@ later selector schedule from leaving only the earlier pitch frames consumed.
 Tests compare the window method with the same frames processed individually
 and verify that a selector-count mismatch leaves both stateful sessions at
 frame zero. The Android workflow for commit
-\`3b18e1a97590c560741f9648cc0762777f31646a\` is the validation run to check.
+`3b18e1a97590c560741f9648cc0762777f31646a` is the validation run to check.
 
-G2P remains deferred until the model is complete. The Japanese ん phone remains
-exactly \`N\\\` (one ASCII backslash).
+G2P remains deferred until the model is complete. The Japanese ん phone is
+exactly `N\` (one ASCII backslash).
