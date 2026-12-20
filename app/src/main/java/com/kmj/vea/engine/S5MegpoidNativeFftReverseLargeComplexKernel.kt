@@ -59,13 +59,14 @@ object S5MegpoidNativeFftReverseLargeComplexKernel :
             fftSize = fftSize
         )
 
-        // Reproduce the C1C0 selector rather than guessing an output permutation.
-        // 1024 >> 2 = 256 -> 64 -> 16 -> 4, so selector != 8 and no swaps occur.
-        var selector = fftSize ushr 2
-        while (selector > 8) selector = selector ushr 2
-        check(selector == 4) {
-            "The 1024-point C1C0 branch selector changed; a reverse post-stage port is required."
-        }
+        // FUN_18007C1C0 selector 4 enters its schedule-driven else branch.
+        // This swaps complex pairs and toggles imaginary sign bits from the
+        // native int schedule; it is not the selector==8 special branch.
+        S5MegpoidNativeFftReverseDirectionPostStage1024.apply(
+            fftSize = fftSize,
+            work = work,
+            integerSchedule = integerSchedule
+        )
 
         require(work.take(fftSize).all { it.isFinite() }) {
             "The reverse 1024-point complex core produced a non-finite value."
