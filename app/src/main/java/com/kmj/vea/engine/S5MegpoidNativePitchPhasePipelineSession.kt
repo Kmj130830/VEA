@@ -134,6 +134,25 @@ class S5MegpoidNativePitchPhasePipelineSession(
     }
 
     /**
+     * Processes one render frame using the exact four native phase-track
+     * flags copied from VTB2 options into the render root.
+     */
+    @Synchronized
+    fun processFrame(
+        pitchCents: Float,
+        phaseTrackGate: S5MegpoidNativePhaseTrackGate,
+        phaseOverrideFlagAtDb2: Boolean,
+        phaseTransformSelector: Int
+    ): S5MegpoidNativePitchPhasePipelineFrame =
+        processFrame(
+            pitchCents = pitchCents,
+            phaseHistoryFlagAt1F71 = phaseTrackGate.phaseHistoryFlagAt1F71,
+            phaseOverrideFlagAtDb2 = phaseOverrideFlagAtDb2,
+            phaseTransformSelector = phaseTransformSelector,
+            phaseTrackingEnabled = phaseTrackGate.phaseTrackingEnabled
+        )
+
+    /**
      * Processes one VSM-composed Note pitch window through pitch-control and
      * the optional per-state phase transform in absolute frame order.
      *
