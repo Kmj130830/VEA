@@ -90,6 +90,72 @@ class S5MegpoidNativePitchPhasePipelineSessionTest {
     }
 
     @Test
+    fun derivesPhaseTrackAndB620GatesFromBoundVtb2Options() {
+        val enabled = S5MegpoidNativePitchPhasePipelineSession(
+            pitchControlSession = pitchControlSession(),
+            phaseTransformSession = phaseTransformSession(),
+            nativePhaseActivationFlags = S5MegpoidNativePhaseTrackActivationFlags(
+                phaseTrackPathEnabled = true,
+                phaseHistoryFlagAt1F71 = true
+            )
+        )
+        val enabledFrame = enabled.processFrame(
+            pitchCents = 0f,
+            phaseOverrideFlagAtDb2 = false,
+            phaseTransformSelector = 3
+        )
+        assertTrue(enabledFrame.pitchControl.rawPhaseTrack.phaseTrackingEnabled)
+        assertTrue(enabledFrame.phaseTransform != null)
+        assertEquals(1L, enabled.processedFrameCount)
+        assertEquals(1L, enabled.processedPhaseTransformFrameCount)
+
+        val disabled = S5MegpoidNativePitchPhasePipelineSession(
+            pitchControlSession = pitchControlSession(),
+            phaseTransformSession = phaseTransformSession(),
+            nativePhaseActivationFlags = S5MegpoidNativePhaseTrackActivationFlags(
+                phaseTrackPathEnabled = false,
+                phaseHistoryFlagAt1F71 = false
+            )
+        )
+        val disabledFrame = disabled.processFrame(
+            pitchCents = 0f,
+            phaseOverrideFlagAtDb2 = false,
+            phaseTransformSelector = 3
+        )
+        assertFalse(disabledFrame.pitchControl.rawPhaseTrack.phaseTrackingEnabled)
+        assertEquals(0f, disabledFrame.pitchControl.delayedThetaAndF0.thetaCenterRadians, 0f)
+        assertEquals(440f, disabledFrame.pitchControl.delayedThetaAndF0.fundamentalFrequencyHz, 1e-4f)
+        assertEquals(-1, disabledFrame.pitchControl.delayedThetaAndF0.writtenSlot)
+        assertEquals(null, disabledFrame.phaseTransform)
+        assertEquals(1L, disabled.processedFrameCount)
+        assertEquals(0L, disabled.processedPhaseTransformFrameCount)
+    }
+
+    @Test
+    fun rejectsPerFrameFlagsThatContradictBoundVtb2OptionsBeforeMutation() {
+        val session = S5MegpoidNativePitchPhasePipelineSession(
+            pitchControlSession = pitchControlSession(),
+            phaseTransformSession = phaseTransformSession(),
+            nativePhaseActivationFlags = S5MegpoidNativePhaseTrackActivationFlags(
+                phaseTrackPathEnabled = false,
+                phaseHistoryFlagAt1F71 = false
+            )
+        )
+
+        assertThrows(IllegalArgumentException::class.java) {
+            session.processFrame(
+                pitchCents = 0f,
+                phaseHistoryFlagAt1F71 = true,
+                phaseOverrideFlagAtDb2 = false,
+                phaseTransformSelector = 3,
+                phaseTrackingEnabled = true
+            )
+        }
+        assertEquals(0L, session.processedFrameCount)
+        assertEquals(0L, session.processedPhaseTransformFrameCount)
+    }
+
+    @Test
     fun rejectsDifferentFrameHopsBeforeAnyFrameIsConsumed() {
         val pitch = pitchControlSession()
         val mismatchedPhase = S5MegpoidNativePerStatePhaseTransformSession(
