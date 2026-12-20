@@ -68,6 +68,31 @@ class S5MegpoidNativeForwardRealFftAdapterTest {
     }
 
     @Test
+    fun runsTheComposedMegpoid1024ForwardRealFftStagesInto513Bins() {
+        val plan = S5MegpoidNativeFftPlanDescriptorBuilder.build(1024)
+        val kernel = S5MegpoidNativeForwardRealFftAdapter(
+            fftSize = 1024,
+            plan = plan,
+            complexKernel = S5MegpoidNativeFftComplexDirectionKernelSelector
+        )
+        val input = FloatArray(1024) { index ->
+            (kotlin.math.sin(index * 0.03125) * 0.75 +
+                kotlin.math.cos(index * 0.0078125) * 0.2).toFloat()
+        }
+        val before = input.copyOf()
+
+        val output = kernel.transform(input)
+
+        assertEquals(513, kernel.binCount)
+        assertEquals(1026, output.size)
+        assertTrue(output.all { it.isFinite() })
+        assertEquals(0f, output[1], 0f)
+        assertEquals(0f, output[1025], 0f)
+        assertArrayEquals(before, input, 0f)
+        assertTrue(output.indices.any { output[it] != 0f })
+    }
+
+    @Test
     fun rejectsPlanForAnotherFftSizeBeforeTransform() {
         val wrongPlan = plan()
         val calls = intArrayOf(0)
