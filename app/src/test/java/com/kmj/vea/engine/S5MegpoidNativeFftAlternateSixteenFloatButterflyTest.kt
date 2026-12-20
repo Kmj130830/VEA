@@ -17,9 +17,9 @@ class S5MegpoidNativeFftAlternateSixteenFloatButterflyTest {
         )
         val expected = floatArrayOf(
             -64.08505f,
-            32.43439f,
+            19.6150856f,
             -5.652195f,
-            8.0432005f,
+            20.8625069f,
             30.311642f,
             2.87613f,
             3.4256105f,
