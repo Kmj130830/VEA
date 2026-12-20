@@ -379,7 +379,11 @@ public class ExportS5PitchTrackTrace extends GhidraScript {
             out.println();
             out.println("The following offsets are byte offsets from the render-root pointer.");
             out.println("Their semantics are only as specific as the call/dataflow evidence listed here:");
-            out.println("- +0x1F80: raw phase-track pointer passed as B620 input.");
+            out.println("- +0x07E0: ordinary accumulated raw phase track; its midpoint sample enters the delayed theta/F0 ring.");
+            out.println("- +0x0180: history delay in frames for the delayed theta/F0 selection.");
+            out.println("- +0x0CD2/+0x0CD3/+0x0CD4/+0x0CD6: delayed theta/F0 ring slot count, pair width, write cursor and data pointer.");
+            out.println("- +0x0DB2 and +0x1F71: independent selector flags for delayed theta/F0 alignment.");
+            out.println("- +0x1F80: separate raw phase-track pointer passed as B620 input.");
             out.println("- +0x3328: scalar per-state phase-transform object pointer.");
             out.println("- +0x3330: scalar per-state one-sided complex-spectrum destination passed to B620.");
             out.println("- +0x3420/+0x3428: begin/end pointers for the transform-state pointer array.");
@@ -388,11 +392,13 @@ public class ExportS5PitchTrackTrace extends GhidraScript {
             out.println("- +0x3570: double source read while calculating the scalar stored at +0x36A8; meaning is not yet assigned.");
             out.println("- +0x3678: frame-validity fallback scalar.");
             out.println("- +0x3684/+0x3690: frame-control index stride and value-array pointer used before the +0x36A8 store.");
-            out.println("- +0x36A8: interpolated per-frame scalar stored immediately before optional B620 dispatch; not yet equated with theta_ctr.");
+            out.println("- +0x36A8: interpolated per-frame control used by a later multi-state branch; it is distinct from the ring-selected theta_ctr.");
             out.println();
             long[] trackedRootOffsets = {
-                0x1f80L, 0x3328L, 0x3330L, 0x3412L, 0x3420L, 0x3428L,
-                0x3438L, 0x3570L, 0x3678L, 0x3684L, 0x3690L, 0x36a8L, 0x36c8L
+                0x07e0L, 0x0180L, 0x0cd2L, 0x0cd3L, 0x0cd4L, 0x0cd6L,
+                0x0db2L, 0x1f71L, 0x1f80L, 0x3328L, 0x3330L, 0x3412L,
+                0x3420L, 0x3428L, 0x3438L, 0x3570L, 0x3678L, 0x3684L,
+                0x3690L, 0x36a8L, 0x36c8L
             };
             LinkedHashMap<Address, Function> fieldFunctions = new LinkedHashMap<>();
             out.println("| Function | Entry | Address | Instruction | Matched root offset(s) |");
@@ -424,6 +430,27 @@ public class ExportS5PitchTrackTrace extends GhidraScript {
                     containing.getName(), containing.getEntryPoint(), instruction.getAddress(),
                     escape(instruction.toString()), String.join(", ", matchedOffsets));
             }
+            out.println();
+            out.println("## Focused render-worker windows around the B620 output pointer");
+            out.println();
+            Function renderWorker = findFunction("1800c7ad0");
+            if (renderWorker == null) {
+                out.println("- FUN_1800c7ad0 was not recovered.");
+            } else {
+                ArrayList<Instruction> renderInstructions = instructionsOf(renderWorker);
+                String[] focusAddresses = {
+                    "1800c8278", "1800c8d48", "1800c9043", "1800c9414",
+                    "1800c9729", "1800ca582"
+                };
+                for (String focusAddress : focusAddresses) {
+                    out.println("### Render-worker instruction window at " + focusAddress);
+                    out.println();
+                    int focusIndex = instructionIndex(renderInstructions, toAddr(focusAddress));
+                    printWindow(out, renderInstructions, focusIndex, 40, 48);
+                    out.println();
+                }
+            }
+
             out.println();
             out.println("## Decompilation of functions touching tracked render-root fields");
             out.println();
