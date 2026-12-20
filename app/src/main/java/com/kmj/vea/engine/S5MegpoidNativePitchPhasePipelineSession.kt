@@ -6,13 +6,14 @@ package com.kmj.vea.engine
  *
  * Native call order:
  * callback pitch -> clamped cents/F0 -> excitation and raw phase track ->
- * delayed theta/F0 history -> (when root +0x1F71 is enabled)
- * per-state FUN_18012B310/FUN_18012B620 transform.
+ * midpoint theta/current-F0 history write -> delayed theta/F0 selection ->
+ * multipart theta_ctr/F0 controls; separately, when root +0x1F71 is enabled,
+ * per-state FUN_18012B310/FUN_18012B620 phase-spectrum transform.
  *
- * [phaseTransform] is null when +0x1F71 is disabled. The delayed raw
- * theta/F0 pair is not relabelled as the transformed phase-state spectrum,
- * and neither output is claimed to be the final multipart theta_ctr or the
- * VTB2 acoustic spectrum.
+ * [phaseTransform] is null when +0x1F71 is disabled. The
+ * [pitchControl.delayedThetaAndF0] pair is the scalar control consumed by the
+ * multipart rotation path; it is not the separate B620 complex spectrum and
+ * is not the final VTB2 acoustic spectrum.
  */
 data class S5MegpoidNativePitchPhasePipelineFrame(
     val pitchControl: S5MegpoidNativePitchControlFrame,
