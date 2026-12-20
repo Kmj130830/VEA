@@ -74,7 +74,7 @@ class S5MegpoidNativePitchPhasePipelineSessionTest {
         assertEquals(440f, result.pitchControl.fundamentalFrequencyHz, 1e-4f)
         assertEquals(
             result.pitchControl.fundamentalFrequencyHz,
-            result.phaseTransform.interpolatedFrame.let { 440f },
+            result.phaseTransform.currentFrequencyHz,
             0f
         )
         assertEquals(4, result.pitchControl.rawPhaseTrack.frameSamples)
