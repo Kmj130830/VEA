@@ -103,6 +103,47 @@ class S5MegpoidNativePitchPhasePipelineSession(
     }
 
     /**
+     * Processes one VSM-composed Note pitch window through pitch-control and
+     * the optional per-state phase transform in absolute frame order.
+     *
+     * Selectors are supplied per frame because their upstream render-state
+     * binding is not inferred from the Note pitch curve. When +0x1F71 is
+     * enabled, every phase-history window is preflighted before the first
+     * pitch/excitation state is advanced.
+     */
+    @Synchronized
+    internal fun processComposedPitchWindow(
+        pitchWindow: VsmComposedNotePitchFrameSnapshot,
+        phaseHistoryFlagAt1F71: Boolean,
+        phaseOverrideFlagAtDb2: Boolean,
+        phaseTransformSelectors: IntArray,
+        phaseTrackingEnabled: Boolean = true
+    ): List<S5MegpoidNativePitchPhasePipelineFrame> {
+        require(phaseTransformSelectors.size == pitchWindow.frameCount) {
+            "Exactly one native phase selector is required for each composed pitch frame."
+        }
+        if (phaseHistoryFlagAt1F71) {
+            phaseTransformSession.validateNextFrames(phaseTransformSelectors)
+        }
+
+        val initialFrameCount = processedFrameCount
+        val frames = ArrayList<S5MegpoidNativePitchPhasePipelineFrame>(pitchWindow.frameCount)
+        for (frameIndex in 0 until pitchWindow.frameCount) {
+            frames += processFrame(
+                pitchCents = pitchWindow.frameAt(frameIndex).composedPitchCents,
+                phaseHistoryFlagAt1F71 = phaseHistoryFlagAt1F71,
+                phaseOverrideFlagAtDb2 = phaseOverrideFlagAtDb2,
+                phaseTransformSelector = phaseTransformSelectors[frameIndex],
+                phaseTrackingEnabled = phaseTrackingEnabled
+            )
+        }
+        check(processedFrameCount == Math.addExact(initialFrameCount, pitchWindow.frameCount.toLong())) {
+            "The composed pitch window did not advance the expected number of native frames."
+        }
+        return frames
+    }
+
+    /**
      * Resets excitation, raw phase, delayed theta/F0 and phase-transform
      * histories together. The +0x1F71 configuration may be selected anew
      * for the next utterance after this boundary.
