@@ -18,10 +18,10 @@ Tracking PR: #13 (Draft; do not merge unless the user explicitly asks).
 
 ## Current project state (approximate)
 
-- Overall VEA: about 65%.
+- Overall VEA: about 66%.
 - Known AI Megpoid model-operator parameter preparation: 100% of the seven currently identified domains; this is not the same as a verified connected forward graph.
 - VTB2 sequence-model target: about 79%. The model-backed Dense/normalization/Temporal/Alternate/Residual sequence, active multipart projection/PCM route, explicit temporal→alternate position plan, and pre-mutation 513-bin output-geometry validation are implemented. Native numerical parity, model-window provenance and the full render-state/pitch-control schedule are not yet verified.
-- Pitch/phase connection target: about 78%. VSM pitch-window → pitch/F0 → raw phase/theta history → typed multipart modulation is connected; the native phase-track gate is model-bound. The 256-point inner stage and 1024-point outer complex FFT schedules are executable in Kotlin, but real-spectrum split/recombination, native plan ownership/alignment, differential numeric parity and B620 downstream consumption remain open.
+- Pitch/phase connection target: about 82%. VSM pitch-window → pitch/F0 → raw phase/theta history → typed multipart modulation is connected; the native phase-track gate is model-bound. The per-state FFT can now select a composed positive 1024-point forward real-FFT path (F170 → 1024 staged core → B930 → real-spectrum join) via an explicit runtime factory; portable FFT remains the default until vendor numeric parity is proven. B620 downstream-consumer parity and aligned native plan ownership remain open.
 - Note-to-WAV route: about 45% as an overall project milestone, because complete native input scheduling and output parity are still absent.
 - No full end-to-end Megpoid WAV/PCM parity has been verified yet. These percentages are working estimates, not test coverage or completion metrics.
 
@@ -1091,3 +1091,50 @@ The new geometry tests cover the complete position plan, pre-mutation
 rejection of insufficient residual windows, and the 512/513 output-bin
 threshold. Android CI for the latest sequence-preflight and FFT-fixture-fix
 commits is pending.
+
+
+## Positive 1024-point forward real FFT integration — 2026-12-20
+
+The positive complex direction's native boundary has been progressively connected:
+
+- \`S5MegpoidNativeFftForwardDirectionPreStage\` ports \`FUN_18007F170\`.
+  It applies the size-derived radix-eight input rearrangement and the
+  coefficient recurrence lane before the staged core. Its 32/64-point
+  regression tests verify deterministic Float32 output, coefficient-base
+  offsets and preflight rejection.
+- \`S5MegpoidNativeFftForwardDirectionPostStage1024\` ports the
+  1024-point \`FUN_18007B930\` non-\`uVar5==8\` branch. For this model size,
+  \`local_res8=8\`; it reads integer schedule entries [8..15], constructs
+  240 complex-pair swaps, validates every aligned pair against the workspace,
+  then applies the in-place permutation.
+- \`S5MegpoidNativeFftForwardLargeComplexKernel\` composes
+  \`FUN_18007F170 -> FUN_180081080/FUN_1800800C0 -> FUN_18007B930\`.
+- \`S5MegpoidNativeFftComplexDirectionKernelSelector\` chooses the existing
+  direct 4/8/16/32 kernels or the composed Megpoid 1024-point positive path.
+- \`PreparedMegpoidRuntime.createNativeMegpoidForwardRealFftKernel()\` now
+  builds the plan payload and returns a selectable
+  \`S5MegpoidNativeForwardRealFftAdapter\`. The pitch/phase session factory
+  accepts an injected \`S5MegpoidForwardRealFftKernel\`, so this adapter can be
+  selected without changing the per-state history/interpolation code.
+
+This path is deliberately opt-in. The default phase-session FFT remains
+\`S5MegpoidForwardRealFft\` until direct differential comparisons with native
+\`FUN_180040630\` output pass. The native plan payload is still ordinary Kotlin
+arrays rather than the vendor's aligned 0x18-stride descriptor allocations;
+the adapter's multi-frame B620 parity and the native +0x3330 downstream
+consumer remain unverified.
+
+The current Android workflow runs for the forward pre-stage, 1024 post-stage,
+complex-kernel selector and 1024 adapter are:
+- \`50626566325\` / \`50626570645\`: F170 implementation and preflight passed.
+- Runs \`50627042262\`, \`50627073527\`, \`50627118402\`, \`50627186334\`,
+  \`50627205292\`, and \`50627382268\` cover the successive 1024 post-stage,
+  selector, runtime-factory and adapter tests. Confirm the latest result
+  before counting this entire composite path as CI-verified.
+
+The native 1024 complex forward path now includes the direction-specific
+input pre-stage, four quarter-pass outer schedule, per-quarter 256-point
+inner schedule, and final schedule-driven complex-pair reorder. It still
+requires differential native numeric output tests before replacing the
+portable reference in the default B620 runtime.
+
