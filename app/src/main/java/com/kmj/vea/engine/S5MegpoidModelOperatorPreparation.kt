@@ -364,6 +364,12 @@ class S5MegpoidModelOperatorPreparation internal constructor(
         }
         val sequenceFramePlan = sequencePipeline.buildFrameExecutionPlan(sequenceInputPositions)
         val expectedSequencePositions = sequenceFramePlan.outputPositions
+        require(expectedSequencePositions >= expectedSpectrum.complexBinCount &&
+            expectedSequencePositions % 8 == 0) {
+            "The preflighted VTB2 sequence output has $expectedSequencePositions positions; " +
+                "the active spectral output requires at least ${expectedSpectrum.complexBinCount} " +
+                "positions aligned to eight."
+        }
 
         if (ownerRuntime.carrierFusionEnabled) {
             val carrier = requireNotNull(carrierFrame) {
