@@ -375,17 +375,24 @@ public class ExportS5PitchTrackTrace extends GhidraScript {
                 out.println();
             }
 
-            out.println("## Render-root per-state phase-transform field producers and consumers");
+            out.println("## Render-root pitch, phase and selector field producers and consumers");
             out.println();
-            out.println("The following offsets are byte offsets from the render-root pointer:");
-            out.println("- +0x3328: scalar per-state phase-transform object pointer");
-            out.println("- +0x3330: scalar per-state one-sided complex-spectrum destination");
-            out.println("- +0x3420/+0x3428: begin/end pointers for the transform-state pointer array");
-            out.println("- +0x3438: base pointer for corresponding 0x18-byte output descriptors");
-            out.println("- +0x36c8: selector-source flag used around the per-state phase transform");
+            out.println("The following offsets are byte offsets from the render-root pointer.");
+            out.println("Their semantics are only as specific as the call/dataflow evidence listed here:");
+            out.println("- +0x1F80: raw phase-track pointer passed as B620 input.");
+            out.println("- +0x3328: scalar per-state phase-transform object pointer.");
+            out.println("- +0x3330: scalar per-state one-sided complex-spectrum destination passed to B620.");
+            out.println("- +0x3420/+0x3428: begin/end pointers for the transform-state pointer array.");
+            out.println("- +0x3438: base pointer for corresponding 0x18-byte output descriptors.");
+            out.println("- +0x3412/+0x36c8: selector/state branch controls around phase processing; exact semantic split remains under analysis.");
+            out.println("- +0x3570: double source read while calculating the scalar stored at +0x36A8; meaning is not yet assigned.");
+            out.println("- +0x3678: frame-validity fallback scalar.");
+            out.println("- +0x3684/+0x3690: frame-control index stride and value-array pointer used before the +0x36A8 store.");
+            out.println("- +0x36A8: interpolated per-frame scalar stored immediately before optional B620 dispatch; not yet equated with theta_ctr.");
             out.println();
-            long[] phaseStateOffsets = {
-                0x3328L, 0x3330L, 0x3420L, 0x3428L, 0x3438L, 0x36c8L
+            long[] trackedRootOffsets = {
+                0x1f80L, 0x3328L, 0x3330L, 0x3412L, 0x3420L, 0x3428L,
+                0x3438L, 0x3570L, 0x3678L, 0x3684L, 0x3690L, 0x36a8L, 0x36c8L
             };
             LinkedHashMap<Address, Function> fieldFunctions = new LinkedHashMap<>();
             out.println("| Function | Entry | Address | Instruction | Matched root offset(s) |");
@@ -403,7 +410,7 @@ public class ExportS5PitchTrackTrace extends GhidraScript {
                     for (Object object : instruction.getOpObjects(operand)) {
                         if (!(object instanceof ghidra.program.model.scalar.Scalar)) continue;
                         long value = ((ghidra.program.model.scalar.Scalar)object).getUnsignedValue();
-                        for (long targetOffset : phaseStateOffsets) {
+                        for (long targetOffset : trackedRootOffsets) {
                             if (value == targetOffset) {
                                 String label = "0x" + Long.toHexString(targetOffset);
                                 if (!matchedOffsets.contains(label)) matchedOffsets.add(label);
@@ -418,7 +425,7 @@ public class ExportS5PitchTrackTrace extends GhidraScript {
                     escape(instruction.toString()), String.join(", ", matchedOffsets));
             }
             out.println();
-            out.println("## Decompilation of functions touching per-state phase-transform fields");
+            out.println("## Decompilation of functions touching tracked render-root fields");
             out.println();
             DecompInterface fieldDecompiler = new DecompInterface();
             fieldDecompiler.setOptions(new DecompileOptions());
