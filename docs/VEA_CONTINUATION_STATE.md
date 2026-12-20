@@ -18,10 +18,10 @@ Tracking PR: #13 (Draft; do not merge unless the user explicitly asks).
 
 ## Current project state (approximate)
 
-- Overall VEA: about 64%.
+- Overall VEA: about 65%.
 - Known AI Megpoid model-operator parameter preparation: 100% of the seven currently identified domains; this is not the same as a verified connected forward graph.
 - VTB2 sequence-model target: about 78%. The model-backed Dense/normalization/Temporal/Alternate/Residual sequence, active multipart projection and PCM output route are implemented; native numerical parity and the complete render-state/pitch-control schedule are not yet verified.
-- Pitch/phase connection target: about 77%. The VSM-composed pitch window advances frame-aligned pitch-control and B620 state; the exact delayed theta_ctr/F0 pair is typed into VTB2 multipart modulation; the phase-track activation OR gate and +0x1F71 dispatch selector are now loaded from the four native VTB2 keys and injected into the runtime session. Vendor FFT parity, B620 complex-spectrum downstream use, +0xDB2 source, upstream lag-selector reconstruction, and complete frame scheduling remain open.
+- Pitch/phase connection target: about 78%. VSM pitch-window → pitch/F0 → raw phase/theta history → typed multipart modulation is connected; the native phase-track gate is model-bound. The 256-point inner stage and 1024-point outer complex FFT schedules are now executable in Kotlin, but real-spectrum split/recombination, native plan ownership/alignment, differential numeric parity and B620 downstream consumption remain open.
 - Note-to-WAV route: about 45% as an overall project milestone, because complete native input scheduling and output parity are still absent.
 - No full end-to-end Megpoid WAV/PCM parity has been verified yet. These percentages are working estimates, not test coverage or completion metrics.
 
@@ -1033,3 +1033,29 @@ native-library verification all passed.
 
 G2P remains deferred until the model is complete. The Japanese ん phone is
 exactly `N\` (one ASCII backslash).
+
+
+## Native FFT staged execution progress — 2026-12-20
+
+A successful Ghidra run \`50623375780\` produced artifact
+\`17365131349\` (\`S5API_FFT_STAGE_TRACE.md\`, SHA-256
+\`be47cea891200ec2f65f7c69b8562fccc1dfd7708fe85f2a53cb13c37c597792\`).
+The exact \`FUN_1800800C0\` source confirms the 256-point branch uses:
+- forward radix-eight prepass \`FUN_1800803F0\`;
+- direct-order 16-Float \`FUN_18007DB00\`;
+- alternate 16-Float \`FUN_18007DDC0\`;
+- alternate radix-eight prepass \`FUN_180080940\`;
+- a conditional final stage selected by \`param2\`.
+
+New Kotlin work:
+- \`S5MegpoidNativeFftAlternateSixteenFloatButterfly\`: direct Float32 port of \`FUN_18007DDC0\`, using coefficient entries [1..3].
+- \`S5MegpoidNativeFftSixteenFloatStageKernel\`: direct-stage-order \`FUN_18007DB00\`, distinct from the direction-permuted 16-Float transform wrapper.
+- \`S5MegpoidNativeFft256StageExecutor\`: executes the recovered 20-call 256-point branch for both \`param2=0\` and \`param2=1\`, with complete workspace/coefficient preflight before mutation.
+- \`S5MegpoidNativeFft1024OuterStageExecutor\`: executes the eight-call \`FUN_180081080\` 1024-point outer plan, including four 256-point quarter schedules and mode order [1, 1, 0, 1].
+
+Tests cover the alternate leaf vector, direct stage output order, the 256-point both-mode plan, the 1024-point four-quarter order, untouched workspace guards, and atomic rejection of short workspace/coefficient buffers.
+
+CI caught one compile error in the first \`FUN_18007DDC0\` port: local name \`f21\` was reused for a later intermediate. It was renamed to \`f21Combined\` without changing arithmetic. The latest Android run for that fix and the new 256/1024 tests is still pending; do not mark this step CI-verified until a run at or after commit
+\`e11c8b321193f880dd354f739c6bbe3d0743010a\` completes successfully.
+
+These executors reproduce the staged complex-workspace calls for the recovered 256- and 1024-point paths. They do not yet implement the surrounding \`FUN_180082A30\` real-spectrum preconditioning/recombination, complete aligned native plan allocation/ownership, or \`FUN_180040630\` output parity. The per-state B620 session still uses the portable real FFT reference until that larger executor boundary is finished and differentially tested.
