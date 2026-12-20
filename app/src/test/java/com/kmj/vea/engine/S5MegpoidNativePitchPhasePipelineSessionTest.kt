@@ -80,13 +80,13 @@ class S5MegpoidNativePitchPhasePipelineSessionTest {
         assertEquals(4, result.pitchControl.rawPhaseTrack.frameSamples)
         assertEquals(
             result.pitchControl.rawPhaseTrack.frameSamples,
-            result.phaseTransform.historyAppend.frameSampleCount
+            result.phaseTransform!!.historyAppend.frameSampleCount
         )
         assertEquals(1L, session.processedFrameCount)
-        assertEquals(5, result.phaseTransform.complexBinCount)
-        assertTrue(result.phaseTransform.copyInterleavedSpectrum().all { it.isFinite() })
+        assertEquals(5, result.phaseTransform!!.complexBinCount)
+        assertTrue(result.phaseTransform!!.copyInterleavedSpectrum().all { it.isFinite() })
         assertTrue(result.pitchControl.delayedThetaAndF0.thetaCenterRadians.isFinite())
-        assertFalse(result.phaseTransform.interpolatedFrame.recursive)
+        assertFalse(result.phaseTransform!!.interpolatedFrame.recursive)
     }
 
     @Test
@@ -116,6 +116,38 @@ class S5MegpoidNativePitchPhasePipelineSessionTest {
         assertEquals(0L, pitch.processedFrameCount)
     }
 
+
+    @Test
+    fun bypassesPerStateTransformWhenNativeEnableFlagIsOff() {
+        val session = S5MegpoidNativePitchPhasePipelineSession(
+            pitchControlSession = pitchControlSession(),
+            phaseTransformSession = phaseTransformSession()
+        )
+
+        val frame = session.processFrame(
+            pitchCents = 0f,
+            phaseHistoryFlagAt1F71 = false,
+            phaseOverrideFlagAtDb2 = false,
+            phaseTransformSelector = 3
+        )
+
+        assertEquals(440f, frame.pitchControl.fundamentalFrequencyHz, 1e-4f)
+        assertEquals(null, frame.phaseTransform)
+        assertEquals(1L, session.processedFrameCount)
+        assertEquals(0L, session.processedPhaseTransformFrameCount)
+
+        assertThrows(IllegalArgumentException::class.java) {
+            session.processFrame(
+                pitchCents = 100f,
+                phaseHistoryFlagAt1F71 = true,
+                phaseOverrideFlagAtDb2 = false,
+                phaseTransformSelector = 3
+            )
+        }
+        assertEquals(1L, session.processedFrameCount)
+        assertEquals(0L, session.processedPhaseTransformFrameCount)
+    }
+
     @Test
     fun resetClearsBothChildHistoriesAtTheSameBoundary() {
         val session = S5MegpoidNativePitchPhasePipelineSession(
@@ -140,6 +172,6 @@ class S5MegpoidNativePitchPhasePipelineSessionTest {
             phaseTransformSelector = 3
         )
         assertEquals(1L, session.processedFrameCount)
-        assertEquals(4, afterReset.phaseTransform.historyAppend.frameSampleCount)
+        assertEquals(4, afterReset.phaseTransform!!.historyAppend.frameSampleCount)
     }
 }
