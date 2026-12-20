@@ -433,11 +433,11 @@ public class ExportS5PitchTrackTrace extends GhidraScript {
             out.println();
             out.println("## Focused render-worker windows around the B620 output pointer");
             out.println();
-            Function renderWorker = findFunction("1800c7ad0");
-            if (renderWorker == null) {
+            Function focusedRenderWorker = findFunction("1800c7ad0");
+            if (focusedRenderWorker == null) {
                 out.println("- FUN_1800c7ad0 was not recovered.");
             } else {
-                ArrayList<Instruction> renderInstructions = instructionsOf(renderWorker);
+                ArrayList<Instruction> renderInstructions = instructionsOf(focusedRenderWorker);
                 String[] focusAddresses = {
                     "1800c8278", "1800c8d48", "1800c9043", "1800c9414",
                     "1800c9729", "1800ca582"
