@@ -71,7 +71,7 @@ class S5MegpoidNativeFftReverseDirectionPreStageTest {
             S5MegpoidNativeFftReverseDirectionPreStage.transformInPlace(
                 fftSize = 1024,
                 work = work,
-                coefficientTable = plan.floatCoefficients.copyOf(136)
+                coefficientTable = plan.floatCoefficients.copyOf(127)
             )
         }
         assertThrows(IllegalArgumentException::class.java) {
