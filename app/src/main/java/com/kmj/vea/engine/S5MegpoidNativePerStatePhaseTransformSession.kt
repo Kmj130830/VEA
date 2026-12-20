@@ -19,7 +19,7 @@ package com.kmj.vea.engine
  */
 class S5MegpoidNativePerStatePhaseTransformSession(
     val configuration: S5MegpoidNativePhaseTransformStateConfiguration,
-    private val forwardFft: S5MegpoidForwardRealFft =
+    private val forwardFft: S5MegpoidForwardRealFftKernel =
         S5MegpoidForwardRealFft(configuration.fftSize)
 ) {
     private val history = configuration.createHistoryBuffer()
