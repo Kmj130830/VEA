@@ -212,6 +212,42 @@ class S5MegpoidRuntimeOptionsDescriptorTest {
     }
 
     @Test
+    fun buildsExactFourFlagGateFromTheLoadedVtb2Properties() {
+        val disabled = S5MegpoidRuntimeOptionsDescriptor.from(tree())
+            .buildNativePhaseTrackGate()
+        assertFalse(disabled.phaseTrackingEnabled)
+        assertFalse(disabled.perStateTransformEnabled)
+
+        val phase70 = S5MegpoidRuntimeOptionsDescriptor.from(tree(mapOf(
+            S5MegpoidRuntimeOptionKeys.PHASE_TRACK_FLAG_AT_1F70 to
+                S5ModelValue.BooleanValue(true)
+        ))).buildNativePhaseTrackGate()
+        assertTrue(phase70.enabledAt1F70)
+        assertFalse(phase70.phaseHistoryFlagAt1F71)
+        assertTrue(phase70.phaseTrackingEnabled)
+        assertFalse(phase70.perStateTransformEnabled)
+
+        val phase71 = S5MegpoidRuntimeOptionsDescriptor.from(tree(mapOf(
+            S5MegpoidRuntimeOptionKeys.PHASE_HISTORY_FLAG_AT_1F71 to
+                S5ModelValue.BooleanValue(true)
+        ))).buildNativePhaseTrackGate()
+        assertTrue(phase71.phaseHistoryFlagAt1F71)
+        assertTrue(phase71.phaseTrackingEnabled)
+        assertTrue(phase71.perStateTransformEnabled)
+
+        val phase72And73 = S5MegpoidRuntimeOptionsDescriptor.from(tree(mapOf(
+            S5MegpoidRuntimeOptionKeys.PHASE_TRACK_FLAG_AT_1F72 to
+                S5ModelValue.BooleanValue(true),
+            S5MegpoidRuntimeOptionKeys.PHASE_TRACK_FLAG_AT_1F73 to
+                S5ModelValue.BooleanValue(true)
+        ))).buildNativePhaseTrackGate()
+        assertTrue(phase72And73.enabledAt1F72)
+        assertTrue(phase72And73.enabledAt1F73)
+        assertTrue(phase72And73.phaseTrackingEnabled)
+        assertFalse(phase72And73.perStateTransformEnabled)
+    }
+
+    @Test
     fun enforcesNativePhaseOptionDependencyE101B() {
         assertThrows(IllegalArgumentException::class.java) {
             S5MegpoidRuntimeOptionsDescriptor.from(tree(mapOf(
