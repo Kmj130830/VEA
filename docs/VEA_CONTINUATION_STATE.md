@@ -22,7 +22,7 @@ Tracking PR: #13 (Draft; do not merge unless the user explicitly asks).
 - Known AI Megpoid model-operator parameter preparation: 100% of the seven currently identified domains; this is not the same as a verified connected forward graph.
 - VTB2 sequence-model target: about 79%. The model-backed Dense/normalization/Temporal/Alternate/Residual sequence, active multipart projection/PCM route, explicit temporal→alternate position plan, and pre-mutation 513-bin output-geometry validation are implemented. Native numerical parity, model-window provenance and the full render-state/pitch-control schedule are not yet verified.
 - Pitch/phase connection target: about 82%. VSM pitch-window → pitch/F0 → raw phase/theta history → typed multipart modulation is connected; the native phase-track gate is model-bound. The per-state FFT can now select a composed positive 1024-point forward real-FFT path (F170 → 1024 staged core → B930 → real-spectrum join) via an explicit runtime factory; portable FFT remains the default until vendor numeric parity is proven. B620 downstream-consumer parity and aligned native plan ownership remain open.
-- Note-to-WAV route: about 45% as an overall project milestone, because complete native input scheduling and output parity are still absent.
+- Note-to-WAV route: about 46% as an overall project milestone. The native inverse FFT can now be selected through the output overlap-add session, but full native descriptor parity, complete frame scheduling and end-to-end PCM/WAV validation remain absent.
 - No full end-to-end Megpoid WAV/PCM parity has been verified yet. These percentages are working estimates, not test coverage or completion metrics.
 
 ## Current phase-transform investigation
@@ -1058,7 +1058,26 @@ Tests cover the alternate leaf vector, direct stage output order, the 256-point 
 CI caught one compile error in the first \`FUN_18007DDC0\` port: local name \`f21\` was reused for a later intermediate. It was renamed to \`f21Combined\` without changing arithmetic. The latest Android run for that fix and the new 256/1024 tests is still pending; do not mark this step CI-verified until a run at or after commit
 \`e11c8b321193f880dd354f739c6bbe3d0743010a\` completes successfully.
 
-These executors reproduce the staged complex-workspace calls for the recovered 256- and 1024-point paths. They do not yet implement the surrounding \`FUN_180082A30\` real-spectrum preconditioning/recombination, complete aligned native plan allocation/ownership, or \`FUN_180040630\` output parity. The per-state B620 session still uses the portable real FFT reference until that larger executor boundary is finished and differentially tested.
+The staged complex-workspace executors now sit behind the ported real-spectrum
+split/join in FUN_180082A30 and the positive/negative wrappers of
+FUN_180040630. Positive 1024 uses F170 → shared outer/inner stages → B930;
+negative 1024 uses CB90 → shared outer/inner stages → C1C0, whose selector
+resolves to 4 and therefore takes the native no-op branch for this size.
+The forward adapter is available for B620 injection. The inverse adapter is
+available to the output overlap-add session through an explicit runtime
+factory; the portable normalized inverse remains the default.
+
+The N=8/16/32 inverse adapter tests compare the raw native result to N times
+the normalized reference and have passed Android CI. A 1024-point DC/cosine/
+sine full-frame comparison is now queued in workflow 50630665148;
+do not call the 1024 inverse numeric path verified until it completes.
+
+Still open: aligned native FFT plan allocation/ownership, numerical
+differential against the supplied native DLL (not merely the mathematical
+reference), exact output descriptor scaling/window parity, B620 downstream
+consumer, complete multi-frame scheduling and end-to-end PCM/WAV parity.
+The B620 session continues to use the portable forward FFT by default; native
+forward selection remains opt-in.
 
 ## VTB2 sequence position preflight and frame-path boundary — 2026-12-20
 
@@ -1138,3 +1157,41 @@ inner schedule, and final schedule-driven complex-pair reorder. It still
 requires differential native numeric output tests before replacing the
 portable reference in the default B620 runtime.
 
+
+## Native inverse FFT and output-session selection — 2026-12-20
+
+The negative branch of FUN_180040630 is now ported as
+S5MegpoidNativeInverseRealFftAdapter:
+
+1. Apply the optional upstream odd-bin sign flag (both components of odd bins).
+2. Toggle the sign bit of every interior imaginary bin (native conjugation).
+3. Move Nyquist real from Float index N to packed DC-imaginary index 1.
+4. Clear indices N and N+1.
+5. Double the first N Float values, matching the native x + x operations.
+6. Execute negative FUN_180082A30 real split and the selected negative
+   complex core; return the raw N-sample frame without adding an unproven
+   1/N normalization.
+
+The N=8/16/32 tests compare this native raw frame with N times the normalized
+S5MegpoidInverseRealFft reference, including the upstream alternating-bin
+flag, and passed in Android workflows
+50630200381 and 50630203723 (both completed successfully).
+
+S5MegpoidSpectralOverlapAdd now accepts an injected
+S5MegpoidInverseRealFftKernel. The default remains the normalized portable
+reference. PreparedMegpoidRuntime.createNativeMegpoidInverseRealFftKernel()
+constructs the native adapter from the selected model FFT geometry, and
+createNativeMegpoidSpectralOutputSession() opts the output overlap-add
+session into that adapter without changing the default factory.
+
+The new 1024-point inverse test checks every output sample for DC, cosine and
+sine spectra at the expected native raw scale. It is pending in workflow
+50630665148; keep its status separate from the already-passed smaller-size
+tests. The inverse runtime output-session factory tests are pending in
+50630569092 and 50630564600; the overlap-add injection tests passed in
+50630426981.
+
+This is still not a DLL differential test. Native aligned plan ownership,
+precise output-window normalization, carrier/render-frame alignment and
+end-to-end singing PCM/WAV remain open. G2P remains deferred until the model
+graph is complete, and Japanese ん remains exactly N\ (one ASCII backslash).
