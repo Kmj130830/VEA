@@ -73,7 +73,7 @@ object S5MegpoidNativeFftAlternateSixteenFloatButterfly {
         work[2] = f6 - f2
         work[3] = f10 - (f13 + f16)
 
-        val f21 = f18 - f14
+        val f21Combined = f18 - f14
         f2 = f3 + f9
         work[5] = f15 + f4
         work[4] = f1 - f16
@@ -86,8 +86,8 @@ object S5MegpoidNativeFftAlternateSixteenFloatButterfly {
         f11 += f5
         work[9] = f8 + f2
         work[11] = f2 - f8
-        work[8] = f21 + f7
-        work[10] = f7 - f21
+        work[8] = f21Combined + f7
+        work[10] = f7 - f21Combined
         work[12] = f11 - f17
         work[14] = f17 + f11
         work[15] = f9 - f14Out
