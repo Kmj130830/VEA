@@ -243,12 +243,23 @@ data class S5MegpoidRuntimeOptionsDescriptor(
         get() = phaseTrackFlagAt1F70 || phaseHistoryFlagAt1F71 ||
             phaseTrackFlagAt1F72 || phaseTrackFlagAt1F73
 
-    /** Typed activation flags shared with the native pitch/phase session. */
-    fun buildNativePhaseTrackActivationFlags(): S5MegpoidNativePhaseTrackActivationFlags =
-        S5MegpoidNativePhaseTrackActivationFlags(
-            phaseTrackPathEnabled = phaseTrackPathEnabled,
-            phaseHistoryFlagAt1F71 = phaseHistoryFlagAt1F71
+    /** Exact four render-root phase gate bytes loaded from the selected VTB2 model. */
+    fun buildNativePhaseTrackGate(): S5MegpoidNativePhaseTrackGate =
+        S5MegpoidNativePhaseTrackGate(
+            enabledAt1F70 = phaseTrackFlagAt1F70,
+            phaseHistoryFlagAt1F71 = phaseHistoryFlagAt1F71,
+            enabledAt1F72 = phaseTrackFlagAt1F72,
+            enabledAt1F73 = phaseTrackFlagAt1F73
         )
+
+    /** Aggregated two-flag view retained by the utterance session's hot frame path. */
+    fun buildNativePhaseTrackActivationFlags(): S5MegpoidNativePhaseTrackActivationFlags {
+        val gate = buildNativePhaseTrackGate()
+        return S5MegpoidNativePhaseTrackActivationFlags(
+            phaseTrackPathEnabled = gate.phaseTrackingEnabled,
+            phaseHistoryFlagAt1F71 = gate.perStateTransformEnabled
+        )
+    }
 
     /** Native +0x59 dispatch: false = standard Banked, true = Alternate. */
     val reverseTransitionMode: S5MegpoidReverseTransitionMode
