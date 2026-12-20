@@ -63,6 +63,12 @@ class S5MegpoidNativePitchPhasePipelineSession(
         phaseTransformSelector: Int,
         phaseTrackingEnabled: Boolean = true
     ): S5MegpoidNativePitchPhasePipelineFrame {
+        nativePhaseActivationFlags?.let { flags ->
+            require(flags.phaseHistoryFlagAt1F71 == phaseHistoryFlagAt1F71 &&
+                flags.phaseTrackPathEnabled == phaseTrackingEnabled) {
+                "Per-frame phase flags must match the selected VTB2 runtime options."
+            }
+        }
         val configuredMode = phaseTransformEnabledForUtterance
         require(configuredMode == null || configuredMode == phaseHistoryFlagAt1F71) {
             "The native +0x1F71 phase-transform enable flag cannot change within one render session."
@@ -144,6 +150,12 @@ class S5MegpoidNativePitchPhasePipelineSession(
         phaseTransformSelectors: IntArray,
         phaseTrackingEnabled: Boolean = true
     ): List<S5MegpoidNativePitchPhasePipelineFrame> {
+        nativePhaseActivationFlags?.let { flags ->
+            require(flags.phaseTrackPathEnabled == phaseTrackingEnabled &&
+                flags.phaseHistoryFlagAt1F71 == phaseHistoryFlagAt1F71) {
+                "Pitch-window phase flags must match the selected VTB2 runtime options."
+            }
+        }
         require(phaseTransformSelectors.size == pitchWindow.frameCount) {
             "Exactly one native phase selector is required for each composed pitch frame."
         }
