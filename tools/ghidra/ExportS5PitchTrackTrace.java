@@ -41,6 +41,11 @@ public class ExportS5PitchTrackTrace extends GhidraScript {
         "180076080", // stateful frame preparation
         "180077520", // post-frame vector projection
         "18003be50", // fast-exp helper used by pitch-distribution construction
+        "1800ced10", // loads render-root phase-track activation flags from the selected VTB2 options
+        "1800e1b30", // VTB2 option getter for render-root +0x1F70
+        "1800e1eb0", // VTB2 option getter for render-root +0x1F71
+        "1800e1430", // VTB2 option getter for render-root +0x1F72
+        "1800e15f0", // VTB2 option getter for render-root +0x1F73
         "1800d5a00", // allocates and configures the render-root per-state phase-transform object
         "1801292f0", // wrapper that allocates and constructs one phase/interpolation/FFT state
         "180128ee0", // initializes the concrete 0xb8-byte phase-transform state
