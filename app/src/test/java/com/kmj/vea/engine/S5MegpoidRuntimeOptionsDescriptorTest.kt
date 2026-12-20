@@ -206,6 +206,58 @@ class S5MegpoidRuntimeOptionsDescriptorTest {
     }
 
     @Test
+    fun buildsMultipartModulationFromTheNativeDelayedThetaAndF0Pair() {
+        val options = S5MegpoidRuntimeOptionsDescriptor.from(tree())
+        val delayed = S5MegpoidDelayedThetaCenterFrame(
+            thetaCenterRadians = 0.375f,
+            fundamentalFrequencyHz = 440f,
+            writtenSlot = 2,
+            thetaReadSlot = 1,
+            frequencyReadSlot = 0,
+            phaseHistoryFlagAt1F71 = true,
+            phaseOverrideFlagAtDb2 = false
+        )
+
+        val direct = options.buildMultipartOutputModulation(
+            positionCount = 513,
+            delayedThetaAndF0 = delayed
+        )
+        val scalarReference = options.buildMultipartOutputModulation(
+            positionCount = 513,
+            fundamentalFrequencyHz = delayed.fundamentalFrequencyHz,
+            thetaCenterRadians = delayed.thetaCenterRadians
+        )
+
+        assertEquals(4, direct.partCount)
+        assertEquals(513, direct.positionCount)
+        org.junit.Assert.assertArrayEquals(
+            scalarReference.copyPhaseLocations(),
+            direct.copyPhaseLocations(),
+            0f
+        )
+        org.junit.Assert.assertArrayEquals(
+            scalarReference.copyDistances(),
+            direct.copyDistances(),
+            0f
+        )
+        org.junit.Assert.assertArrayEquals(
+            scalarReference.copyGains(),
+            direct.copyGains(),
+            0f
+        )
+        org.junit.Assert.assertArrayEquals(
+            scalarReference.copyRotationReal(),
+            direct.copyRotationReal(),
+            0f
+        )
+        org.junit.Assert.assertArrayEquals(
+            scalarReference.copyNativeRotationSine(),
+            direct.copyNativeRotationSine(),
+            0f
+        )
+    }
+
+    @Test
     fun fallsBackToTwoOutputPlanesWhenTheMultiPartBranchIsDisabled() {
         val disabled = S5MegpoidRuntimeOptionsDescriptor.from(tree(mapOf(
             S5MegpoidRuntimeOptionKeys.PARAM_D01 to S5ModelValue.BooleanValue(false)
