@@ -938,8 +938,10 @@ later selector schedule from leaving only the earlier pitch frames consumed.
 
 Tests compare the window method with the same frames processed individually
 and verify that a selector-count mismatch leaves both stateful sessions at
-frame zero. The Android workflow for commit
-`3b18e1a97590c560741f9648cc0762777f31646a` is the validation run to check.
+frame zero. Android workflow run `50618674388` for commit
+`3b18e1a97590c560741f9648cc0762777f31646a` completed successfully: native
+G2P/VSM/S5 tensor tests, editor unit tests, Debug APK assembly, and ARM64
+native-library verification all passed.
 
 G2P remains deferred until the model is complete. The Japanese ん phone is
 exactly `N\` (one ASCII backslash).
