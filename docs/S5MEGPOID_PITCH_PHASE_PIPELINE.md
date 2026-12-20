@@ -89,6 +89,8 @@ editor input remain explicit in
   sample-rate conversion, and end-to-end PCM/WAV parity remain open.
 
 ## Implementation and tests
+- `S5MegpoidModelOperatorPreparation.processExplicitPhoneScheduleToPcmWithPitchPhaseFrame()`: accepts the complete frame result and routes its selected delayed theta/F0 pair into VTB2 multipart modulation while retaining the optional B620 spectrum as a separate value.
+
 
 - \`S5MegpoidNativePitchControlSession\`: same-frame F0 fan-out to excitation
   and raw phase, plus delayed theta/F0 history.
