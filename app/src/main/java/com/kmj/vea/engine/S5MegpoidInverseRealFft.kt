@@ -14,6 +14,14 @@ import kotlin.math.sin
 interface S5MegpoidInverseRealFftKernel {
     val fftSize: Int
     val binCount: Int
+
+    /**
+     * Multiplier applied by the outer FUN_18012c740 output converter after
+     * FUN_180040630 has returned its raw inverse frame. Portable reference
+     * kernels already normalize internally; the native adapter exposes 1/N.
+     */
+    val postTransformScale: Float
+        get() = 1f
     fun transform(
         interleavedSpectrum: FloatArray,
         alternatingBinSign: Boolean = false
