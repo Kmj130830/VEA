@@ -45,6 +45,14 @@ data class S5MegpoidRuntimeOptionsDescriptor(
     val multipartThresholdModeEnabled: Boolean,
     /** Native render-root byte +0x3405, optional and false when absent. */
     val nearestPartMaskEnabled: Boolean,
+    /** Native render-root byte +0x1F70; optional and false when absent. */
+    val phaseTrackFlagAt1F70: Boolean,
+    /** Native render-root byte +0x1F71; optional and false when absent. */
+    val phaseHistoryFlagAt1F71: Boolean,
+    /** Native render-root byte +0x1F72; optional and false when absent. */
+    val phaseTrackFlagAt1F72: Boolean,
+    /** Native render-root byte +0x1F73; optional and false when absent. */
+    val phaseTrackFlagAt1F73: Boolean,
     /** Required native modulation identifier when +0x3405 is enabled. */
     val partModulationIdentifier: String?
 ) {
@@ -53,6 +61,9 @@ data class S5MegpoidRuntimeOptionsDescriptor(
         require(param6 > 0) { "Native param[6] residual-column count must be positive." }
         require(paramD02.isFinite() && paramD03.isFinite() && paramD05.isFinite()) {
             "Runtime option floating-point fields must be finite."
+        }
+        require(!phaseTrackFlagAt1F72 || phaseTrackFlagAt1F73) {
+            "Native phase option +0x1F72 requires +0x1F73 (S5API E101B)."
         }
         if (nearestPartMaskEnabled) {
             require(partModulationIdentifier == S5MegpoidRuntimeOptionKeys.EXPECTED_PART_MODULATION_IDENTIFIER) {
@@ -227,6 +238,11 @@ data class S5MegpoidRuntimeOptionsDescriptor(
             S5MegpoidSpectrumFrameEncoding.DIRECT_COMPLEX
         }
 
+    /** Native raw phase/theta history is initialized when any of +0x1F70..+0x1F73 is true. */
+    val phaseTrackPathEnabled: Boolean
+        get() = phaseTrackFlagAt1F70 || phaseHistoryFlagAt1F71 ||
+            phaseTrackFlagAt1F72 || phaseTrackFlagAt1F73
+
     /** Native +0x59 dispatch: false = standard Banked, true = Alternate. */
     val reverseTransitionMode: S5MegpoidReverseTransitionMode
         get() = if (alternateTransitionEnabled) {
@@ -357,6 +373,14 @@ data class S5MegpoidRuntimeOptionsDescriptor(
                 multipartThresholdModeEnabled =
                     optionalBoolean(S5MegpoidRuntimeOptionKeys.MULTIPART_THRESHOLD_MODE_ENABLED),
                 nearestPartMaskEnabled = nearestPartMaskEnabled,
+                phaseTrackFlagAt1F70 =
+                    optionalBoolean(S5MegpoidRuntimeOptionKeys.PHASE_TRACK_FLAG_AT_1F70),
+                phaseHistoryFlagAt1F71 =
+                    optionalBoolean(S5MegpoidRuntimeOptionKeys.PHASE_HISTORY_FLAG_AT_1F71),
+                phaseTrackFlagAt1F72 =
+                    optionalBoolean(S5MegpoidRuntimeOptionKeys.PHASE_TRACK_FLAG_AT_1F72),
+                phaseTrackFlagAt1F73 =
+                    optionalBoolean(S5MegpoidRuntimeOptionKeys.PHASE_TRACK_FLAG_AT_1F73),
                 partModulationIdentifier = partModulationIdentifier
             )
         }
@@ -397,6 +421,14 @@ object S5MegpoidRuntimeOptionKeys {
     const val MULTIPART_THRESHOLD_MODE_ENABLED = "ef12c1f702abd89b2e1f07a126cc5411"
     /** FUN_1800e3030 -> render-root byte +0x3405: optional, absent=false. */
     const val NEAREST_PART_MASK_ENABLED = "7a5a0ba0ba2f00ab8a0a0d538add0e6d"
+    /** FUN_1800e1b30 -> render-root byte +0x1F70. */
+    const val PHASE_TRACK_FLAG_AT_1F70 = "1247491464f492d142b7aeaa80c7ebfd"
+    /** FUN_1800e1eb0 -> render-root byte +0x1F71. */
+    const val PHASE_HISTORY_FLAG_AT_1F71 = "89038020428b070263e97c4b32a31802"
+    /** FUN_1800e1430 -> render-root byte +0x1F72. */
+    const val PHASE_TRACK_FLAG_AT_1F72 = "fcbda322fb38876e524733be357e40d6"
+    /** FUN_1800e15f0 -> render-root byte +0x1F73. */
+    const val PHASE_TRACK_FLAG_AT_1F73 = "3e062bf7cd9076f3c5f98468e722d6e9"
     /** FUN_1800e2e70 -> required string when +0x3405 is true. */
     const val PART_MODULATION_IDENTIFIER = "184ef4ded83d0b35d809a7f1b09b1066"
     const val EXPECTED_PART_MODULATION_IDENTIFIER = "117fd5ea7e76f7852c197a284c4dd3bc"
