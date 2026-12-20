@@ -43,6 +43,39 @@ class S5MegpoidNativeInverseRealFftAdapterTest {
     }
 
     @Test
+    fun matches1024PointDcCosineAndSineFramesAtNativeRawScale() {
+        val fftSize = 1024
+        val native = adapter(fftSize)
+
+        val dcSpectrum = FloatArray(fftSize + 2)
+        dcSpectrum[0] = fftSize.toFloat()
+        val dc = native.transform(dcSpectrum)
+        dc.forEachIndexed { index, value ->
+            assertEquals("DC sample=$index", fftSize.toFloat(), value, 2.0e-2f)
+        }
+
+        val cosineSpectrum = FloatArray(fftSize + 2)
+        cosineSpectrum[2] = fftSize * 0.5f
+        val cosine = native.transform(cosineSpectrum)
+        for (sample in cosine.indices) {
+            val expected = (fftSize * kotlin.math.cos(
+                2.0 * Math.PI * sample.toDouble() / fftSize
+            )).toFloat()
+            assertEquals("cosine sample=$sample", expected, cosine[sample], 2.0e-2f)
+        }
+
+        val sineSpectrum = FloatArray(fftSize + 2)
+        sineSpectrum[3] = -fftSize * 0.5f
+        val sine = native.transform(sineSpectrum)
+        for (sample in sine.indices) {
+            val expected = (fftSize * kotlin.math.sin(
+                2.0 * Math.PI * sample.toDouble() / fftSize
+            )).toFloat()
+            assertEquals("sine sample=$sample", expected, sine[sample], 2.0e-2f)
+        }
+    }
+
+    @Test
     fun appliesTheUpstreamOddBinSignFlagBeforeNativeInteriorConjugation() {
         val fftSize = 16
         val spectrum = FloatArray(fftSize + 2) { index ->
