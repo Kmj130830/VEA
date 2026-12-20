@@ -140,35 +140,81 @@ It then applies the optional odd-bin sign inversion in that destination.
 The transform result is therefore an output buffer at render-root
 `+0x3330`, not a return value and not the raw phase pointer at `+0x1F80`.
 
-The caller computes and stores a separate scalar at render-root `+0x36A8`
-immediately before the conditional B620 dispatch. The nearby computation
-reads `+0x3570`, `+0x3678`, `+0x3684` and `+0x3690`. The available
-instruction window does not prove that `+0x36A8` is the multipart
-`theta_ctr`; do not connect it to `S5MegpoidMultipartOutputModulation`
-without tracing its later read/use.
+The scalar at render-root `+0x36A8` is a separate interpolated
+per-frame control. The render worker reads the frame-control index at
+`+0x3684`, the control array at `+0x3690`, the fallback scalar at
+`+0x3678`, and an additional source at `+0x3570`; it stores the resulting
+value at `+0x36A8`, then passes it through a later multi-state control
+branch. It is not the multipart `theta_ctr`.
 
-Likewise, B620's complex spectrum at `+0x3330` must not be relabelled as
-`theta_ctr`. The multipart modulation routine consumes a scalar
-`theta_ctr` to construct per-part rotations, whereas B620's callee writes a
-one-sided complex spectrum. Their relationship remains an explicit dataflow
-question. A second static Ghidra pass now scans every instruction and
-decompiles functions touching the caller's scalar/control offsets and B620
-state/output pointers to resolve the producer and later consumers.
+The actual multipart `theta_ctr` is established separately below: the
+renderer reads the midpoint sample from its ordinary raw phase track at
+root `+0x7E0`, writes that sample together with current F0 to the delayed
+`+0xCD6` ring, selects delayed theta/F0 according to `+0x1F71` and
+`+0xDB2`, then uses the selected theta scalar to build each part's
+rotation coefficients. B620's complex spectrum at `+0x3330` remains a
+different output type and must not be relabelled as `theta_ctr`.
+
+## Native multipart theta_ctr producer and history selection — 2026-12-20
+
+The complete scalar producer is visible in the main render worker
+`FUN_1800c7ad0`:
+
+1. The ordinary raw phase accumulator is stored at render-root `+0x7E0`.
+2. The current frame's midpoint sample is read at
+   `rawPhaseTrack[frameSamples / 2]`.
+3. The worker writes the pair `[midpointTheta, currentF0]` to the current
+   slot in the two-float ring at `+0xCD6`, whose slot count is
+   `root[+0xCD2] = root[+0x180] + 1` and whose write cursor is `+0xCD4`.
+4. After incrementing/wrapping the cursor, F0 is selected from
+   `writeCursor - historyDelayFrames - 1`.
+5. Theta is selected from `writeCursor - historyDelayFrames` only when
+   root byte `+0x1F71` is set and root word `+0xDB2` is clear. Otherwise
+   theta uses the same slot as F0.
+6. The selected theta scalar becomes `local_1b0`; the selected F0 is
+   `fVar40`. The multipart loop uses `local_1b0` when constructing its
+   per-part phase rotations, and the diagnostic path labels that same scalar
+   `theta_ctr`.
+
+This is the exact behavior already represented by
+`S5MegpoidThetaCenterHistoryBuffer`. Its ring length, pair layout,
+write/wrap order, selector flags and zero-filled startup behavior match
+the decompilation. Existing tests cover the one-frame-newer theta mode,
+normal aligned theta/F0 mode, the `+0xDB2` override, zero delay, ring wrap
+and reset.
+
+The Android path now has an explicit typed handoff:
+`S5MegpoidRuntimeOptionsDescriptor.buildMultipartOutputModulation(positionCount,
+delayedThetaAndF0)` uses the ring-selected theta and F0 pair, and
+`S5MegpoidModelOperatorPreparation.processExplicitPhoneScheduleToPcmWithPitchControls(...,
+delayedThetaAndF0, ...)` passes that pair into the active VTB2 multipart
+output route. This prevents callers from accidentally pairing theta from
+one frame with F0 from another.
+
+This scalar multipart rotation path is separate from the B620 spectrum
+path. The B620 transform receives raw phase at `+0x1F80`, uses its own
+state at `+0x3328`, and writes a one-sided complex spectrum to `+0x3330`.
+Its vendor FFT executor/plan lifecycle and full downstream numerical parity
+remain open; that complex buffer is not the scalar `theta_ctr`.
 
 ## VEA implementation boundary
 
-- `S5MegpoidPhaseTrackAccumulator` remains the normal stateful raw phase
-  producer from F0 and carried phase state.
-- `S5MegpoidThetaCenterHistoryBuffer` remains the independent theta/F0
-  delayed-history selector.
+- `S5MegpoidPhaseTrackAccumulator` produces the ordinary raw phase
+  track whose midpoint sample enters the native theta/F0 ring.
+- `S5MegpoidThetaCenterHistoryBuffer` implements the native delayed
+  theta/F0 ring and supplies the exact scalar `theta_ctr` plus matching
+  delayed F0 consumed by multipart modulation.
+- `S5MegpoidRuntimeOptionsDescriptor` and
+  `S5MegpoidModelOperatorPreparation` now provide a typed handoff from that
+  delayed pair into the active VTB2 multipart modulation/output path.
 - The golden `theta.bin` vector is not connected to the editor's note or
   pitch-expression model. No application feature should read
   `MRW_GOLDEN_INJECT` or silently treat this file as user-authored
   automation.
-- Full parity for the remaining `FUN_18012B310` / `FUN_18012B620`
-  transformed phase-state route is still open. The raw phase accumulator
-  plus theta/F0 history ring are not advertised as the final complete
-  native phase pipeline.
+- The separate `FUN_18012B310` / `FUN_18012B620` phase-spectrum route is
+  still incomplete: vendor FFT executor/plan ownership, native numeric
+  parity, state scheduling and full downstream use of its `+0x3330`
+  complex spectrum remain open.
 
 Evidence: static Ghidra/decompiler output for `FUN_1800cd0f0`,
 `FUN_1800c7ad0`, and the later phase/output consumer in the supplied
@@ -611,10 +657,11 @@ geometry remain separate questions.
 
 Several index/control fields in this structure are still opaque, and the
 complete transform schedule (including the batched implementation) has not
-been differentially checked. VEA therefore keeps this stage separate from
-`S5MegpoidPhaseTrackAccumulator` and
-`S5MegpoidThetaCenterHistoryBuffer`; those two utilities do not yet claim to
-produce the final value consumed by multipart modulation.
+been differentially checked. VEA therefore keeps this B620 complex-spectrum
+path separate from `S5MegpoidPhaseTrackAccumulator` and
+`S5MegpoidThetaCenterHistoryBuffer`. The latter two now do produce and
+select the scalar theta/F0 pair consumed by multipart modulation; they do
+not by themselves complete the distinct B620 spectrum transform.
 
 ## Android phase-transform history write stage — 2026-12-19
 
