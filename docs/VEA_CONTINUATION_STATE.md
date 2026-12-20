@@ -851,7 +851,7 @@ the relationship. Do not claim 100% while any required binding remains open.
 
 G2P remains deferred until the model/inference path is complete. Preserve the
 Japanese phoneme spelling rule already established in the project notes:
-Japanese ん maps to the literal phone label `N\\`.
+Japanese ん maps to the literal phone label `N\`.
 
 ### Changes on `work/vtmg-projection-native-bridge`
 
