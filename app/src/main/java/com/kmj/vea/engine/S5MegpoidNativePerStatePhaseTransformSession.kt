@@ -50,6 +50,21 @@ class S5MegpoidNativePerStatePhaseTransformSession(
     }
 
     /**
+     * Preflights a whole pitch window against future phase-history cursors.
+     * This lets the composite VSM window path reject a bad later selector
+     * before any earlier pitch/excitation frame mutates state.
+     */
+    @Synchronized
+    internal fun validateNextFrames(selectors: IntArray) {
+        var cursorBeforeAppend = history.writeCursorSamples
+        val frameSamples = configuration.frameSampleCount.toLong()
+        selectors.forEach { selector ->
+            preflightHistoryWindow(selector, cursorBeforeAppend)
+            cursorBeforeAppend = Math.addExact(cursorBeforeAppend, frameSamples)
+        }
+    }
+
+    /**
      * Executes one per-state phase transform.
      *
      * All caller-owned controls remain explicit: current F0 is the scalar
@@ -122,10 +137,16 @@ class S5MegpoidNativePerStatePhaseTransformSession(
         history.reset()
     }
 
-    private fun preflightHistoryWindow(selector: Int) {
+    private fun preflightHistoryWindow(selector: Int) =
+        preflightHistoryWindow(selector, history.writeCursorSamples)
+
+    private fun preflightHistoryWindow(
+        selector: Int,
+        cursorBeforeAppend: Long
+    ) {
         val frameSamples = configuration.frameSampleCount.toLong()
         val cursorAfterFrame = Math.addExact(
-            history.writeCursorSamples,
+            cursorBeforeAppend,
             frameSamples
         )
         val frameOrdinal = cursorAfterFrame / frameSamples
