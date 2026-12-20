@@ -44,6 +44,26 @@ delayedThetaAndF0, ...) entry point. The same pair can therefore reach the
 VTB2 multipart output rotation without reconstructing or re-pairing scalar
 controls at the call site.
 
+## Native phase-track branch activation
+
+The latest `FUN_1800c7ad0` decompilation confirms that midpoint theta and
+the `+0xCD6` theta/F0 ring are updated only inside the native phase-track
+branch. That branch is enabled when at least one of root
+`+0x1F70`, `+0x1F71`, `+0x1F72`, or `+0x1F73` is set. When all four
+are clear, native sets the current `theta_ctr` to zero and skips the history
+ring write/read; the F0 supplied to the output-head controls remains the
+current frame F0.
+
+VEA now represents this branch with the explicit
+`phaseTrackingEnabled` input. When false,
+`S5MegpoidNativePitchControlSession` calls
+`S5MegpoidThetaCenterHistoryBuffer.selectWithoutHistory()`: it returns
+zero theta and the current F0 with slot indices `-1`, and leaves the
+history cursor and stored samples untouched. The invalid combination
+`phaseTrackingEnabled=false` with native `+0x1F71=true` is rejected
+before excitation or phase state advances, because `+0x1F71` itself is
+one of the native phase-track enabling flags.
+
 ## Render-state gate
 
 The render-root byte \`+0x1F71\` controls both the one-frame-newer theta
