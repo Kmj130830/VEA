@@ -36,6 +36,13 @@ object S5MegpoidNativeFftReverseDirectionPreStage {
         val l2 = q * 2
         val l4 = q * 4
         val l6 = q * 6
+        val loopCount = if (q > 4) ((q - 5) ushr 2) + 1 else 0
+        if (loopCount > 0) {
+            val maxCoefficientIndex = coefficientOffset + 7 + (loopCount - 1) * 4
+            require(maxCoefficientIndex < coefficientTable.size) {
+                "The reverse-direction FFT pre-stage coefficient lane is incomplete."
+            }
+        }
 
         var f17 = -work[1] - work[l4 + 1]
         val f21 = work[l4 + 1] - work[1]
@@ -58,14 +65,6 @@ object S5MegpoidNativeFftReverseDirectionPreStage {
         val coefficientOne = coefficientTable[coefficientOffset + 1]
         val coefficientTwo = coefficientTable[coefficientOffset + 2]
         val coefficientThree = coefficientTable[coefficientOffset + 3]
-
-        val loopCount = if (q > 4) ((q - 5) ushr 2) + 1 else 0
-        if (loopCount > 0) {
-            val maxCoefficientIndex = coefficientOffset + 7 + (loopCount - 1) * 4
-            require(maxCoefficientIndex < coefficientTable.size) {
-                "The reverse-direction FFT pre-stage coefficient lane is incomplete."
-            }
-        }
 
         var recurrenceOne = 0f
         var recurrenceTwo = 1f
