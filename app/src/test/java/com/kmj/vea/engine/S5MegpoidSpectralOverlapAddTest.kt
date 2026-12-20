@@ -101,9 +101,8 @@ class S5MegpoidSpectralOverlapAddTest {
 
         val output = overlap.processSpectrum(dcSpectrum)
 
-        // Native FUN_180040630 returns the raw N-scaled inverse frame;
-        // output-window/normalization policy belongs to the descriptor path.
-        output.forEach { assertEquals(fftSize.toFloat(), it, 1.0e-4f) }
+        // FUN_18012c740 applies 1/N to the raw inverse frame before windowing.
+        output.forEach { assertEquals(1f, it, 1.0e-4f) }
     }
 
     @Test
