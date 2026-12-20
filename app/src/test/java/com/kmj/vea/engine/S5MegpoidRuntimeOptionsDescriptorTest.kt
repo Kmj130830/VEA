@@ -177,6 +177,61 @@ class S5MegpoidRuntimeOptionsDescriptorTest {
     }
 
     @Test
+    fun loadsNativePhaseActivationFlagsAndCombinesTheirOrGate() {
+        val absent = S5MegpoidRuntimeOptionsDescriptor.from(tree())
+        assertFalse(absent.phaseTrackFlagAt1F70)
+        assertFalse(absent.phaseHistoryFlagAt1F71)
+        assertFalse(absent.phaseTrackFlagAt1F72)
+        assertFalse(absent.phaseTrackFlagAt1F73)
+        assertFalse(absent.phaseTrackPathEnabled)
+
+        val phase70 = S5MegpoidRuntimeOptionsDescriptor.from(tree(mapOf(
+            S5MegpoidRuntimeOptionKeys.PHASE_TRACK_FLAG_AT_1F70 to
+                S5ModelValue.BooleanValue(true)
+        )))
+        assertTrue(phase70.phaseTrackFlagAt1F70)
+        assertFalse(phase70.phaseHistoryFlagAt1F71)
+        assertTrue(phase70.phaseTrackPathEnabled)
+
+        val phase71 = S5MegpoidRuntimeOptionsDescriptor.from(tree(mapOf(
+            S5MegpoidRuntimeOptionKeys.PHASE_HISTORY_FLAG_AT_1F71 to
+                S5ModelValue.BooleanValue(true)
+        )))
+        assertTrue(phase71.phaseHistoryFlagAt1F71)
+        assertTrue(phase71.phaseTrackPathEnabled)
+
+        val phase72And73 = S5MegpoidRuntimeOptionsDescriptor.from(tree(mapOf(
+            S5MegpoidRuntimeOptionKeys.PHASE_TRACK_FLAG_AT_1F72 to
+                S5ModelValue.BooleanValue(true),
+            S5MegpoidRuntimeOptionKeys.PHASE_TRACK_FLAG_AT_1F73 to
+                S5ModelValue.BooleanValue(true)
+        )))
+        assertTrue(phase72And73.phaseTrackFlagAt1F72)
+        assertTrue(phase72And73.phaseTrackFlagAt1F73)
+        assertTrue(phase72And73.phaseTrackPathEnabled)
+    }
+
+    @Test
+    fun enforcesNativePhaseOptionDependencyE101B() {
+        assertThrows(IllegalArgumentException::class.java) {
+            S5MegpoidRuntimeOptionsDescriptor.from(tree(mapOf(
+                S5MegpoidRuntimeOptionKeys.PHASE_TRACK_FLAG_AT_1F72 to
+                    S5ModelValue.BooleanValue(true),
+                S5MegpoidRuntimeOptionKeys.PHASE_TRACK_FLAG_AT_1F73 to
+                    S5ModelValue.BooleanValue(false)
+            )))
+        }
+
+        val valid = S5MegpoidRuntimeOptionsDescriptor.from(tree(mapOf(
+            S5MegpoidRuntimeOptionKeys.PHASE_TRACK_FLAG_AT_1F72 to
+                S5ModelValue.BooleanValue(true),
+            S5MegpoidRuntimeOptionKeys.PHASE_TRACK_FLAG_AT_1F73 to
+                S5ModelValue.BooleanValue(true)
+        )))
+        assertTrue(valid.phaseTrackPathEnabled)
+    }
+
+    @Test
     fun derivesTheActiveFourPartOutputHeadWidthFromMegpoidOptions() {
         val options = S5MegpoidRuntimeOptionsDescriptor.from(tree())
 
