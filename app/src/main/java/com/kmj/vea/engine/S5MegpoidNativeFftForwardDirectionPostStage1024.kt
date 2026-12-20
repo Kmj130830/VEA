@@ -94,7 +94,7 @@ object S5MegpoidNativeFftForwardDirectionPostStage1024 :
                 secondLane = nextSecondBase + groupStrideFloats
                 val nextFirstBase = stageIndex + 2 - halfSize
                 add(secondLane, nextFirstBase)
-                add(secondLane - 2, nextFirstBase - 2 - groupStrideFloats)
+                add(secondLane - 2, nextFirstBase)
                 firstUpper = nextFirstBase - groupStrideFloats
                 add(firstUpper, nextSecondBase - 2)
             }
