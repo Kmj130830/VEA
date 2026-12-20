@@ -245,6 +245,31 @@ class S5MegpoidAlternateSequenceTransitionPipeline(
         return S5MegpoidSequenceTransitionOutput(features, featureCount, positions)
     }
 
+    /**
+     * Finds the smallest event-position window whose configured Temporal /
+     * Alternate sequence topology produces at least [minimumOutputPositions].
+     * This is a geometry-only preflight; it does not touch residual history.
+     */
+    fun minimumInputPositionsForOutputAtLeast(minimumOutputPositions: Int): Int {
+        require(minimumOutputPositions > 0) {
+            "Required sequence output position count must be positive."
+        }
+        var high = minimumInputPositionsForResidualHistory()
+        while (outputPositions(high) < minimumOutputPositions) {
+            require(high <= Int.MAX_VALUE / 2) {
+                "Configured sequence stages cannot reach the required output position count."
+            }
+            high *= 2
+        }
+        var low = 1
+        while (low < high) {
+            val middle = low + (high - low) / 2
+            if (outputPositions(middle) >= minimumOutputPositions) high = middle
+            else low = middle + 1
+        }
+        return low
+    }
+
     /** Smallest input length whose three stride-2 Temporal stages leave 7 positions. */
     fun minimumInputPositionsForResidualHistory(): Int {
         val requiredOutput = S5MegpoidResidualBlockShape.KERNEL_WIDTH
