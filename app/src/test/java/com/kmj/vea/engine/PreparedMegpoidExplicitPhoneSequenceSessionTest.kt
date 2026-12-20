@@ -263,12 +263,12 @@ class PreparedMegpoidExplicitPhoneSequenceSessionTest {
     @Test
     fun feedsTimedFrameRowsRatherThanSingleEventRowsIntoVtb2SequenceModel() {
         val fixture = fixture()
-        // One long phone event is expanded to 513 native 10 ms render frames.
+        // One long phone event is expanded to 514 native 10 ms render frames.
         val result = fixture.session.process(
             schedule = schedule(
                 phoneCount = 1,
                 phonemeText = "a",
-                samplesPerPhone = 226_233L
+                samplesPerPhone = 226_800L
             ),
             descriptor = descriptor(framePeriodSeconds = 0.01f),
             gemm = ReferenceS5MegpoidGemmKernel,
@@ -277,10 +277,10 @@ class PreparedMegpoidExplicitPhoneSequenceSessionTest {
         )
 
         assertEquals(1, result.phoneFeatureMatrix.rowCount)
-        assertEquals(513, result.frameAlignment!!.frameCount)
-        assertEquals(513, result.frameAlignedPhoneFeatureMatrix!!.frameCount)
+        assertEquals(514, result.frameAlignment!!.frameCount)
+        assertEquals(514, result.frameAlignedPhoneFeatureMatrix!!.frameCount)
         assertEquals(29, result.frameAlignedPhoneFeatureMatrix!!.featureWidth)
-        // Three stride-2 Temporal stages: 513 -> 257 -> 129 -> 65;
+        // Three stride-2 Temporal stages: 514 -> 257 -> 129 -> 65;
         // three Alternate stages double the axis: 65 -> 130 -> 260 -> 520.
         assertEquals(520, result.sequenceOutput.positions)
         assertEquals(32 * 520, result.sequenceOutput.features.size)
