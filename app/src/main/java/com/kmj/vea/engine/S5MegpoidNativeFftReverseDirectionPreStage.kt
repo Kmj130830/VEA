@@ -178,7 +178,8 @@ object S5MegpoidNativeFftReverseDirectionPreStage {
             recurrenceFour = c6
         }
 
-        val f11 = (recurrenceOne + coefficientOne) * coefficientTwo
+        // Native fVar25 remains the untouched zero accumulator across the loop.
+        val f11 = coefficientOne * coefficientTwo
         val tailF10 = (recurrenceTwo + coefficientOne) * coefficientTwo
         val f14 = (recurrenceFour - coefficientOne) * coefficientThree
         val tailF12 = (recurrenceThree - coefficientOne) * coefficientThree
