@@ -1,0 +1,145 @@
+package com.kmj.vea.engine
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class S5MegpoidNativePitchPhasePipelineSessionTest {
+    private fun pitchControlSession(): S5MegpoidNativePitchControlSession {
+        val excitation = S5MegpoidForwardExcitationSession(
+            excitationGenerator = S5MegpoidExcitationGenerator(
+                phaseScale = 32_000f,
+                periodScale = 16_000f,
+                sineDenominatorThreshold = Float.fromBits(0x358637bd),
+                wrapPhase = true,
+                gaussianNoise = { 0f }
+            ),
+            fftSize = 8,
+            hopSamples = 4,
+            frameWindow = FloatArray(8) { 1f },
+            nativeHistoryAlignment = true
+        )
+        val bounds = S5MegpoidFramePitchBounds(
+            minimumPitchCents = -1049f,
+            maximumPitchCents = 1200f,
+            minimumAllowedPitchCents = -3600f,
+            maximumAllowedPitchCents = 1200f
+        )
+        return S5MegpoidNativePitchControlSession(
+            excitationSession = excitation,
+            phaseTrackAccumulator = S5MegpoidPhaseTrackAccumulator(
+                frameSamples = 4,
+                sampleRateHz = 32_000
+            ),
+            thetaHistory = S5MegpoidThetaCenterHistoryBuffer(historyDelayFrames = 1),
+            pitchBounds = bounds
+        )
+    }
+
+    private fun phaseTransformSession() =
+        S5MegpoidNativePerStatePhaseTransformSession(
+            configuration = S5MegpoidNativePhaseTransformStateConfiguration.build(
+                S5MegpoidNativePhaseTransformConstructorArguments(
+                    frameSampleCount = 4,
+                    windowGeometry = 8,
+                    fftSize = 8,
+                    phaseScale = 32_000f,
+                    windowCoreLength = 8,
+                    invertOddComplexBins = true,
+                    windowShapeMode = 0,
+                    interpolationShapeCount = 0,
+                    nextStateIndex = 0,
+                    recursiveFrequency = 0f,
+                    recursiveMode = 0
+                )
+            )
+        )
+
+    @Test
+    fun forwardsTheSameFrameF0AndRawPhaseIntoThePerStateTransform() {
+        val session = S5MegpoidNativePitchPhasePipelineSession(
+            pitchControlSession = pitchControlSession(),
+            phaseTransformSession = phaseTransformSession()
+        )
+
+        val result = session.processFrame(
+            pitchCents = 0f,
+            phaseHistoryFlagAt1F71 = true,
+            phaseOverrideFlagAtDb2 = false,
+            phaseTransformSelector = 3
+        )
+
+        assertEquals(440f, result.pitchControl.fundamentalFrequencyHz, 1e-4f)
+        assertEquals(
+            result.pitchControl.fundamentalFrequencyHz,
+            result.phaseTransform.interpolatedFrame.let { 440f },
+            0f
+        )
+        assertEquals(4, result.pitchControl.rawPhaseTrack.frameSamples)
+        assertEquals(
+            result.pitchControl.rawPhaseTrack.frameSamples,
+            result.phaseTransform.historyAppend.frameSampleCount
+        )
+        assertEquals(1L, session.processedFrameCount)
+        assertEquals(5, result.phaseTransform.complexBinCount)
+        assertTrue(result.phaseTransform.copyInterleavedSpectrum().all { it.isFinite() })
+        assertTrue(result.pitchControl.delayedThetaAndF0.thetaCenterRadians.isFinite())
+        assertFalse(result.phaseTransform.interpolatedFrame.recursive)
+    }
+
+    @Test
+    fun rejectsDifferentFrameHopsBeforeAnyFrameIsConsumed() {
+        val pitch = pitchControlSession()
+        val mismatchedPhase = S5MegpoidNativePerStatePhaseTransformSession(
+            configuration = S5MegpoidNativePhaseTransformStateConfiguration.build(
+                S5MegpoidNativePhaseTransformConstructorArguments(
+                    frameSampleCount = 8,
+                    windowGeometry = 8,
+                    fftSize = 8,
+                    phaseScale = 32_000f,
+                    windowCoreLength = 8,
+                    invertOddComplexBins = false,
+                    windowShapeMode = 0,
+                    interpolationShapeCount = 0,
+                    nextStateIndex = 0,
+                    recursiveFrequency = 0f,
+                    recursiveMode = 0
+                )
+            )
+        )
+
+        assertThrows(IllegalArgumentException::class.java) {
+            S5MegpoidNativePitchPhasePipelineSession(pitch, mismatchedPhase)
+        }
+        assertEquals(0L, pitch.processedFrameCount)
+    }
+
+    @Test
+    fun resetClearsBothChildHistoriesAtTheSameBoundary() {
+        val session = S5MegpoidNativePitchPhasePipelineSession(
+            pitchControlSession = pitchControlSession(),
+            phaseTransformSession = phaseTransformSession()
+        )
+        session.processFrame(0f, true, false, phaseTransformSelector = 3)
+        session.processFrame(1200f, true, false, phaseTransformSelector = 3)
+        assertEquals(2L, session.processedFrameCount)
+
+        session.reset(
+            excitationInitialPhaseRadians = 0.25f,
+            rawPhaseInitialRadians = 0.5f,
+            initialPreviousFrequencyHz = 330f
+        )
+
+        assertEquals(0L, session.processedFrameCount)
+        val afterReset = session.processFrame(
+            pitchCents = 0f,
+            phaseHistoryFlagAt1F71 = true,
+            phaseOverrideFlagAtDb2 = false,
+            phaseTransformSelector = 3
+        )
+        assertEquals(1L, session.processedFrameCount)
+        assertEquals(4, afterReset.phaseTransform.historyAppend.frameSampleCount)
+    }
+}
