@@ -109,25 +109,26 @@ object S5MegpoidNativeFftReverseDirectionPreStage {
             work[rightBase + 1 - l2] = x18 - x19
             work[rightBase - 2] = x24 - x16
             work[rightBase - 1] = x14 + x22
-            val d14 = x30 + x35
+            val d14 = x30 + (x33 - x31)
             work[rightBase + 1] = x19 + x18
             val d16 = x26 + x23
-            val d34 = x34Placeholder(x35, x30)
+            val d34 = (x35 - x30) 
             work[rightBase] = x20 - x11
             val d23 = x23 - x26
-            val d33 = x33 + x32Placeholder(x33, x31)
+            val d19 = x32 + x33
+            val d33 = x33 - x32
             val d9 = x9 - x28
             val d11 = x28 + x9
             work[rightBase + l2 - 2] = recurrenceOne * d16 - recurrenceTwo * d14
-            val d15 = x33 - x31
+            val d30 = x30 + x35
             val d31 = x31 + x33
             work[rightBase + l2 - 1] = recurrenceOne * d14 + recurrenceTwo * d16
-            work[rightBase + l2] = c5 * d9 - c4 * d33
-            work[rightBase + l2 + 1] = c5 * d33 + c4 * d9
+            work[rightBase + l2] = c5 * d11 - c4 * d19
+            work[rightBase + l2 + 1] = c5 * d19 + c4 * d11
             work[rightBase + l2 * 2 - 2] = recurrenceThree * d23 + recurrenceFour * d34
             work[rightBase + l2 * 2 - 1] = recurrenceFour * d23 - recurrenceThree * d34
-            work[rightBase + l2 * 2] = c7 * d11 + c6 * d31
-            work[rightBase + l2 * 2 + 1] = c6 * d11 - c7 * d31
+            work[rightBase + l2 * 2] = c7 * d9 + c6 * d31
+            work[rightBase + l2 * 2 + 1] = c6 * d9 - c7 * d31
 
             val left26 = work[leftBase + l2 * 2 + 2] + work[leftBase + 2]
             val left19 = work[leftBase + 2] - work[leftBase + l2 * 2 + 2]
@@ -161,15 +162,15 @@ object S5MegpoidNativeFftReverseDirectionPreStage {
             work[leftBase + l2 * 2 + 3] = recurrenceOne * left9b + recurrenceTwo * left14
             val left15 = left23 - left30
             work[leftBase + l2 * 2] = c5 * left15 - c4 * left11b
-            val left23b = left23 - left30
             val left19b = left19 - left28
             work[leftBase + l2 * 2 + 1] = c5 * left11b + c4 * left15
-            val left35b = left30 + left23
-            val left33b = left33 + left34
+            val left23b = left23 - left30
+            val left35b = left35 - left32
+            val left34b = left34 - left33
             work[leftBase + l2 * 3 + 2] = recurrenceThree * left19b + recurrenceFour * left33b
             work[leftBase + l2 * 3 + 3] = recurrenceFour * left19b - recurrenceThree * left33b
-            work[leftBase + l2 * 3] = c6 * left35b + c7 * left23b
-            work[leftBase + l2 * 3 + 1] = c7 * left35b - c6 * left23b
+            work[leftBase + l2 * 3] = c6 * left34b + c7 * left23b
+            work[leftBase + l2 * 3 + 1] = c7 * left34b - c6 * left23b
 
             rightBase += 4
             leftBase -= 4
@@ -256,6 +257,4 @@ object S5MegpoidNativeFftReverseDirectionPreStage {
         }
     }
 
-    private fun x34Placeholder(valueA: Float, valueB: Float): Float = valueA + valueB
-    private fun x32Placeholder(valueA: Float, valueB: Float): Float = valueA + valueB
 }
