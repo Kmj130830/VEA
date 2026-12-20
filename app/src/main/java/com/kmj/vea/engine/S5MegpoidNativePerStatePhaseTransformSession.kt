@@ -40,6 +40,16 @@ class S5MegpoidNativePerStatePhaseTransformSession(
         @Synchronized get() = history.writeCursorSamples
 
     /**
+     * Validates the next native history-window coordinates without mutating
+     * the phase ring. Composite sessions call this before advancing pitch,
+     * excitation or raw-phase state.
+     */
+    @Synchronized
+    internal fun validateNextFrame(selector: Int) {
+        preflightHistoryWindow(selector)
+    }
+
+    /**
      * Executes one per-state phase transform.
      *
      * All caller-owned controls remain explicit: current F0 is the scalar
