@@ -114,7 +114,7 @@ class S5MegpoidNativePerStatePhaseTransformSessionTest {
             phaseDifferencesRadians = expectedDifferences,
             currentFrequencyHz = 440f
         ).copyWeightedOutput()
-        assertArrayEquals(expectedInput, probe.receivedFrame, 0f)
+        assertArrayEquals(expectedInput, probe.receivedFrame!!, 0f)
 
         val fakeFftOutput = FloatArray(10) { index -> (index + 1).toFloat() }
         val expectedSpectrum = S5MegpoidNativeSpectrumHandoff.copyOneSidedSpectrum(
