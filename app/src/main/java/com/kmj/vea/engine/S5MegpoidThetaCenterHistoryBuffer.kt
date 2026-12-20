@@ -89,6 +89,9 @@ class S5MegpoidThetaCenterHistoryBuffer(
         phaseHistoryFlagAt1F71: Boolean,
         phaseOverrideFlagAtDb2: Boolean
     ): S5MegpoidDelayedThetaCenterFrame {
+        require(!phaseHistoryFlagAt1F71) {
+            "Native +0x1F71 cannot be set when the combined phase-track gate is disabled."
+        }
         require(currentFrequencyHz.isFinite() && currentFrequencyHz >= 0f) {
             "Current F0 must be finite and non-negative."
         }
