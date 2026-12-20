@@ -45,16 +45,18 @@ data class S5MegpoidOverlapAddParameters(
  * Stateful spectral-frame inverse transform and overlap-add stage.
  *
  * This ports the observed buffer flow in FUN_18012c740:
- *   1. inverse-transform one-sided complex spectrum to N real samples;
- *   2. normalize the frame by N (performed by S5MegpoidInverseRealFft);
- *   3. apply the frame window and store it in the current circular-ring slot;
+ *   1. inverse-transform one-sided complex spectrum to N real samples using
+ *      the injected inverse kernel (portable normalized by default; native
+ *      adapter preserves the raw FUN_180040630 scale);
+ *   2. apply the frame window and store it in the current circular-ring slot;
  *   4. advance the ring cursor;
  *   5. accumulate the configured newest-to-oldest ring contributions into
  *      outputSamples samples using the descriptor's geometry fields;
  *   6. apply the output window.
  *
- * The two windows and raw geometry fields must come from a verified native
- * transform descriptor. This class does not synthesize their values.
+ * The inverse kernel may be the portable normalized reference or an injected
+ * native adapter. The two windows and raw geometry fields must come from a
+ * verified native transform descriptor; this class does not synthesize them.
  */
 class S5MegpoidSpectralOverlapAdd(
     parameters: S5MegpoidOverlapAddParameters,
