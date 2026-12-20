@@ -1,0 +1,105 @@
+package com.kmj.vea.engine
+
+import kotlin.random.Random
+import org.junit.Assert.assertArrayEquals
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class S5MegpoidNativeInverseRealFftAdapterTest {
+    private fun adapter(fftSize: Int) = S5MegpoidNativeInverseRealFftAdapter(
+        fftSize = fftSize,
+        plan = S5MegpoidNativeFftPlanDescriptorBuilder.build(fftSize),
+        complexKernel = S5MegpoidNativeFftComplexDirectionKernelSelector
+    )
+
+    @Test
+    fun matchesNormalizedReferenceTimesNativeFrameScaleForSmallDirectionKernels() {
+        val random = Random(0xC1C0)
+        for (fftSize in listOf(8, 16, 32)) {
+            val spectrum = FloatArray(fftSize + 2) {
+                random.nextFloat() * 4f - 2f
+            }
+            // DC and Nyquist imaginary values are outside the real one-sided domain.
+            spectrum[1] = 0f
+            spectrum[fftSize + 1] = 0f
+            val original = spectrum.copyOf()
+
+            val expected = S5MegpoidInverseRealFft(fftSize).transform(
+                interleavedSpectrum = spectrum,
+                alternatingBinSign = false
+            ).map { it * fftSize.toFloat() }.toFloatArray()
+            val actual = adapter(fftSize).transform(
+                interleavedSpectrum = spectrum,
+                alternatingBinSign = false
+            )
+
+            assertEquals(fftSize, actual.size)
+            assertArrayEquals("N=$fftSize", expected, actual, 2.0e-3f)
+            assertArrayEquals(original, spectrum, 0f)
+            assertTrue(actual.all { it.isFinite() })
+        }
+    }
+
+    @Test
+    fun appliesTheUpstreamOddBinSignFlagBeforeNativeInteriorConjugation() {
+        val fftSize = 16
+        val spectrum = FloatArray(fftSize + 2) { index ->
+            ((index * 7) % 19 - 9) * 0.125f
+        }
+        spectrum[1] = 0f
+        spectrum[fftSize + 1] = 0f
+
+        val expected = S5MegpoidInverseRealFft(fftSize).transform(
+            interleavedSpectrum = spectrum,
+            alternatingBinSign = true
+        ).map { it * fftSize.toFloat() }.toFloatArray()
+        val actual = adapter(fftSize).transform(
+            interleavedSpectrum = spectrum,
+            alternatingBinSign = true
+        )
+
+        assertArrayEquals(expected, actual, 2.0e-3f)
+    }
+
+    @Test
+    fun rejectsWrongGeometryAndNonFiniteInputBeforeReturningSamples() {
+        assertThrows(IllegalArgumentException::class.java) {
+            S5MegpoidNativeInverseRealFftAdapter(
+                fftSize = 12,
+                plan = S5MegpoidNativeFftPlanDescriptorBuilder.build(16),
+                complexKernel = S5MegpoidNativeFftComplexDirectionKernelSelector
+            )
+        }
+
+        val native = adapter(8)
+        assertThrows(IllegalArgumentException::class.java) {
+            native.transform(FloatArray(8))
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            native.transform(FloatArray(10).also { it[3] = Float.NaN })
+        }
+    }
+
+    @Test
+    fun keepsNyquistAndDcInTheirNativePackedSlots() {
+        val fftSize = 8
+        val dcSpectrum = FloatArray(fftSize + 2)
+        dcSpectrum[0] = fftSize.toFloat()
+        val nyquistSpectrum = FloatArray(fftSize + 2)
+        nyquistSpectrum[fftSize] = fftSize.toFloat()
+
+        val dc = adapter(fftSize).transform(dcSpectrum)
+        val nyquist = adapter(fftSize).transform(nyquistSpectrum)
+
+        for (sample in 0 until fftSize) {
+            assertEquals(fftSize.toFloat(), dc[sample], 1.0e-4f)
+            assertEquals(
+                if (sample and 1 == 0) fftSize.toFloat() else -fftSize.toFloat(),
+                nyquist[sample],
+                1.0e-4f
+            )
+        }
+    }
+}
