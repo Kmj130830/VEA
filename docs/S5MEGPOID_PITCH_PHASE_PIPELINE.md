@@ -118,6 +118,32 @@ The phase-transform constructor controls that are not yet mapped to a stable
 editor input remain explicit in
 \`S5MegpoidNativePhaseTransformStateConfiguration\`.
 
+## Native FFT staged complex execution
+
+Ghidra run `50623375780` generated the focused executor trace
+(`S5API_FFT_STAGE_TRACE.md`, artifact `17365131349`). It includes the
+decompilation of `FUN_1800800C0`, `FUN_180081080`, and the four 16/32-point
+and radix-eight stage kernels.
+
+The port now includes:
+- `S5MegpoidNativeFftAlternateSixteenFloatButterfly`: `FUN_18007DDC0`.
+- `S5MegpoidNativeFftSixteenFloatStageKernel`: direct stage-order
+  `FUN_18007DB00`, kept separate from direction-specific final reordering.
+- `S5MegpoidNativeFft256StageExecutor`: all 20 calls in one 256-Float
+  `FUN_1800800C0` stage, with both native `param2` branches.
+- `S5MegpoidNativeFft1024OuterStageExecutor`: the eight calls in
+  `FUN_180081080`, containing four 256-point stage schedules with mode order
+  `[1, 1, 0, 1]`.
+
+Both executors preflight the entire workspace and coefficient requirements
+before the first mutation. This is a staged complex-workspace implementation,
+not yet a complete real FFT. The `FUN_180082A30` direction-specific real /
+complex preconditioning and recombination, `FUN_18007D700` /
+`FUN_18007FCA0` input/output ordering, aligned native plan allocation and
+ownership, and differential parity against native output remain outstanding.
+The B620 phase session therefore continues to use the portable
+`S5MegpoidForwardRealFft` reference until those boundaries are completed.
+
 ## Deliberate non-claims / remaining work
 
 - The transform uses `S5MegpoidForwardRealFft` as a portable reference kernel.
