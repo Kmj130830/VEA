@@ -48,6 +48,26 @@ class S5MegpoidNativeForwardRealFftAdapterTest {
     }
 
     @Test
+    fun smallNativeCoreAdapterMatchesPortableForwardRealFftAtEightPoints() {
+        val plan = S5MegpoidNativeFftPlanDescriptorBuilder.build(8)
+        val nativeBoundary = S5MegpoidNativeForwardRealFftAdapter(
+            fftSize = 8,
+            plan = plan,
+            complexKernel = S5MegpoidNativeFftSmallComplexDirectionKernel
+        )
+        val portableReference = S5MegpoidForwardRealFft(8)
+        val input = floatArrayOf(
+            0.25f, -0.5f, 0.75f, -1f, 1.25f, -1.5f, 1.75f, -2f
+        )
+
+        assertArrayEquals(
+            portableReference.transform(input),
+            nativeBoundary.transform(input),
+            1e-4f
+        )
+    }
+
+    @Test
     fun rejectsPlanForAnotherFftSizeBeforeTransform() {
         val wrongPlan = plan()
         val calls = intArrayOf(0)
