@@ -88,6 +88,24 @@ class PreparedMegpoidRuntimeCarrierGeneratorTest {
     )
 
     @Test
+    fun createsAnExplicitlySelectableNativeForwardRealFftKernelFromModelGeometry() {
+        val runtime = runtime()
+        val native = runtime.createNativeMegpoidForwardRealFftKernel()
+        val portable = S5MegpoidForwardRealFft(8)
+        val input = floatArrayOf(
+            0.25f, -0.5f, 0.75f, -1f, 1.25f, -1.5f, 1.75f, -2f
+        )
+
+        assertEquals(8, native.fftSize)
+        assertEquals(5, native.binCount)
+        org.junit.Assert.assertArrayEquals(
+            portable.transform(input),
+            native.transform(input),
+            1e-4f
+        )
+    }
+
+    @Test
     fun rejectsWrongMultipartCountBeforeAdvancingCarrierGenerator() {
         val runtime = runtime()
         val sequence = sequenceOutput()
