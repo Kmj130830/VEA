@@ -835,3 +835,65 @@ sequence operators by layer name or shape alone.
 The latest Android build and tests passed Push and PR for branch head
 `65f23d20b7f49e2929ca1a8238d9865de6c9cc41`. A passing build does not
 validate the static owner-slot candidate scan or full model-graph identity.
+
+---
+
+## Continuation update — 2026-12-20
+
+### Fixed objective
+
+Continue the Megpoid V7 synthesis work toward **trace-verified model graph
+binding and end-to-end inference integration**. The target is not merely 100%
+operator-parameter preparation: the VTB2 sequence graph, VTMG named-layer
+graph, generic S5API frame graph, pitch/phase state, acoustic head and PCM/WAV
+output must be connected only where the original native call/dataflow proves
+the relationship. Do not claim 100% while any required binding remains open.
+
+G2P remains deferred until the model/inference path is complete. Preserve the
+Japanese phoneme spelling rule already established in the project notes:
+Japanese ん maps to the literal phone label `N\\`.
+
+### Changes on `work/vtmg-projection-native-bridge`
+
+- Added `S5MegpoidNativePerStatePhaseTransformSession`, composing B620 phase
+  history, lagged phase differences, direct/recursive interpolation, a
+  portable reference forward FFT, and the native one-sided spectrum handoff.
+- Added `S5MegpoidNativePitchPhasePipelineSession`, feeding the same frame F0
+  and raw phase track from pitch-control into B620. The composite honors the
+  render-root `+0x1F71` gate: when disabled it bypasses B620; its enable mode
+  cannot change mid-utterance. It validates matching frame-hop geometry and
+  supports coordinated reset.
+- Added `PreparedMegpoidRuntime.createNativeMegpoidPitchPhasePipelineSession`.
+  It validates phase hop against VTB2 `param[3]`, FFT length against loaded
+  spectrum geometry, and phase frequency geometry against `param[4]`; the
+  render-state theta delay and constructor controls remain explicit inputs.
+- Added the matching JVM tests and
+  `docs/S5MEGPOID_PITCH_PHASE_PIPELINE.md`.
+
+### Verification status
+
+- The earlier Android build failed in `S5MegpoidNativePhaseTransformStateConfigurationTest`
+  because a test function name contained an apostrophe. The identifier was
+  corrected.
+- The push workflow for commit `f69de75d156d187e0724515df7d73f699ccfe625`
+  completed successfully, including editor unit tests and debug APK assembly.
+- Newer composite-session and runtime-factory commits are in separate Android
+  workflow runs and must be checked before calling those changes verified.
+- The B620 session still uses `S5MegpoidForwardRealFft` as a reference kernel.
+  Vendor `FUN_180040630` executor/plan parity is not complete.
+
+### Still-open graph/output boundaries
+
+- No trace-verified descriptor mapping currently connects the nine VTMG
+  `pre1/pre2/convN/condN/linear` tensors to active renderer stages.
+- The generic nine-stage frame graph is still not proven to consume the VTB2
+  sequence output.
+- The B620 per-state complex spectrum is not proven to be the final multipart
+  `theta_ctr`, VTB2 acoustic spectrum, or carrier input.
+- Complete note/phoneme conditioning, all frame-local pitch/theta/carrier
+  inputs, multi-frame audio scheduling, sample-rate conversion, and
+  end-to-end PCM/WAV parity remain incomplete.
+
+Keep progress reporting split between parameter preparation, component
+execution, verified graph binding, and actual PCM/WAV output. Do not convert
+the operator-preparation 100% figure into a full-project completion claim.
