@@ -20,8 +20,8 @@ Tracking PR: #13 (Draft; do not merge unless the user explicitly asks).
 
 - Overall VEA: about 65%.
 - Known AI Megpoid model-operator parameter preparation: 100% of the seven currently identified domains; this is not the same as a verified connected forward graph.
-- VTB2 sequence-model target: about 78%. The model-backed Dense/normalization/Temporal/Alternate/Residual sequence, active multipart projection and PCM output route are implemented; native numerical parity and the complete render-state/pitch-control schedule are not yet verified.
-- Pitch/phase connection target: about 78%. VSM pitch-window → pitch/F0 → raw phase/theta history → typed multipart modulation is connected; the native phase-track gate is model-bound. The 256-point inner stage and 1024-point outer complex FFT schedules are now executable in Kotlin, but real-spectrum split/recombination, native plan ownership/alignment, differential numeric parity and B620 downstream consumption remain open.
+- VTB2 sequence-model target: about 79%. The model-backed Dense/normalization/Temporal/Alternate/Residual sequence, active multipart projection/PCM route, explicit temporal→alternate position plan, and pre-mutation 513-bin output-geometry validation are implemented. Native numerical parity, model-window provenance and the full render-state/pitch-control schedule are not yet verified.
+- Pitch/phase connection target: about 78%. VSM pitch-window → pitch/F0 → raw phase/theta history → typed multipart modulation is connected; the native phase-track gate is model-bound. The 256-point inner stage and 1024-point outer complex FFT schedules are executable in Kotlin, but real-spectrum split/recombination, native plan ownership/alignment, differential numeric parity and B620 downstream consumption remain open.
 - Note-to-WAV route: about 45% as an overall project milestone, because complete native input scheduling and output parity are still absent.
 - No full end-to-end Megpoid WAV/PCM parity has been verified yet. These percentages are working estimates, not test coverage or completion metrics.
 
@@ -1059,3 +1059,35 @@ CI caught one compile error in the first \`FUN_18007DDC0\` port: local name \`f2
 \`e11c8b321193f880dd354f739c6bbe3d0743010a\` completes successfully.
 
 These executors reproduce the staged complex-workspace calls for the recovered 256- and 1024-point paths. They do not yet implement the surrounding \`FUN_180082A30\` real-spectrum preconditioning/recombination, complete aligned native plan allocation/ownership, or \`FUN_180040630\` output parity. The per-state B620 session still uses the portable real FFT reference until that larger executor boundary is finished and differentially tested.
+
+## VTB2 sequence position preflight and frame-path boundary — 2026-12-20
+
+The active VTB2 sequence pipeline now exposes
+`S5MegpoidSequenceFrameExecutionPlan`. It calculates the position count after
+all three stride-2 Temporal stages, the Residual row 3 input, the positions
+after each of the three Alternate stages, the Residual row order
+[2, 1, 0], and the final sequence position count before any stateful residual
+history is advanced. `run()` uses that plan and verifies each stage's actual
+output count against it.
+
+The output head for the supplied Megpoid model requires 513 complex bins.
+For the current 3× Temporal / 3× Alternate geometry, 512 input positions
+produce 512 output positions, while 513 input positions produce 520.
+`minimumInputPositionsForOutputAtLeast(513)` now resolves that threshold,
+and `S5MegpoidModelOperatorPreparation` rejects an undersized predicted
+output before running the residual sequence session or mutating its history.
+
+A separate native frame path also exists:
+`FUN_18003ab70` builds a timed-phone event-to-frame map consumed by the
+separate `FUN_180076080/FUN_180077520` generic VSM frame stack. The renderer
+trace explicitly describes this generic frame stack as independent from the
+Megpoid VTB2 multipart spectral head. Therefore the timed-frame map and its
+frame-aligned phone matrix remain separately exposed metadata; they are not
+automatically injected into the VTB2 sequence session. VTB2's exact input
+window producer / 513-position source still needs its own active-call/dataflow
+proof. This avoids claiming a guessed graph connection.
+
+The new geometry tests cover the complete position plan, pre-mutation
+rejection of insufficient residual windows, and the 512/513 output-bin
+threshold. Android CI for the latest sequence-preflight and FFT-fixture-fix
+commits is pending.
