@@ -232,6 +232,14 @@ class PreparedMegpoidExplicitPhoneSequenceSessionTest {
     }
 
     @Test
+    fun computesMinimumInputWindowNeededFor513BinAcousticOutput() {
+        val fixture = fixture()
+        assertEquals(512, fixture.pipeline.outputPositions(512))
+        assertEquals(520, fixture.pipeline.outputPositions(513))
+        assertEquals(513, fixture.pipeline.minimumInputPositionsForOutputAtLeast(513))
+    }
+
+    @Test
     fun runsExplicitNotePhonesThroughDenseTemporalAlternateAndResidualStages() {
         val fixture = fixture()
         val result = fixture.session.process(
