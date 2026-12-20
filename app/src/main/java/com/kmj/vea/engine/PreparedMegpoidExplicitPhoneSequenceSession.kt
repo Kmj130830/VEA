@@ -169,8 +169,24 @@ class PreparedMegpoidExplicitPhoneSequenceSession(
                 "but the loaded Megpoid Dense tensor requires ${pipeline.inputFeatures}."
         }
 
-        val output = pipeline.runPhoneFeatureMatrix(
-            phoneMatrix = matrix,
+        // Native FUN_18003AB70 expands event rows into one row per render
+        // frame before the later sequence operators. When the caller supplies
+        // the descriptor frame period/control, VTB2 consumes this frame gather,
+        // not the much shorter event list.
+        val frameAlignedMatrix = frameAlignment?.let { timing ->
+            S5ApiFrameAlignedPhoneFeatureMatrixBuilder.build(
+                eventFeatures = matrix,
+                frameAlignment = timing
+            )
+        }
+        val sequenceInput = frameAlignedMatrix?.toFeatureMajor() ?: matrix.toFeatureMajor()
+        val sequenceInputPositions = frameAlignedMatrix?.frameCount ?: matrix.rowCount
+        require(sequenceInputPositions >= pipeline.minimumInputPositionsForResidualHistory()) {
+            "The timed phone sequence is too short for the Temporal and residual stages."
+        }
+        val output = pipeline.run(
+            input = sequenceInput,
+            inputPositions = sequenceInputPositions,
             epsilon = epsilon,
             gemm = gemm,
             statistics = statistics
