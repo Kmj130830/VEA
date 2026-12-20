@@ -15,6 +15,20 @@ package com.kmj.vea.engine
  * Each Alternate stage doubles the current position count, unlike the
  * standard Banked branch whose output is interleaved by bank count.
  */
+/**
+ * Geometry-only execution plan for one complete Alternate VTB2 sequence pass.
+ * Building it is stateless and must succeed before the residual history rows
+ * are touched.
+ */
+data class S5MegpoidSequenceFrameExecutionPlan(
+    val inputPositions: Int,
+    val temporalOutputPositions: List<Int>,
+    val residualRow3InputPositions: Int,
+    val alternateOutputPositions: List<Int>,
+    val residualRowsAfterAlternate: List<Int>,
+    val outputPositions: Int
+)
+
 class S5MegpoidAlternateSequenceTransitionPipeline(
     private val denseStage: S5MegpoidDenseNormalizationStage,
     temporalStages: List<S5MegpoidTemporalStridedConvolution>,
@@ -67,17 +81,51 @@ class S5MegpoidAlternateSequenceTransitionPipeline(
      * position-doubling Alternate stages produce an eight-position-aligned
      * result. This is not the FFT complex-bin count.
      */
-    fun outputPositions(inputPositions: Int): Int {
+    fun buildFrameExecutionPlan(inputPositions: Int): S5MegpoidSequenceFrameExecutionPlan {
         require(inputPositions > 0) {
             "Sequence input position count must be positive."
         }
-        val afterTemporal = temporal.fold(inputPositions) { positions, stage ->
-            stage.outputPositions(positions)
+
+        var positions = inputPositions
+        val temporalPositions = ArrayList<Int>(temporal.size)
+        temporal.forEachIndexed { index, stage ->
+            val nextPositions = stage.outputPositions(positions)
+            require(nextPositions > 0) {
+                "Temporal[$index] would produce an empty position axis."
+            }
+            temporalPositions += nextPositions
+            positions = nextPositions
         }
-        return alternate.fold(afterTemporal) { positions, stage ->
-            stage.outputPositions(positions)
+        require(positions >= S5MegpoidResidualBlockShape.KERNEL_WIDTH) {
+            "Temporal stages would leave $positions positions; Residual row 3 requires at least " +
+                S5MegpoidResidualBlockShape.KERNEL_WIDTH + "."
         }
+
+        val residualRow3Positions = positions
+        val alternatePositions = ArrayList<Int>(alternate.size)
+        val residualRows = ArrayList<Int>(alternate.size)
+        alternate.forEachIndexed { index, stage ->
+            val nextPositions = stage.outputPositions(positions)
+            require(nextPositions > 0) {
+                "Alternate[$index] would produce an empty position axis."
+            }
+            alternatePositions += nextPositions
+            residualRows += S5MegpoidRuntimeBlockFactoryKeys.BLOCK_ROWS - 2 - index
+            positions = nextPositions
+        }
+
+        return S5MegpoidSequenceFrameExecutionPlan(
+            inputPositions = inputPositions,
+            temporalOutputPositions = temporalPositions.toList(),
+            residualRow3InputPositions = residualRow3Positions,
+            alternateOutputPositions = alternatePositions.toList(),
+            residualRowsAfterAlternate = residualRows.toList(),
+            outputPositions = positions
+        )
     }
+
+    fun outputPositions(inputPositions: Int): Int =
+        buildFrameExecutionPlan(inputPositions).outputPositions
 
     /** Runs a phone matrix after validating its feature width against Dense. */
     @Synchronized
