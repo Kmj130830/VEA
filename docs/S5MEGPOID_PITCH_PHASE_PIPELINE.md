@@ -64,6 +64,32 @@ history cursor and stored samples untouched. The invalid combination
 before excitation or phase state advances, because `+0x1F71` itself is
 one of the native phase-track enabling flags.
 
+## VTB2-owned phase activation flags
+
+The native getters and the `FUN_1800ced10` loader establish four optional
+Boolean properties:
+
+| Render-root flag | Getter | VTB2 property key |
+|---|---|---|
+| `+0x1F70` | `FUN_1800e1b30` | `1247491464f492d142b7aeaa80c7ebfd` |
+| `+0x1F71` | `FUN_1800e1eb0` | `89038020428b070263e97c4b32a31802` |
+| `+0x1F72` | `FUN_1800e1430` | `fcbda322fb38876e524733be357e40d6` |
+| `+0x1F73` | `FUN_1800e15f0` | `3e062bf7cd9076f3c5f98468e722d6e9` |
+
+Missing properties resolve to false. Native rejects `+0x1F72=true` with
+`+0x1F73=false` using `E101B`. VEA now loads the four values into
+`S5MegpoidRuntimeOptionsDescriptor`, exposes their OR as
+`phaseTrackPathEnabled`, and builds
+`S5MegpoidNativePhaseTrackActivationFlags`. The normal runtime session
+factory passes those flags into the stateful pitch/phase session. Callers can
+now use the model-bound `processFrame(pitchCents, phaseOverrideFlagAtDb2,
+phaseTransformSelector)` overload, so the combined gate and +0x1F71 dispatch
+mode are not independently guessed at the call site.
+
+The older explicit-flag API remains available for trace/testing use, but a
+runtime-bound session rejects values that contradict its loaded VTB2 flags
+before any excitation, raw-phase, or B620 state is advanced.
+
 ## Render-state gate
 
 The render-root byte \`+0x1F71\` controls both the one-frame-newer theta
