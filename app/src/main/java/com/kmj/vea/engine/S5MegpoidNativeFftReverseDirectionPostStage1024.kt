@@ -12,8 +12,10 @@ package com.kmj.vea.engine
  * imaginary lanes. Offsets below are Float-element indices (not bytes).
  */
 object S5MegpoidNativeFftReverseDirectionPostStage1024 {
-    private data class ComplexSwap(val first: Int, val second: Int)
-    private data class FloatSignToggle(val index: Int)
+    private sealed interface Operation {
+        data class ComplexSwap(val first: Int, val second: Int) : Operation
+        data class FloatSignToggle(val index: Int) : Operation
+    }
 
     fun apply(
         fftSize: Int,
@@ -49,8 +51,7 @@ object S5MegpoidNativeFftReverseDirectionPostStage1024 {
             "C1C0 schedule offsets must be non-negative."
         }
 
-        val swaps = ArrayList<ComplexSwap>(240)
-        val toggles = ArrayList<FloatSignToggle>(32)
+        val operations = ArrayList<Operation>(280)
 
         for (outer in 0 until localRes8) {
             for (inner in 0 until outer) {
@@ -58,40 +59,50 @@ object S5MegpoidNativeFftReverseDirectionPostStage1024 {
                 val b = Math.addExact(offsets[outer], inner * 4)
 
                 // Native nested-loop sequence from FUN_18007C1C0's else arm.
-                swaps += ComplexSwap(a, b)
-                swaps += ComplexSwap(a + 32, b + 32)
-                swaps += ComplexSwap(a + 34, b + 544)
-                swaps += ComplexSwap(a + 2, b + 512)
-                swaps += ComplexSwap(b + 514, a + 514)
-                swaps += ComplexSwap(a + 546, b + 546)
-                swaps += ComplexSwap(a + 544, b + 34)
-                swaps += ComplexSwap(a + 512, b + 96)
+                operations += Operation.ComplexSwap(a, b)
+                operations += Operation.ComplexSwap(a + 32, b + 32)
+                operations += Operation.ComplexSwap(a + 34, b + 544)
+                operations += Operation.ComplexSwap(a + 2, b + 512)
+                operations += Operation.ComplexSwap(b + 514, a + 514)
+                operations += Operation.ComplexSwap(a + 546, b + 546)
+                operations += Operation.ComplexSwap(a + 544, b + 34)
+                operations += Operation.ComplexSwap(a + 512, b + 96)
             }
 
             val base = Math.addExact(offsets[outer], outer * 4)
-            toggles += FloatSignToggle(base + 1)
-            swaps += ComplexSwap(base + 2, base + 512)
-            toggles += FloatSignToggle(base + 515)
-            toggles += FloatSignToggle(base + 33)
-            swaps += ComplexSwap(base + 34, base + 544)
-            toggles += FloatSignToggle(base + 547)
+            operations += Operation.FloatSignToggle(base + 1)
+            operations += Operation.ComplexSwap(base + 2, base + 512)
+            operations += Operation.FloatSignToggle(base + 515)
+            operations += Operation.FloatSignToggle(base + 33)
+            operations += Operation.ComplexSwap(base + 34, base + 544)
+            operations += Operation.FloatSignToggle(base + 547)
         }
 
-        // Validate the entire schedule before the first in-place operation.
-        swaps.forEach { swap ->
-            require(swap.first >= 0 && swap.second >= 0 &&
-                swap.first + 1 < fftSize && swap.second + 1 < fftSize) {
-                "C1C0 complex-pair swap ${swap.first}<->${swap.second} exceeds the 1024-Float workspace."
-            }
-        }
-        toggles.forEach { toggle ->
-            require(toggle.index in 0 until fftSize) {
-                "C1C0 sign-bit toggle at Float ${toggle.index} exceeds the workspace."
+        // Validate the complete ordered operation stream before the first
+        // in-place write. Preserve native interleaving: outer-loop sign flips
+        // occur between the associated complex-pair exchanges.
+        operations.forEach { operation ->
+            when (operation) {
+                is Operation.ComplexSwap -> require(
+                    operation.first >= 0 && operation.second >= 0 &&
+                        operation.first + 1 < fftSize && operation.second + 1 < fftSize
+                ) {
+                    "C1C0 complex-pair swap ${operation.first}<->${operation.second} exceeds the 1024-Float workspace."
+                }
+                is Operation.FloatSignToggle -> require(operation.index in 0 until fftSize) {
+                    "C1C0 sign-bit toggle at Float ${operation.index} exceeds the workspace."
+                }
             }
         }
 
-        swaps.forEach { swapComplexPairWithImaginarySignToggle(work, swap.first, swap.second) }
-        toggles.forEach { toggleSignBit(work, it.index) }
+        operations.forEach { operation ->
+            when (operation) {
+                is Operation.ComplexSwap ->
+                    swapComplexPairWithImaginarySignToggle(work, operation.first, operation.second)
+                is Operation.FloatSignToggle ->
+                    toggleSignBit(work, operation.index)
+            }
+        }
 
         require(work.take(fftSize).all { it.isFinite() }) {
             "The C1C0 reverse post-stage produced a non-finite Float."
