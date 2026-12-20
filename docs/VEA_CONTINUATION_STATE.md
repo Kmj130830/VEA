@@ -21,7 +21,7 @@ Tracking PR: #13 (Draft; do not merge unless the user explicitly asks).
 - Overall VEA: about 64%.
 - Known AI Megpoid model-operator parameter preparation: 100% of the seven currently identified domains; this is not the same as a verified connected forward graph.
 - VTB2 sequence-model target: about 78%. The model-backed Dense/normalization/Temporal/Alternate/Residual sequence, active multipart projection and PCM output route are implemented; native numerical parity and the complete render-state/pitch-control schedule are not yet verified.
-- Pitch/phase connection target: about 74%. The VSM-composed pitch window advances frame-aligned pitch-control and B620 state; the exact delayed theta_ctr/F0 ring pair is typed into VTB2 multipart modulation, and the native phase-track-off branch now preserves the +0xCD6 ring without writing. Vendor FFT parity, B620 complex-spectrum downstream use, upstream selector reconstruction, and complete frame scheduling remain open.
+- Pitch/phase connection target: about 77%. The VSM-composed pitch window advances frame-aligned pitch-control and B620 state; the exact delayed theta_ctr/F0 pair is typed into VTB2 multipart modulation; the phase-track activation OR gate and +0x1F71 dispatch selector are now loaded from the four native VTB2 keys and injected into the runtime session. Vendor FFT parity, B620 complex-spectrum downstream use, +0xDB2 source, upstream lag-selector reconstruction, and complete frame scheduling remain open.
 - Note-to-WAV route: about 45% as an overall project milestone, because complete native input scheduling and output parity are still absent.
 - No full end-to-end Megpoid WAV/PCM parity has been verified yet. These percentages are working estimates, not test coverage or completion metrics.
 
@@ -979,6 +979,41 @@ pitch-phase-frame handoff commit `4f4c55979a95f3b984ba7e6651336b22393335ef`
 passed (runs `50620015070` and `50620010337`). One intermediate build
 (`50619925767`) failed due to Maven Central HTTP 429 dependency throttling,
 not a Kotlin compile or test assertion; rerun on a later commit passed.
+
+
+### VTB2 phase activation options now bound to the pitch/phase session — 2026-12-20
+
+Ghidra run `50620555363` completed successfully (artifact ID
+`17363263992`). The four getter functions return these exact model-option
+keys and map to render-root flags:
+
+- `FUN_1800e1b30` -> `+0x1F70` ->
+  `1247491464f492d142b7aeaa80c7ebfd`.
+- `FUN_1800e1eb0` -> `+0x1F71` ->
+  `89038020428b070263e97c4b32a31802`.
+- `FUN_1800e1430` -> `+0x1F72` ->
+  `fcbda322fb38876e524733be357e40d6`.
+- `FUN_1800e15f0` -> `+0x1F73` ->
+  `3e062bf7cd9076f3c5f98468e722d6e9`.
+
+The selected VTB2 options descriptor now loads these optional Boolean
+properties, calculates the native OR gate, and enforces the `+0x1F72`
+requires `+0x1F73` rule (native `E101B`). The normal
+`PreparedMegpoidRuntime.createNativeMegpoidPitchPhasePipelineSession()`
+factory injects the model-bound flags into
+`S5MegpoidNativePitchPhasePipelineSession`. A new convenience API accepts
+only the pitch cents, independent `+0xDB2` selector flag, and B620 lag
+selector; the OR gate and `+0x1F71` mode come from the loaded VTB2 options.
+Explicit Boolean APIs remain for tests/static-trace reproduction, and now
+reject conflicts with the bound model flags before advancing state.
+
+Regression tests cover the all-absent/false default, each relevant enabled
+combination, the required `+0x1F72 => +0x1F73` rule, enabled and disabled
+runtime-bound frame processing, and rejection before state mutation. The
+Android workflow for implementation commit
+`9c5e4a45ea0735afd810fda16d8f1079fbb90df9` is still queued/running and must
+finish before this binding is marked CI-verified.
+
 
 ### New incremental implementation — VSM pitch-window bridge
 
