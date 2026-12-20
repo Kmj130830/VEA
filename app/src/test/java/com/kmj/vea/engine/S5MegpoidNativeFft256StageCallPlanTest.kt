@@ -28,20 +28,21 @@ class S5MegpoidNativeFft256StageCallPlanTest {
                 S5MegpoidNativeFft256StageKernel.FUN_18007DB00,
                 S5MegpoidNativeFft256StageKernel.FUN_1800803F0,
                 S5MegpoidNativeFft256StageKernel.FUN_18007DB00,
+                S5MegpoidNativeFft256StageKernel.FUN_18007DB00,
                 S5MegpoidNativeFft256StageKernel.FUN_18007DDC0,
                 S5MegpoidNativeFft256StageKernel.FUN_18007DB00
             ),
             calls.map { it.kernel }
         )
         assertEquals(
-            listOf(0, 0, 16, 32, 48, 64, 64, 80, 96, 112, 128, 128, 144, 160, 176, 192, 240, 192, 208),
+            listOf(0, 0, 16, 32, 48, 64, 64, 80, 96, 112, 128, 128, 144, 160, 176, 192, 240, 192, 208, 224),
             calls.map { it.workOffsetFloats }
         )
         assertEquals(
-            listOf(224, 248, 248, 248, 248, 192, 248, 248, 248, 248, 224, 248, 248, 248, 248, 224, 248, 248, 248),
+            listOf(224, 248, 248, 248, 248, 192, 248, 248, 248, 248, 224, 248, 248, 248, 248, 224, 248, 248, 248, 248),
             calls.map { it.coefficientOffsetFromBaseFloats }
         )
-        assertEquals(19, calls.size)
+        assertEquals(20, calls.size)
     }
 
     @Test
@@ -73,7 +74,7 @@ class S5MegpoidNativeFft256StageCallPlanTest {
                 it.workOffsetFloats + it.workspaceSpanFloats <= 256
             })
             assertTrue(calls.all {
-                it.coefficientOffsetFromBaseFloats + it.workspaceSpanFloats in 1..256
+                it.coefficientOffsetFromBaseFloats in 0 until 256
             })
         }
     }
