@@ -169,24 +169,12 @@ class PreparedMegpoidExplicitPhoneSequenceSession(
                 "but the loaded Megpoid Dense tensor requires ${pipeline.inputFeatures}."
         }
 
-        // Native FUN_18003AB70 expands event rows into one row per render
-        // frame before the later sequence operators. When the caller supplies
-        // the descriptor frame period/control, VTB2 consumes this frame gather,
-        // not the much shorter event list.
-        val frameAlignedMatrix = frameAlignment?.let { timing ->
-            S5ApiFrameAlignedPhoneFeatureMatrixBuilder.build(
-                eventFeatures = matrix,
-                frameAlignment = timing
-            )
-        }
-        val sequenceInput = frameAlignedMatrix?.toFeatureMajor() ?: matrix.toFeatureMajor()
-        val sequenceInputPositions = frameAlignedMatrix?.frameCount ?: matrix.rowCount
-        require(sequenceInputPositions >= pipeline.minimumInputPositionsForResidualHistory()) {
-            "The timed phone sequence is too short for the Temporal and residual stages."
-        }
-        val output = pipeline.run(
-            input = sequenceInput,
-            inputPositions = sequenceInputPositions,
+        // The VTB2 sequence pipeline consumes the event-level phone matrix.
+        // The optional +0x30 timed-frame gather belongs to the separate generic
+        // FUN_18003AB70 -> FUN_180076080/FUN_180077520 frame graph; its binding
+        // to this VTB2 sequence head is not established by native call/dataflow.
+        val output = pipeline.runPhoneFeatureMatrix(
+            phoneMatrix = matrix,
             epsilon = epsilon,
             gemm = gemm,
             statistics = statistics
