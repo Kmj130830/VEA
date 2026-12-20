@@ -91,7 +91,7 @@ object S5MegpoidNativeFft1024OuterStageExecutor {
                     }
                 }
                 S5MegpoidNativeFft1024OuterKernel.FUN_1800800C0 -> {
-                    require(span == 256 && call.secondModeArgument in 0..1) {
+                    require(span == 256 && call.secondModeArgument != null && call.secondModeArgument in 0..1) {
                         "The current native 1024-point model expects 256-Float inner stages with mode 0 or 1."
                     }
                 }
