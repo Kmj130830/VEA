@@ -25,7 +25,8 @@ class PreparedMegpoidExplicitPhoneSequenceSessionTest {
 
     private data class Fixture(
         val session: PreparedMegpoidExplicitPhoneSequenceSession,
-        val calls: MutableList<BlockCall>
+        val calls: MutableList<BlockCall>,
+        val pipeline: S5MegpoidAlternateSequenceTransitionPipeline
     )
 
     private fun fixture(
@@ -85,7 +86,8 @@ class PreparedMegpoidExplicitPhoneSequenceSessionTest {
                 pipeline = pipeline,
                 nativeCategoryIndex = nativeCategoryIndex
             ),
-            calls
+            calls,
+            pipeline
         )
     }
 
@@ -195,6 +197,38 @@ class PreparedMegpoidExplicitPhoneSequenceSessionTest {
             maximumFrequencyHz = 1000f
         )
         assertTrue(pitchInputs.preparedEvents.all { it.phoneLabel == "N\\" })
+    }
+
+    @Test
+    fun preflightsTemporalAlternateAndResidualPositionScheduleBeforeExecution() {
+        val fixture = fixture()
+        val plan = fixture.pipeline.buildFrameExecutionPlan(inputPositions = 49)
+
+        assertEquals(49, plan.inputPositions)
+        assertEquals(listOf(25, 13, 7), plan.temporalOutputPositions)
+        assertEquals(7, plan.residualRow3InputPositions)
+        assertEquals(listOf(14, 28, 56), plan.alternateOutputPositions)
+        assertEquals(listOf(2, 1, 0), plan.residualRowsAfterAlternate)
+        assertEquals(56, plan.outputPositions)
+        assertTrue(fixture.calls.isEmpty())
+    }
+
+    @Test
+    fun rejectsTooShortTemporalOutputBeforeAnyResidualHistoryRowRuns() {
+        val fixture = fixture()
+        val tooShortInputPositions =
+            fixture.pipeline.minimumInputPositionsForResidualHistory() - 1
+        val input = FloatArray(29 * tooShortInputPositions)
+
+        assertThrows(IllegalArgumentException::class.java) {
+            fixture.pipeline.run(
+                input = input,
+                inputPositions = tooShortInputPositions,
+                gemm = ReferenceS5MegpoidGemmKernel,
+                statistics = ReferenceS5MegpoidStatisticsKernel
+            )
+        }
+        assertTrue(fixture.calls.isEmpty())
     }
 
     @Test
