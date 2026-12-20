@@ -9,10 +9,10 @@ package com.kmj.vea.engine
  * 3. Double the first N packed Float values.
  * 4. Run negative-direction FUN_180082A30 (real split, then the D700 complex core).
  *
- * The returned N-Float frame preserves the native wrapper's scaling. It is
- * intentionally not divided by N here: S5MegpoidInverseRealFft is the
- * normalized portable reference, while the native render/output caller owns
- * any subsequent gain/window normalization.
+ * The returned N-Float frame preserves the raw native wrapper scaling. The
+ * outer FUN_18012c740 output converter divides this frame by N before applying
+ * its frame window; that post-transform multiplier is exposed separately as
+ * [postTransformScale] and applied by the overlap-add session.
  *
  * The optional alternatingBinSign flag models the separate upstream
  * FUN_18012c740 output-descriptor flag, which negates both components of odd
@@ -24,6 +24,10 @@ class S5MegpoidNativeInverseRealFftAdapter(
     private val complexKernel: S5MegpoidNativeComplexDirectionKernel
 ) : S5MegpoidInverseRealFftKernel {
     override val binCount: Int = fftSize / 2 + 1
+
+    // FUN_18012c740 divides the raw FUN_180040630 output frame by N.
+    override val postTransformScale: Float
+        get() = 1f / fftSize.toFloat()
 
     init {
         require(fftSize >= 4 && fftSize % 2 == 0 &&
