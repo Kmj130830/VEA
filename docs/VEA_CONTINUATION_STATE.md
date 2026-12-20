@@ -21,7 +21,7 @@ Tracking PR: #13 (Draft; do not merge unless the user explicitly asks).
 - Overall VEA: about 64%.
 - Known AI Megpoid model-operator parameter preparation: 100% of the seven currently identified domains; this is not the same as a verified connected forward graph.
 - VTB2 sequence-model target: about 78%. The model-backed Dense/normalization/Temporal/Alternate/Residual sequence, active multipart projection and PCM output route are implemented; native numerical parity and the complete render-state/pitch-control schedule are not yet verified.
-- Pitch/phase connection target: about 72%. The VSM-composed pitch window advances frame-aligned pitch-control and B620 state; the exact delayed theta_ctr/F0 ring pair is now proven and has a typed handoff into VTB2 multipart modulation. Vendor FFT parity, B620 complex-spectrum downstream use, and complete frame scheduling remain open.
+- Pitch/phase connection target: about 74%. The VSM-composed pitch window advances frame-aligned pitch-control and B620 state; the exact delayed theta_ctr/F0 ring pair is typed into VTB2 multipart modulation, and the native phase-track-off branch now preserves the +0xCD6 ring without writing. Vendor FFT parity, B620 complex-spectrum downstream use, upstream selector reconstruction, and complete frame scheduling remain open.
 - Note-to-WAV route: about 45% as an overall project milestone, because complete native input scheduling and output parity are still absent.
 - No full end-to-end Megpoid WAV/PCM parity has been verified yet. These percentages are working estimates, not test coverage or completion metrics.
 
@@ -950,6 +950,35 @@ preparation also accepts the full `S5MegpoidNativePitchPhasePipelineFrame` and
 routes its `pitchControl.delayedThetaAndF0` pair directly into the VTB2
 multipart path. The Android workflow for the latest code commit is queued or
 running and must pass before this overload is marked verified.
+
+### Native phase-track activation and theta-ring bypass — 2026-12-20
+
+The expanded Ghidra pitch-track trace from workflow run `50619925822`
+(artifact `VEA-S5API-pitch-track-trace`, artifact ID `17363935253`)
+shows that the midpoint-theta / delayed-ring block in
+`FUN_1800c7ad0` is entered when any of root
+`+0x1F70`, `+0x1F71`, `+0x1F72`, or `+0x1F73` is nonzero.
+When all four are clear, native sets its local theta center to zero and
+skips the `+0xCD6` history append/select entirely. The output F0 remains
+the current frame F0.
+
+VEA now follows this split:
+- `S5MegpoidThetaCenterHistoryBuffer.selectWithoutHistory()` returns
+  theta=0, current F0, and slot indices=-1 without advancing the ring.
+- `S5MegpoidNativePitchControlSession` uses that branch when the combined
+  native phase-track gate is false.
+- A disabled phase-track gate with `+0x1F71=true` is rejected before the
+  excitation, raw-phase, or theta-history state mutates.
+- New tests cover no-write cursor preservation, resume at the same ring
+  position, the impossible flag combination, and preflight atomicity.
+
+The Android run for the latest implementation commit
+`490270384cc0f0689b17625a4b4520a29543658a` is queued as workflow
+`50620415021`. The earlier Android builds through the typed
+pitch-phase-frame handoff commit `4f4c55979a95f3b984ba7e6651336b22393335ef`
+passed (runs `50620015070` and `50620010337`). One intermediate build
+(`50619925767`) failed due to Maven Central HTTP 429 dependency throttling,
+not a Kotlin compile or test assertion; rerun on a later commit passed.
 
 ### New incremental implementation — VSM pitch-window bridge
 
