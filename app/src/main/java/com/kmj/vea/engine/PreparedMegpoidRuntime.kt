@@ -477,7 +477,9 @@ data class PreparedMegpoidRuntime(
         )
         return S5MegpoidNativePitchPhasePipelineSession(
             pitchControlSession = pitchControl,
-            phaseTransformSession = phaseTransform
+            phaseTransformSession = phaseTransform,
+            nativePhaseActivationFlags =
+                runtimeOptions.buildNativePhaseTrackActivationFlags()
         )
     }
 
