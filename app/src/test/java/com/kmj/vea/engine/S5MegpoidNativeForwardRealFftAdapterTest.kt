@@ -1,0 +1,82 @@
+package com.kmj.vea.engine
+
+import org.junit.Assert.assertArrayEquals
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertThrows
+import org.junit.Test
+
+class S5MegpoidNativeForwardRealFftAdapterTest {
+    private fun plan() : S5MegpoidNativeFftPlanDescriptorPayload {
+        val geometry = S5MegpoidNativeFftPlanDescriptorLayout.forFftSize(8)
+        return S5MegpoidNativeFftPlanDescriptorPayload(
+            fftSize = 8,
+            geometry = geometry,
+            integerSchedule = intArrayOf(2, 2, 0, 0),
+            floatCoefficients = floatArrayOf(0f, 0f, 0f, 0.75f)
+        )
+    }
+
+    @Test
+    fun appliesPositiveRealSpectrumSplitJoinAndOneSidedPacking() {
+        val input = FloatArray(8) { (it + 1).toFloat() }
+        val before = input.copyOf()
+        var complexCalls = 0
+        val kernel = S5MegpoidNativeForwardRealFftAdapter(
+            fftSize = 8,
+            plan = plan(),
+            complexKernel = S5MegpoidNativeComplexDirectionKernel {
+                    work, fftSize, direction, _, _ ->
+                assertEquals(8, fftSize)
+                assertEquals(S5MegpoidNativeFftDirection.POSITIVE, direction)
+                complexCalls++
+                // Identity core isolates the native real/complex wrapper.
+                assertEquals(10, work.size)
+            }
+        )
+
+        val spectrum = kernel.transform(input)
+
+        assertEquals(1, complexCalls)
+        assertEquals(5, kernel.binCount)
+        assertEquals(10, spectrum.size)
+        assertArrayEquals(
+            floatArrayOf(3f, 0f, 11f, -10f, 5f, -6f, -1f, -14f, -1f, 0f),
+            spectrum,
+            0f
+        )
+        assertArrayEquals(before, input, 0f)
+    }
+
+    @Test
+    fun rejectsPlanForAnotherFftSizeBeforeTransform() {
+        val wrongPlan = plan()
+        val calls = intArrayOf(0)
+        assertThrows(IllegalArgumentException::class.java) {
+            S5MegpoidNativeForwardRealFftAdapter(
+                fftSize = 16,
+                plan = wrongPlan,
+                complexKernel = S5MegpoidNativeComplexDirectionKernel { _, _, _, _, _ ->
+                    calls[0]++
+                }
+            )
+        }
+        assertEquals(0, calls[0])
+    }
+
+    @Test
+    fun rejectsNonFiniteRealFrameBeforeCallingComplexCore() {
+        val calls = intArrayOf(0)
+        val kernel = S5MegpoidNativeForwardRealFftAdapter(
+            fftSize = 8,
+            plan = plan(),
+            complexKernel = S5MegpoidNativeComplexDirectionKernel { _, _, _, _, _ ->
+                calls[0]++
+            }
+        )
+
+        assertThrows(IllegalArgumentException::class.java) {
+            kernel.transform(floatArrayOf(1f, 2f, 3f, 4f, Float.NaN, 6f, 7f, 8f))
+        }
+        assertEquals(0, calls[0])
+    }
+}
