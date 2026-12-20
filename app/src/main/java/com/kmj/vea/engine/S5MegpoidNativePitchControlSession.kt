@@ -35,6 +35,10 @@ class S5MegpoidNativePitchControlSession internal constructor(
     val processedFrameCount: Long
         get() = excitationSession.processedFrameCount
 
+    /** Native frame-hop size shared by excitation and raw phase generation. */
+    val frameSampleCount: Int
+        get() = phaseTrackAccumulator.frameSamples
+
     /**
      * Processes one callback pitch value. The two ring-selection flags are
      * supplied by the active render state on each frame; they are not inferred
