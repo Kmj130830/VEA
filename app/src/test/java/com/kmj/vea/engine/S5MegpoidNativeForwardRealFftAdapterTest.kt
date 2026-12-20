@@ -94,6 +94,26 @@ class S5MegpoidNativeForwardRealFftAdapterTest {
     }
 
     @Test
+    fun 1024PointImpulseMatchesTheExpectedFlatRealSpectrum() {
+        val plan = S5MegpoidNativeFftPlanDescriptorBuilder.build(1024)
+        val kernel = S5MegpoidNativeForwardRealFftAdapter(
+            fftSize = 1024,
+            plan = plan,
+            complexKernel = S5MegpoidNativeFftComplexDirectionKernelSelector
+        )
+        val impulse = FloatArray(1024)
+        impulse[0] = 1f
+
+        val spectrum = kernel.transform(impulse)
+
+        assertEquals(1026, spectrum.size)
+        for (bin in 0..512) {
+            assertEquals("real bin $bin", 1f, spectrum[bin * 2], 2.0e-3f)
+            assertEquals("imaginary bin $bin", 0f, spectrum[bin * 2 + 1], 2.0e-3f)
+        }
+    }
+
+    @Test
     fun rejectsPlanForAnotherFftSizeBeforeTransform() {
         val wrongPlan = plan()
         val calls = intArrayOf(0)
