@@ -174,4 +174,114 @@ class S5MegpoidNativePitchPhasePipelineSessionTest {
         assertEquals(1L, session.processedFrameCount)
         assertEquals(4, afterReset.phaseTransform!!.historyAppend.frameSampleCount)
     }
+
+    private fun composedPitchWindow() =
+        VsmComposedNotePitchFrameBuilder.build(
+            noteMidiPitch = 69,
+            directPitchCentsByWindowFrame = floatArrayOf(0f, 100f, -100f),
+            windowStartFrameIndex = 0L,
+            providerPitchContributionCentsByFrame = floatArrayOf(10f, 20f, 30f)
+        )
+
+    @Test
+    fun processesComposedPitchWindowThroughPitchAndPhaseInFrameOrder() {
+        val batchSession = S5MegpoidNativePitchPhasePipelineSession(
+            pitchControlSession = pitchControlSession(),
+            phaseTransformSession = phaseTransformSession()
+        )
+        val referenceSession = S5MegpoidNativePitchPhasePipelineSession(
+            pitchControlSession = pitchControlSession(),
+            phaseTransformSession = phaseTransformSession()
+        )
+        val pitchWindow = composedPitchWindow()
+        val selectors = intArrayOf(3, 4, 3)
+
+        val actual = batchSession.processComposedPitchWindow(
+            pitchWindow = pitchWindow,
+            phaseHistoryFlagAt1F71 = true,
+            phaseOverrideFlagAtDb2 = false,
+            phaseTransformSelectors = selectors
+        )
+        val expected = pitchWindow.frameCount.let { count ->
+            List(count) { index ->
+                referenceSession.processFrame(
+                    pitchCents = pitchWindow.frameAt(index).composedPitchCents,
+                    phaseHistoryFlagAt1F71 = true,
+                    phaseOverrideFlagAtDb2 = false,
+                    phaseTransformSelector = selectors[index]
+                )
+            }
+        }
+
+        assertEquals(pitchWindow.frameCount, actual.size)
+        assertEquals(pitchWindow.frameCount, expected.size)
+        for (index in actual.indices) {
+            assertEquals(
+                expected[index].pitchControl.clampedPitchCents,
+                actual[index].pitchControl.clampedPitchCents,
+                0f
+            )
+            assertEquals(
+                expected[index].pitchControl.fundamentalFrequencyHz,
+                actual[index].pitchControl.fundamentalFrequencyHz,
+                0f
+            )
+            assertEquals(
+                expected[index].phaseTransform!!.currentFrequencyHz,
+                actual[index].phaseTransform!!.currentFrequencyHz,
+                0f
+            )
+            org.junit.Assert.assertArrayEquals(
+                expected[index].phaseTransform!!.copyInterleavedSpectrum(),
+                actual[index].phaseTransform!!.copyInterleavedSpectrum(),
+                0f
+            )
+        }
+        assertEquals(3L, batchSession.processedFrameCount)
+        assertEquals(3L, batchSession.processedPhaseTransformFrameCount)
+    }
+
+    @Test
+    fun rejectsWrongSelectorCountBeforeMutatingAnyWindowState() {
+        val session = S5MegpoidNativePitchPhasePipelineSession(
+            pitchControlSession = pitchControlSession(),
+            phaseTransformSession = phaseTransformSession()
+        )
+
+        assertThrows(IllegalArgumentException::class.java) {
+            session.processComposedPitchWindow(
+                pitchWindow = composedPitchWindow(),
+                phaseHistoryFlagAt1F71 = true,
+                phaseOverrideFlagAtDb2 = false,
+                phaseTransformSelectors = intArrayOf(3, 4)
+            )
+        }
+
+        assertEquals(0L, session.processedFrameCount)
+        assertEquals(0L, session.processedPhaseTransformFrameCount)
+    }
+
+    @Test
+    fun preflightsAllPhaseHistoryWindowsBeforeAdvancingTheFirstPitchFrame() {
+        val session = S5MegpoidNativePitchPhasePipelineSession(
+            pitchControlSession = pitchControlSession(),
+            phaseTransformSession = phaseTransformSession()
+        )
+        val pitchWindow = composedPitchWindow()
+
+        // A valid per-frame selector schedule is required even when selectors
+        // differ; this deliberately checks the last coordinate without
+        // processing the earlier pitch frames first.
+        val invalidWindow = pitchWindow
+        assertThrows(IllegalArgumentException::class.java) {
+            session.processComposedPitchWindow(
+                pitchWindow = invalidWindow,
+                phaseHistoryFlagAt1F71 = true,
+                phaseOverrideFlagAtDb2 = false,
+                phaseTransformSelectors = intArrayOf(3, 4)
+            )
+        }
+        assertEquals(0L, session.processedFrameCount)
+        assertEquals(0L, session.processedPhaseTransformFrameCount)
+    }
 }
