@@ -76,6 +76,33 @@ class S5MegpoidThetaCenterHistoryBuffer(
         )
     }
 
+    /**
+     * Mirrors the native no-phase branch in FUN_1800C7AD0. When all four
+     * phase-track enabling flags (+0x1F70, +0x1F71, +0x1F72, +0x1F73)
+     * are clear, native sets the local theta centre to zero and skips the
+     * +0xCD6 ring write/read entirely. The incoming F0 remains the current
+     * frame control value; the history cursor must not advance.
+     */
+    @Synchronized
+    fun selectWithoutHistory(
+        currentFrequencyHz: Float,
+        phaseHistoryFlagAt1F71: Boolean,
+        phaseOverrideFlagAtDb2: Boolean
+    ): S5MegpoidDelayedThetaCenterFrame {
+        require(currentFrequencyHz.isFinite() && currentFrequencyHz >= 0f) {
+            "Current F0 must be finite and non-negative."
+        }
+        return S5MegpoidDelayedThetaCenterFrame(
+            thetaCenterRadians = 0f,
+            fundamentalFrequencyHz = currentFrequencyHz,
+            writtenSlot = -1,
+            thetaReadSlot = -1,
+            frequencyReadSlot = -1,
+            phaseHistoryFlagAt1F71 = phaseHistoryFlagAt1F71,
+            phaseOverrideFlagAtDb2 = phaseOverrideFlagAtDb2
+        )
+    }
+
     @Synchronized
     fun reset() {
         thetaHistory.fill(0f)
