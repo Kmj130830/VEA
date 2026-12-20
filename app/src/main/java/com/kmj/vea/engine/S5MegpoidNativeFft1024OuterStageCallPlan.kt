@@ -22,14 +22,10 @@ data class S5MegpoidNativeFft1024OuterStageCall(
 ) {
     init {
         require(workOffsetFloats >= 0)
-        require(nativeLengthArgument == null || nativeLengthArgument > 0)
+        require(nativeLengthArgument != null && nativeLengthArgument > 0)
         require(
             (kernel == S5MegpoidNativeFft1024OuterKernel.FUN_1800800C0) ==
                 (secondModeArgument != null)
-        )
-        require(
-            (kernel == S5MegpoidNativeFft1024OuterKernel.FUN_1800800C0) ==
-                (nativeLengthArgument == null)
         )
         require(
             (kernel == S5MegpoidNativeFft1024OuterKernel.FUN_1800800C0) ==
@@ -71,7 +67,7 @@ object S5MegpoidNativeFft1024OuterStageCallPlan {
                 kernel = S5MegpoidNativeFft1024OuterKernel.FUN_1800800C0,
                 workOffsetFloats = workOffset,
                 coefficientOffsetFromBaseFloats = null,
-                nativeLengthArgument = null,
+                nativeLengthArgument = quarterSize,
                 secondModeArgument = mode
             )
 
