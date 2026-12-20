@@ -57,7 +57,7 @@ class S5MegpoidNativePhaseTransformStateConfigurationTest {
     }
 
     @Test
-    fun ringMaskUsesTheConstructor'sExactCeilAndPaddingEquation() {
+    fun ringMaskUsesTheConstructorsExactCeilAndPaddingEquation() {
         val config = S5MegpoidNativePhaseTransformStateConfiguration.build(
             arguments().copy(
                 frameSampleCount = 512,
