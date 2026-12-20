@@ -93,10 +93,10 @@ class PreparedMegpoidExplicitPhoneSequenceSessionTest {
 
     private fun schedule(
         phoneCount: Int = 49,
-        phonemeText: String = List(phoneCount) { "a" }.joinToString(" ")
+        phonemeText: String = List(phoneCount) { "a" }.joinToString(" "),
+        samplesPerPhone: Long = 441L
     ): VsmRenderSchedule {
         val sampleRate = 44_100
-        val samplesPerPhone = 441L // 10 ms per explicit phone.
         val totalSamples = phoneCount.toLong() * samplesPerPhone
         val note = VsmScheduledNote(
             trackId = "track-1",
@@ -258,6 +258,34 @@ class PreparedMegpoidExplicitPhoneSequenceSessionTest {
             ),
             fixture.calls
         )
+    }
+
+    @Test
+    fun feedsTimedFrameRowsRatherThanSingleEventRowsIntoVtb2SequenceModel() {
+        val fixture = fixture()
+        // One long phone event is expanded to 513 native 10 ms render frames.
+        val result = fixture.session.process(
+            schedule = schedule(
+                phoneCount = 1,
+                phonemeText = "a",
+                samplesPerPhone = 226_233L
+            ),
+            descriptor = descriptor(framePeriodSeconds = 0.01f),
+            gemm = ReferenceS5MegpoidGemmKernel,
+            statistics = ReferenceS5MegpoidStatisticsKernel,
+            eventControlForCategories2To13 = 0.75f
+        )
+
+        assertEquals(1, result.phoneFeatureMatrix.rowCount)
+        assertEquals(513, result.frameAlignment!!.frameCount)
+        assertEquals(513, result.frameAlignedPhoneFeatureMatrix!!.frameCount)
+        assertEquals(29, result.frameAlignedPhoneFeatureMatrix!!.featureWidth)
+        // Three stride-2 Temporal stages: 513 -> 257 -> 129 -> 65;
+        // three Alternate stages double the axis: 65 -> 130 -> 260 -> 520.
+        assertEquals(520, result.sequenceOutput.positions)
+        assertEquals(32 * 520, result.sequenceOutput.features.size)
+        assertTrue(result.sequenceOutput.features.all { it.isFinite() })
+        assertTrue(fixture.calls.isNotEmpty())
     }
 
     @Test
