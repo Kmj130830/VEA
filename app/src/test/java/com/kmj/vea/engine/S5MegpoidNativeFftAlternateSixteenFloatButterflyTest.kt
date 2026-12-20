@@ -7,7 +7,7 @@ import org.junit.Test
 
 class S5MegpoidNativeFftAlternateSixteenFloatButterflyTest {
     @Test
-    fun matchesNativeAlternateSixteenFloatStageVector() {
+    fun matchesCapturedAlternateSixteenFloatPortFixture() {
         val work = FloatArray(20) { index -> (index + 1).toFloat() }
         val coefficients = floatArrayOf(
             99f,
