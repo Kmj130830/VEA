@@ -354,27 +354,13 @@ class S5MegpoidModelOperatorPreparation internal constructor(
             "The phone descriptor width does not match the active Megpoid Dense input."
         }
 
-        // Match PreparedMegpoidExplicitPhoneSequenceSession: with native
-        // +0x30 frame timing, event rows are expanded through the recovered
-        // FUN_18003AB70 ownership map before entering the VTB2 sequence graph.
-        val preflightFrameAlignment = eventControlForCategories2To13?.let { eventControl ->
-            S5ApiTimedPhoneFrameAligner.align(
-                events = preflightPhoneRows.map { it.event },
-                descriptor = phoneDescriptor,
-                eventControlForCategories2To13 = eventControl,
-                nativeCategoryIndex = ownerRuntime.modelPackage.nativePhoneCategoryIndex
-            )
-        }
-        val sequenceInputPositions = preflightFrameAlignment?.frameCount
-            ?: preflightPhoneMatrix.rowCount
-        if (preflightFrameAlignment != null) {
-            S5ApiFrameAlignedPhoneFeatureMatrixBuilder.build(
-                eventFeatures = preflightPhoneMatrix,
-                frameAlignment = preflightFrameAlignment
-            )
-        }
+        // VTB2's active sequence path is event-feature based. The optional
+        // +0x30 timed-phone frame map is retained as a separate generic S5API
+        // frame-graph input; native binding between that graph and this VTB2
+        // sequence head has not been established.
+        val sequenceInputPositions = preflightPhoneMatrix.rowCount
         require(sequenceInputPositions >= sequencePipeline.minimumInputPositionsForResidualHistory()) {
-            "The timed phone sequence is too short for the active Temporal and residual stages."
+            "The phone-event sequence is too short for the active Temporal and residual stages."
         }
         val sequenceFramePlan = sequencePipeline.buildFrameExecutionPlan(sequenceInputPositions)
         val expectedSequencePositions = sequenceFramePlan.outputPositions
