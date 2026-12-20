@@ -243,6 +243,13 @@ data class S5MegpoidRuntimeOptionsDescriptor(
         get() = phaseTrackFlagAt1F70 || phaseHistoryFlagAt1F71 ||
             phaseTrackFlagAt1F72 || phaseTrackFlagAt1F73
 
+    /** Typed activation flags shared with the native pitch/phase session. */
+    fun buildNativePhaseTrackActivationFlags(): S5MegpoidNativePhaseTrackActivationFlags =
+        S5MegpoidNativePhaseTrackActivationFlags(
+            phaseTrackPathEnabled = phaseTrackPathEnabled,
+            phaseHistoryFlagAt1F71 = phaseHistoryFlagAt1F71
+        )
+
     /** Native +0x59 dispatch: false = standard Banked, true = Alternate. */
     val reverseTransitionMode: S5MegpoidReverseTransitionMode
         get() = if (alternateTransitionEnabled) {
@@ -383,6 +390,22 @@ data class S5MegpoidRuntimeOptionsDescriptor(
                     optionalBoolean(S5MegpoidRuntimeOptionKeys.PHASE_TRACK_FLAG_AT_1F73),
                 partModulationIdentifier = partModulationIdentifier
             )
+        }
+    }
+}
+
+/**
+ * Native S5API phase activation fields loaded from the selected VTB2 options.
+ * The combined path gate is the OR of root bytes +0x1F70 through +0x1F73;
+ * +0x1F71 independently controls the B620 dispatch and theta/F0 history mode.
+ */
+data class S5MegpoidNativePhaseTrackActivationFlags(
+    val phaseTrackPathEnabled: Boolean,
+    val phaseHistoryFlagAt1F71: Boolean
+) {
+    init {
+        require(!phaseHistoryFlagAt1F71 || phaseTrackPathEnabled) {
+            "Native +0x1F71 cannot be enabled while the combined phase-track path is disabled."
         }
     }
 }
