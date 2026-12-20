@@ -67,21 +67,45 @@ class S5MegpoidNativeInverseRealFftAdapterTest {
         val cosineSpectrum = FloatArray(fftSize + 2)
         cosineSpectrum[2] = fftSize * 0.5f
         val cosine = native.transform(cosineSpectrum)
-        for (sample in cosine.indices) {
-            val expected = (fftSize * kotlin.math.cos(
+        val expectedCosine = FloatArray(fftSize) { sample ->
+            (fftSize * kotlin.math.cos(
                 2.0 * Math.PI * sample.toDouble() / fftSize
             )).toFloat()
-            assertEquals("cosine sample=$sample", expected, cosine[sample], 2.0e-2f)
+        }
+        val cosineMismatch = cosine.indices.firstOrNull { sample ->
+            kotlin.math.abs(expectedCosine[sample] - cosine[sample]) > 2.0e-2f
+        }
+        if (cosineMismatch != null) {
+            val maxError = cosine.indices.maxOf { sample ->
+                kotlin.math.abs(expectedCosine[sample] - cosine[sample])
+            }
+            throw AssertionError(
+                "N=1024 cosine mismatch at sample=$cosineMismatch " +
+                    "actual=${cosine[cosineMismatch]} expected=${expectedCosine[cosineMismatch]} " +
+                    "maxError=$maxError min=${cosine.minOrNull()} max=${cosine.maxOrNull()}"
+            )
         }
 
         val sineSpectrum = FloatArray(fftSize + 2)
         sineSpectrum[3] = -fftSize * 0.5f
         val sine = native.transform(sineSpectrum)
-        for (sample in sine.indices) {
-            val expected = (fftSize * kotlin.math.sin(
+        val expectedSine = FloatArray(fftSize) { sample ->
+            (fftSize * kotlin.math.sin(
                 2.0 * Math.PI * sample.toDouble() / fftSize
             )).toFloat()
-            assertEquals("sine sample=$sample", expected, sine[sample], 2.0e-2f)
+        }
+        val sineMismatch = sine.indices.firstOrNull { sample ->
+            kotlin.math.abs(expectedSine[sample] - sine[sample]) > 2.0e-2f
+        }
+        if (sineMismatch != null) {
+            val maxError = sine.indices.maxOf { sample ->
+                kotlin.math.abs(expectedSine[sample] - sine[sample])
+            }
+            throw AssertionError(
+                "N=1024 sine mismatch at sample=$sineMismatch " +
+                    "actual=${sine[sineMismatch]} expected=${expectedSine[sineMismatch]} " +
+                    "maxError=$maxError min=${sine.minOrNull()} max=${sine.maxOrNull()}"
+            )
         }
     }
 
