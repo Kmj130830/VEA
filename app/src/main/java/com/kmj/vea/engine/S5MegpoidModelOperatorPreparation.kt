@@ -204,6 +204,47 @@ class S5MegpoidModelOperatorPreparation internal constructor(
     }
 
     /**
+     * Runs one render schedule using the theta_ctr and F0 pair selected by
+     * the native +0xCD6 history ring. This overload is the typed handoff from
+     * S5MegpoidNativePitchControlSession to the VTB2 multipart output head.
+     *
+     * The supplied delayed pair may be taken from the current native pitch
+     * frame. It is deliberately not replaced with the B620 +0x3330 complex
+     * spectrum, which is a separate per-state transform output.
+     */
+    fun processExplicitPhoneScheduleToPcmWithPitchControls(
+        schedule: VsmRenderSchedule,
+        phoneDescriptor: S5ApiDefaultPhoneFeatureDescriptor,
+        delayedThetaAndF0: S5MegpoidDelayedThetaCenterFrame,
+        spectralOutputSession: PreparedMegpoidSpectralOutputSession,
+        carrierFrame: S5MegpoidCarrierFusionFrameInput? = null,
+        epsilon: Float = S5MegpoidResidualBlockShape.DEFAULT_EPSILON,
+        eventControlForCategories2To13: Float? = null,
+        coordinateKernel: S5MegpoidMultipartCoordinateKernel =
+            S5MegpoidMultipartCoordinateKernel.SIMD_SSE_TABLE_TRUNCATION,
+        gemm: S5MegpoidGemmKernel = NativeS5MegpoidGemmKernel,
+        statistics: S5MegpoidStatisticsKernel = NativeS5MegpoidStatisticsKernel
+    ): S5MegpoidIntegratedInferenceResult {
+        ownerRuntime.requireOpenForOperatorBundle()
+        val modulation = ownerRuntime.runtimeOptions.buildMultipartOutputModulation(
+            positionCount = spectralOutputSession.complexBinCount,
+            delayedThetaAndF0 = delayedThetaAndF0,
+            coordinateKernel = coordinateKernel
+        )
+        return processExplicitPhoneScheduleToPcm(
+            schedule = schedule,
+            phoneDescriptor = phoneDescriptor,
+            modulation = modulation,
+            spectralOutputSession = spectralOutputSession,
+            carrierFrame = carrierFrame,
+            epsilon = epsilon,
+            eventControlForCategories2To13 = eventControlForCategories2To13,
+            gemm = gemm,
+            statistics = statistics
+        )
+    }
+
+    /**
      * Runs one explicit-phoneme note schedule through the connected active
      * VTB2 path:
      *
