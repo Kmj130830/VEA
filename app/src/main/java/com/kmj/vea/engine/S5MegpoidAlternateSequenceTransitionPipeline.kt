@@ -170,6 +170,9 @@ class S5MegpoidAlternateSequenceTransitionPipeline(
         }
         require(epsilon.isFinite() && epsilon >= 0.0f)
 
+        // Compute every temporal/reverse-stage position before invoking the
+        // residual executor, whose history rings are stateful.
+        val framePlan = buildFrameExecutionPlan(inputPositions)
         var features = denseStage.forward(input, inputPositions, gemm, statistics)
         var featureCount = denseStage.normalization.features
         var positions = inputPositions
@@ -181,7 +184,10 @@ class S5MegpoidAlternateSequenceTransitionPipeline(
             check(stage.inputFeatures == featureCount) {
                 "Temporal[$index] input feature count changed after pipeline construction."
             }
-            val nextPositions = stage.outputPositions(positions)
+            val nextPositions = framePlan.temporalOutputPositions[index]
+            check(stage.outputPositions(positions) == nextPositions) {
+                "Temporal[$index] position geometry changed after preflight."
+            }
             val nextFeatures = stage.project(features, positions, gemm)
             val expected = stage.outputFeatures.toLong() * nextPositions.toLong()
             require(nextFeatures.size.toLong() == expected) {
@@ -192,10 +198,8 @@ class S5MegpoidAlternateSequenceTransitionPipeline(
             positions = nextPositions
         }
 
-        require(positions >= S5MegpoidResidualBlockShape.KERNEL_WIDTH) {
-            "Temporal stages reduced the sequence to $positions positions; " +
-                "the residual 7x7 history kernel requires at least " +
-                S5MegpoidResidualBlockShape.KERNEL_WIDTH + "."
+        check(positions == framePlan.residualRow3InputPositions) {
+            "Temporal output position count differs from the preflighted Residual row 3 input."
         }
         check(featureCount == residualExecutor.channels)
 
@@ -210,7 +214,10 @@ class S5MegpoidAlternateSequenceTransitionPipeline(
         // by the next lower residual row.
         alternate.forEachIndexed { index, stage ->
             check(stage.inputFeatures == featureCount)
-            val nextPositions = stage.outputPositions(positions)
+            val nextPositions = framePlan.alternateOutputPositions[index]
+            check(stage.outputPositions(positions) == nextPositions) {
+                "Alternate[$index] position geometry changed after preflight."
+            }
             val alternateOutput = alternateKernel.project(
                 stage = stage,
                 input = features,
@@ -222,7 +229,7 @@ class S5MegpoidAlternateSequenceTransitionPipeline(
                 "Alternate[$index] returned ${alternateOutput.size} values; expected $expected."
             }
 
-            val residualRow = S5MegpoidRuntimeBlockFactoryKeys.BLOCK_ROWS - 2 - index
+            val residualRow = framePlan.residualRowsAfterAlternate[index]
             features = residualExecutor.runTransitionRow(
                 transitionRow = residualRow,
                 residualInput = alternateOutput,
@@ -232,8 +239,8 @@ class S5MegpoidAlternateSequenceTransitionPipeline(
             positions = nextPositions
         }
 
-        check(positions == outputPositions(inputPositions)) {
-            "Executed Temporal/Alternate position count differs from the configured topology."
+        check(positions == framePlan.outputPositions) {
+            "Executed Temporal/Alternate position count differs from the preflighted frame plan."
         }
         return S5MegpoidSequenceTransitionOutput(features, featureCount, positions)
     }
