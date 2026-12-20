@@ -12,7 +12,7 @@ Tracking PR: #13 (Draft; do not merge unless the user explicitly asks).
 - Prioritize the built-in Megpoid model and the synthesis path before broader voicebank support.
 - The intended order remains voice connection, then synthesis, then editor/detail work.
 - Defer G2P implementation until the model is complete.
-- Japanese Vocaloid phoneme spelling must be preserved exactly. The Japanese ん phoneme used in this project is `N\\` (ASCII backslash after N), not a yen-sign character.
+- Japanese Vocaloid phoneme spelling must be preserved exactly. The Japanese ん phoneme used in this project is `N\` (ASCII backslash after N), not a yen-sign character.
 - Check relevant branches for prior implementation/reference before introducing a parallel design.
 - Report approximate whole-project and synthesis progress, while clearly distinguishing estimates from verified end-to-end output.
 
