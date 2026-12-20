@@ -107,6 +107,36 @@ class PreparedMegpoidRuntimeCarrierGeneratorTest {
     }
 
     @Test
+    fun wiresTheSelectedNativeForwardFftIntoThePitchPhaseSessionFactory() {
+        val runtime = runtime()
+        val nativeForward = runtime.createNativeMegpoidForwardRealFftKernel()
+        val phaseConfiguration = S5MegpoidNativePhaseTransformStateConfiguration.build(
+            S5MegpoidNativePhaseTransformConstructorArguments(
+                frameSampleCount = 4,
+                windowGeometry = 8,
+                fftSize = 8,
+                phaseScale = 32000f,
+                windowCoreLength = 8,
+                invertOddComplexBins = false,
+                windowShapeMode = 0,
+                interpolationShapeCount = 0,
+                nextStateIndex = 0,
+                recursiveFrequency = 0f,
+                recursiveMode = 0
+            )
+        )
+
+        val session = runtime.createNativeMegpoidPitchPhasePipelineSession(
+            historyDelayFrames = 2,
+            phaseTransformConfiguration = phaseConfiguration,
+            forwardFftKernel = nativeForward
+        )
+
+        assertEquals(0L, session.processedFrameCount)
+        assertEquals(0L, session.processedPhaseTransformFrameCount)
+    }
+
+    @Test
     fun createsSelectableNativeInverseRealFftKernelFromLoadedSpectrumGeometry() {
         val runtime = runtime()
         val native = runtime.createNativeMegpoidInverseRealFftKernel()
