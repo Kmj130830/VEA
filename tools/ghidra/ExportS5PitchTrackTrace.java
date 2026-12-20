@@ -456,8 +456,19 @@ public class ExportS5PitchTrackTrace extends GhidraScript {
                 }
             }
 
+            // The four VTB2 getters are reached by FUN_1800ced10 and populate
+            // render-root +0x1F70..+0x1F73. Include them explicitly: their
+            // property-hash literals are not visible as direct root-offset users.
+            String[] phaseGateGetterAddresses = {
+                "1800e1b30", "1800e1eb0", "1800e1430", "1800e15f0"
+            };
+            for (String getterAddress : phaseGateGetterAddresses) {
+                Function getter = findFunction(getterAddress);
+                if (getter != null) fieldFunctions.put(getter.getEntryPoint(), getter);
+            }
+
             out.println();
-            out.println("## Decompilation of functions touching tracked render-root fields");
+            out.println("## Decompilation of functions touching tracked render-root fields and phase-gate getters");
             out.println();
             DecompInterface fieldDecompiler = new DecompInterface();
             fieldDecompiler.setOptions(new DecompileOptions());
