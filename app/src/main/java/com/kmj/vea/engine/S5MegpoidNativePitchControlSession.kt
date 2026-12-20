@@ -1,12 +1,18 @@
 package com.kmj.vea.engine
 
 /**
- * One per-frame pitch/control result shared by excitation and the raw phase path.
+ * One per-frame pitch/control result shared by excitation, raw phase and the
+ * multipart output modulation controls.
  *
- * This session deliberately stops before FUN_18012B310 / FUN_18012B620.
- * [delayedThetaAndF0] is the delayed raw theta/F0 pair selected from the
- * render-root +0xCD6 ring; it is not claimed to be the final theta_ctr consumed
- * by multipart modulation when the per-state transform is active.
+ * [delayedThetaAndF0] is the pair selected from the render-root +0xCD6 ring.
+ * Its theta lane is the exact delayed `theta_ctr` scalar consumed by the
+ * multipart rotation path, and its F0 lane is the corresponding delayed
+ * frequency. The separate B620 transform writes a complex spectrum to
+ * render-root +0x3330; that buffer is not this scalar pair.
+ *
+ * This result does not claim that the B310/B620 per-state FFT route has
+ * complete vendor numeric parity or is already joined to every VTB2 output
+ * branch.
  */
 data class S5MegpoidNativePitchControlFrame(
     val clampedPitchCents: Float,
