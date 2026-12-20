@@ -94,7 +94,7 @@ class S5MegpoidNativeForwardRealFftAdapterTest {
     }
 
     @Test
-    fun 1024PointImpulseMatchesTheExpectedFlatRealSpectrum() {
+    fun impulse1024PointMatchesTheExpectedFlatRealSpectrum() {
         val plan = S5MegpoidNativeFftPlanDescriptorBuilder.build(1024)
         val kernel = S5MegpoidNativeForwardRealFftAdapter(
             fftSize = 1024,
