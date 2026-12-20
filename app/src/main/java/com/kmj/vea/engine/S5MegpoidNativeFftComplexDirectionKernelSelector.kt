@@ -1,7 +1,7 @@
 package com.kmj.vea.engine
 
 /**
- * Direction-kernel selector for the native forward real FFT adapter.
+ * Direction-kernel selector for the native real FFT adapters.
  *
  * Small sizes use the recovered direction-specific leaves. The supplied
  * Megpoid 1024-point size uses the positive pre-stage, four-quarter staged
@@ -29,18 +29,28 @@ object S5MegpoidNativeFftComplexDirectionKernelSelector :
                 )
             }
             1024 -> {
-                require(direction == S5MegpoidNativeFftDirection.POSITIVE) {
-                    "The Megpoid 1024-point forward adapter currently exposes only positive direction."
+                when (direction) {
+                    S5MegpoidNativeFftDirection.POSITIVE -> {
+                        S5MegpoidNativeFftForwardLargeComplexKernel(
+                            postStage = S5MegpoidNativeFftForwardDirectionPostStage1024
+                        ).transformInPlace(
+                            work = work,
+                            fftSize = fftSize,
+                            direction = direction,
+                            integerSchedule = integerSchedule,
+                            floatCoefficients = floatCoefficients
+                        )
+                    }
+                    S5MegpoidNativeFftDirection.NEGATIVE -> {
+                        S5MegpoidNativeFftReverseLargeComplexKernel.transformInPlace(
+                            work = work,
+                            fftSize = fftSize,
+                            direction = direction,
+                            integerSchedule = integerSchedule,
+                            floatCoefficients = floatCoefficients
+                        )
+                    }
                 }
-                S5MegpoidNativeFftForwardLargeComplexKernel(
-                    postStage = S5MegpoidNativeFftForwardDirectionPostStage1024
-                ).transformInPlace(
-                    work = work,
-                    fftSize = fftSize,
-                    direction = direction,
-                    integerSchedule = integerSchedule,
-                    floatCoefficients = floatCoefficients
-                )
             }
             else -> throw IllegalArgumentException(
                 "No fully composed native complex-direction kernel is registered for FFT size $fftSize."
