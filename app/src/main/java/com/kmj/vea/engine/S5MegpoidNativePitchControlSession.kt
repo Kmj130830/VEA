@@ -63,11 +63,12 @@ class S5MegpoidNativePitchControlSession internal constructor(
             bounds = pitchBounds
         )
 
-        // Both native consumers receive the same converted frame F0.
-        val excitation = excitationSession.processNativeProviderFrame(currentF0)
         require(phaseTrackingEnabled || !phaseHistoryFlagAt1F71) {
             "Native +0x1F71 enables the phase-track branch and cannot be active while the combined phase-track gate is off."
         }
+
+        // Both native consumers receive the same converted frame F0.
+        val excitation = excitationSession.processNativeProviderFrame(currentF0)
         val rawPhase = phaseTrackAccumulator.processFrame(
             currentFrequencyHz = currentF0,
             phaseTrackingEnabled = phaseTrackingEnabled
