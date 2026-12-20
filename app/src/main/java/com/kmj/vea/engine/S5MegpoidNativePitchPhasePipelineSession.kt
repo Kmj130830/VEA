@@ -30,7 +30,8 @@ data class S5MegpoidNativePitchPhasePipelineFrame(
  */
 class S5MegpoidNativePitchPhasePipelineSession(
     private val pitchControlSession: S5MegpoidNativePitchControlSession,
-    private val phaseTransformSession: S5MegpoidNativePerStatePhaseTransformSession
+    private val phaseTransformSession: S5MegpoidNativePerStatePhaseTransformSession,
+    private val nativePhaseActivationFlags: S5MegpoidNativePhaseTrackActivationFlags? = null
 ) {
     private var phaseTransformEnabledForUtterance: Boolean? = null
 
@@ -104,6 +105,29 @@ class S5MegpoidNativePitchPhasePipelineSession(
     }
 
     /**
+     * Processes one frame using activation flags read from this voicebank's
+     * VTB2 runtime-options object. Only the independent +0xDB2 selector and
+     * B620 lag selector remain render-state inputs.
+     */
+    @Synchronized
+    fun processFrame(
+        pitchCents: Float,
+        phaseOverrideFlagAtDb2: Boolean,
+        phaseTransformSelector: Int
+    ): S5MegpoidNativePitchPhasePipelineFrame {
+        val flags = requireNotNull(nativePhaseActivationFlags) {
+            "This pitch/phase session was not created with VTB2 phase activation options."
+        }
+        return processFrame(
+            pitchCents = pitchCents,
+            phaseHistoryFlagAt1F71 = flags.phaseHistoryFlagAt1F71,
+            phaseOverrideFlagAtDb2 = phaseOverrideFlagAtDb2,
+            phaseTransformSelector = phaseTransformSelector,
+            phaseTrackingEnabled = flags.phaseTrackPathEnabled
+        )
+    }
+
+    /**
      * Processes one VSM-composed Note pitch window through pitch-control and
      * the optional per-state phase transform in absolute frame order.
      *
@@ -142,6 +166,29 @@ class S5MegpoidNativePitchPhasePipelineSession(
             "The composed pitch window did not advance the expected number of native frames."
         }
         return frames
+    }
+
+    /**
+     * Processes one VSM-composed Note pitch window with phase activation
+     * loaded from the selected VTB2 options. It removes two booleans from the
+     * call site that must never be guessed independently of that model.
+     */
+    @Synchronized
+    internal fun processComposedPitchWindow(
+        pitchWindow: VsmComposedNotePitchFrameSnapshot,
+        phaseOverrideFlagAtDb2: Boolean,
+        phaseTransformSelectors: IntArray
+    ): List<S5MegpoidNativePitchPhasePipelineFrame> {
+        val flags = requireNotNull(nativePhaseActivationFlags) {
+            "This pitch/phase session was not created with VTB2 phase activation options."
+        }
+        return processComposedPitchWindow(
+            pitchWindow = pitchWindow,
+            phaseHistoryFlagAt1F71 = flags.phaseHistoryFlagAt1F71,
+            phaseOverrideFlagAtDb2 = phaseOverrideFlagAtDb2,
+            phaseTransformSelectors = phaseTransformSelectors,
+            phaseTrackingEnabled = flags.phaseTrackPathEnabled
+        )
     }
 
     /**
