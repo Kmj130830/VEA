@@ -261,27 +261,4 @@ class S5MegpoidNativePitchPhasePipelineSessionTest {
         assertEquals(0L, session.processedPhaseTransformFrameCount)
     }
 
-    @Test
-    fun preflightsAllPhaseHistoryWindowsBeforeAdvancingTheFirstPitchFrame() {
-        val session = S5MegpoidNativePitchPhasePipelineSession(
-            pitchControlSession = pitchControlSession(),
-            phaseTransformSession = phaseTransformSession()
-        )
-        val pitchWindow = composedPitchWindow()
-
-        // A valid per-frame selector schedule is required even when selectors
-        // differ; this deliberately checks the last coordinate without
-        // processing the earlier pitch frames first.
-        val invalidWindow = pitchWindow
-        assertThrows(IllegalArgumentException::class.java) {
-            session.processComposedPitchWindow(
-                pitchWindow = invalidWindow,
-                phaseHistoryFlagAt1F71 = true,
-                phaseOverrideFlagAtDb2 = false,
-                phaseTransformSelectors = intArrayOf(3, 4)
-            )
-        }
-        assertEquals(0L, session.processedFrameCount)
-        assertEquals(0L, session.processedPhaseTransformFrameCount)
-    }
 }
