@@ -95,6 +95,52 @@ class S5MegpoidThetaCenterHistoryBufferTest {
     }
 
     @Test
+    fun disabledPhaseBranchReturnsZeroThetaAndDoesNotAdvanceNativeHistoryRing() {
+        val history = S5MegpoidThetaCenterHistoryBuffer(historyDelayFrames = 2)
+        val first = history.appendAndSelect(
+            rawThetaCenterRadians = 0.25f,
+            currentFrequencyHz = 220f,
+            phaseHistoryFlagAt1F71 = false,
+            phaseOverrideFlagAtDb2 = false
+        )
+        assertEquals(0, first.writtenSlot)
+        assertEquals(1, history.writeCursor)
+
+        val disabled = history.selectWithoutHistory(
+            currentFrequencyHz = 330f,
+            phaseHistoryFlagAt1F71 = false,
+            phaseOverrideFlagAtDb2 = false
+        )
+        assertEquals(0f, disabled.thetaCenterRadians, 0f)
+        assertEquals(330f, disabled.fundamentalFrequencyHz, 0f)
+        assertEquals(-1, disabled.writtenSlot)
+        assertEquals(-1, disabled.thetaReadSlot)
+        assertEquals(-1, disabled.frequencyReadSlot)
+        assertEquals(1, history.writeCursor)
+
+        val resumed = history.appendAndSelect(
+            rawThetaCenterRadians = 0.5f,
+            currentFrequencyHz = 440f,
+            phaseHistoryFlagAt1F71 = false,
+            phaseOverrideFlagAtDb2 = false
+        )
+        assertEquals(1, resumed.writtenSlot)
+        assertEquals(2, history.writeCursor)
+        assertEquals(0.25f, history.copyThetaHistory()[0], 0f)
+    }
+
+    @Test
+    fun disabledPhaseBranchCannotContradictNativeB620EnableFlag() {
+        assertThrows(IllegalArgumentException::class.java) {
+            S5MegpoidThetaCenterHistoryBuffer(1).selectWithoutHistory(
+                currentFrequencyHz = 440f,
+                phaseHistoryFlagAt1F71 = true,
+                phaseOverrideFlagAtDb2 = false
+            )
+        }
+    }
+
+    @Test
     fun rejectsNegativeDelayAndNonFiniteControls() {
         assertThrows(IllegalArgumentException::class.java) {
             S5MegpoidThetaCenterHistoryBuffer(historyDelayFrames = -1)
