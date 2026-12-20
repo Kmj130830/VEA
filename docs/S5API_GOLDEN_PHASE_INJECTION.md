@@ -118,6 +118,43 @@ golden theta-track replacement, delayed theta/F0 selection, then the
 per-state `FUN_18012B620` transform. The latter is not simply another
 F0-to-theta conversion.
 
+## Confirmed render-worker handoff for the B620 spectrum — 2026-12-20
+
+The recovered callsite at `FUN_1800c7ad0 + 0x8278` gives the scalar
+per-state wrapper these arguments:
+
+| ABI input | Caller value | Role established by the callee |
+|---|---|---|
+| RCX | `[renderRoot + 0x3328]` | Per-state wrapper; `FUN_18012b310` dereferences its first pointer and forwards the concrete B620 state. |
+| RDX | `[renderRoot + 0x3330]` | Destination for the transformed one-sided complex spectrum. |
+| R8 | `[renderRoot + 0x1F80]` | Input raw phase-track samples appended to the B620 history ring. |
+| XMM3 | caller's `XMM10` scalar | Current frequency/control scalar consumed by B620's interpolation geometry. |
+| stack argument | `R15D` | Lag-window selector. |
+
+This distinction is confirmed by the B620 decompilation, not inferred from
+the field names: after writing the input phase samples, calculating the
+lagged phase-difference track, applying direct/recursive interpolation, and
+calling `FUN_180040630`, B620 copies exactly
+`fftSize / 2 + 1` complex bins to its second argument with `memcpy`.
+It then applies the optional odd-bin sign inversion in that destination.
+The transform result is therefore an output buffer at render-root
+`+0x3330`, not a return value and not the raw phase pointer at `+0x1F80`.
+
+The caller computes and stores a separate scalar at render-root `+0x36A8`
+immediately before the conditional B620 dispatch. The nearby computation
+reads `+0x3570`, `+0x3678`, `+0x3684` and `+0x3690`. The available
+instruction window does not prove that `+0x36A8` is the multipart
+`theta_ctr`; do not connect it to `S5MegpoidMultipartOutputModulation`
+without tracing its later read/use.
+
+Likewise, B620's complex spectrum at `+0x3330` must not be relabelled as
+`theta_ctr`. The multipart modulation routine consumes a scalar
+`theta_ctr` to construct per-part rotations, whereas B620's callee writes a
+one-sided complex spectrum. Their relationship remains an explicit dataflow
+question. A second static Ghidra pass now scans every instruction and
+decompiles functions touching the caller's scalar/control offsets and B620
+state/output pointers to resolve the producer and later consumers.
+
 ## VEA implementation boundary
 
 - `S5MegpoidPhaseTrackAccumulator` remains the normal stateful raw phase
