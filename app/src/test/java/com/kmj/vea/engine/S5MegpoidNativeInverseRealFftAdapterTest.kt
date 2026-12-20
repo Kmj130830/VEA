@@ -110,6 +110,48 @@ class S5MegpoidNativeInverseRealFftAdapterTest {
     }
 
     @Test
+    fun diagnostic1024DcSnapshotsAcrossRealSplitCb90AndOuterStages() {
+        val fftSize = 1024
+        val plan = S5MegpoidNativeFftPlanDescriptorBuilder.build(fftSize)
+        val work = FloatArray(fftSize + 2)
+        work[0] = fftSize.toFloat()
+        work[0] += work[0]
+        work[1] += work[1]
+
+        val identityCore = S5MegpoidNativeComplexDirectionKernel {
+                _, _, _, _, _ -> Unit
+        }
+        S5MegpoidNativeRealSpectrumSplitJoin.transformInPlace(
+            work = work,
+            fftSize = fftSize,
+            direction = S5MegpoidNativeFftDirection.NEGATIVE,
+            integerSchedule = plan.integerSchedule,
+            floatCoefficients = plan.floatCoefficients,
+            complexKernel = identityCore
+        )
+        val afterSplit = work.copyOfRange(0, fftSize)
+
+        S5MegpoidNativeFftReverseDirectionPreStage.transformInPlace(
+            fftSize = fftSize,
+            work = work,
+            coefficientTable = plan.floatCoefficients
+        )
+        val afterCb90 = work.copyOfRange(0, fftSize)
+
+        S5MegpoidNativeFft1024OuterStageExecutor.execute(
+            work = work,
+            coefficientTable = plan.floatCoefficients
+        )
+        val afterOuter = work.copyOfRange(0, fftSize)
+
+        throw AssertionError(
+            "split=${afterSplit.take(24)}; " +
+                "cb90=${afterCb90.take(24)}; " +
+                "outer=${afterOuter.take(48)}"
+        )
+    }
+
+    @Test
     fun appliesTheUpstreamOddBinSignFlagBeforeNativeInteriorConjugation() {
         val fftSize = 16
         val spectrum = FloatArray(fftSize + 2) { index ->
