@@ -65,16 +65,27 @@ class S5MegpoidNativePitchControlSession internal constructor(
 
         // Both native consumers receive the same converted frame F0.
         val excitation = excitationSession.processNativeProviderFrame(currentF0)
+        require(phaseTrackingEnabled || !phaseHistoryFlagAt1F71) {
+            "Native +0x1F71 enables the phase-track branch and cannot be active while the combined phase-track gate is off."
+        }
         val rawPhase = phaseTrackAccumulator.processFrame(
             currentFrequencyHz = currentF0,
             phaseTrackingEnabled = phaseTrackingEnabled
         )
-        val delayed = thetaHistory.appendAndSelect(
-            rawThetaCenterRadians = rawPhase.rawThetaCenterRadians,
-            currentFrequencyHz = currentF0,
-            phaseHistoryFlagAt1F71 = phaseHistoryFlagAt1F71,
-            phaseOverrideFlagAtDb2 = phaseOverrideFlagAtDb2
-        )
+        val delayed = if (phaseTrackingEnabled) {
+            thetaHistory.appendAndSelect(
+                rawThetaCenterRadians = rawPhase.rawThetaCenterRadians,
+                currentFrequencyHz = currentF0,
+                phaseHistoryFlagAt1F71 = phaseHistoryFlagAt1F71,
+                phaseOverrideFlagAtDb2 = phaseOverrideFlagAtDb2
+            )
+        } else {
+            thetaHistory.selectWithoutHistory(
+                currentFrequencyHz = currentF0,
+                phaseHistoryFlagAt1F71 = phaseHistoryFlagAt1F71,
+                phaseOverrideFlagAtDb2 = phaseOverrideFlagAtDb2
+            )
+        }
 
         return S5MegpoidNativePitchControlFrame(
             clampedPitchCents = callbackPitchCents,
