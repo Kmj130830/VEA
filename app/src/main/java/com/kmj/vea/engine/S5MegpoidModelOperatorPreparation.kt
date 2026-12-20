@@ -245,6 +245,39 @@ class S5MegpoidModelOperatorPreparation internal constructor(
     }
 
     /**
+     * Convenience bridge from the complete per-frame pitch/phase result.
+     *
+     * The multipart modulation uses the history-selected theta_ctr/F0 pair
+     * from pitchControl. The optional B620 complex spectrum remains a separate
+     * result and is not coerced into a scalar modulation control.
+     */
+    fun processExplicitPhoneScheduleToPcmWithPitchPhaseFrame(
+        schedule: VsmRenderSchedule,
+        phoneDescriptor: S5ApiDefaultPhoneFeatureDescriptor,
+        pitchPhaseFrame: S5MegpoidNativePitchPhasePipelineFrame,
+        spectralOutputSession: PreparedMegpoidSpectralOutputSession,
+        carrierFrame: S5MegpoidCarrierFusionFrameInput? = null,
+        epsilon: Float = S5MegpoidResidualBlockShape.DEFAULT_EPSILON,
+        eventControlForCategories2To13: Float? = null,
+        coordinateKernel: S5MegpoidMultipartCoordinateKernel =
+            S5MegpoidMultipartCoordinateKernel.SIMD_SSE_TABLE_TRUNCATION,
+        gemm: S5MegpoidGemmKernel = NativeS5MegpoidGemmKernel,
+        statistics: S5MegpoidStatisticsKernel = NativeS5MegpoidStatisticsKernel
+    ): S5MegpoidIntegratedInferenceResult =
+        processExplicitPhoneScheduleToPcmWithPitchControls(
+            schedule = schedule,
+            phoneDescriptor = phoneDescriptor,
+            delayedThetaAndF0 = pitchPhaseFrame.pitchControl.delayedThetaAndF0,
+            spectralOutputSession = spectralOutputSession,
+            carrierFrame = carrierFrame,
+            epsilon = epsilon,
+            eventControlForCategories2To13 = eventControlForCategories2To13,
+            coordinateKernel = coordinateKernel,
+            gemm = gemm,
+            statistics = statistics
+        )
+
+    /**
      * Runs one explicit-phoneme note schedule through the connected active
      * VTB2 path:
      *
