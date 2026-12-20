@@ -3,6 +3,7 @@ package com.kmj.vea.engine
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -138,6 +139,32 @@ class S5MegpoidNativePitchControlSessionTest {
         assertEquals(0f, frame.delayedThetaAndF0.thetaCenterRadians, 0f)
         assertEquals(frame.fundamentalFrequencyHz,
             frame.delayedThetaAndF0.fundamentalFrequencyHz, 0f)
+    }
+
+    @Test
+    fun rejectsImpossibleDisabledPhaseModeBeforeAdvancingExcitationState() {
+        val session = session(historyDelayFrames = 1)
+
+        assertThrows(IllegalArgumentException::class.java) {
+            session.processFrame(
+                pitchCents = 0f,
+                phaseHistoryFlagAt1F71 = true,
+                phaseOverrideFlagAtDb2 = false,
+                phaseTrackingEnabled = false
+            )
+        }
+        assertEquals(0L, session.processedFrameCount)
+
+        val valid = session.processFrame(
+            pitchCents = 0f,
+            phaseHistoryFlagAt1F71 = true,
+            phaseOverrideFlagAtDb2 = false,
+            phaseTrackingEnabled = true
+        )
+        assertEquals(1L, session.processedFrameCount)
+        assertEquals(0f, valid.delayedThetaAndF0.fundamentalFrequencyHz, 0f)
+        assertEquals(valid.rawPhaseTrack.rawThetaCenterRadians,
+            valid.delayedThetaAndF0.thetaCenterRadians, 0f)
     }
 
     @Test
