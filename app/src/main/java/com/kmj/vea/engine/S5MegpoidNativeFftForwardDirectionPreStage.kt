@@ -22,8 +22,12 @@ object S5MegpoidNativeFftForwardDirectionPreStage {
         require(work.size >= fftSize) {
             "The positive-direction FFT work buffer is shorter than fftSize."
         }
-        require(coefficientOffset >= 0) {
-            "The positive-direction coefficient offset must be non-negative."
+        require(coefficientOffset >= 0 &&
+            coefficientOffset <= coefficientTable.size - 4) {
+            "FUN_18007F170 requires coefficient entries [1..3] at the requested offset."
+        }
+        require(work.take(fftSize).all { it.isFinite() }) {
+            "The positive-direction FFT work buffer contains a non-finite value."
         }
 
         val q = fftSize ushr 3
