@@ -1,6 +1,6 @@
 # VEA continuation state
 
-Last updated: 2026-12-19
+Last updated: 2026-12-20
 Repository: https://github.com/Kmj130830/VEA
 Active branch: `work/vtmg-projection-native-bridge`
 Integration base: `work/megpoid-runtime-integration`
@@ -21,7 +21,7 @@ Tracking PR: #13 (Draft; do not merge unless the user explicitly asks).
 - Overall VEA: about 64%.
 - Known AI Megpoid model-operator parameter preparation: 100% of the seven currently identified domains; this is not the same as a verified connected forward graph.
 - VTB2 sequence-model target: about 78%. The model-backed Dense/normalization/Temporal/Alternate/Residual sequence, active multipart projection and PCM output route are implemented; native numerical parity and the complete render-state/pitch-control schedule are not yet verified.
-- Pitch/phase connection target: about 65%. VSM-composed pitch can now be advanced through the frame-aligned pitch-control and per-state phase sessions; vendor FFT parity and the exact transformed-phase-to-downstream-theta/modulation binding remain open.
+- Pitch/phase connection target: about 72%. The VSM-composed pitch window advances frame-aligned pitch-control and B620 state; the exact delayed theta_ctr/F0 ring pair is now proven and has a typed handoff into VTB2 multipart modulation. Vendor FFT parity, B620 complex-spectrum downstream use, and complete frame scheduling remain open.
 - Note-to-WAV route: about 45% as an overall project milestone, because complete native input scheduling and output parity are still absent.
 - No full end-to-end Megpoid WAV/PCM parity has been verified yet. These percentages are working estimates, not test coverage or completion metrics.
 
@@ -889,8 +889,9 @@ Japanese ん maps to the literal phone label `N\`.
   `pre1/pre2/convN/condN/linear` tensors to active renderer stages.
 - The generic nine-stage frame graph is still not proven to consume the VTB2
   sequence output.
-- The B620 per-state complex spectrum is not proven to be the final multipart
-  `theta_ctr`, VTB2 acoustic spectrum, or carrier input.
+- The B620 per-state complex spectrum is separate from the scalar multipart
+  `theta_ctr`. Its final downstream consumer mapping and native FFT parity
+  remain open; it must not be mislabeled as the theta scalar.
 - Complete note/phoneme conditioning, all frame-local pitch/theta/carrier
   inputs, multi-frame audio scheduling, sample-rate conversion, and
   end-to-end PCM/WAV parity remain incomplete.
@@ -923,9 +924,30 @@ Completion requires:
 1. VSM-composed Note pitch frames to enter the clamped pitch/F0 conversion with the native frame timebase.
 2. The same frame F0 to reach every confirmed consumer: excitation, raw phase-track generation, delayed theta/F0 history and the per-state phase transform when root +0x1F71 enables it.
 3. The per-state phase transform to use the vendor FFT executor, plan/workspace lifecycle and verified numeric behavior, not only the portable reference FFT.
-4. The exact native output/control that feeds multipart theta/modulation to be identified and connected. The B620 complex spectrum must not be relabeled as theta_ctr unless call/dataflow evidence proves that mapping.
-5. Pitch/phase controls and VTB2 sequence frames to share the recovered render-frame schedule, selector semantics, reset boundaries and output frame count.
-6. Multi-frame comparisons to verify F0, phase, modulation, spectrum and PCM alignment against native traces.
+4. Keep the proven midpoint-phase -> delayed theta/F0 ring -> multipart theta_ctr path bound through the typed modulation API; separately trace every downstream consumer of the B620 +0x3330 complex spectrum without equating it to theta_ctr.
+5. Pitch/phase controls and VTB2 sequence frames must share the recovered render-frame schedule, selector semantics, reset boundaries and output frame count.
+6. Multi-frame comparisons must verify F0, phase, modulation, spectrum and PCM alignment against native traces.
+
+### Confirmed theta_ctr-to-multipart modulation bridge — 2026-12-20
+
+The expanded static Ghidra trace of `FUN_1800c7ad0` establishes the native
+multipart theta source: the renderer reads the midpoint sample of the ordinary
+phase track at root `+0x7E0`, writes it with current F0 into the delayed
+two-float ring at `+0xCD6`, then selects theta and F0 according to the
+`+0x1F71` / `+0xDB2` rule. The selected theta is the scalar later labeled
+`theta_ctr` and used in the per-part rotation loop. The scalar at `+0x36A8`
+is a separate control; B620's one-sided complex spectrum at `+0x3330` is
+also separate and must not be substituted for theta_ctr.
+
+New typed handoff code:
+- `S5MegpoidRuntimeOptionsDescriptor.buildMultipartOutputModulation(positionCount, delayedThetaAndF0)`.
+- `PreparedMegpoidRuntime.prepareMultipartOutputModulationForSpectralFrame(delayedThetaAndF0)`.
+- `S5MegpoidModelOperatorPreparation.processExplicitPhoneScheduleToPcmWithPitchControls(..., delayedThetaAndF0, ...)`.
+
+The runtime-options test compares every modulation table field from the typed
+pair overload against the existing scalar-input builder. Android CI for this
+new overload is still to be checked; do not mark it verified until the latest
+run completes.
 
 ### New incremental implementation — VSM pitch-window bridge
 
