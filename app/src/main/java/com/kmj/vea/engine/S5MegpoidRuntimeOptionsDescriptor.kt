@@ -46,13 +46,13 @@ data class S5MegpoidRuntimeOptionsDescriptor(
     /** Native render-root byte +0x3405, optional and false when absent. */
     val nearestPartMaskEnabled: Boolean,
     /** Native render-root byte +0x1F70; optional and false when absent. */
-    val phaseTrackFlagAt1F70: Boolean,
+    val phaseTrackFlagAt1F70: Boolean = false,
     /** Native render-root byte +0x1F71; optional and false when absent. */
-    val phaseHistoryFlagAt1F71: Boolean,
+    val phaseHistoryFlagAt1F71: Boolean = false,
     /** Native render-root byte +0x1F72; optional and false when absent. */
-    val phaseTrackFlagAt1F72: Boolean,
+    val phaseTrackFlagAt1F72: Boolean = false,
     /** Native render-root byte +0x1F73; optional and false when absent. */
-    val phaseTrackFlagAt1F73: Boolean,
+    val phaseTrackFlagAt1F73: Boolean = false,
     /** Required native modulation identifier when +0x3405 is enabled. */
     val partModulationIdentifier: String?
 ) {
