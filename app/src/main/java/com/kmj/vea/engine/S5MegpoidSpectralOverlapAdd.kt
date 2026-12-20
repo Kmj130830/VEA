@@ -57,7 +57,9 @@ data class S5MegpoidOverlapAddParameters(
  * transform descriptor. This class does not synthesize their values.
  */
 class S5MegpoidSpectralOverlapAdd(
-    parameters: S5MegpoidOverlapAddParameters
+    parameters: S5MegpoidOverlapAddParameters,
+    private val inverseFft: S5MegpoidInverseRealFftKernel =
+        S5MegpoidInverseRealFft(parameters.fftSize)
 ) {
     private val outputSamples = parameters.outputSamples
     private val geometryParameterAt04 = parameters.geometryParameterAt04
@@ -68,8 +70,13 @@ class S5MegpoidSpectralOverlapAdd(
     private val alternatingBinSignAt90 = parameters.alternatingBinSignAt90
     private val frameWindow = parameters.frameWindow.copyOf()
     private val outputWindow = parameters.outputWindow.copyOf()
-    private val inverseFft = S5MegpoidInverseRealFft(fftSize)
     private val ring = FloatArray(checkedProduct(parameters.ringSlotCount, fftSize))
+
+    init {
+        require(inverseFft.fftSize == fftSize && inverseFft.binCount == fftSize / 2 + 1) {
+            "The injected inverse FFT kernel does not match the overlap-add FFT geometry."
+        }
+    }
 
     /** Number of samples emitted by each processSpectrum/processFrame call. */
     val outputSampleCount: Int get() = outputSamples
