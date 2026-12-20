@@ -215,6 +215,70 @@ class S5MegpoidNativePitchPhasePipelineSessionTest {
     }
 
     @Test
+    fun typedNativeGateDistinguishesPhaseTrackingFromPerStateTransform() {
+        val session = S5MegpoidNativePitchPhasePipelineSession(
+            pitchControlSession = pitchControlSession(),
+            phaseTransformSession = phaseTransformSession()
+        )
+
+        val ordinaryPhaseOnly = session.processFrame(
+            pitchCents = 0f,
+            phaseTrackGate = S5MegpoidNativePhaseTrackGate(
+                enabledAt1F70 = true,
+                phaseHistoryFlagAt1F71 = false,
+                enabledAt1F72 = false,
+                enabledAt1F73 = false
+            ),
+            phaseOverrideFlagAtDb2 = false,
+            phaseTransformSelector = 3
+        )
+        assertTrue(ordinaryPhaseOnly.pitchControl.rawPhaseTrack.phaseTrackingEnabled)
+        assertEquals(0, ordinaryPhaseOnly.pitchControl.delayedThetaAndF0.writtenSlot)
+        assertEquals(null, ordinaryPhaseOnly.phaseTransform)
+
+        session.reset()
+        val disabled = session.processFrame(
+            pitchCents = 0f,
+            phaseTrackGate = S5MegpoidNativePhaseTrackGate.DISABLED,
+            phaseOverrideFlagAtDb2 = false,
+            phaseTransformSelector = 3
+        )
+        assertFalse(disabled.pitchControl.rawPhaseTrack.phaseTrackingEnabled)
+        assertEquals(0f, disabled.pitchControl.delayedThetaAndF0.thetaCenterRadians, 0f)
+        assertEquals(440f, disabled.pitchControl.delayedThetaAndF0.fundamentalFrequencyHz, 1e-4f)
+        assertEquals(-1, disabled.pitchControl.delayedThetaAndF0.writtenSlot)
+        assertEquals(null, disabled.phaseTransform)
+    }
+
+    @Test
+    fun typedPlus1f71GateEnablesB620OnTheSameFrame() {
+        val session = S5MegpoidNativePitchPhasePipelineSession(
+            pitchControlSession = pitchControlSession(),
+            phaseTransformSession = phaseTransformSession()
+        )
+
+        val frame = session.processFrame(
+            pitchCents = 0f,
+            phaseTrackGate = S5MegpoidNativePhaseTrackGate(
+                enabledAt1F70 = false,
+                phaseHistoryFlagAt1F71 = true,
+                enabledAt1F72 = false,
+                enabledAt1F73 = false
+            ),
+            phaseOverrideFlagAtDb2 = false,
+            phaseTransformSelector = 3
+        )
+
+        assertTrue(frame.pitchControl.rawPhaseTrack.phaseTrackingEnabled)
+        assertTrue(frame.phaseTransform != null)
+        assertEquals(
+            frame.pitchControl.fundamentalFrequencyHz,
+            frame.phaseTransform!!.currentFrequencyHz,
+            0f
+        )
+    }
+
+    @Test
     fun resetClearsBothChildHistoriesAtTheSameBoundary() {
         val session = S5MegpoidNativePitchPhasePipelineSession(
             pitchControlSession = pitchControlSession(),
