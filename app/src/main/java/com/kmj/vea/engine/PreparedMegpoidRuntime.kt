@@ -441,6 +441,47 @@ data class PreparedMegpoidRuntime(
     }
 
     /**
+     * Creates the frame-aligned native pitch -> raw phase -> optional
+     * per-state phase-transform session using this voicebank's runtime data.
+     *
+     * The supplied phase configuration represents render-state constructor
+     * arguments, not a guessed VTB2 object. Its hop, FFT length and frequency
+     * geometry are checked against the selected model before any state is
+     * allocated. The render-root theta delay remains explicit.
+     */
+    fun createNativeMegpoidPitchPhasePipelineSession(
+        historyDelayFrames: Int,
+        phaseTransformConfiguration: S5MegpoidNativePhaseTransformStateConfiguration,
+        initialRawPhaseRadians: Float = 0f,
+        initialPreviousFrequencyHz: Float = 0f,
+        randomSeed: Int = S5MegpoidNativeMersenneTwister.DEFAULT_SEED
+    ): S5MegpoidNativePitchPhasePipelineSession {
+        require(phaseTransformConfiguration.frameSampleCount == runtimeOptions.param3) {
+            "Phase-transform frame hop does not match the selected VTB2 param[3]."
+        }
+        require(phaseTransformConfiguration.fftSize == spectrumOutputShape.fftSize) {
+            "Phase-transform FFT size does not match the selected Megpoid spectrum geometry."
+        }
+        require(phaseTransformConfiguration.frequencyGeometryScalar == runtimeOptions.param4) {
+            "Phase-transform frequency geometry does not match the selected VTB2 param[4]."
+        }
+
+        val pitchControl = createNativeMegpoidPitchControlSession(
+            historyDelayFrames = historyDelayFrames,
+            initialRawPhaseRadians = initialRawPhaseRadians,
+            initialPreviousFrequencyHz = initialPreviousFrequencyHz,
+            randomSeed = randomSeed
+        )
+        val phaseTransform = S5MegpoidNativePerStatePhaseTransformSession(
+            configuration = phaseTransformConfiguration
+        )
+        return S5MegpoidNativePitchPhasePipelineSession(
+            pitchControlSession = pitchControl,
+            phaseTransformSession = phaseTransform
+        )
+    }
+
+    /**
      * Creates the separate FUN_18012b4a0 carrier/noise spectrum session.
      *
      * Native AI Megpoid primary-state construction supplies hopSamples from
