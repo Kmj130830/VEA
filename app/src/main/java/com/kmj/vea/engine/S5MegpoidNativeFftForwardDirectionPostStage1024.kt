@@ -92,8 +92,9 @@ object S5MegpoidNativeFftForwardDirectionPostStage1024 :
 
                 // Cross the next radix-four pair and its mirrored tail.
                 secondLane = nextSecondBase + groupStrideFloats
-                val nextFirstBase = stageIndex + 2 - halfSize
-                add(secondLane, nextFirstBase)
+                val preWrapFirstBase = stageIndex + 2
+                val nextFirstBase = preWrapFirstBase - halfSize
+                add(secondLane, preWrapFirstBase)
                 add(secondLane - 2, nextFirstBase)
                 firstUpper = nextFirstBase - groupStrideFloats
                 add(firstUpper, nextSecondBase - 2)
