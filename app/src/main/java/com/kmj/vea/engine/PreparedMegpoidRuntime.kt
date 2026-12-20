@@ -621,6 +621,21 @@ data class PreparedMegpoidRuntime(
             coordinateKernel = coordinateKernel
         )
 
+    /**
+     * Prepares one spectral-frame modulation table from the exact delayed
+     * theta_ctr/F0 pair selected by the native render-state history ring.
+     */
+    fun prepareMultipartOutputModulationForSpectralFrame(
+        delayedThetaAndF0: S5MegpoidDelayedThetaCenterFrame,
+        coordinateKernel: S5MegpoidMultipartCoordinateKernel =
+            S5MegpoidMultipartCoordinateKernel.SIMD_SSE_TABLE_TRUNCATION
+    ): S5MegpoidMultipartOutputModulation =
+        runtimeOptions.buildMultipartOutputModulation(
+            positionCount = spectrumOutputShape.complexBinCount,
+            delayedThetaAndF0 = delayedThetaAndF0,
+            coordinateKernel = coordinateKernel
+        )
+
     fun prepareMultipartOutputModulation(
         positionCount: Int,
         fundamentalFrequencyHz: Float,
