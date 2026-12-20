@@ -353,10 +353,31 @@ class S5MegpoidModelOperatorPreparation internal constructor(
         require(preflightPhoneMatrix.rowWidth == sequencePipeline.inputFeatures) {
             "The phone descriptor width does not match the active Megpoid Dense input."
         }
-        require(preflightPhoneMatrix.rowCount >= sequencePipeline.minimumInputPositionsForResidualHistory()) {
-            "The phone sequence is too short for the active Temporal and residual stages."
+
+        // Match PreparedMegpoidExplicitPhoneSequenceSession: with native
+        // +0x30 frame timing, event rows are expanded through the recovered
+        // FUN_18003AB70 ownership map before entering the VTB2 sequence graph.
+        val preflightFrameAlignment = eventControlForCategories2To13?.let { eventControl ->
+            S5ApiTimedPhoneFrameAligner.align(
+                events = preflightPhoneRows.map { it.event },
+                descriptor = phoneDescriptor,
+                eventControlForCategories2To13 = eventControl,
+                nativeCategoryIndex = ownerRuntime.modelPackage.nativePhoneCategoryIndex
+            )
         }
-        val expectedSequencePositions = sequencePipeline.outputPositions(preflightPhoneMatrix.rowCount)
+        val sequenceInputPositions = preflightFrameAlignment?.frameCount
+            ?: preflightPhoneMatrix.rowCount
+        if (preflightFrameAlignment != null) {
+            S5ApiFrameAlignedPhoneFeatureMatrixBuilder.build(
+                eventFeatures = preflightPhoneMatrix,
+                frameAlignment = preflightFrameAlignment
+            )
+        }
+        require(sequenceInputPositions >= sequencePipeline.minimumInputPositionsForResidualHistory()) {
+            "The timed phone sequence is too short for the active Temporal and residual stages."
+        }
+        val sequenceFramePlan = sequencePipeline.buildFrameExecutionPlan(sequenceInputPositions)
+        val expectedSequencePositions = sequenceFramePlan.outputPositions
 
         if (ownerRuntime.carrierFusionEnabled) {
             val carrier = requireNotNull(carrierFrame) {
