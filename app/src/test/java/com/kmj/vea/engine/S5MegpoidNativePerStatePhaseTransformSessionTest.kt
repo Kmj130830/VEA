@@ -78,6 +78,57 @@ class S5MegpoidNativePerStatePhaseTransformSessionTest {
         )
     }
 
+    private class ProbeForwardFft(
+        override val fftSize: Int
+    ) : S5MegpoidForwardRealFftKernel {
+        override val binCount: Int = fftSize / 2 + 1
+        var receivedFrame: FloatArray? = null
+
+        override fun transform(realFrame: FloatArray): FloatArray {
+            require(realFrame.size == fftSize)
+            receivedFrame = realFrame.copyOf()
+            return FloatArray(binCount * 2) { index -> (index + 1).toFloat() }
+        }
+    }
+
+    @Test
+    fun phaseSessionAcceptsAnInjectedForwardFftKernelWithoutChangingTheHandoff() {
+        val config = configuration()
+        val probe = ProbeForwardFft(config.fftSize)
+        val session = S5MegpoidNativePerStatePhaseTransformSession(
+            configuration = config,
+            forwardFft = probe
+        )
+        val rawPhase = floatArrayOf(
+            0.0f, 0.1f, 0.2f, 0.3f, 0.4f, 0.5f, 0.6f, 0.7f
+        )
+
+        val result = session.processFrame(
+            rawPhaseTrackRadians = rawPhase,
+            currentFrequencyHz = 440f,
+            selector = 2
+        )
+
+        val expectedDifferences = FloatArray(8) { rawPhase[it] - rawPhase[4] }
+        val expectedInput = config.interpolatePhaseDifferences(
+            phaseDifferencesRadians = expectedDifferences,
+            currentFrequencyHz = 440f
+        ).copyWeightedOutput()
+        assertArrayEquals(expectedInput, probe.receivedFrame, 0f)
+
+        val fakeFftOutput = FloatArray(10) { index -> (index + 1).toFloat() }
+        val expectedSpectrum = S5MegpoidNativeSpectrumHandoff.copyOneSidedSpectrum(
+            fftScratchInterleaved = fakeFftOutput,
+            fftSize = 8,
+            invertOddBinSigns = true
+        )
+        assertArrayEquals(
+            expectedSpectrum.interleavedComplexValues,
+            result.copyInterleavedSpectrum(),
+            0f
+        )
+    }
+
     @Test
     fun supportsTheRecoveredRecursiveInterpolationState() {
         val config = configuration(recursive = true)
