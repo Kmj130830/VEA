@@ -98,6 +98,23 @@ class S5MegpoidNativePitchControlSession internal constructor(
     }
 
     /**
+     * Processes one frame using all four Boolean gates copied from the VTB2
+     * options into the native render root.
+     */
+    @Synchronized
+    fun processFrame(
+        pitchCents: Float,
+        phaseTrackGate: S5MegpoidNativePhaseTrackGate,
+        phaseOverrideFlagAtDb2: Boolean
+    ): S5MegpoidNativePitchControlFrame =
+        processFrame(
+            pitchCents = pitchCents,
+            phaseHistoryFlagAt1F71 = phaseTrackGate.phaseHistoryFlagAt1F71,
+            phaseOverrideFlagAtDb2 = phaseOverrideFlagAtDb2,
+            phaseTrackingEnabled = phaseTrackGate.phaseTrackingEnabled
+        )
+
+    /**
      * Feeds one owned VSM-composed Note pitch window through all recovered
      * per-frame consumers in absolute frame order.
      *
