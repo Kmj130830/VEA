@@ -2,6 +2,7 @@ package com.kmj.vea.engine
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class PreparedMegpoidRuntimeCarrierGeneratorTest {
@@ -103,6 +104,37 @@ class PreparedMegpoidRuntimeCarrierGeneratorTest {
             native.transform(input),
             1e-4f
         )
+    }
+
+    @Test
+    fun createsSelectableNativeInverseRealFftKernelFromLoadedSpectrumGeometry() {
+        val runtime = runtime()
+        val native = runtime.createNativeMegpoidInverseRealFftKernel()
+        val reference = S5MegpoidInverseRealFft(8)
+        val spectrum = FloatArray(10).also { it[0] = 8f }
+
+        assertEquals(8, native.fftSize)
+        assertEquals(5, native.binCount)
+        val actual = native.transform(spectrum)
+        val expected = reference.transform(spectrum).map { it * 8f }.toFloatArray()
+        org.junit.Assert.assertArrayEquals(expected, actual, 1.0e-4f)
+    }
+
+    @Test
+    fun createsNativeInverseSelectedSpectralOutputSessionWithoutChangingDefaultFactory() {
+        val runtime = runtime()
+        val portableSession = runtime.createSpectralOutputSession()
+        val nativeSession = runtime.createNativeMegpoidSpectralOutputSession()
+        val spectrum = FloatArray(10).also { it[0] = 16f }
+
+        assertEquals(0L, portableSession.processedFrameCount)
+        assertEquals(0L, nativeSession.processedFrameCount)
+
+        val output = nativeSession.processSpectrumFrame(spectrum)
+        assertEquals(4, output.size)
+        assertTrue(output.all { it.isFinite() })
+        assertEquals(1L, nativeSession.processedFrameCount)
+        assertEquals(0L, portableSession.processedFrameCount)
     }
 
     @Test
