@@ -201,6 +201,24 @@ data class S5MegpoidRuntimeOptionsDescriptor(
         )
     }
 
+    /**
+     * Builds the multipart rotation/gain table directly from the render-frame
+     * delayed pair selected by FUN_1800C7AD0. The theta lane is the native
+     * theta_ctr input; the frequency lane is the matching delayed F0.
+     */
+    fun buildMultipartOutputModulation(
+        positionCount: Int,
+        delayedThetaAndF0: S5MegpoidDelayedThetaCenterFrame,
+        coordinateKernel: S5MegpoidMultipartCoordinateKernel =
+            S5MegpoidMultipartCoordinateKernel.SIMD_SSE_TABLE_TRUNCATION
+    ): S5MegpoidMultipartOutputModulation =
+        buildMultipartOutputModulation(
+            positionCount = positionCount,
+            fundamentalFrequencyHz = delayedThetaAndF0.fundamentalFrequencyHz,
+            thetaCenterRadians = delayedThetaAndF0.thetaCenterRadians,
+            coordinateKernel = coordinateKernel
+        )
+
     /** Native render-root +0x48: true selects log-magnitude/phase terminal planes. */
     val terminalSpectrumEncoding: S5MegpoidSpectrumFrameEncoding
         get() = if (terminalSpectrumLogMagnitudePhase) {
