@@ -470,6 +470,24 @@ data class PreparedMegpoidRuntime(
         )
     }
 
+    /**
+     * Creates the opt-in native inverse real-FFT adapter for the loaded
+     * Megpoid spectrum size. Its returned samples retain native scaling;
+     * the default output path continues to use the normalized reference.
+     */
+    fun createNativeMegpoidInverseRealFftKernel(): S5MegpoidInverseRealFftKernel {
+        val fftSize = spectrumOutputShape.fftSize
+        require(fftSize == 4 || fftSize == 8 || fftSize == 16 ||
+            fftSize == 32 || fftSize == 1024) {
+            "No composed native inverse FFT kernel is registered for size $fftSize."
+        }
+        return S5MegpoidNativeInverseRealFftAdapter(
+            fftSize = fftSize,
+            plan = S5MegpoidNativeFftPlanDescriptorBuilder.build(fftSize),
+            complexKernel = S5MegpoidNativeFftComplexDirectionKernelSelector
+        )
+    }
+
     fun createNativeMegpoidPitchPhasePipelineSession(
         historyDelayFrames: Int,
         phaseTransformConfiguration: S5MegpoidNativePhaseTransformStateConfiguration,
@@ -566,22 +584,30 @@ data class PreparedMegpoidRuntime(
         return S5MegpoidForwardRealFft(spectrumOutputShape.fftSize).transform(windowedFrame)
     }
     /** Creates a fresh stateful output executor for one render/utterance. */
-    fun createSpectralOverlapAdd(): S5MegpoidSpectralOverlapAdd =
-        outputTransformInputs.createSpectralOverlapAdd()
+    fun createSpectralOverlapAdd(
+        inverseFftKernel: S5MegpoidInverseRealFftKernel? = null
+    ): S5MegpoidSpectralOverlapAdd =
+        outputTransformInputs.createSpectralOverlapAdd(inverseFftKernel)
 
     /**
      * Creates a checked output session that accepts one model-produced
      * interleaved complex spectrum per frame and preserves overlap history
      * until reset or utterance completion.
      */
-    fun createSpectralOutputSession(): PreparedMegpoidSpectralOutputSession {
+    fun createSpectralOutputSession(
+        inverseFftKernel: S5MegpoidInverseRealFftKernel? = null
+    ): PreparedMegpoidSpectralOutputSession {
         val transformInputs = outputTransformInputs
         return PreparedMegpoidSpectralOutputSession(
             spectrumShape = spectrumOutputShape,
             outputSamples = transformInputs.outputSamplesAtRoot0C,
-            overlapAdd = transformInputs.createSpectralOverlapAdd()
+            overlapAdd = transformInputs.createSpectralOverlapAdd(inverseFftKernel)
         )
     }
+
+    /** Creates a spectral output session with the trace-derived native inverse FFT selected. */
+    fun createNativeMegpoidSpectralOutputSession(): PreparedMegpoidSpectralOutputSession =
+        createSpectralOutputSession(createNativeMegpoidInverseRealFftKernel())
 
     /**
      * Consumes the last two output-head feature planes using the encoding
