@@ -103,6 +103,7 @@ class S5MegpoidNativePerStatePhaseTransformSession(
 
         return S5MegpoidNativePerStatePhaseTransformResult(
             historyAppend = append,
+            currentFrequencyHz = currentFrequencyHz,
             referencePhaseRadians = differenceTrack.referencePhaseRadians,
             referenceWasAvailable = differenceTrack.referenceWasAvailable,
             validPhaseSampleCount = differenceTrack.validPhaseSampleCount,
@@ -156,6 +157,7 @@ class S5MegpoidNativePerStatePhaseTransformSession(
 /** Immutable snapshot of one connected per-state phase-transform invocation. */
 class S5MegpoidNativePerStatePhaseTransformResult(
     val historyAppend: S5MegpoidPhaseTransformHistoryAppend,
+    val currentFrequencyHz: Float,
     val referencePhaseRadians: Float,
     val referenceWasAvailable: Boolean,
     val validPhaseSampleCount: Int,
@@ -170,6 +172,7 @@ class S5MegpoidNativePerStatePhaseTransformResult(
     private val spectrum = spectrumValues.copyOf()
 
     init {
+        require(currentFrequencyHz.isFinite())
         require(referencePhaseRadians.isFinite())
         require(validPhaseSampleCount in 0..differences.size)
         require(differences.isNotEmpty() && differences.all { it.isFinite() })
