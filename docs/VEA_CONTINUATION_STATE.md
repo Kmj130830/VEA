@@ -20,8 +20,9 @@ Tracking PR: #13 (Draft; do not merge unless the user explicitly asks).
 
 - Overall VEA: about 64%.
 - Known AI Megpoid model-operator parameter preparation: 100% of the seven currently identified domains; this is not the same as a verified connected forward graph.
-- Model graph binding / inference integration: about 80%.
-- Note-to-WAV route: about 45%.
+- VTB2 sequence-model target: about 78%. The model-backed Dense/normalization/Temporal/Alternate/Residual sequence, active multipart projection and PCM output route are implemented; native numerical parity and the complete render-state/pitch-control schedule are not yet verified.
+- Pitch/phase connection target: about 65%. VSM-composed pitch can now be advanced through the frame-aligned pitch-control and per-state phase sessions; vendor FFT parity and the exact transformed-phase-to-downstream-theta/modulation binding remain open.
+- Note-to-WAV route: about 45% as an overall project milestone, because complete native input scheduling and output parity are still absent.
 - No full end-to-end Megpoid WAV/PCM parity has been verified yet. These percentages are working estimates, not test coverage or completion metrics.
 
 ## Current phase-transform investigation
@@ -897,3 +898,48 @@ Japanese ん maps to the literal phone label `N\`.
 Keep progress reporting split between parameter preparation, component
 execution, verified graph binding, and actual PCM/WAV output. Do not convert
 the operator-preparation 100% figure into a full-project completion claim.
+
+
+## Confirmed 100% goals — 2026-12-20
+
+The next two completion targets are now explicit and independent:
+
+### A. VTB2 sequence model — 100%
+
+Completion requires all of the following, not just prepared tensors:
+
+1. Decode the selected VTB2 model subtree and validate every tensor, descriptor, dimension, runtime option and ownership lifetime used by the active sequence path.
+2. Execute the model-selected native order with the real model parameters: Dense + normalization, Temporal[0..2], Residual row 3, Alternate[0] + Residual row 2, Alternate[1] + Residual row 1, Alternate[2] + Residual row 0.
+3. Connect the active multipart projection and every model-enabled carrier/output branch to the correct final sequence tensor and spectral output geometry.
+4. Bind frame-local pitch/phase and render-state controls only where the native caller/dataflow establishes the exact tensor or state destination.
+5. Verify chunk continuity, reset behavior, frame scheduling, output sample counts, and numerical parity against native reference traces; produce a complete PCM/WAV render.
+
+The shared nine-layer VTMG projection plan and the separate generic nine-stage S5API frame graph remain separate until the native active call graph proves their descriptor binding to this VTB2 sequence. Do not count them as connected merely because their parameters are prepared.
+
+### B. Pitch/phase connection — 100%
+
+Completion requires:
+
+1. VSM-composed Note pitch frames to enter the clamped pitch/F0 conversion with the native frame timebase.
+2. The same frame F0 to reach every confirmed consumer: excitation, raw phase-track generation, delayed theta/F0 history and the per-state phase transform when root +0x1F71 enables it.
+3. The per-state phase transform to use the vendor FFT executor, plan/workspace lifecycle and verified numeric behavior, not only the portable reference FFT.
+4. The exact native output/control that feeds multipart theta/modulation to be identified and connected. The B620 complex spectrum must not be relabeled as theta_ctr unless call/dataflow evidence proves that mapping.
+5. Pitch/phase controls and VTB2 sequence frames to share the recovered render-frame schedule, selector semantics, reset boundaries and output frame count.
+6. Multi-frame comparisons to verify F0, phase, modulation, spectrum and PCM alignment against native traces.
+
+### New incremental implementation — VSM pitch-window bridge
+
+\`S5MegpoidNativePitchPhasePipelineSession.processComposedPitchWindow()\` now
+accepts the owned VSM-composed pitch snapshot and one explicit phase selector
+per frame. It runs pitch-control and the conditional B620 phase path in the
+same frame order. Before processing the first frame, it validates the selector
+count and preflights every future phase-history window, preventing a malformed
+later selector schedule from leaving only the earlier pitch frames consumed.
+
+Tests compare the window method with the same frames processed individually
+and verify that a selector-count mismatch leaves both stateful sessions at
+frame zero. The Android workflow for commit
+\`3b18e1a97590c560741f9648cc0762777f31646a\` is the validation run to check.
+
+G2P remains deferred until the model is complete. The Japanese ん phone remains
+exactly \`N\\\` (one ASCII backslash).
