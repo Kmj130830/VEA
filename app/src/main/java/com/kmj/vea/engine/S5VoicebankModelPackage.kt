@@ -218,12 +218,6 @@ data class S5VoicebankModelPackage(
         clampLeakyReluToFour: Boolean,
         finalTanhEnabled: Boolean,
         branchIndex: Int = 0,
-        /**
-         * Required when the selected native frame tree enables its optional
-         * pre-stage projection. The prefix width belongs to the active render
-         * context, so it must be supplied rather than inferred from VTB2 tensors.
-         */
-        preStagePrefixFeatureCount: Int? = null,
         storagePrecision: S5ApiBlockMatrixStoragePrecision =
             S5ApiBlockMatrixStoragePrecision.FLOAT32,
         float16Encoder: S5ApiBlockMatrixFloat16Encoder? = null,
@@ -231,7 +225,9 @@ data class S5VoicebankModelPackage(
         float16KernelContext: S5ApiBlockMatrix16KernelContext =
             S5ApiBlockMatrixPortableKernels.float16Context(),
         float32KernelContext: S5ApiBlockMatrix32KernelContext =
-            S5ApiBlockMatrixPortableKernels.float32Context()
+            S5ApiBlockMatrixPortableKernels.float32Context(),
+        // Required when the selected model enables its optional pre-stage projection.
+        preStagePrefixFeatureCount: Int? = null
     ): S5ApiFrameModelFrameSession {
         val projectionStack = prepareNativeFrameProjectionStack(
             branchIndex = branchIndex,
@@ -264,16 +260,15 @@ data class S5VoicebankModelPackage(
      * explicit and is not substituted with [nativeFrameModelMode], which only
      * selects the model-context subtree.
      *
+     * [preStagePrefixFeatureCount] is the caller-owned prefix width required
+     * when the selected frame model enables its optional pre-stage projection.
+     * This value belongs to the active render context, not the VTB2 tensor tree.
+     *
      * This session executes the generic S5API frame-feature graph. Its 128-wide
      * terminal output is not yet an audio waveform or final acoustic spectrum.
      */
     fun createNativeFrameModelSession(
         nativeTerminalMode: Int,
-        /**
-         * Caller-owned prefix width for the optional frame pre-stage projection.
-         * Null is valid only when the selected model disables that pre-stage.
-         */
-        preStagePrefixFeatureCount: Int? = null,
         storagePrecision: S5ApiBlockMatrixStoragePrecision =
             S5ApiBlockMatrixStoragePrecision.FLOAT32,
         float16Encoder: S5ApiBlockMatrixFloat16Encoder? = null,
@@ -282,7 +277,8 @@ data class S5VoicebankModelPackage(
             S5ApiBlockMatrixPortableKernels.float16Context(),
         float32KernelContext: S5ApiBlockMatrix32KernelContext =
             S5ApiBlockMatrixPortableKernels.float32Context(),
-        projectionStack: S5ApiFrameProjectionStack? = null
+        projectionStack: S5ApiFrameProjectionStack? = null,
+        preStagePrefixFeatureCount: Int? = null
     ): S5ApiFrameModelFrameSession {
         val banks = prepareNativeFrameOperatorBanks(
             storagePrecision = storagePrecision,
