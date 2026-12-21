@@ -218,6 +218,12 @@ data class S5VoicebankModelPackage(
         clampLeakyReluToFour: Boolean,
         finalTanhEnabled: Boolean,
         branchIndex: Int = 0,
+        /**
+         * Required when the selected native frame tree enables its optional
+         * pre-stage projection. The prefix width belongs to the active render
+         * context, so it must be supplied rather than inferred from VTB2 tensors.
+         */
+        preStagePrefixFeatureCount: Int? = null,
         storagePrecision: S5ApiBlockMatrixStoragePrecision =
             S5ApiBlockMatrixStoragePrecision.FLOAT32,
         float16Encoder: S5ApiBlockMatrixFloat16Encoder? = null,
@@ -240,6 +246,7 @@ data class S5VoicebankModelPackage(
         )
         return createNativeFrameModelSession(
             nativeTerminalMode = nativeTerminalMode,
+            preStagePrefixFeatureCount = preStagePrefixFeatureCount,
             storagePrecision = storagePrecision,
             float16Encoder = float16Encoder,
             tensorDecoder = tensorDecoder,
@@ -262,6 +269,11 @@ data class S5VoicebankModelPackage(
      */
     fun createNativeFrameModelSession(
         nativeTerminalMode: Int,
+        /**
+         * Caller-owned prefix width for the optional frame pre-stage projection.
+         * Null is valid only when the selected model disables that pre-stage.
+         */
+        preStagePrefixFeatureCount: Int? = null,
         storagePrecision: S5ApiBlockMatrixStoragePrecision =
             S5ApiBlockMatrixStoragePrecision.FLOAT32,
         float16Encoder: S5ApiBlockMatrixFloat16Encoder? = null,
@@ -291,6 +303,7 @@ data class S5VoicebankModelPackage(
             layout = nativeFrameModelHistoryLayout,
             stagePlans = stagePlans,
             storagePrecision = storagePrecision,
+            preStagePrefixFeatureCount = preStagePrefixFeatureCount,
             float16Encoder = float16Encoder,
             tensorDecoder = tensorDecoder,
             float16KernelContext = float16KernelContext,
