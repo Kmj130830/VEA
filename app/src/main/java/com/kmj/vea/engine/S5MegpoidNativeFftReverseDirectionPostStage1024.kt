@@ -64,11 +64,9 @@ object S5MegpoidNativeFftReverseDirectionPostStage1024 {
                 operations += Operation.ComplexSwap(a + 34, b + 544)
                 operations += Operation.ComplexSwap(a + 2, b + 512)
                 operations += Operation.ComplexSwap(b + 514, a + 514)
-                // Native: lVar8 = iVar19 + iVar18 (a + 32), lVar7 = iVar14 + 2 (b + 546).
-                operations += Operation.ComplexSwap(a + 32, b + 546)
-                // Native: lVar8 = iVar14 - 8 (b + 30), lVar7 = iVar19 (a + 514) is handled by the next swap;
-                // this pair is (a + 30, b + 34) after the preceding pointer updates.
-                operations += Operation.ComplexSwap(a + 30, b + 34)
+                // iVar19 was advanced to a + 514 before these two exchanges.
+                operations += Operation.ComplexSwap(a + 546, b + 546)
+                operations += Operation.ComplexSwap(a + 544, b + 34)
                 // Native lVar8 = iVar14 + localRes8 * -4 resolves to b + 2 here.
                 operations += Operation.ComplexSwap(a + 512, b + 2)
             }
