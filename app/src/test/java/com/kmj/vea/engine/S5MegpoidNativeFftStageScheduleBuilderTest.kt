@@ -32,6 +32,17 @@ class S5MegpoidNativeFftStageScheduleBuilderTest {
     }
 
     @Test
+    fun emitsThe1024PointSelectorFourOffsetsConsumedByC1c0() {
+        val schedule = S5MegpoidNativeFftStageScheduleBuilder.buildIntegerSchedule(1024)
+
+        assertEquals(256, schedule[0])
+        assertArrayEquals(
+            intArrayOf(0, 256, 128, 384, 64, 320, 192, 448),
+            schedule.copyOfRange(8, 16)
+        )
+    }
+
+    @Test
     fun expandsScheduleOffsetsAtEachQuarterSizeRecursion() {
         val schedule = S5MegpoidNativeFftStageScheduleBuilder.buildIntegerSchedule(4096)
 
