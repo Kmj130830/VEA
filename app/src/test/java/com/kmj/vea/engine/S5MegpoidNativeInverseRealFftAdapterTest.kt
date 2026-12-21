@@ -115,6 +115,70 @@ class S5MegpoidNativeInverseRealFftAdapterTest {
     }
 
     @Test
+    fun diagnosticCompares1024CosineWithEachReverseStageBypass() {
+        val fftSize = 1024
+        val plan = S5MegpoidNativeFftPlanDescriptorBuilder.build(fftSize)
+        val spectrum = FloatArray(fftSize + 2).also { it[2] = fftSize * 0.5f }
+        val expected = FloatArray(fftSize) { sample ->
+            (fftSize * kotlin.math.cos(
+                2.0 * Math.PI * sample.toDouble() / fftSize
+            )).toFloat()
+        }
+
+        fun render(includePre: Boolean, includeOuter: Boolean, includePost: Boolean): FloatArray {
+            val core = S5MegpoidNativeComplexDirectionKernel {
+                    work, size, direction, integerSchedule, coefficients ->
+                require(size == fftSize)
+                require(direction == S5MegpoidNativeFftDirection.NEGATIVE)
+                if (includePre) {
+                    S5MegpoidNativeFftReverseDirectionPreStage.transformInPlace(
+                        fftSize = size,
+                        work = work,
+                        coefficientTable = coefficients
+                    )
+                }
+                if (includeOuter) {
+                    S5MegpoidNativeFft1024OuterStageExecutor.execute(
+                        work = work,
+                        coefficientTable = coefficients,
+                        fftSize = size
+                    )
+                }
+                if (includePost) {
+                    S5MegpoidNativeFftReverseDirectionPostStage1024.apply(
+                        fftSize = size,
+                        work = work,
+                        integerSchedule = integerSchedule
+                    )
+                }
+            }
+            return S5MegpoidNativeInverseRealFftAdapter(
+                fftSize = fftSize,
+                plan = plan,
+                complexKernel = core
+            ).transform(spectrum)
+        }
+
+        val variants = listOf(
+            "full" to Triple(true, true, true),
+            "without-post" to Triple(true, true, false),
+            "without-pre" to Triple(false, true, true),
+            "without-outer" to Triple(true, false, true),
+            "pre-only" to Triple(true, false, false),
+            "outer-only" to Triple(false, true, false)
+        )
+        val report = variants.map { (name, flags) ->
+            val output = render(flags.first, flags.second, flags.third)
+            val mismatch = output.indices.maxBy { index ->
+                kotlin.math.abs(output[index] - expected[index])
+            }
+            val maxError = kotlin.math.abs(output[mismatch] - expected[mismatch])
+            name + ":maxError=" + maxError + "@" + mismatch + ":actual=" + output[mismatch]
+        }.joinToString("; ")
+        println("N=1024 reverse-stage bypass diagnostic: " + report)
+    }
+
+    @Test
     fun appliesTheUpstreamOddBinSignFlagBeforeNativeInteriorConjugation() {
         val fftSize = 16
         val spectrum = FloatArray(fftSize + 2) { index ->
