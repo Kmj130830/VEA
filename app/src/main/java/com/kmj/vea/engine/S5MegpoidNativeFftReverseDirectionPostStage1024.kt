@@ -66,7 +66,8 @@ object S5MegpoidNativeFftReverseDirectionPostStage1024 {
                 operations += Operation.ComplexSwap(b + 514, a + 514)
                 operations += Operation.ComplexSwap(a + 546, b + 546)
                 operations += Operation.ComplexSwap(a + 544, b + 34)
-                operations += Operation.ComplexSwap(a + 512, b + 96)
+                // Native lVar8 = iVar14 + localRes8 * -4 resolves to b + 2 here.
+                operations += Operation.ComplexSwap(a + 512, b + 2)
             }
 
             val base = Math.addExact(offsets[outer], outer * 4)
