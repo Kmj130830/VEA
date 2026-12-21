@@ -27,6 +27,19 @@ class S5MegpoidNativePhoneCategoryIndex private constructor(
     /** Width required by a one-hot category segment for this model. */
     val categoryWidth: Int get() = Math.addExact(maximumCategoryIndex, 1)
 
+    /**
+     * Validates that a caller-supplied phone descriptor uses this exact
+     * model-native category axis. The descriptor width is maximum category
+     * ID + 1, not the number of distinct labels in the map.
+     */
+    fun requireCategoryWidthMatches(descriptorCategoryWidth: Int) {
+        require(descriptorCategoryWidth == categoryWidth) {
+            "Phone descriptor category width $descriptorCategoryWidth does not match " +
+                "the selected AI Megpoid category map width $categoryWidth " +
+                "(maximum native category ID $maximumCategoryIndex)."
+        }
+    }
+
     /** Exact case-sensitive native lookup. No aliasing or punctuation filtering is applied. */
     fun resolveExact(phoneLabel: String): Int? = labelToIndex[phoneLabel]
 
