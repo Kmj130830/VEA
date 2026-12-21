@@ -7,9 +7,10 @@ package com.kmj.vea.engine
  *   FUN_18007CB90 -> FUN_180081080 -> FUN_18007C1C0
  *
  * The C1C0 size selector reduces (N >> 2) by powers of four until it is <= 8.
- * For N=1024 the terminal selector is 4, so its only body branch
- * (selector == 8) is not taken and the post-stage is a no-op. Larger sizes
- * have a different branch and are deliberately rejected here.
+ * For N=1024 the terminal selector is 4: the selector==8 special body is
+ * skipped, but the general else body performs schedule-driven exchanges and
+ * imaginary sign-bit toggles. Larger sizes have different branch geometry
+ * and are deliberately rejected here.
  */
 object S5MegpoidNativeFftReverseLargeComplexKernel :
     S5MegpoidNativeComplexDirectionKernel {
