@@ -7,6 +7,13 @@ on:
       - "Editor.zip"
       - "tools/inspect_editor_zip.py"
       - "tools/ghidra/ExportS5FftStageTrace.java"
+      - "app/src/main/java/com/kmj/vea/engine/S5MegpoidNativeFftReverseDirectionPreStage.kt"
+      - "app/src/main/java/com/kmj/vea/engine/S5MegpoidNativeFftReverseDirectionPostStage1024.kt"
+      - "app/src/main/java/com/kmj/vea/engine/S5MegpoidNativeFftReverseLargeComplexKernel.kt"
+      - "app/src/main/java/com/kmj/vea/engine/S5MegpoidNativeFftStageScheduleBuilder.kt"
+      - "app/src/main/java/com/kmj/vea/engine/S5MegpoidNativeFftPlanDescriptorBuilder.kt"
+      - "app/src/test/java/com/kmj/vea/engine/S5MegpoidNativeFftReverseLargeComplexKernelTest.kt"
+      - "app/src/test/java/com/kmj/vea/engine/S5MegpoidNativeInverseRealFftAdapterTest.kt"
       - ".github/workflows/s5api-fft-stage-analysis.yml"
 
 permissions:
