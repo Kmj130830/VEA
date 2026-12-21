@@ -127,6 +127,11 @@ data class S5VoicebankModelPackage(
         descriptor: S5ApiDefaultPhoneFeatureDescriptor,
         eventControlForCategories2To13: Float
     ): S5ApiFrameAlignedPhoneFeatureMatrix {
+        // The descriptor and category IDs must describe the same selected
+        // native phone map. A width mismatch would shift every one-hot segment
+        // even when the final flat row accidentally had the expected length.
+        nativePhoneCategoryIndex.requireCategoryWidthMatches(descriptor.categoryWidthAt10)
+
         val features = VsmAlignedPhoneFeaturePreparer.prepareWithNativeCategoryIndex(
             source = sourceEvents,
             minimumPhoneSeconds = descriptor.minimumPhoneSecondsAt14,
