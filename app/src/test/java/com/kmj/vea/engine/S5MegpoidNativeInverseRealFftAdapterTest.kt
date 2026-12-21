@@ -50,17 +50,22 @@ class S5MegpoidNativeInverseRealFftAdapterTest {
         val dcSpectrum = FloatArray(fftSize + 2)
         dcSpectrum[0] = fftSize.toFloat()
         val dc = native.transform(dcSpectrum)
-        val dcMismatch = dc.indices.firstOrNull { index ->
+        val dcMismatches = dc.indices.filter { index ->
             kotlin.math.abs(dc[index] - fftSize.toFloat()) > 2.0e-2f
         }
-        if (dcMismatch != null) {
+        if (dcMismatches.isNotEmpty()) {
+            val firstMismatches = dcMismatches.take(96).joinToString { index ->
+                "$index=${dc[index]}"
+            }
+            val firstSamples = dc.take(96).joinToString()
             val dcMin = dc.minOrNull()
             val dcMax = dc.maxOrNull()
             val mean = dc.sum().toDouble() / dc.size.toDouble()
             throw AssertionError(
-                "N=1024 DC mismatch at sample=$dcMismatch " +
-                    "actual=${dc[dcMismatch]} expected=$fftSize " +
-                    "min=$dcMin max=$dcMax mean=$mean"
+                "N=1024 DC mismatch count=${dcMismatches.size}; " +
+                    "firstSamples=[$firstSamples]; " +
+                    "firstMismatches=[$firstMismatches]; " +
+                    "expected=$fftSize min=$dcMin max=$dcMax mean=$mean"
             )
         }
 
