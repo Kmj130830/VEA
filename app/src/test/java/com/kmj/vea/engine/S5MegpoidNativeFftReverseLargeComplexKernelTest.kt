@@ -9,7 +9,7 @@ import org.junit.Test
 
 class S5MegpoidNativeFftReverseLargeComplexKernelTest {
     @Test
-    fun executesCb90ThenTheShared1024OuterPlanAndTheC1c0NoOpBranch() {
+    fun executesCb90ThenTheShared1024OuterPlanAndTheC1c0SelectorFourElseBranch() {
         val plan = S5MegpoidNativeFftPlanDescriptorBuilder.build(1024)
         val source = FloatArray(1028) { index ->
             (cos(index * 0.037) * 0.8 + (index % 17) * 0.002).toFloat()
@@ -26,11 +26,16 @@ class S5MegpoidNativeFftReverseLargeComplexKernelTest {
             work = expected,
             coefficientTable = plan.floatCoefficients
         )
-        // C1C0's 1024 selector is 4, so the native if(selector == 8) body
-        // is skipped and the complex workspace remains as produced above.
+        // C1C0's 1024 selector is 4, so its selector-4 schedule-driven
+        // else branch runs after the shared outer stage.
         var selector = 1024 ushr 2
         while (selector > 8) selector = selector ushr 2
         assertEquals(4, selector)
+        S5MegpoidNativeFftReverseDirectionPostStage1024.apply(
+            fftSize = 1024,
+            work = expected,
+            integerSchedule = plan.integerSchedule
+        )
 
         S5MegpoidNativeFftReverseLargeComplexKernel.transformInPlace(
             work = actual,
