@@ -31,10 +31,24 @@ class PreparedMegpoidRuntimeCarrierGeneratorTest {
             nearestPartMaskEnabled = false,
             partModulationIdentifier = null
         )
+        // The pitch-control factory reads singerModel.tree to resolve optional
+        // pitch_range overrides. An empty VTB2 tree exercises the native default
+        // bounds while keeping this test independent of packaged model tensors.
+        val singerModel = S5ModelArchiveMember(
+            entryName = S5ModelArchive.AI_MEGPOID_MODEL,
+            magic = "M9P",
+            formatWord = 0L,
+            encodedSizeBytes = 0,
+            decodedJsonSizeBytes = 2,
+            sha256 = "test",
+            tree = S5ModelObjectTree.parseUtf8("{}")
+        )
         val modelPackage = S5VoicebankModelPackage(
             voicebankId = "test",
             componentId = "test",
-            models = S5ModelArchive(emptyMap())
+            models = S5ModelArchive(
+                mapOf(S5ModelArchive.AI_MEGPOID_MODEL to singerModel)
+            )
         )
         return PreparedMegpoidRuntime(
             modelPackage = modelPackage,
