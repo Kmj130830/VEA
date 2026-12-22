@@ -1,6 +1,6 @@
 # VEA continuation state
 
-Last updated: 2026-12-20
+Last updated: 2026-12-22
 Repository: https://github.com/Kmj130830/VEA
 Active branch: `work/vtmg-projection-native-bridge`
 Integration base: `work/megpoid-runtime-integration`
@@ -1195,3 +1195,49 @@ This is still not a DLL differential test. Native aligned plan ownership,
 precise output-window normalization, carrier/render-frame alignment and
 end-to-end singing PCM/WAV remain open. G2P remains deferred until the model
 graph is complete, and Japanese ん remains exactly N\ (one ASCII backslash).
+
+## 1024-point inverse FFT coefficient-trace follow-up — 2026-12-22
+
+The current Kotlin coefficient builder still lacks a direct differential test
+against values produced by the supplied S5API.dll. Its 1024-size test currently
+checks allocation length and finiteness; small-size tests check selected
+recurrence anchors. These checks do not prove the 1024 native coefficient
+table is exact.
+
+The known Android failure remains narrowly scoped:
+- Run `50983807665` completed with 1367 tests and one failure.
+- `S5MegpoidNativeInverseRealFftAdapterTest.matches1024PointDcCosineAndSineFramesAtNativeRawScale`
+  failed on the cosine vector at sample 65:
+  actual `275.88123`, expected `943.6304`, maximum absolute error
+  `721.6861`.
+- This failure establishes a 1024 inverse-path numeric mismatch. It does not
+  identify the coefficient builder as the cause.
+
+The Ghidra trace script was extended in commit
+`4ec37a14ae7add7f79302517e4ccd362b3fd77ef` to include:
+- `FUN_180082220`: native Float coefficient-table constructor.
+- `FUN_18004EC80`: FFT plan descriptor / coefficient-suffix setup.
+- Direct xrefs and call-instruction windows for both routines.
+
+No new Ghidra workflow run or trace artifact was returned for that script
+commit at the time of this update. The new function trace must remain
+**pending** until an actual artifact is produced and inspected.
+
+Android run `50985093522` for the pitch-automation handoff commit
+`33b1745f08b3902349858f5d88aa4c288e431c8c` was still reported
+`in_progress`; the native G2P/VSM/S5 test step had completed successfully,
+while editor unit tests / debug APK assembly had not yet reported a result.
+
+Branch comparison for this follow-up:
+- `work/megpoid-runtime-integration` remains the common implementation base;
+  the active branch is 502 commits ahead and 0 behind.
+- `work/megpoid-pitch-to-f0-bridge-step1` remains divergent (440 ahead,
+  7 behind); its nullable diagnostic F0 view was restored selectively earlier.
+- `feat/megpoid-active-block-tensor-map-step2` is also divergent (2709 ahead,
+  128 behind), and does not contain the current coefficient-builder source
+  files at the inspected paths. No broad merge is justified.
+
+Do not change FFT coefficients or stage formulas until the new static trace
+or an independent vendor-output comparison identifies the mismatch. Continue
+to keep the native inverse adapter opt-in; the portable reference remains the
+default. End-to-end Megpoid PCM/WAV parity is still unverified.
