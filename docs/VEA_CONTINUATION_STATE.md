@@ -1022,16 +1022,47 @@ staging order in `FUN_1800c7ad0` immediately before
 - If byte flag root `+0x3412` is set, append the first float from each
   0x18-byte record in the root `+0x2e4` vector, followed by the second
   float from each record.
-- When `param_1[0xd00] >= 2`, the first two lanes are instead supplied by
-  the sequence of 0x18-byte records in the vector at
-  `param_1 + 0xd0e`; each record contributes two position-length lanes.
-  The pair values are multiplied by the selected scalar (1.0 unless the
-  root +0xd5b control selects `param_1[0xdaa]`) before they are appended.
-  The optional +0x3412 pair follows this record sequence.
+- When `param_1[0xd00] >= 2`, the first two lanes for each part are
+  supplied by the sequence of 0x18-byte records in the vector at root
+  `+0xd0e`. Each record points to an interleaved float array; c7ad0 reads
+  alternating elements into two contiguous position-length lanes.
+  The pair values are multiplied by 1.0 unless the root +0xd5b scale flag
+  selects the scalar at root +0xdaa. The optional +0x3412 pair follows
+  this part-record sequence.
 - Both branches append the contiguous phone panel pointer at root
-  `+0x4b8) last, copying `positions * phonePanelFeatureWidth` float32
-  values. The branch-specific source lanes and their semantic names are
-  not yet fully bound to Android note/pitch/carrier providers.
+  `+0x4b8` last, copying `positions * phonePanelFeatureWidth` float32
+  values. The complete set of semantic producers is still not connected
+  to Android note/pitch/carrier providers.
+
+The per-part record ownership path is now clearer:
+- `FUN_1800d5a00` resizes the root `+0xd0e` vector to
+  `param[0xd00]` entries with a 0x18-byte stride and also maintains the
+  adjacent `+0xd08` vector of opaque context handles.
+- It allocates a temporary zero-initialized position buffer, passes it into
+  the native 0x18-byte record grow/construct helpers, then creates one
+  context per part using `FUN_1801292f0`; those contexts are retained in
+  the `+0xd08` vector and released through `FUN_180129a80`.
+- At frame time, `FUN_1800c7ad0` pairs each `+0xd08` context with the
+  corresponding `+0xd0e` record payload and the frame phase lane. The
+  scalar path calls `FUN_18012b310` per part; the batched branch calls
+  `FUN_18012b330`, which dispatches to the per-state transform
+  `FUN_18012b620` or the batched kernel `FUN_18012bb30`.
+- This establishes the per-part frame-transform path, but not yet who
+  writes the interleaved payload values or their exact lifetime across
+  render chunks. The new Ghidra targets now include the record-vector
+  helpers and `FUN_18012b310`.
+
+The +0x4b8 phone panel has a separate, still-open producer path:
+- `FUN_1800d5a00` resizes the vector to
+  `param_1[0x4c] * param_1[2]` floats. This is allocation/initialization,
+  not proof that it writes meaningful phone features.
+- Before Dense staging, c7ad0 passes the panel pointer to
+  `FUN_180131220` or `FUN_1800c3840`, selected by the renderer-state
+  branch. Under another flag it applies `FUN_180185244` to each float.
+- These three helpers have been added as explicit Ghidra targets and their
+  direct callers/instruction windows will be inspected. Do not equate this
+  panel with the VSM `Func_417eec3e` output until object identity and
+  pointer handoff are proven.
 
 The downstream Dense call layout is also recovered. In
 `FUN_1800c5260`, the descriptor provides input width `K), output width
@@ -1051,16 +1082,21 @@ Android now has a native-layout input value boundary:
 - `S5MegpoidAlternateSequenceTransitionPipeline.runDenseInputFrame()`
   passes this complete shape-checked frame into the actual Dense →
   Temporal → Alternate → Residual sequence.
-- The builder intentionally does not synthesize the prefix lanes, choose
-  native flags, apply the per-record scale, or transpose the phone panel.
-  Those operations must be connected to their proven native producers first.
+- `buildFromInterleavedPartRecords()` ports the +0xd00 >= 2 branch:
+  it splits each interleaved part payload into even/odd lanes, applies the
+  native scale only when the caller says the +0xd5b flag is enabled, appends
+  any trailing native lane pairs, then appends the phone panel.
+- The builder still does not create the per-part contexts, populate the
+  interleaved record payload, choose renderer flags, generate the +0x4b8
+  panel, or transpose that panel. These remain upstream producer responsibilities.
 
-Tests now cover prefix-pair order, trailing phone-panel order, exact feature
-width, position lengths, detached ownership and execution through the
-model-backed VTB2 pipeline. This advances the input tensor assembly
-contract, but **does not complete the dataflow binding**: the root +0x4b8
-panel producer, exact identity of its owner, prefix-lane producers, and
-the mapping from VSM phone-event preparation to this panel remain open.
+Tests now cover prefix-pair order, part-record deinterleaving, conditional
+scale application, trailing phone-panel order, exact feature width, position
+lengths, detached ownership and execution through the model-backed VTB2
+pipeline. This advances the native staging transform contract, but **does
+not complete the dataflow binding**: the part-record payload writer, phone
+panel producer, exact owner identity, and VSM-to-renderer pointer handoff
+remain open.
 
 ### B. Pitch/phase connection — 100%
 
