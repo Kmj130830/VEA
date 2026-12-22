@@ -917,6 +917,74 @@ Completion requires all of the following, not just prepared tensors:
 
 The shared nine-layer VTMG projection plan and the separate generic nine-stage S5API frame graph remain separate until the native active call graph proves their descriptor binding to this VTB2 sequence. Do not count them as connected merely because their parameters are prepared.
 
+### VTB2 input assembly is now the first blocking item — 2026-12-22
+
+The current Android path still passes `S5ApiDefaultPhoneFeatureMatrix`
+directly to `S5MegpoidAlternateSequenceTransitionPipeline.runPhoneFeatureMatrix()`.
+That is a useful event-level prototype and is shape-checked against Dense input
+width, but it is **not yet proven to equal the full native Dense input tensor**.
+
+The native `FUN_1800c7ad0` path reads the state feature-panel pointer at
+renderer-root `+0x4B8` (byte offset; decompiler `param_1 + 0x12e`) and
+copies a frame/position-sized panel into its Dense staging matrix. Before this
+append, the native routine conditionally builds additional prefix lanes from
+other renderer-state buffers and descriptor records. The complete Dense input
+therefore cannot be reconstructed by assuming that the phone-event matrix is
+the only lane.
+
+A separate S5API/VSM candidate chain has been identified but not joined:
+- `Func_417eec3e` prepares timed phone-event rows and the mode-0 phone feature
+  matrix through `FUN_18003ab70` / `FUN_18006c720`.
+- Its context also initializes a vector-like field at `+0x4B8`.
+- At the end of that export it calls `Func_95d13855` (S5API export slot 8)
+  with the same context and a pointer to its locally built matrix.
+- Its alternate layout branch calls `Func_efe389ac` (slot 9).
+
+These observations make slot 8 the immediate setter/transfer target. They do
+**not** yet prove that the export's `param_1` is the same renderer-state
+object consumed by `FUN_1800c7ad0`, or that the matrix is copied unchanged
+into the state `+0x4B8) panel. Matching field offsets are not enough to
+prove object identity.
+
+Current tracing commits:
+- `d74767a`: whole-program candidate scan for renderer fields
+  `+0x368/+0x380/+0x398) and explicit owner destructor helpers.
+- `ce8412c`: whole-program candidate scan for the VTB2 active source pointer
+  `+0x4B8).
+- `37c2d23`: add S5API slot 8 (`Func_95d13855`) and slot 9
+  (`Func_efe389ac`) as explicit decompilation targets.
+
+Next implementation gate (do not bypass it with an assumed matrix concatenation):
+1. Decompile `Func_95d13855` and identify its exact pointer writes, copy
+   lengths, ownership transfers and any row/column metadata updates.
+2. Trace the VSM caller that invokes slot 10 (`Func_417eec3e`) and determine
+   whether its context pointer is the object passed to S5API slot 24
+   (`Func_92864e29`) or to the render-state allocator/configuration path.
+3. Recover every prefix lane assembled in `FUN_1800c7ad0`, including its
+   source pointer, enabling flag, feature width, frame count and concatenation
+   order, then map those lanes to their native producer.
+4. Replace the current single-phone-matrix assumption with a typed
+   `VTB2DenseInputFrame`/builder only after the above sources and exact
+   geometry are proven. Keep the phone panel and other prefix lanes separately
+   named until native ordering is established.
+5. Add tests for exact lane concatenation, feature-major conversion, position
+   count, optional-lane flags, preflight atomicity, chunk continuity and
+   reset. Compare intermediate Dense input and each model-stage output with
+   native reference traces before counting numerical parity.
+
+Progress accounting:
+- VTB2 operator parameter preparation: 100% of currently identified domains;
+  this is not VTB2 graph completion.
+- VTB2 operator topology/order: implemented in Android and partially matched
+  to the native call path; native per-stage numeric parity remains open.
+- VTB2 input dataflow/complete Dense matrix: **not complete**; this is now
+  the first blocker for the 100% target.
+- VTB2 output projection/carrier branch: Android path exists; native binding
+  and intermediate numeric parity remain open.
+- VTB2 graph-to-spectral/PCM/WAV rendering is reported separately from graph
+  completion so audio transport work cannot inflate or obscure the VTB2
+  model-graph percentage.
+
 ### B. Pitch/phase connection — 100%
 
 Completion requires:
