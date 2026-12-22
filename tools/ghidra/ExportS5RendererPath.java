@@ -741,7 +741,7 @@ public class ExportS5RendererPath extends GhidraScript {
                                 foundCallsite = true;
                             } else {
                                 preceding.addLast(ins);
-                                while (preceding.size() > 32) preceding.removeFirst();
+                                while (preceding.size() > 96) preceding.removeFirst();
                             }
                         } else {
                             out.println(ins.getAddress() + "  " + ins.toString());
