@@ -61,6 +61,45 @@ class S5MegpoidPhonePanelHalfProjectionWeights(
 
     fun copyHalfBits(): ShortArray = values.copyOf()
 
+    companion object {
+        /**
+         * Ports FUN_180131320: convert each float32 output row to binary16,
+         * pad each row to roundUp(inputFeatures, 8), and leave padded values
+         * as zero. Conversion uses IEEE round-to-nearest, ties-to-even, which
+         * matches the native F16C conversion immediate 0.
+         */
+        fun fromFloat32Rows(
+            shape: S5MegpoidPhonePanelProjectionShape,
+            float32Rows: FloatArray
+        ): S5MegpoidPhonePanelHalfProjectionWeights {
+            val expectedSource = shape.outputCount.toLong() * shape.inputFeatures.toLong()
+            require(expectedSource <= Int.MAX_VALUE.toLong() &&
+                float32Rows.size.toLong() == expectedSource) {
+                "Float32 projection weights must contain outputCount * inputFeatures values."
+            }
+
+            val paddedCount = shape.outputCount.toLong() * shape.paddedInputFeatures.toLong()
+            require(paddedCount <= Int.MAX_VALUE.toLong()) {
+                "Padded half projection matrix exceeds the supported ShortArray size."
+            }
+
+            // ShortArray initialization reproduces the native memset of the
+            // full padded destination before the row-by-row conversions.
+            val halfBits = ShortArray(paddedCount.toInt())
+            for (output in 0 until shape.outputCount) {
+                val sourceOffset = output * shape.inputFeatures
+                val destinationOffset = output * shape.paddedInputFeatures
+                for (input in 0 until shape.inputFeatures) {
+                    halfBits[destinationOffset + input] =
+                        S5MegpoidPhonePanelProjectionReference.floatToBinary16(
+                            float32Rows[sourceOffset + input]
+                        )
+                }
+            }
+            return S5MegpoidPhonePanelHalfProjectionWeights(shape, halfBits)
+        }
+    }
+
     internal fun halfAt(outputIndex: Int, inputIndex: Int): Short {
         require(outputIndex in 0 until shape.outputCount)
         require(inputIndex in 0 until shape.paddedInputFeatures)
@@ -118,6 +157,60 @@ object S5MegpoidPhonePanelProjectionReference {
             }
         }
         return output
+    }
+
+    /**
+     * Converts one float32 value to IEEE-754 binary16 using round-to-nearest,
+     * ties-to-even, matching vcvtps2ph immediate 0 in FUN_180131320.
+     */
+    fun floatToBinary16(value: Float): Short {
+        val bits = value.toRawBits()
+        val sign = (bits ushr 16) and 0x8000
+        val exponent = (bits ushr 23) and 0xff
+        val fraction = bits and 0x007fffff
+
+        if (exponent == 0xff) {
+            return (sign or 0x7c00 or if (fraction == 0) 0 else 0x0200).toShort()
+        }
+
+        val halfExponent = exponent - 127 + 15
+        if (halfExponent >= 31) {
+            return (sign or 0x7c00).toShort()
+        }
+
+        if (halfExponent <= 0) {
+            if (halfExponent < -10) return sign.toShort()
+            val significand = fraction or 0x00800000
+            val shift = 14 - halfExponent
+            val truncated = significand ushr shift
+            val remainderMask = (1 shl shift) - 1
+            val remainder = significand and remainderMask
+            val halfway = 1 shl (shift - 1)
+            val rounded = if (
+                remainder > halfway || (remainder == halfway && (truncated and 1) != 0)
+            ) truncated + 1 else truncated
+            return (sign or rounded).toShort()
+        }
+
+        var roundedFraction = fraction ushr 13
+        val remainder = fraction and 0x1fff
+        if (remainder > 0x1000 ||
+            (remainder == 0x1000 && (roundedFraction and 1) != 0)) {
+            roundedFraction++
+        }
+        var adjustedExponent = halfExponent
+        if (roundedFraction == 0x0400) {
+            roundedFraction = 0
+            adjustedExponent++
+        }
+        if (adjustedExponent >= 31) {
+            return (sign or 0x7c00).toShort()
+        }
+        return (
+            sign or
+                (adjustedExponent shl 10) or
+                roundedFraction
+            ).toShort()
     }
 
     /** Decodes one raw IEEE-754 binary16 bit pattern without platform APIs. */
