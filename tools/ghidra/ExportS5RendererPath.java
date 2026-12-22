@@ -681,6 +681,74 @@ public class ExportS5RendererPath extends GhidraScript {
             }
             out.println();
 
+            out.println("## VTB2 active input tensor pointer field (+0x4B8) access scan");
+            out.println();
+            out.println("In FUN_1800c7ad0, param_1 is an int-pointer view of the renderer state. The source feature tensor is read from *(void **)(param_1 + 0x12e), i.e. byte displacement +0x4B8, then appended to the staged feature matrix before Dense. This scan finds candidate whole-program accesses to that pointer slot; the register base must still be proven to be the same renderer-state object.");
+            out.println();
+            out.println("| Address | Function | Entry | Access | Displacement | Operand | Instruction |");
+            out.println("|---:|---|---:|---|---:|---|---|");
+            int vtb2SourcePointerCount = 0;
+            LinkedHashMap<String, Integer> vtb2SourcePointerOwners = new LinkedHashMap<>();
+            InstructionIterator vtb2SourcePointerScan =
+                currentProgram.getListing().getInstructions(true);
+            while (vtb2SourcePointerScan.hasNext()) {
+                monitor.checkCancelled();
+                Instruction ins = vtb2SourcePointerScan.next();
+                String assembly = ins.toString();
+                String lowerAssembly = assembly.toLowerCase();
+                int firstSpace = lowerAssembly.indexOf(' ');
+                String mnemonic = firstSpace >= 0
+                    ? lowerAssembly.substring(0, firstSpace)
+                    : lowerAssembly;
+                String[] operands = assembly.split(",");
+                Function containing = currentProgram.getFunctionManager()
+                    .getFunctionContaining(ins.getAddress());
+                if (containing == null) continue;
+                for (int operandIndex = 0; operandIndex < operands.length; operandIndex++) {
+                    String operand = operands[operandIndex].toLowerCase();
+                    if (!operand.contains("[") ||
+                        operand.contains("[rsp") || operand.contains("[rbp") ||
+                        !operand.matches(".*\\+\\s*0x4b8(?![0-9a-f]).*")) continue;
+                    String access;
+                    if ("lea".equals(mnemonic)) {
+                        access = "ADDRESS";
+                    } else if (operandIndex > 0) {
+                        access = "READ";
+                    } else if (mnemonic.startsWith("cmp") || mnemonic.startsWith("test") ||
+                        mnemonic.startsWith("bt")) {
+                        access = "READ";
+                    } else if (mnemonic.startsWith("mov") || mnemonic.startsWith("stos") ||
+                        mnemonic.startsWith("xchg")) {
+                        access = "WRITE";
+                    } else {
+                        access = "READ/WRITE?";
+                    }
+                    String ownerKey = containing.getName() + "@" + containing.getEntryPoint() + " " + access;
+                    vtb2SourcePointerOwners.put(ownerKey,
+                        vtb2SourcePointerOwners.getOrDefault(ownerKey, 0) + 1);
+                    vtb2SourcePointerCount++;
+                    if (vtb2SourcePointerCount <= 600) {
+                        out.printf("| %s | %s | %s | %s | +0x4B8 | %s | %s |%n",
+                            ins.getAddress(), containing.getName(), containing.getEntryPoint(),
+                            access, operands[operandIndex].replace("|", "\\|"),
+                            assembly.replace("|", "\\|"));
+                    }
+                }
+            }
+            out.println();
+            out.println("- Total candidate pointer-slot accesses: " + vtb2SourcePointerCount);
+            out.println();
+            out.println("| Function / access | Count |");
+            out.println("|---|---:|");
+            for (Map.Entry<String, Integer> entry : vtb2SourcePointerOwners.entrySet()) {
+                out.printf("| %s | %d |%n", entry.getKey(), entry.getValue());
+            }
+            if (vtb2SourcePointerCount > 600) {
+                out.println();
+                out.println("Only the first 600 matching operands are listed above; grouped counts include all matches.");
+            }
+            out.println();
+
             out.println("## Transform-state vector members and count-field access scan");
             out.println();
             out.println("The transform-state copy helper FUN_18012AC30 treats +0x1400, +0x1418, +0x1450, +0x1468 and +0x1480 as adjacent 24-byte vector-like members. This scan finds every function with a non-stack memory operand at any of those offsets, then lists accesses to those members and +0x40 in the same functions. READ/WRITE labels are instruction-level candidates only; the base register still requires pointer-provenance review.");
