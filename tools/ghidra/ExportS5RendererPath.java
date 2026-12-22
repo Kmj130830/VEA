@@ -762,7 +762,7 @@ public class ExportS5RendererPath extends GhidraScript {
             out.println("| Function | Entry | Calling convention | Parameter ordinal | Name | Type | Storage |");
             out.println("|---|---:|---|---:|---|---|---|");
             String[] vtb2AbiFunctions = {
-                "180095d00", // address is resolved by exact exported symbol below if available
+                "1800925f0", // Func_92864e29 S5API block render entry
                 "180126c20",
                 "1800aec40",
                 "1800c7ad0",
