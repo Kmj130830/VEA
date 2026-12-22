@@ -1009,6 +1009,59 @@ Progress accounting:
   completion so audio transport work cannot inflate or obscure the VTB2
   model-graph percentage.
 
+### Native VTB2 Dense staging order and matrix layout — 2026-12-22
+
+The latest `S5API_RENDER_HOT_PATH.md` static report establishes the input
+staging order in `FUN_1800c7ad0` immediately before
+`FUN_1800c5260`:
+
+- When render-root `param_1[0xd00] < 2`, append the two current prefix
+  lanes (`pvVar36`, then `pfVar26`) as two complete position-length arrays.
+- If `param_1[0x14] > 0`, append the two more arrays pointed to by
+  `param_1 + 0x10c` and `param_1 + 0x114`.
+- If byte flag root `+0x3412` is set, append the first float from each
+  0x18-byte record in the root `+0x2e4` vector, followed by the second
+  float from each record.
+- When `param_1[0xd00] >= 2`, the first two lanes are instead supplied by
+  the sequence of 0x18-byte records in the vector at
+  `param_1 + 0xd0e`; each record contributes two position-length lanes.
+  The pair values are multiplied by the selected scalar (1.0 unless the
+  root +0xd5b control selects `param_1[0xdaa]`) before they are appended.
+  The optional +0x3412 pair follows this record sequence.
+- Both branches append the contiguous phone panel pointer at root
+  `+0x4b8) last, copying `positions * phonePanelFeatureWidth` float32
+  values. The branch-specific source lanes and their semantic names are
+  not yet fully bound to Android note/pitch/carrier providers.
+
+The downstream Dense call layout is also recovered. In
+`FUN_1800c5260`, the descriptor provides input width `K), output width
+`M), and position count `N). Its call through `FUN_1800c3740) passes
+`M, N, K, alpha=1, weights, lda=K, input, ldb=N, beta=0, output, ldc=N).
+This agrees with the Android Dense operator's feature-major
+`[inputFeature][position]` buffer contract. The internal backend selected
+inside `FUN_18013aa00) is now an explicit Ghidra target for a narrower
+follow-up; numerical parity is still open.
+
+Android now has a native-layout input value boundary:
+- `S5MegpoidDenseInputFrame` owns an immutable `[K][N]` snapshot.
+- `S5MegpoidDenseInputFrameBuilder` appends caller-supplied lane pairs in
+  native order, then appends an already feature-major phone panel. It checks
+  that `2 * pairCount + phonePanelWidth == loadedDenseInputFeatures) and
+  that every lane has exactly `N) values.
+- `S5MegpoidAlternateSequenceTransitionPipeline.runDenseInputFrame()`
+  passes this complete shape-checked frame into the actual Dense →
+  Temporal → Alternate → Residual sequence.
+- The builder intentionally does not synthesize the prefix lanes, choose
+  native flags, apply the per-record scale, or transpose the phone panel.
+  Those operations must be connected to their proven native producers first.
+
+Tests now cover prefix-pair order, trailing phone-panel order, exact feature
+width, position lengths, detached ownership and execution through the
+model-backed VTB2 pipeline. This advances the input tensor assembly
+contract, but **does not complete the dataflow binding**: the root +0x4b8
+panel producer, exact identity of its owner, prefix-lane producers, and
+the mapping from VSM phone-event preparation to this panel remain open.
+
 ### B. Pitch/phase connection — 100%
 
 Completion requires:
