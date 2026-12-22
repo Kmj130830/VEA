@@ -1,0 +1,133 @@
+package com.kmj.vea.engine
+
+/**
+ * Two adjacent one-dimensional feature lanes emitted together by the native
+ * VTB2 input staging path. The values are already position-major within each
+ * lane: each array contains exactly one value per sequence position.
+ *
+ * The names of the native lane sources are intentionally not assigned here.
+ * The caller must provide the pairs in the exact order selected by the
+ * render-state branch, after applying any native per-lane scaling/gating.
+ */
+data class S5MegpoidDenseInputLanePair(
+    val firstLane: FloatArray,
+    val secondLane: FloatArray
+)
+
+/**
+ * Immutable snapshot of the complete VTB2 Dense input in native GEMM layout:
+ * [inputFeature][sequencePosition].
+ *
+ * Native FUN_1800c7ad0 appends its enabled one-dimensional prefix lanes first
+ * and copies the +0x4B8 phone panel last. FUN_1800c5260 passes this buffer as
+ * GEMM B=[K][N], with K=inputFeatures and N=sequence positions.
+ */
+class S5MegpoidDenseInputFrame private constructor(
+    val inputFeatures: Int,
+    val positions: Int,
+    featureMajorValues: FloatArray
+) {
+    private val values = featureMajorValues.copyOf()
+
+    init {
+        require(inputFeatures > 0 && positions > 0)
+        require(values.size.toLong() == inputFeatures.toLong() * positions.toLong()) {
+            "Dense input storage must contain inputFeatures * positions values."
+        }
+    }
+
+    /** Returns a detached [inputFeature][position] array for the Dense stage. */
+    fun copyFeatureMajorValues(): FloatArray = values.copyOf()
+
+    /** Copies one complete feature plane in sequence-position order. */
+    fun copyFeaturePlane(featureIndex: Int): FloatArray {
+        require(featureIndex in 0 until inputFeatures)
+        val start = featureIndex * positions
+        return values.copyOfRange(start, start + positions)
+    }
+
+    companion object {
+        internal fun fromFeatureMajorValues(
+            inputFeatures: Int,
+            positions: Int,
+            values: FloatArray
+        ): S5MegpoidDenseInputFrame =
+            S5MegpoidDenseInputFrame(inputFeatures, positions, values)
+    }
+}
+
+/**
+ * Concatenates already prepared native prefix lanes followed by the complete
+ * phone feature panel. It deliberately does not calculate any lane values,
+ * select optional flags, apply carrier scaling, or transpose the phone panel.
+ *
+ * [orderedPrefixPairsInNativeOrder] must reflect the source renderer branch:
+ * - param[0xd00] < 2: base pair, then the optional param[0x14] pair, then
+ *   the optional render-root +0x3412 pair;
+ * - param[0xd00] >= 2: each 0x18-byte record's pair in vector order, then
+ *   the optional +0x3412 pair.
+ *
+ * [phonePanelFeatureMajor] must already be laid out as
+ * [phoneFeature][sequencePosition], matching the raw contiguous panel that
+ * FUN_1800c7ad0 copies into the final Dense input buffer.
+ */
+object S5MegpoidDenseInputFrameBuilder {
+    fun build(
+        positions: Int,
+        expectedInputFeatures: Int,
+        orderedPrefixPairsInNativeOrder: List<S5MegpoidDenseInputLanePair>,
+        phonePanelFeatureWidth: Int,
+        phonePanelFeatureMajor: FloatArray
+    ): S5MegpoidDenseInputFrame {
+        require(positions > 0) { "Dense input position count must be positive." }
+        require(expectedInputFeatures > 0) { "Dense input feature count must be positive." }
+        require(phonePanelFeatureWidth > 0) {
+            "The phone panel must contain at least one feature plane."
+        }
+
+        val prefixLaneCount = orderedPrefixPairsInNativeOrder.size.toLong() * 2L
+        val composedFeatures = prefixLaneCount + phonePanelFeatureWidth.toLong()
+        require(composedFeatures == expectedInputFeatures.toLong()) {
+            "Native Dense input requires $expectedInputFeatures features, but the supplied " +
+                "prefix pairs and phone panel provide $composedFeatures."
+        }
+
+        val expectedPanelValues = phonePanelFeatureWidth.toLong() * positions.toLong()
+        require(expectedPanelValues <= Int.MAX_VALUE.toLong() &&
+            phonePanelFeatureMajor.size.toLong() == expectedPanelValues) {
+            "Phone panel must contain phonePanelFeatureWidth * positions values in feature-major order."
+        }
+
+        val totalValues = expectedInputFeatures.toLong() * positions.toLong()
+        require(totalValues <= Int.MAX_VALUE.toLong()) {
+            "Dense input exceeds the supported FloatArray size."
+        }
+
+        val denseInput = FloatArray(totalValues.toInt())
+        var featureOffset = 0
+        for ((pairIndex, pair) in orderedPrefixPairsInNativeOrder.withIndex()) {
+            require(pair.firstLane.size == positions) {
+                "Prefix pair $pairIndex first lane must contain $positions positions."
+            }
+            require(pair.secondLane.size == positions) {
+                "Prefix pair $pairIndex second lane must contain $positions positions."
+            }
+            pair.firstLane.copyInto(denseInput, featureOffset * positions)
+            featureOffset++
+            pair.secondLane.copyInto(denseInput, featureOffset * positions)
+            featureOffset++
+        }
+
+        phonePanelFeatureMajor.copyInto(denseInput, featureOffset * positions)
+        featureOffset += phonePanelFeatureWidth
+        check(featureOffset == expectedInputFeatures) {
+            "Dense input feature assembly did not fill the model-selected feature width."
+        }
+
+        return S5MegpoidDenseInputFrame.fromFeatureMajorValues(
+            inputFeatures = expectedInputFeatures,
+            positions = positions,
+            values = denseInput
+        )
+    }
+}
