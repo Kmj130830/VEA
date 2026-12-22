@@ -1074,13 +1074,37 @@ but its activation/weight producers are still open:
 - The opposite outer branch (`param_1[0x15] != 1)) uses a different
   projection descriptor path and remains to be mapped.
 
+The model-weight producer is now partially recovered:
+- `FUN_1800ced10` reads the selected model configuration tree and stores
+  the projection's float tensor in the root +0x110 field through the
+  typed model-value/property helpers.
+- It then calls `FUN_180131320` with the +0x110 tensor, the resolved
+  element dimensions and root +0x168 as the destination, creating the
+  half-float matrix consumed by `FUN_180131220`. The exact conversion,
+  packing and orientation performed inside `FUN_180131320` remain to
+  be inspected before assigning a simple float32-to-float16 description.
+- The same configuration path sizes the root +0x1a8 activation workspace
+  and sets root `param_1[0x58]` to select the half-float projection path.
+- At frame time, `FUN_1800c7ad0` copies its incoming fourth-argument
+  activation vector (`local_1d0 = param_4)) into root +0x1a8 before
+  calling `FUN_180131220`. The alternate GEMM branch consumes that
+  frame activation with the +0x110 weight tensor and writes directly
+  into +0x4b8.
+- This shows that +0x1a8 is a frame-local activation workspace, not
+  another static model weight. The exact source and layout of the fourth
+  argument at the outer `Func_92864e29 -> FUN_180126c20 -> FUN_1800aec40`
+  wrapper boundary is still being traced.
+- Optional additive vector root +0x120 remains unresolved. Root byte
+  +0x10c gates the elementwise add, but its producer and shape source
+  still require pointer provenance.
+
 This establishes that +0x4b8 is a model-projected per-position feature panel,
-not simply the VSM `Func_417eec3e` event matrix. The unresolved producers are
-now precise: identify who populates root +0x168 (float16 weights) or +0x110
-(GEMM weights), who writes the current activation buffer at +0x1a8, and who
-provides the optional additive vector at +0x120. Keep the panel distinct
-from the event preparation path until the native caller passes a proven
-common owner or tensor pointer.
+not simply the VSM `Func_417eec3e` event matrix. The remaining producer
+work is to inspect `FUN_180131320`, resolve the actual fourth-argument
+activation tensor at the wrapper callsite, identify the optional +0x120
+additive source, and map the alternate outer selector branch. Keep the panel
+distinct from event preparation until a common owner or tensor pointer is
+proven.
 
 The downstream Dense call layout is also recovered. In
 `FUN_1800c5260`, the descriptor provides input width `K), output width
