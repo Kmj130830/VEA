@@ -181,9 +181,13 @@ public class ExportS5RendererPath extends GhidraScript {
                 // while FUN_1800becd0 destroys the adjacent +0x368/+0x380/+0x398
                 // vector-like members through FUN_1800daae0.
                 "1800becd0", "1800daae0",
-                // Func_417eec3e calls slot 8 with the same context and its
-                // completed event-feature matrix, while the alternate
-                // descriptor branch calls slot 9.
+                // Candidate +0x4B8 vector owners. These are intentionally
+                // decompiled separately: equal byte offsets do not establish
+                // that each base pointer is the same renderer-root object.
+                "180013c00", "1800181e0", "18009acc0",
+                "1800bca40", "180131fa0", "1800d5a00",
+                // S5API slot 8 is a six-integer descriptor getter, not a
+                // +0x4B8 tensor setter; slot 9 computes an event end index.
                 "180097ba0", "18009aa60",
                 // The output overlap descriptor is built by the render-state
                 // configuration helper chain; retain every constructor and
@@ -255,6 +259,65 @@ public class ExportS5RendererPath extends GhidraScript {
                 }
                 out.printf("| %s | %s | %d |%n", hex, f.getName(), f.getBody().getNumAddresses());
             }
+            out.println();
+
+            out.println("## Direct callers of candidate VTB2 +0x4B8 vector owners");
+            out.println();
+            out.println("The +0x4B8 whole-program scan found these candidate writes/reads. This section records their direct callers and queues those caller functions for decompilation, so the base object's provenance can be compared with the render-root passed to FUN_1800c7ad0.");
+            out.println();
+            out.println("| Candidate owner/helper | Direct caller | Caller entry | Call site |");
+            out.println("|---|---|---:|---:|");
+            String[][] vtb2PanelTargets = {
+                {"180013c00", "large phone/DSP context subobject constructor"},
+                {"1800181e0", "vector-like member copy/assignment helper"},
+                {"18009acc0", "candidate +0x4B8 vector setter"},
+                {"1800bca40", "render-state root constructor"},
+                {"180131fa0", "candidate render/model state initializer"},
+                {"1800d5a00", "render-state destructor/cleanup"}
+            };
+            int vtb2PanelCallerCount = 0;
+            for (String[] target : vtb2PanelTargets) {
+                Address targetAddress = toAddr(target[0]);
+                Function targetFunction =
+                    currentProgram.getFunctionManager().getFunctionAt(targetAddress);
+                if (targetFunction == null) {
+                    targetFunction = currentProgram.getFunctionManager()
+                        .getFunctionContaining(targetAddress);
+                }
+                if (targetFunction != null && !selected.containsKey(targetFunction.getEntryPoint()) &&
+                    selected.size() < MAX_FUNCTIONS) {
+                    selected.put(targetFunction.getEntryPoint(), targetFunction);
+                    queue.addLast(new Work(targetFunction, 0));
+                }
+                ReferenceIterator refs =
+                    currentProgram.getReferenceManager().getReferencesTo(targetAddress);
+                int targetCallerCount = 0;
+                while (refs.hasNext()) {
+                    monitor.checkCancelled();
+                    Reference ref = refs.next();
+                    if (!ref.getReferenceType().isCall()) continue;
+                    Function caller = currentProgram.getFunctionManager()
+                        .getFunctionContaining(ref.getFromAddress());
+                    if (caller == null) continue;
+                    targetCallerCount++;
+                    vtb2PanelCallerCount++;
+                    if (!selected.containsKey(caller.getEntryPoint()) &&
+                        selected.size() < MAX_FUNCTIONS) {
+                        selected.put(caller.getEntryPoint(), caller);
+                        queue.addLast(new Work(caller, 0));
+                    }
+                    out.printf("| %s at %s | %s | %s | %s |%n",
+                        target[1], targetAddress, caller.getName(),
+                        caller.getEntryPoint(), ref.getFromAddress());
+                }
+                if (targetCallerCount == 0) {
+                    out.printf("| %s at %s | no direct caller recovered | - | - |%n",
+                        target[1], targetAddress);
+                }
+            }
+            out.println();
+            out.println("- Direct caller edges recovered: " + vtb2PanelCallerCount);
+            out.println("- Pointer identity is still unproven until each caller's argument setup is traced against the c7ad0 render-root argument.");
             out.println();
 
             out.println("## Spectral output and transform-state construction cross-references");
