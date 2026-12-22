@@ -176,6 +176,11 @@ public class ExportS5RendererPath extends GhidraScript {
                 "18012b470", "18012b450", "18012c730", "18001a840", "180129a50", "180129540", "1800c7ad0",
                 "180128c40", "180129240", "180129760", "1800d8940", "1800bca40", "1800af170",
                 "1800af230", "180126940", "180127220", "180127630",
+                // Trace the VTB2 sequence's prebuilt input-vector owner:
+                // FUN_1800c1a30 reads the data pointer at render state +0x380,
+                // while FUN_1800becd0 destroys the adjacent +0x368/+0x380/+0x398
+                // vector-like members through FUN_1800daae0.
+                "1800becd0", "1800daae0",
                 // The output overlap descriptor is built by the render-state
                 // configuration helper chain; retain every constructor and
                 // transfer helper explicitly in the static report.
@@ -571,6 +576,108 @@ public class ExportS5RendererPath extends GhidraScript {
             if (residualFieldAccessCount > 1000) {
                 out.println();
                 out.println("Only the first 1000 candidate operands are listed above; per-function counts include all matches.");
+            }
+            out.println();
+
+            out.println("## VTB2 prebuilt sequence-input vector provenance scan");
+            out.println();
+            out.println("FUN_1800c1a30 copies its starting tensor from the first pointer stored at render-state +0x380. FUN_1800becd0 destroys adjacent vector-like members at +0x368, +0x380 and +0x398 through FUN_1800daae0. This whole-program instruction scan reports candidate reads, writes and address formation for those exact offsets. It does not by itself prove the base register is the same render-state object; each candidate must be traced through its caller.");
+            out.println();
+            out.println("| Address | Function | Entry | Access | Displacement | Operand | Instruction |");
+            out.println("|---:|---|---:|---|---:|---|---|");
+            String[] vtb2InputOffsets = {"+0x368", "+0x380", "+0x398"};
+            LinkedHashMap<String, Integer> vtb2InputAccessCounts = new LinkedHashMap<>();
+            int vtb2InputAccessCount = 0;
+            InstructionIterator vtb2InputScan =
+                currentProgram.getListing().getInstructions(true);
+            while (vtb2InputScan.hasNext()) {
+                monitor.checkCancelled();
+                Instruction ins = vtb2InputScan.next();
+                String assembly = ins.toString();
+                String lowerAssembly = assembly.toLowerCase();
+                int firstSpace = lowerAssembly.indexOf(' ');
+                String mnemonic = firstSpace >= 0
+                    ? lowerAssembly.substring(0, firstSpace)
+                    : lowerAssembly;
+                String[] operands = assembly.split(",");
+                Function containing = currentProgram.getFunctionManager()
+                    .getFunctionContaining(ins.getAddress());
+                if (containing == null) continue;
+                for (int operandIndex = 0; operandIndex < operands.length; operandIndex++) {
+                    String operand = operands[operandIndex].toLowerCase();
+                    if (!operand.contains("[") ||
+                        operand.contains("[rsp") || operand.contains("[rbp")) continue;
+                    String displacement = null;
+                    for (String candidate : vtb2InputOffsets) {
+                        if (operand.matches(".*\\\\+\\\\s*" + candidate.substring(1) +
+                            "(?![0-9a-f]).*")) {
+                            displacement = candidate;
+                            break;
+                        }
+                    }
+                    if (displacement == null) continue;
+                    String access;
+                    if ("lea".equals(mnemonic)) {
+                        access = "ADDRESS";
+                    } else if (operandIndex > 0) {
+                        access = "READ";
+                    } else if (mnemonic.startsWith("cmp") || mnemonic.startsWith("test") ||
+                        mnemonic.startsWith("bt")) {
+                        access = "READ";
+                    } else if (mnemonic.startsWith("mov") || mnemonic.startsWith("stos") ||
+                        mnemonic.startsWith("xchg")) {
+                        access = "WRITE";
+                    } else {
+                        access = "READ/WRITE?";
+                    }
+                    String functionKey = containing.getName() + "@" + containing.getEntryPoint();
+                    String countKey = functionKey + " " + displacement + " " + access;
+                    vtb2InputAccessCounts.put(countKey,
+                        vtb2InputAccessCounts.getOrDefault(countKey, 0) + 1);
+                    vtb2InputAccessCount++;
+                    if (vtb2InputAccessCount <= 1200) {
+                        out.printf("| %s | %s | %s | %s | %s | %s | %s |%n",
+                            ins.getAddress(), containing.getName(), containing.getEntryPoint(),
+                            access, displacement, operands[operandIndex].replace("|", "\\\\|"),
+                            assembly.replace("|", "\\\\|"));
+                    }
+                }
+            }
+            out.println();
+            out.println("- Total candidate memory accesses: " + vtb2InputAccessCount);
+            out.println();
+            out.println("| Function / offset / access | Count |");
+            out.println("|---|---:|");
+            for (Map.Entry<String, Integer> entry : vtb2InputAccessCounts.entrySet()) {
+                out.printf("| %s | %d |%n", entry.getKey(), entry.getValue());
+            }
+            if (vtb2InputAccessCount > 1200) {
+                out.println();
+                out.println("Only the first 1200 matching operands are listed above; grouped counts include all matches.");
+            }
+            out.println();
+
+            out.println("## Direct callers of the VTB2 input-vector destructor");
+            out.println();
+            out.println("| Caller | Entry | Call site |");
+            out.println("|---|---:|---:|");
+            Address inputVectorDestructor = toAddr("1800daae0");
+            ReferenceIterator inputVectorDestructorRefs =
+                currentProgram.getReferenceManager().getReferencesTo(inputVectorDestructor);
+            int inputVectorDestructorCallerCount = 0;
+            while (inputVectorDestructorRefs.hasNext()) {
+                monitor.checkCancelled();
+                Reference ref = inputVectorDestructorRefs.next();
+                if (!ref.getReferenceType().isCall()) continue;
+                Function caller = currentProgram.getFunctionManager()
+                    .getFunctionContaining(ref.getFromAddress());
+                if (caller == null) continue;
+                inputVectorDestructorCallerCount++;
+                out.printf("| %s | %s | %s |%n",
+                    caller.getName(), caller.getEntryPoint(), ref.getFromAddress());
+            }
+            if (inputVectorDestructorCallerCount == 0) {
+                out.println("| No direct caller recovered | - | - |");
             }
             out.println();
 
