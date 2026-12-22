@@ -96,6 +96,52 @@ class VsmComposedNotePitchFrameBuilderTest {
     }
 
     @Test
+    fun convertsComposedPitchFramesToHzAndPreservesTheMissingPitchSentinel() {
+        val sentinel = VsmComposedNotePitchFrameBuilder.NATIVE_MISSING_DIRECT_PITCH
+        val snapshot = VsmComposedNotePitchFrameBuilder.build(
+            noteMidiPitch = 69,
+            directPitchCentsByWindowFrame = floatArrayOf(0f, 1200f, -1200f, sentinel),
+            windowStartFrameIndex = 0L,
+            // A large contribution must not turn a missing DirectPitches frame into a voiced one.
+            providerPitchContributionCentsByFrame = floatArrayOf(0f, 0f, 0f, 2400f)
+        )
+
+        val actual = snapshot.copyComposedFundamentalFrequencyHz()
+
+        assertEquals(440f, actual[0], 1e-4f)
+        assertEquals(880f, actual[1], 1e-3f)
+        assertEquals(220f, actual[2], 1e-4f)
+        assertEquals(sentinel.toRawBits(), actual[3].toRawBits())
+    }
+
+    @Test
+    fun composedPitchFrequencyConversionUsesModelPitchBounds() {
+        val snapshot = VsmComposedNotePitchFrameBuilder.build(
+            noteMidiPitch = 69,
+            directPitchCentsByWindowFrame = floatArrayOf(-1200f, 0f),
+            windowStartFrameIndex = 0L,
+            providerPitchContributionCentsByFrame = FloatArray(0)
+        )
+        val modelBounds = S5MegpoidFramePitchBounds(
+            minimumPitchCents = 0f,
+            maximumPitchCents = 1200f,
+            minimumAllowedPitchCents = -3600f,
+            maximumAllowedPitchCents = 1200f
+        )
+
+        assertEquals(
+            440f,
+            snapshot.copyComposedFundamentalFrequencyHz(modelBounds)[0],
+            1e-4f
+        )
+        assertEquals(
+            440f,
+            snapshot.copyComposedFundamentalFrequencyHz(modelBounds)[1],
+            1e-4f
+        )
+    }
+
+    @Test
     fun providerContributionOutsideItsGlobalFrameRangeIsZero() {
         val snapshot = VsmComposedNotePitchFrameBuilder.build(
             noteMidiPitch = 69,
