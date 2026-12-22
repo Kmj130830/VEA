@@ -186,6 +186,34 @@ class S5MegpoidModelOperatorPreparation internal constructor(
     }
 
     /**
+     * Builds the complete VTB2 Dense frame after running the selected
+     * half-float phone-panel projection. Dense input width is obtained from
+     * the selected model's own weight tensor; the supplied prefix lanes and
+     * projection inputs retain their explicit native ordering.
+     */
+    fun buildDenseInputFrameWithHalfProjection(
+        positions: Int,
+        orderedPrefixPairsInNativeOrder: List<S5MegpoidDenseInputLanePair>,
+        projectionWeights: S5MegpoidPhonePanelHalfProjectionWeights,
+        activationWorkspace: FloatArray,
+        additiveLaneEnabled: Boolean = false,
+        additiveLane: FloatArray? = null,
+        tanhEnabled: Boolean = false
+    ): S5MegpoidDenseInputFrame {
+        ownerRuntime.requireOpenForOperatorBundle()
+        return S5MegpoidDenseInputFrameBuilder.buildWithHalfProjectedPhonePanel(
+            positions = positions,
+            expectedInputFeatures = sequencePipeline.inputFeatures,
+            orderedPrefixPairsInNativeOrder = orderedPrefixPairsInNativeOrder,
+            projectionWeights = projectionWeights,
+            activationWorkspace = activationWorkspace,
+            additiveLaneEnabled = additiveLaneEnabled,
+            additiveLane = additiveLane,
+            tanhEnabled = tanhEnabled
+        )
+    }
+
+    /**
      * Builds the native param[0xd00] >= 2 branch from already populated
      * per-part interleaved payloads. This does not create the opaque native
      * per-part contexts or populate the record payloads; those remain caller
