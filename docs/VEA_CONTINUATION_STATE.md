@@ -1052,17 +1052,35 @@ The per-part record ownership path is now clearer:
   render chunks. The new Ghidra targets now include the record-vector
   helpers and `FUN_18012b310`.
 
-The +0x4b8 phone panel has a separate, still-open producer path:
+The +0x4b8 phone panel is now traced through its projection consumer,
+but its activation/weight producers are still open:
 - `FUN_1800d5a00` resizes the vector to
   `param_1[0x4c] * param_1[2]` floats. This is allocation/initialization,
-  not proof that it writes meaningful phone features.
-- Before Dense staging, c7ad0 passes the panel pointer to
-  `FUN_180131220` or `FUN_1800c3840`, selected by the renderer-state
-  branch. Under another flag it applies `FUN_180185244` to each float.
-- These three helpers have been added as explicit Ghidra targets and their
-  direct callers/instruction windows will be inspected. Do not equate this
-  panel with the VSM `Func_417eec3e` output until object identity and
-  pointer handoff are proven.
+  not the meaningful feature producer.
+- In `FUN_1800c7ad0`, the panel output is selected by render-root
+  `param_1[0x15] == 1). The inner selector
+  `param_1[0x58] == 1) chooses the float16 path:
+  `FUN_180131220` reads a half-float matrix from root `+0x168),
+  reads the current frame activation buffer from root `+0x1a8), and
+  writes the projected `width * positions` values into the +0x4b8 panel.
+- The alternate inner selector uses `FUN_1800c3840`, a native GEMM
+  dispatch wrapper. It receives the projection weights through root
+  `+0x110`, the current activation buffer, and the +0x4b8 panel as output.
+- When root byte `+0x10c` is enabled and its source pointer at root
+  `+0x120` is non-null, c7ad0 adds that position-length source vector
+  elementwise to the projected panel.
+- When root byte `+0x49` is enabled, c7ad0 applies
+  `tanhf` (`FUN_180185244`) in place to every panel value.
+- The opposite outer branch (`param_1[0x15] != 1)) uses a different
+  projection descriptor path and remains to be mapped.
+
+This establishes that +0x4b8 is a model-projected per-position feature panel,
+not simply the VSM `Func_417eec3e` event matrix. The unresolved producers are
+now precise: identify who populates root +0x168 (float16 weights) or +0x110
+(GEMM weights), who writes the current activation buffer at +0x1a8, and who
+provides the optional additive vector at +0x120. Keep the panel distinct
+from the event preparation path until the native caller passes a proven
+common owner or tensor pointer.
 
 The downstream Dense call layout is also recovered. In
 `FUN_1800c5260`, the descriptor provides input width `K), output width
