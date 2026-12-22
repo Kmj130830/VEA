@@ -58,8 +58,15 @@ class S5MegpoidNativeFft256StageCallPlanTest {
             conditional.map { it.kernel }
         )
         assertEquals(listOf(192, 240), conditional.map { it.workOffsetFloats })
-        assertEquals(listOf(192, 248),
+        // The conditional tail advances param_5 by (param_4 - 0x80),
+        // while the earlier inverse prepass uses (param_4 - 0x40).
+        assertEquals(listOf(128, 224),
             conditional.map { it.coefficientOffsetFromBaseFloats })
+        val earlierInverse = calls.first {
+            it.kernel == S5MegpoidNativeFft256StageKernel.FUN_180080940 &&
+                it.workOffsetFloats == 64
+        }
+        assertEquals(192, earlierInverse.coefficientOffsetFromBaseFloats)
     }
 
     @Test
