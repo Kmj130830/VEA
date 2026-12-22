@@ -96,7 +96,7 @@ class VsmComposedNotePitchFrameBuilderTest {
     }
 
     @Test
-    fun convertsComposedPitchFramesToHzAndPreservesTheMissingPitchSentinel() {
+    fun convertsComposedPitchFramesToHzAndMapsMissingPitchToNativeZeroF0() {
         val sentinel = VsmComposedNotePitchFrameBuilder.NATIVE_MISSING_DIRECT_PITCH
         val snapshot = VsmComposedNotePitchFrameBuilder.build(
             noteMidiPitch = 69,
@@ -111,7 +111,8 @@ class VsmComposedNotePitchFrameBuilderTest {
         assertEquals(440f, actual[0], 1e-4f)
         assertEquals(880f, actual[1], 1e-3f)
         assertEquals(220f, actual[2], 1e-4f)
-        assertEquals(sentinel.toRawBits(), actual[3].toRawBits())
+        assertEquals(0f, actual[3], 0f)
+        assertEquals(sentinel.toRawBits(), snapshot.copyComposedPitchCents()[3].toRawBits())
     }
 
     @Test
