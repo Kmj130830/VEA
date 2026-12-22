@@ -755,6 +755,47 @@ public class ExportS5RendererPath extends GhidraScript {
             }
             out.println();
 
+            out.println("## VTB2 activation and phone-panel function ABI storage");
+            out.println();
+            out.println("This section prints Ghidra's recovered calling convention and parameter VariableStorage for the wrapper chain and the half/GEMM panel functions. Use this together with the instruction windows above: decompiler parameter ordinals are not treated as proven register assignments until the storage agrees with the callsite.");
+            out.println();
+            out.println("| Function | Entry | Calling convention | Parameter ordinal | Name | Type | Storage |");
+            out.println("|---|---:|---|---:|---|---|---|");
+            String[] vtb2AbiFunctions = {
+                "180095d00", // address is resolved by exact exported symbol below if available
+                "180126c20",
+                "1800aec40",
+                "1800c7ad0",
+                "180131220",
+                "1800c3840",
+                "180131320"
+            };
+            for (String hex : vtb2AbiFunctions) {
+                monitor.checkCancelled();
+                Function function = currentProgram.getFunctionManager().getFunctionAt(toAddr(hex));
+                if (function == null) {
+                    function = currentProgram.getFunctionManager()
+                        .getFunctionContaining(toAddr(hex));
+                }
+                if (function == null) continue;
+                String convention = function.getCallingConventionName();
+                ghidra.program.model.listing.Parameter[] parameters =
+                    function.getParameters();
+                if (parameters.length == 0) {
+                    out.printf("| %s | %s | %s | - | - | - | - |%n",
+                        function.getName(), function.getEntryPoint(), convention);
+                } else {
+                    for (ghidra.program.model.listing.Parameter parameter : parameters) {
+                        out.printf("| %s | %s | %s | %d | %s | %s | %s |%n",
+                            function.getName(), function.getEntryPoint(), convention,
+                            parameter.getOrdinal(), parameter.getName(),
+                            parameter.getDataType().getDisplayName(),
+                            parameter.getVariableStorage().toString().replace("|", "\\|"));
+                    }
+                }
+            }
+            out.println();
+
             out.println("## Spectral output and transform-state construction cross-references");
             out.println();
             out.println("| Target address | Recovered target | Direct caller | Call site |");
