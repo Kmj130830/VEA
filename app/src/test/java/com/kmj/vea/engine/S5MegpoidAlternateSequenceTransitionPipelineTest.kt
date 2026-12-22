@@ -129,6 +129,34 @@ class S5MegpoidAlternateSequenceTransitionPipelineTest {
     }
 
     @Test
+    fun runsTheCompleteNativeDenseInputFrameThroughTheVtb2Pipeline() {
+        val fixture = fixture()
+        val inputPositions = fixture.pipeline.minimumInputPositionsForResidualHistory()
+        val frame = S5MegpoidDenseInputFrameBuilder.build(
+            positions = inputPositions,
+            expectedInputFeatures = fixture.pipeline.inputFeatures,
+            orderedPrefixPairsInNativeOrder = listOf(
+                S5MegpoidDenseInputLanePair(
+                    firstLane = FloatArray(inputPositions) { 0.25f },
+                    secondLane = FloatArray(inputPositions) { -0.25f }
+                )
+            ),
+            phonePanelFeatureWidth = fixture.pipeline.inputFeatures - 2,
+            phonePanelFeatureMajor = FloatArray((fixture.pipeline.inputFeatures - 2) * inputPositions)
+        )
+
+        val output = fixture.pipeline.runDenseInputFrame(
+            inputFrame = frame,
+            gemm = ReferenceS5MegpoidGemmKernel,
+            statistics = ReferenceS5MegpoidStatisticsKernel
+        )
+
+        assertEquals(32, output.channels)
+        assertEquals(56, output.positions)
+        assertEquals(8, fixture.calls.size)
+    }
+
+    @Test
     fun rejectsASequenceThatCannotReachTheResidualHistoryWindow() {
         val fixture = fixture()
         assertThrows(IllegalArgumentException::class.java) {
