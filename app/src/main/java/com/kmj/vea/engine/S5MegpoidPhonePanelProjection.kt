@@ -4,9 +4,10 @@ package com.kmj.vea.engine
  * Geometry of the model-selected phone-panel projection in FUN_1800c7ad0.
  *
  * Native FUN_180131220 computes panelWidth * positions independent output
- * rows from one input activation vector. Each half-float weight row has
- * roundUp(inputFeatures, 8) elements; only the first inputFeatures values
- * participate in the dot product.
+ * rows from a padded activation workspace. Each half-float weight row and
+ * activation workspace has roundUp(inputFeatures, 8) elements. The kernel
+ * consumes that padded tail; callers must preserve the actual workspace
+ * values instead of silently assuming that they are zero.
  */
 data class S5MegpoidPhonePanelProjectionShape(
     val panelWidth: Int,
