@@ -1137,10 +1137,23 @@ Android now has a native-layout input value boundary:
 - `S5MegpoidAlternateSequenceTransitionPipeline.runDenseInputFrame()`
   passes this complete shape-checked frame into the actual Dense →
   Temporal → Alternate → Residual sequence.
+- `S5MegpoidPhonePanelHalfProjectionWeights.fromFloat32Rows()`
+  reproduces `FUN_180131320`: output-major rows, float32 source stride K,
+  zeroed `roundUp(K,8)) half-float destination rows, and
+  round-to-nearest-even F16C conversion.
+- `S5MegpoidPhonePanelProjectionReference` consumes the full padded
+  activation workspace, computes each panel output row, then applies the
+  optional additive vector and optional tanhf. It is scalar/reference-only;
+  native SIMD reduction parity is not claimed.
+- `S5MegpoidDenseInputFrameBuilder.buildWithHalfProjectedPhonePanel()`
+  composes the projection result with the ordered native prefix pairs and
+  appends the projected panel last.
 - `S5MegpoidModelOperatorPreparation` now exposes
-  `buildDenseInputFrame()` and
-  `buildDenseInputFrameFromPartRecords()`; both obtain K from the selected
-  model's actual Dense weight tensor instead of accepting a guessed width.
+  `buildDenseInputFrame()`,
+  `buildDenseInputFrameFromPartRecords()), and
+  `buildDenseInputFrameWithHalfProjection()`; each obtains Dense K from
+  the selected model's actual weight tensor instead of accepting a guessed
+  width.
 - Its `runDenseInputFrameThroughVtb2()` preflights the temporal/alternate
   position geometry and the selected 513-bin spectral minimum before touching
   residual history, then executes the loaded Dense/Temporal/Alternate/eight
@@ -1151,9 +1164,13 @@ Android now has a native-layout input value boundary:
   it splits each interleaved part payload into even/odd lanes, applies the
   native scale only when the caller says the +0xd5b flag is enabled, appends
   any trailing native lane pairs, then appends the phone panel.
-- The builder still does not create the per-part contexts, populate the
-  interleaved record payload, choose renderer flags, generate the +0x4b8
-  panel, or transpose that panel. These remain upstream producer responsibilities.
+- The composed builder can now generate the +0x4b8 panel when supplied
+  already decoded half weights and the padded frame activation workspace.
+  It still does not load those weights from the selected model tree, populate
+  the activation workspace from the proven wrapper source, create per-part
+  contexts, populate the interleaved record payload, select renderer flags,
+  or generate the optional +0x120 additive lane. These remain upstream
+  producer responsibilities.
 
 Tests now cover prefix-pair order, part-record deinterleaving, conditional
 scale application, trailing phone-panel order, exact feature width, position
