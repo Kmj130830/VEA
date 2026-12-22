@@ -128,7 +128,7 @@ class S5MegpoidPhonePanelProjectionTest {
 
         val disabled = S5MegpoidPhonePanelProjectionReference.project(
             weights = projectionWeights,
-            activation = floatArrayOf(3f),
+            activationWorkspace = floatArrayOf(3f, 0f, 0f, 0f, 0f, 0f, 0f, 0f),
             additiveLaneEnabled = false,
             additiveLane = floatArrayOf(100f, 100f)
         )
