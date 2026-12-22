@@ -108,7 +108,13 @@ class S5MegpoidPhonePanelProjectionTest {
     @Test
     fun skipsAnAbsentOptionalLaneAndIgnoresLaneWhenFlagIsOff() {
         val shape = S5MegpoidPhonePanelProjectionShape(1, 2, 1)
-        val weights = shortArrayOf(half(2f), half(2f), half(999f).also {}, half(999f).also {})
+        val weights = ShortArray(shape.outputCount * shape.paddedInputFeatures)
+        for (row in 0 until shape.outputCount) {
+            weights[row * shape.paddedInputFeatures] = half(2f)
+            for (column in 1 until shape.paddedInputFeatures) {
+                weights[row * shape.paddedInputFeatures + column] = half(999f)
+            }
+        }
         val projectionWeights = S5MegpoidPhonePanelHalfProjectionWeights(shape, weights)
 
         val absent = S5MegpoidPhonePanelProjectionReference.project(
