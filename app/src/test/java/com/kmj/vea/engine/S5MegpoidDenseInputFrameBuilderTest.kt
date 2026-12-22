@@ -48,7 +48,6 @@ class S5MegpoidDenseInputFrameBuilderTest {
 
     @Test
     fun keepsTheFrameDetachedFromSourceAndReturnedArrays() {
-        val sourceFirst = floatArrayOf(1f, 2f)
         val panel = floatArrayOf(3f, 4f)
         val frame = S5MegpoidDenseInputFrameBuilder.build(
             positions = 2,
@@ -58,7 +57,6 @@ class S5MegpoidDenseInputFrameBuilderTest {
             phonePanelFeatureMajor = panel
         )
 
-        sourceFirst[0] = 99f
         panel[0] = 99f
         val copied = frame.copyFeatureMajorValues()
         copied[1] = 99f
