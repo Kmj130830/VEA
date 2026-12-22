@@ -181,6 +181,10 @@ public class ExportS5RendererPath extends GhidraScript {
                 // while FUN_1800becd0 destroys the adjacent +0x368/+0x380/+0x398
                 // vector-like members through FUN_1800daae0.
                 "1800becd0", "1800daae0",
+                // Func_417eec3e calls slot 8 with the same context and its
+                // completed event-feature matrix, while the alternate
+                // descriptor branch calls slot 9.
+                "180097ba0", "18009aa60",
                 // The output overlap descriptor is built by the render-state
                 // configuration helper chain; retain every constructor and
                 // transfer helper explicitly in the static report.
