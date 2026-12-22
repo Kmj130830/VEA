@@ -70,7 +70,7 @@ class S5MegpoidPhonePanelProjectionTest {
 
         val output = S5MegpoidPhonePanelProjectionReference.project(
             weights = S5MegpoidPhonePanelHalfProjectionWeights(shape, weights),
-            activation = floatArrayOf(2f, 4f, 3f)
+            activationWorkspace = floatArrayOf(2f, 4f, 3f, 0f, 0f, 0f, 0f, 0f)
         )
 
         assertEquals(4, output.size)
@@ -93,7 +93,7 @@ class S5MegpoidPhonePanelProjectionTest {
         }
         val output = S5MegpoidPhonePanelProjectionReference.project(
             weights = S5MegpoidPhonePanelHalfProjectionWeights(shape, weights),
-            activation = floatArrayOf(2f, 0f),
+            activationWorkspace = floatArrayOf(2f, 0f, 0f, 0f, 0f, 0f, 0f, 0f),
             additiveLaneEnabled = true,
             additiveLane = floatArrayOf(10f, 20f, 30f, 40f),
             tanhEnabled = true
@@ -119,7 +119,7 @@ class S5MegpoidPhonePanelProjectionTest {
 
         val absent = S5MegpoidPhonePanelProjectionReference.project(
             weights = projectionWeights,
-            activation = floatArrayOf(3f),
+            activationWorkspace = floatArrayOf(3f, 0f, 0f, 0f, 0f, 0f, 0f, 0f),
             additiveLaneEnabled = true,
             additiveLane = null
         )
@@ -137,6 +137,28 @@ class S5MegpoidPhonePanelProjectionTest {
     }
 
     @Test
+    fun includesTheNativePaddedActivationTailInEachDotProduct() {
+        val shape = S5MegpoidPhonePanelProjectionShape(
+            panelWidth = 1,
+            positions = 1,
+            inputFeatures = 1
+        )
+        val weights = ShortArray(shape.paddedInputFeatures).apply {
+            this[0] = half(1f)
+            this[1] = half(2f)
+        }
+
+        val output = S5MegpoidPhonePanelProjectionReference.project(
+            weights = S5MegpoidPhonePanelHalfProjectionWeights(shape, weights),
+            activationWorkspace = floatArrayOf(3f, 4f, 0f, 0f, 0f, 0f, 0f, 0f)
+        )
+
+        // The core receives K=1, but FUN_180131220 reads roundUp(K, 8)
+        // activation values from the +0x1a8 workspace.
+        assertEquals(11f, output.single(), 0f)
+    }
+
+    @Test
     fun rejectsMismatchedWeightActivationAndAdditiveDimensions() {
         val shape = S5MegpoidPhonePanelProjectionShape(1, 2, 2)
         assertThrows(IllegalArgumentException::class.java) {
@@ -149,13 +171,13 @@ class S5MegpoidPhonePanelProjectionTest {
         assertThrows(IllegalArgumentException::class.java) {
             S5MegpoidPhonePanelProjectionReference.project(
                 weights = weights,
-                activation = floatArrayOf(1f)
+                activationWorkspace = floatArrayOf(1f)
             )
         }
         assertThrows(IllegalArgumentException::class.java) {
             S5MegpoidPhonePanelProjectionReference.project(
                 weights = weights,
-                activation = floatArrayOf(1f, 1f),
+                activationWorkspace = floatArrayOf(1f, 1f, 0f, 0f, 0f, 0f, 0f, 0f),
                 additiveLaneEnabled = true,
                 additiveLane = floatArrayOf(1f)
             )
