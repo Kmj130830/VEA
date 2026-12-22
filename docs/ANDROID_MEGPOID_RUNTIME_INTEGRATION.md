@@ -374,7 +374,7 @@ Next model-only milestone: trace and implement the deterministic bridge from the
 
 `VeaNote.pitchPoints` is note-relative: the piano-roll editor stores each point at `absoluteTick - note.startTick`, with pitch deviation in cents. The render scheduler previously copied only the note's MIDI pitch and dropped this curve. It now carries each point as `VsmScheduledPitchPoint(tick, absoluteSample, cents)` on `VsmScheduledNote`; the absolute sample is computed from the absolute tick using the same tempo conversion and nearest-sample rounding as note boundaries. Points are sorted by relative tick, while out-of-note and duplicate-tick points are rejected.
 
-The curve is no longer an unknown interpolation boundary. `VsmNoteFrameCurveSnapshot.expandToFrames()` follows the recovered VSM DirectPitches rule: map points through 44.1 kHz sample coordinates with a 0.5-second render lead-in, fill each half-open frame interval with the preceding point's cents value, and write the terminal point only at its own frame. This is piecewise-constant hold behavior, not linear interpolation. `VsmComposedNotePitchFrameBuilder` then joins the note MIDI baseline and provider contribution on that absolute frame index. `VsmComposedNotePitchFrameSnapshot.copyComposedFundamentalFrequencyHz()` now converts the composed cents lane to Hz using the selected model pitch bounds. The native callback first clamps that sentinel to -6900 cents; the resulting sub-40-Hz value bypasses the F0 bounds. The resulting Note-state lane is still separate from the timed-phone F0/gate/Gaussian inputs; matching their frame origins and binding the lane to an active renderer consumer remain open.
+The curve is no longer an unknown interpolation boundary. `VsmNoteFrameCurveSnapshot.expandToFrames()` follows the recovered VSM DirectPitches rule: map points through 44.1 kHz sample coordinates with a 0.5-second render lead-in, fill each half-open frame interval with the preceding point's cents value, and write the terminal point only at its own frame. This is piecewise-constant hold behavior, not linear interpolation. `VsmComposedNotePitchFrameBuilder` then joins the note MIDI baseline and provider contribution on that absolute frame index. Two F0 views are kept separate: `copyFundamentalFrequencyHzByFrame()` is a diagnostic view that preserves a missing-pitch frame as `null`, while `copyComposedFundamentalFrequencyHz()` mirrors the render callback order by clamping the cents value to [-6900, 6200] before applying the selected model's F0 bounds. A missing DirectPitches sentinel therefore enters the render callback as -6900 cents and converts below 40 Hz without the frequency clamp. A scheduled-note integration test now carries editor pitch points through DirectPitches frame expansion, composition, pitch-control, and the per-state phase-transform consumer. The resulting Note-state lane is still separate from the timed-phone F0/gate/Gaussian inputs; matching their frame origins and binding the lane to the active VTMG frame graph remain open.
 
 
 ## S5API pitch-track trace findings — 2026-12-09
@@ -485,9 +485,13 @@ row builder for `S5ApiFrameModelFrameSession.processProjectedFrameFromPitchMatri
 
 The DirectPitches frame expansion and pitch-cents composition path are implemented, and `VsmComposedNotePitchFrameSnapshot.copyComposedFundamentalFrequencyHz()` converts the cents lane using the model's active pitch bounds; the native callback first clamps the sentinel to -6900 cents, which converts to a sub-40-Hz value and bypasses the F0 bounds. This still does not make the Note-state lane interchangeable with the 0x58 phone-event F0 track: their frame origins and render-state consumers need an explicit, verified join. The separate 0/1 event gate remains distinct. Explicit phone labels remain the only supported input; no G2P work was done.
 
-Unit coverage added for MIDI-to-F0 conversion and native ceil-boundary
-piecewise-constant frame expansion. The Android CI run is the validation
-source for this commit; static Ghidra analysis alone is not runtime proof.
+Unit coverage includes MIDI-to-F0 conversion, native ceil-boundary
+piecewise-constant frame expansion, nullable diagnostic F0 reporting, and a
+scheduled-note pitch-point path through the pitch/phase session. The latter
+validates the handoff into the phase-transform consumer with the portable
+reference FFT; it does not prove 1024-point native inverse-FFT parity or
+complete a final acoustic render. Android CI remains the validation source
+for the test run; static Ghidra analysis alone is not runtime proof.
 
 
 ## Native frame-gate predicate and current-event dependency — 2026-12-09
