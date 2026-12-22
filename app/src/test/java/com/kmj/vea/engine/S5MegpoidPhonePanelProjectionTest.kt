@@ -25,6 +25,64 @@ class S5MegpoidPhonePanelProjectionTest {
     }
 
     @Test
+    fun convertsFloat32ProjectionRowsWithNearestEvenAndZeroPadding() {
+        val shape = S5MegpoidPhonePanelProjectionShape(
+            panelWidth = 2,
+            positions = 1,
+            inputFeatures = 3
+        )
+        val weights = S5MegpoidPhonePanelHalfProjectionWeights.fromFloat32Rows(
+            shape = shape,
+            float32Rows = floatArrayOf(
+                1f, -2f, 0.5f,
+                1.00048828125f, 1.00146484375f, -0.5f
+            )
+        )
+        val halfBits = weights.copyHalfBits()
+
+        assertEquals(2 * 8, halfBits.size)
+        assertEquals(0x3c00.toShort(), halfBits[0])
+        assertEquals(0xc000.toShort(), halfBits[1])
+        assertEquals(0x3800.toShort(), halfBits[2])
+        for (index in 3 until 8) assertEquals(0.toShort(), halfBits[index])
+
+        // Halfway between 1.0 and the next value rounds to even 1.0.
+        assertEquals(0x3c00.toShort(), halfBits[8])
+        // Halfway between odd 0x3c01 and even 0x3c02 rounds upward to 0x3c02.
+        assertEquals(0x3c02.toShort(), halfBits[9])
+        assertEquals(0xb800.toShort(), halfBits[10])
+        for (index in 11 until 16) assertEquals(0.toShort(), halfBits[index])
+    }
+
+    @Test
+    fun floatToBinary16MatchesNearestEvenSubnormalAndSpecialValueCases() {
+        assertEquals(
+            0x3c00.toShort(),
+            S5MegpoidPhonePanelProjectionReference.floatToBinary16(1.00048828125f)
+        )
+        assertEquals(
+            0x3c02.toShort(),
+            S5MegpoidPhonePanelProjectionReference.floatToBinary16(1.00146484375f)
+        )
+        assertEquals(
+            0x0001.toShort(),
+            S5MegpoidPhonePanelProjectionReference.floatToBinary16(5.9604645e-8f)
+        )
+        assertEquals(
+            0x0000.toShort(),
+            S5MegpoidPhonePanelProjectionReference.floatToBinary16(2.9802322e-8f)
+        )
+        assertEquals(
+            0x7c00.toShort(),
+            S5MegpoidPhonePanelProjectionReference.floatToBinary16(Float.POSITIVE_INFINITY)
+        )
+        assertTrue(
+            S5MegpoidPhonePanelProjectionReference.floatToBinary16(Float.NaN).toInt() and 0x7c00 ==
+                0x7c00
+        )
+    }
+
+    @Test
     fun decodesBinary16NormalSubnormalInfinityAndNanValues() {
         assertEquals(1f, S5MegpoidPhonePanelProjectionReference.binary16ToFloat(0x3c00.toShort()), 0f)
         assertEquals(-2f, S5MegpoidPhonePanelProjectionReference.binary16ToFloat(0xc000.toShort()), 0f)
