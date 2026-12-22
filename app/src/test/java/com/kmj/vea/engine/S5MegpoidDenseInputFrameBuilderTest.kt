@@ -47,6 +47,50 @@ class S5MegpoidDenseInputFrameBuilderTest {
     }
 
     @Test
+    fun projectsThePhonePanelBeforeAppendingItAfterNativePrefixPairs() {
+        val shape = S5MegpoidPhonePanelProjectionShape(
+            panelWidth = 2,
+            positions = 2,
+            inputFeatures = 2
+        )
+        val weights = S5MegpoidPhonePanelHalfProjectionWeights.fromFloat32Rows(
+            shape = shape,
+            float32Rows = floatArrayOf(
+                1f, 0f,
+                0f, 1f,
+                1f, 1f,
+                -1f, 0f
+            )
+        )
+
+        val frame = S5MegpoidDenseInputFrameBuilder.buildWithHalfProjectedPhonePanel(
+            positions = 2,
+            expectedInputFeatures = 4,
+            orderedPrefixPairsInNativeOrder = listOf(
+                S5MegpoidDenseInputLanePair(
+                    firstLane = floatArrayOf(11f, 12f),
+                    secondLane = floatArrayOf(21f, 22f)
+                )
+            ),
+            projectionWeights = weights,
+            activationWorkspace = floatArrayOf(2f, 3f, 0f, 0f, 0f, 0f, 0f, 0f)
+        )
+
+        assertEquals(4, frame.inputFeatures)
+        assertEquals(2, frame.positions)
+        assertArrayEquals(
+            floatArrayOf(
+                11f, 12f,
+                21f, 22f,
+                2f, 3f,
+                5f, -2f
+            ),
+            frame.copyFeatureMajorValues(),
+            0f
+        )
+    }
+
+    @Test
     fun keepsTheFrameDetachedFromSourceAndReturnedArrays() {
         val panel = floatArrayOf(3f, 4f)
         val frame = S5MegpoidDenseInputFrameBuilder.build(
