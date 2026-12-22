@@ -85,6 +85,46 @@ class S5MegpoidAlternateTemporalProjectionTest {
     }
 
     @Test
+    fun defaultKernelProducesTheSameHostReferenceResult() {
+        val stage = S5MegpoidAlternateTemporalProjection(
+            inputFeatures = 1,
+            outputFeatures = 1,
+            weights = floatArrayOf(1f, 10f, 100f),
+            bias = floatArrayOf(0.25f)
+        )
+        val input = floatArrayOf(2f, 4f)
+
+        val reference = ReferenceS5MegpoidAlternateProjectionKernel.project(
+            stage, input, 2, ReferenceS5MegpoidGemmKernel
+        )
+        val default = DefaultS5MegpoidAlternateProjectionKernel.project(
+            stage, input, 2, ReferenceS5MegpoidGemmKernel
+        )
+
+        assertEquals(reference.toList(), default.toList())
+    }
+
+    @Test
+    fun matchesTheNativeC72D0RegressionVector() {
+        val stage = S5MegpoidAlternateTemporalProjection(
+            inputFeatures = 1,
+            outputFeatures = 1,
+            weights = floatArrayOf(1f, 10f, 100f),
+            bias = floatArrayOf(0.25f)
+        )
+
+        val output = stage.project(
+            input = floatArrayOf(2f, 4f),
+            inputPositions = 2,
+            gemm = ReferenceS5MegpoidGemmKernel
+        )
+
+        // Same input/weights/bias and expected result are used by
+        // vea_s5_projection_test.cpp for the C72D0 native operator.
+        assertEquals(listOf(270.25f, 377.25f, 437.75f, 43.75f), output.toList())
+    }
+
+    @Test
     fun rejectsInvalidDimensionsWeightsBiasAndNonFiniteInput() {
         assertThrows(IllegalArgumentException::class.java) {
             S5MegpoidAlternateTemporalProjection(0, 1, FloatArray(0), floatArrayOf(0f))

@@ -35,6 +35,14 @@ jobs:
         run: python3 tools/prepare_voicebank_assets.py
       - name: Run editor unit tests and assemble debug APK
         run: gradle --no-daemon testDebugUnitTest assembleDebug
+      - name: Upload editor JUnit XML reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: VEA-editor-junit-reports
+          path: app/build/test-results/testDebugUnitTest/**/*.xml
+          if-no-files-found: ignore
+          retention-days: 7
       - name: Verify and extract Android ARM64 native libraries
         run: |
           set -euo pipefail

@@ -42,7 +42,15 @@ public class ExportS5RendererPath extends GhidraScript {
         // Prioritize the phone-feature render-context owner and its category
         // tree builder before the broader generic frame call closure can fill
         // the bounded selection set.
-        String[] priorityPhoneContextSeeds = {"1800591d0", "180050aa0"};
+        String[] priorityPhoneContextSeeds = {
+            "1800591d0", "180050aa0",
+            // The +0x4B8 panel's float/half projection weights are loaded by
+            // FUN_1800ced10. Keep its tensor converter and exact typed-value
+            // extraction helpers in the bounded report before the broad closure.
+            "1800ced10", "180131320", "1800be330", "1800c0960",
+            "1800b6a20", "1800db910", "1800dbad0", "1800e7320",
+            "1800dc260", "18007b870"
+        };
         for (String seedHex : priorityPhoneContextSeeds) {
             Function seed = currentProgram.getFunctionManager().getFunctionAt(toAddr(seedHex));
             if (seed == null) {
@@ -175,7 +183,24 @@ public class ExportS5RendererPath extends GhidraScript {
                 "180127720", "180127a40",
                 "18012b470", "18012b450", "18012c730", "18001a840", "180129a50", "180129540", "1800c7ad0",
                 "180128c40", "180129240", "180129760", "1800d8940", "1800bca40", "1800af170",
+                // The VTB2 +0x4B8 phone panel is passed to one of two
+                // selector-dependent helpers before Dense input staging.
+                // Trace these panel producer/transform candidates directly.
+                "180131220", "1800c3840", "180185244",
                 "1800af230", "180126940", "180127220", "180127630",
+                // Trace the VTB2 sequence's prebuilt input-vector owner:
+                // FUN_1800c1a30 reads the data pointer at render state +0x380,
+                // while FUN_1800becd0 destroys the adjacent +0x368/+0x380/+0x398
+                // vector-like members through FUN_1800daae0.
+                "1800becd0", "1800daae0",
+                // Candidate +0x4B8 vector owners. These are intentionally
+                // decompiled separately: equal byte offsets do not establish
+                // that each base pointer is the same renderer-root object.
+                "180013c00", "1800181e0", "18009acc0",
+                "1800bca40", "180131fa0", "1800d5a00",
+                // S5API slot 8 is a six-integer descriptor getter, not a
+                // +0x4B8 tensor setter; slot 9 computes an event end index.
+                "180097ba0", "18009aa60",
                 // The output overlap descriptor is built by the render-state
                 // configuration helper chain; retain every constructor and
                 // transfer helper explicitly in the static report.
@@ -225,7 +250,11 @@ public class ExportS5RendererPath extends GhidraScript {
                 "1800af720", "1800bbcc0", "1800c05e0", "1800be930",
                 // Populate the root scalar fields consumed by FUN_1800d5a00.
                 "1800ced10", "1800bc5e0", "1800d4bf0", "1800d5a00",
-                "1800ccafd"
+                "1800ccafd",
+                // FUN_1800c3740 forwards the Dense GEMM contract to this
+                // native dispatcher. Decompile it explicitly to verify matrix
+                // order, strides, and the actual backend call selected.
+                "18013aa00", "18013a850"
             };
             out.println("## Explicit internal call targets");
             out.println();
@@ -245,6 +274,525 @@ public class ExportS5RendererPath extends GhidraScript {
                     queue.addLast(new Work(f, 0));
                 }
                 out.printf("| %s | %s | %d |%n", hex, f.getName(), f.getBody().getNumAddresses());
+            }
+            out.println();
+
+            out.println("## Direct callers of candidate VTB2 +0x4B8 vector owners");
+            out.println();
+            out.println("The +0x4B8 whole-program scan found these candidate writes/reads. This section records their direct callers and queues those caller functions for decompilation, so the base object's provenance can be compared with the render-root passed to FUN_1800c7ad0.");
+            out.println();
+            out.println("| Candidate owner/helper | Direct caller | Caller entry | Call site |");
+            out.println("|---|---|---:|---:|");
+            String[][] vtb2PanelTargets = {
+                {"180013c00", "large phone/DSP context subobject constructor"},
+                {"1800181e0", "vector-like member copy/assignment helper"},
+                {"18009acc0", "candidate +0x4B8 vector setter"},
+                {"1800bca40", "render-state root constructor"},
+                {"180131fa0", "candidate render/model state initializer"},
+                {"1800d5a00", "render-state destructor/cleanup"}
+            };
+            int vtb2PanelCallerCount = 0;
+            for (String[] target : vtb2PanelTargets) {
+                Address targetAddress = toAddr(target[0]);
+                Function targetFunction =
+                    currentProgram.getFunctionManager().getFunctionAt(targetAddress);
+                if (targetFunction == null) {
+                    targetFunction = currentProgram.getFunctionManager()
+                        .getFunctionContaining(targetAddress);
+                }
+                if (targetFunction != null && !selected.containsKey(targetFunction.getEntryPoint()) &&
+                    selected.size() < MAX_FUNCTIONS) {
+                    selected.put(targetFunction.getEntryPoint(), targetFunction);
+                    queue.addLast(new Work(targetFunction, 0));
+                }
+                ReferenceIterator refs =
+                    currentProgram.getReferenceManager().getReferencesTo(targetAddress);
+                int targetCallerCount = 0;
+                while (refs.hasNext()) {
+                    monitor.checkCancelled();
+                    Reference ref = refs.next();
+                    if (!ref.getReferenceType().isCall()) continue;
+                    Function caller = currentProgram.getFunctionManager()
+                        .getFunctionContaining(ref.getFromAddress());
+                    if (caller == null) continue;
+                    targetCallerCount++;
+                    vtb2PanelCallerCount++;
+                    if (!selected.containsKey(caller.getEntryPoint()) &&
+                        selected.size() < MAX_FUNCTIONS) {
+                        selected.put(caller.getEntryPoint(), caller);
+                        queue.addLast(new Work(caller, 0));
+                    }
+                    out.printf("| %s at %s | %s | %s | %s |%n",
+                        target[1], targetAddress, caller.getName(),
+                        caller.getEntryPoint(), ref.getFromAddress());
+                }
+                if (targetCallerCount == 0) {
+                    out.printf("| %s at %s | no direct caller recovered | - | - |%n",
+                        target[1], targetAddress);
+                }
+            }
+            out.println();
+            out.println("- Direct caller edges recovered: " + vtb2PanelCallerCount);
+            out.println("- Pointer identity is still unproven until each caller's argument setup is traced against the c7ad0 render-root argument.");
+            out.println();
+
+            out.println("## Instruction windows for the VTB2 +0x4B8 phone-panel member");
+            out.println();
+            out.println("The renderer-root constructor zeroes the three-qword member at +0x4B8, and its copy constructor does not copy that member. FUN_1800d5a00 contains one address-forming instruction at 0x1800d63db. Preserve the exact neighboring instructions to identify which helper receives that member address and whether it is a descriptor read, allocation, copy, or value producer.");
+            out.println();
+            String[][] vtb2PhonePanelSites = {
+                {"1800d63db", "FUN_1800d5a00 root +0x4B8 address formation"},
+                {"1800c9f2f", "FUN_1800c7ad0 phone panel pointer read"},
+                {"1800ca48e", "FUN_1800c7ad0 alternate phone panel pointer read"},
+                {"1800ca4df", "FUN_1800c7ad0 phone panel pointer use"},
+                {"1800ca80a", "FUN_1800c7ad0 phone panel memcpy source"},
+                {"1800c9f7b", "FUN_1800c7ad0 selector branch calls FUN_180131220"},
+                {"1800c9fac", "FUN_1800c7ad0 selector branch calls FUN_1800c3840"},
+                {"1800ca4a4", "FUN_1800c7ad0 per-float phone panel transform"}
+            };
+            for (String[] target : vtb2PhonePanelSites) {
+                monitor.checkCancelled();
+                Address focusAddress = toAddr(target[0]);
+                Instruction focus = currentProgram.getListing().getInstructionAt(focusAddress);
+                Function owner = currentProgram.getFunctionManager().getFunctionContaining(focusAddress);
+                out.println("### " + target[1] + " at " + focusAddress);
+                out.println();
+                if (focus == null || owner == null) {
+                    out.println("Instruction/function not recovered.");
+                    out.println();
+                    continue;
+                }
+                out.println("- Function: " + owner.getName() + " at " + owner.getEntryPoint());
+                out.println("- Focus instruction: `" + focus.toString() + "`");
+                out.println();
+                out.println("```asm");
+                InstructionIterator window = currentProgram.getListing()
+                    .getInstructions(owner.getBody(), true);
+                ArrayDeque<Instruction> preceding = new ArrayDeque<>();
+                boolean found = false;
+                int afterCount = 0;
+                while (window.hasNext()) {
+                    monitor.checkCancelled();
+                    Instruction ins = window.next();
+                    if (!found) {
+                        if (ins.getAddress().equals(focusAddress)) {
+                            for (Instruction prior : preceding) {
+                                out.println(prior.getAddress() + "  " + prior.toString());
+                            }
+                            out.println(ins.getAddress() + "  " + ins.toString() + "  ; <== focus");
+                            found = true;
+                        } else {
+                            preceding.addLast(ins);
+                            while (preceding.size() > 28) preceding.removeFirst();
+                        }
+                    } else {
+                        out.println(ins.getAddress() + "  " + ins.toString());
+                        afterCount++;
+                        if (afterCount >= 36) break;
+                    }
+                }
+                out.println("```");
+                out.println();
+            }
+
+            out.println("## Direct callers and implementation of vector helpers used by the phone-panel path");
+            out.println();
+            out.println("| Target | Function | Entry | Direct caller | Call site |");
+            out.println("|---:|---|---:|---|---:|");
+            String[][] vtb2PanelVectorHelpers = {
+                {"1800151c0", "three-qword vector constructor/destructor helper"},
+                {"18001a840", "three-qword float-vector copy helper"},
+                {"1800c0290", "generic small-state copy helper"},
+                {"1800c03a0", "generic state copy helper"},
+                {"18005cba0", "descriptor-to-local-buffer preparation helper"},
+                {"18018518a", "native float-array copy helper"},
+                {"180131220", "selector-1 VTB2 phone-panel producer/transform"},
+                {"1800c3840", "alternate VTB2 phone-panel producer/transform"},
+                {"180185244", "per-float phone-panel transform"}
+            };
+            for (String[] target : vtb2PanelVectorHelpers) {
+                Address targetAddress = toAddr(target[0]);
+                Function targetFunction =
+                    currentProgram.getFunctionManager().getFunctionAt(targetAddress);
+                if (targetFunction == null) {
+                    targetFunction = currentProgram.getFunctionManager()
+                        .getFunctionContaining(targetAddress);
+                }
+                if (targetFunction != null &&
+                    !selected.containsKey(targetFunction.getEntryPoint()) &&
+                    selected.size() < MAX_FUNCTIONS) {
+                    selected.put(targetFunction.getEntryPoint(), targetFunction);
+                    queue.addLast(new Work(targetFunction, 0));
+                }
+                ReferenceIterator refs =
+                    currentProgram.getReferenceManager().getReferencesTo(targetAddress);
+                int callerCount = 0;
+                while (refs.hasNext()) {
+                    monitor.checkCancelled();
+                    Reference ref = refs.next();
+                    if (!ref.getReferenceType().isCall()) continue;
+                    Function caller = currentProgram.getFunctionManager()
+                        .getFunctionContaining(ref.getFromAddress());
+                    if (caller == null) continue;
+                    callerCount++;
+                    if (!selected.containsKey(caller.getEntryPoint()) &&
+                        selected.size() < MAX_FUNCTIONS) {
+                        selected.put(caller.getEntryPoint(), caller);
+                        queue.addLast(new Work(caller, 0));
+                    }
+                    out.printf("| %s | %s | %s | %s | %s |%n",
+                        target[1], targetAddress, targetFunction == null ? "not recovered" :
+                            targetFunction.getName(), caller.getName(), ref.getFromAddress());
+                }
+                if (callerCount == 0) {
+                    out.printf("| %s | %s | %s | no direct caller recovered | - |%n",
+                        target[1], targetAddress,
+                        targetFunction == null ? "not recovered" : targetFunction.getName());
+                }
+            }
+            out.println();
+
+            out.println("## VTB2 +0xD0E part-record vector and per-part context helpers");
+            out.println();
+            out.println("FUN_1800d5a00 maintains the +0xD0E vector as 0x18-byte records, with one record per selected D00 part. It also creates one opaque context handle per part via FUN_1801292f0 and stores those handles in the adjacent +0xD08 pointer vector. The following helper bodies and callsites are needed to recover the record's exact data pointer, element ownership and production path.");
+            out.println();
+            out.println("| Address | Function | Role to verify |");
+            out.println("|---:|---|---|");
+            String[][] vtb2PartRecordTargets = {
+                {"1800d99f0", "part-record vector reserve", "capacity/ownership"},
+                {"1800b44f0", "part-record vector grow/construct", "0x18-byte record initialization"},
+                {"1800b6920", "part-record range destroy/reset", "payload lifetime"},
+                {"1800b0cb0", "part-record range move", "record copy/move semantics"},
+                {"18000d410", "float-vector resize fill helper", "whether default values are zeroed"},
+                {"1800b2650", "part context-handle vector push", "handle storage"},
+                {"1801292f0", "per-part opaque context constructor", "record-to-context dependency"},
+                {"180129a80", "per-part context destructor", "handle lifetime"},
+                {"18012b310", "per-frame per-part lane generator/consumer", "record payload and frame phase"},
+                {"18012b620", "per-state transform kernel", "lane output mutation"},
+                {"18012b4a0", "carrier frame generator core", "source/transform relationship"}
+            };
+            for (String[] target : vtb2PartRecordTargets) {
+                Address targetAddress = toAddr(target[0]);
+                Function targetFunction =
+                    currentProgram.getFunctionManager().getFunctionAt(targetAddress);
+                if (targetFunction == null) {
+                    targetFunction = currentProgram.getFunctionManager()
+                        .getFunctionContaining(targetAddress);
+                }
+                if (targetFunction != null &&
+                    !selected.containsKey(targetFunction.getEntryPoint()) &&
+                    selected.size() < MAX_FUNCTIONS) {
+                    selected.put(targetFunction.getEntryPoint(), targetFunction);
+                    queue.addLast(new Work(targetFunction, 0));
+                }
+                out.printf("| %s | %s | %s |%n", targetAddress,
+                    targetFunction == null ? "not recovered" : targetFunction.getName(),
+                    target[2]);
+            }
+            out.println();
+            out.println("| Target | Direct caller | Caller entry | Call site |");
+            out.println("|---:|---|---:|---:|");
+            for (String[] target : vtb2PartRecordTargets) {
+                Address targetAddress = toAddr(target[0]);
+                ReferenceIterator refs =
+                    currentProgram.getReferenceManager().getReferencesTo(targetAddress);
+                int callerCount = 0;
+                while (refs.hasNext()) {
+                    monitor.checkCancelled();
+                    Reference ref = refs.next();
+                    if (!ref.getReferenceType().isCall()) continue;
+                    Function caller = currentProgram.getFunctionManager()
+                        .getFunctionContaining(ref.getFromAddress());
+                    if (caller == null) continue;
+                    callerCount++;
+                    if (!selected.containsKey(caller.getEntryPoint()) &&
+                        selected.size() < MAX_FUNCTIONS) {
+                        selected.put(caller.getEntryPoint(), caller);
+                        queue.addLast(new Work(caller, 0));
+                    }
+                    out.printf("| %s | %s | %s | %s |%n",
+                        targetAddress, caller.getName(), caller.getEntryPoint(),
+                        ref.getFromAddress());
+                }
+                if (callerCount == 0) {
+                    out.printf("| %s | no direct caller recovered | - | - |%n", targetAddress);
+                }
+            }
+            out.println();
+
+            out.println("## VTB2 phone-panel projection state fields and producer ownership");
+            out.println();
+            out.println("In FUN_1800c7ad0, the +0x4B8 panel is the output of a selector-dependent projection. The float16 path uses a matrix pointer at root +0x168 and frame activations copied through root +0x1A8; the GEMM path reads projection parameters through root +0x110 and writes the panel directly. An optional source at root +0x120 is added to the panel, then byte flag +0x49 applies tanhf elementwise. The next scan tracks all four projection-related root offsets so their constructors, setters and model-tensor producers can be distinguished from same-offset fields in unrelated objects.");
+            out.println();
+            String[][] vtb2ProjectionFieldTargets = {
+                {"1800bca40", "renderer-root constructor"},
+                {"1800d5a00", "renderer-root runtime initializer"},
+                {"1800cdbb0", "renderer-root copy constructor"},
+                {"1800af170", "renderer-root model configuration loader"},
+                {"1800af230", "renderer-root option/state setter"},
+                {"1800ced10", "model configuration tensor and projection-weight loader"},
+                {"180131320", "float-to-half projection-weight converter"},
+                {"1800be330", "temporary model tensor value materializer"},
+                {"1800c0960", "model property value lookup"},
+                {"1800b6a20", "model numeric property decoder"},
+                {"1800db910", "projection tensor property-key resolver"},
+                {"1800dbad0", "projection branch option-key resolver"},
+                {"1800e7320", "projection tensor key resolver"},
+                {"1800dc260", "required model property presence check"},
+                {"18007b870", "activation/vector workspace resize helper"},
+                {"180131fa0", "renderer state producer candidate"},
+                {"18008e350", "render-context and model descriptor builder"},
+                {"180068190", "named VTMG projection descriptor loader"},
+                {"180064670", "named VTMG projection descriptor constructor"},
+                {"180056d60", "generic pre-projection context constructor"}
+            };
+            out.println("| Target | Function | Entry |");
+            out.println("|---:|---|---:|");
+            for (String[] target : vtb2ProjectionFieldTargets) {
+                Address targetAddress = toAddr(target[0]);
+                Function targetFunction =
+                    currentProgram.getFunctionManager().getFunctionAt(targetAddress);
+                if (targetFunction == null) {
+                    targetFunction = currentProgram.getFunctionManager()
+                        .getFunctionContaining(targetAddress);
+                }
+                if (targetFunction != null &&
+                    !selected.containsKey(targetFunction.getEntryPoint()) &&
+                    selected.size() < MAX_FUNCTIONS) {
+                    selected.put(targetFunction.getEntryPoint(), targetFunction);
+                    queue.addLast(new Work(targetFunction, 0));
+                }
+                out.printf("| %s at %s | %s | %s |%n", target[1], targetAddress,
+                    targetFunction == null ? "not recovered" : targetFunction.getName(),
+                    targetFunction == null ? "-" : targetFunction.getEntryPoint());
+            }
+            out.println();
+            out.println("| Target | Direct caller | Caller entry | Call site |");
+            out.println("|---:|---|---:|---:|");
+            for (String[] target : vtb2ProjectionFieldTargets) {
+                Address targetAddress = toAddr(target[0]);
+                ReferenceIterator refs =
+                    currentProgram.getReferenceManager().getReferencesTo(targetAddress);
+                int callerCount = 0;
+                while (refs.hasNext()) {
+                    monitor.checkCancelled();
+                    Reference ref = refs.next();
+                    if (!ref.getReferenceType().isCall()) continue;
+                    Function caller = currentProgram.getFunctionManager()
+                        .getFunctionContaining(ref.getFromAddress());
+                    if (caller == null) continue;
+                    callerCount++;
+                    if (!selected.containsKey(caller.getEntryPoint()) &&
+                        selected.size() < MAX_FUNCTIONS) {
+                        selected.put(caller.getEntryPoint(), caller);
+                        queue.addLast(new Work(caller, 0));
+                    }
+                    out.printf("| %s at %s | %s | %s | %s |%n",
+                        target[1], targetAddress, caller.getName(),
+                        caller.getEntryPoint(), ref.getFromAddress());
+                }
+                if (callerCount == 0) {
+                    out.printf("| %s at %s | no direct caller recovered | - | - |%n",
+                        target[1], targetAddress);
+                }
+            }
+            out.println();
+
+            out.println("### Whole-program candidate accesses to projection-state offsets");
+            out.println();
+            out.println("| Address | Function | Entry | Access | Displacement | Operand | Instruction |");
+            out.println("|---:|---|---:|---|---:|---|---|");
+            long[] vtb2ProjectionOffsets = {0x110L, 0x120L, 0x168L, 0x1a8L};
+            LinkedHashMap<String, Integer> vtb2ProjectionAccessCounts = new LinkedHashMap<>();
+            int vtb2ProjectionAccessCount = 0;
+            InstructionIterator vtb2ProjectionInstructions =
+                currentProgram.getListing().getInstructions(
+                    currentProgram.getMemory().getAllInitializedAddressSet(), true);
+            while (vtb2ProjectionInstructions.hasNext()) {
+                monitor.checkCancelled();
+                Instruction ins = vtb2ProjectionInstructions.next();
+                Function containing = currentProgram.getFunctionManager()
+                    .getFunctionContaining(ins.getAddress());
+                if (containing == null) continue;
+                String mnemonic = ins.getMnemonicString().toUpperCase();
+                for (int operandIndex = 0; operandIndex < ins.getNumOperands(); operandIndex++) {
+                    boolean hasRegister = false;
+                    long matchedOffset = -1L;
+                    Object[] objects = ins.getOpObjects(operandIndex);
+                    for (Object object : objects) {
+                        if (object instanceof ghidra.program.model.lang.Register) {
+                            hasRegister = true;
+                        } else if (object instanceof ghidra.program.model.scalar.Scalar) {
+                            long value = ((ghidra.program.model.scalar.Scalar)object)
+                                .getUnsignedValue();
+                            for (long candidate : vtb2ProjectionOffsets) {
+                                if (value == candidate) {
+                                    matchedOffset = candidate;
+                                    break;
+                                }
+                            }
+                        }
+                    }
+                    if (!hasRegister || matchedOffset < 0 ||
+                        isStackFrameDisplacement(containing, ins, matchedOffset)) continue;
+                    String access;
+                    if ("LEA".equals(mnemonic)) {
+                        access = "ADDRESS";
+                    } else if (operandIndex > 0) {
+                        access = "READ";
+                    } else if (mnemonic.startsWith("CMP") || mnemonic.startsWith("TEST") ||
+                        mnemonic.startsWith("BT")) {
+                        access = "READ";
+                    } else if (mnemonic.startsWith("MOV") || mnemonic.startsWith("STOS") ||
+                        mnemonic.startsWith("XCHG")) {
+                        access = "WRITE";
+                    } else {
+                        access = "READ/WRITE?";
+                    }
+                    String countKey = containing.getName() + "@" + containing.getEntryPoint() +
+                        " +0x" + Long.toHexString(matchedOffset) + " " + access;
+                    vtb2ProjectionAccessCounts.put(countKey,
+                        vtb2ProjectionAccessCounts.getOrDefault(countKey, 0) + 1);
+                    vtb2ProjectionAccessCount++;
+                    if (vtb2ProjectionAccessCount <= 1600) {
+                        out.printf("| %s | %s | %s | %s | +0x%x | %s | %s |%n",
+                            ins.getAddress(), containing.getName(), containing.getEntryPoint(),
+                            access, matchedOffset,
+                            ins.getDefaultOperandRepresentation(operandIndex).replace("|", "\\|"),
+                            ins.toString().replace("|", "\\|"));
+                    }
+                }
+            }
+            out.println();
+            out.println("- Total candidate projection-field accesses: " + vtb2ProjectionAccessCount);
+            out.println();
+            out.println("| Function / field / access | Count |");
+            out.println("|---|---:|");
+            for (Map.Entry<String, Integer> entry : vtb2ProjectionAccessCounts.entrySet()) {
+                out.printf("| %s | %d |%n", entry.getKey(), entry.getValue());
+            }
+            if (vtb2ProjectionAccessCount > 1600) {
+                out.println();
+                out.println("Only the first 1600 matching operands are listed; grouped counts include all matches.");
+            }
+            out.println();
+
+            out.println("## VSM Func_92864e29 -> VTB2 render-wrapper argument handoff");
+            out.println();
+            out.println("The VTB2 core receives its fourth argument as the current projection activation pointer. FUN_1800aec40 forwards four values to FUN_1800c7ad0; the wrapper FUN_180126c20 constructs that call record, and its caller includes the VSM-facing Func_92864e29 provider. Preserve callsite register/stack setup to recover which provider frame buffer is forwarded as the activation, rather than inferring it from decompiler parameter types.");
+            out.println();
+            out.println("| Target | Direct caller | Entry | Call site |");
+            out.println("|---:|---|---:|---:|");
+            String[][] vtb2ActivationHandoffTargets = {
+                {"180126c20", "public VTB2 renderer wrapper"},
+                {"1800aec40", "render-root argument forwarding helper"},
+                {"1800c7ad0", "active VTB2 Dense/sequence core"}
+            };
+            for (String[] target : vtb2ActivationHandoffTargets) {
+                Address targetAddress = toAddr(target[0]);
+                Function targetFunction =
+                    currentProgram.getFunctionManager().getFunctionAt(targetAddress);
+                if (targetFunction == null) {
+                    targetFunction = currentProgram.getFunctionManager()
+                        .getFunctionContaining(targetAddress);
+                }
+                if (targetFunction != null &&
+                    !selected.containsKey(targetFunction.getEntryPoint()) &&
+                    selected.size() < MAX_FUNCTIONS) {
+                    selected.put(targetFunction.getEntryPoint(), targetFunction);
+                    queue.addLast(new Work(targetFunction, 0));
+                }
+                ReferenceIterator refs =
+                    currentProgram.getReferenceManager().getReferencesTo(targetAddress);
+                while (refs.hasNext()) {
+                    monitor.checkCancelled();
+                    Reference ref = refs.next();
+                    if (!ref.getReferenceType().isCall()) continue;
+                    Function caller = currentProgram.getFunctionManager()
+                        .getFunctionContaining(ref.getFromAddress());
+                    if (caller == null) continue;
+                    if (!selected.containsKey(caller.getEntryPoint()) &&
+                        selected.size() < MAX_FUNCTIONS) {
+                        selected.put(caller.getEntryPoint(), caller);
+                        queue.addLast(new Work(caller, 0));
+                    }
+                    out.printf("| %s at %s | %s | %s | %s |%n",
+                        target[1], targetAddress, caller.getName(),
+                        caller.getEntryPoint(), ref.getFromAddress());
+                    out.println();
+                    out.println("### Callsite window: " + caller.getName() + " -> " +
+                        target[1] + " at " + ref.getFromAddress());
+                    out.println();
+                    out.println("```asm");
+                    InstructionIterator callerInstructions =
+                        currentProgram.getListing().getInstructions(caller.getBody(), true);
+                    ArrayDeque<Instruction> preceding = new ArrayDeque<>();
+                    boolean foundCallsite = false;
+                    int afterCallsite = 0;
+                    while (callerInstructions.hasNext()) {
+                        monitor.checkCancelled();
+                        Instruction ins = callerInstructions.next();
+                        if (!foundCallsite) {
+                            if (ins.getAddress().equals(ref.getFromAddress())) {
+                                for (Instruction prior : preceding) {
+                                    out.println(prior.getAddress() + "  " + prior.toString());
+                                }
+                                out.println(ins.getAddress() + "  " + ins.toString() + "  ; <== call");
+                                foundCallsite = true;
+                            } else {
+                                preceding.addLast(ins);
+                                while (preceding.size() > 240) preceding.removeFirst();
+                            }
+                        } else {
+                            out.println(ins.getAddress() + "  " + ins.toString());
+                            afterCallsite++;
+                            if (afterCallsite >= 16) break;
+                        }
+                    }
+                    out.println("```");
+                    out.println();
+                }
+            }
+            out.println();
+
+            out.println("## VTB2 activation and phone-panel function ABI storage");
+            out.println();
+            out.println("This section prints Ghidra's recovered calling convention and parameter VariableStorage for the wrapper chain and the half/GEMM panel functions. Use this together with the instruction windows above: decompiler parameter ordinals are not treated as proven register assignments until the storage agrees with the callsite.");
+            out.println();
+            out.println("| Function | Entry | Calling convention | Parameter ordinal | Name | Type | Storage |");
+            out.println("|---|---:|---|---:|---|---|---|");
+            String[] vtb2AbiFunctions = {
+                "1800925f0", // Func_92864e29 S5API block render entry
+                "180126c20",
+                "1800aec40",
+                "1800c7ad0",
+                "180131220",
+                "1800c3840",
+                "180131320"
+            };
+            for (String hex : vtb2AbiFunctions) {
+                monitor.checkCancelled();
+                Function function = currentProgram.getFunctionManager().getFunctionAt(toAddr(hex));
+                if (function == null) {
+                    function = currentProgram.getFunctionManager()
+                        .getFunctionContaining(toAddr(hex));
+                }
+                if (function == null) continue;
+                String convention = function.getCallingConventionName();
+                ghidra.program.model.listing.Parameter[] parameters =
+                    function.getParameters();
+                if (parameters.length == 0) {
+                    out.printf("| %s | %s | %s | - | - | - | - |%n",
+                        function.getName(), function.getEntryPoint(), convention);
+                } else {
+                    for (ghidra.program.model.listing.Parameter parameter : parameters) {
+                        out.printf("| %s | %s | %s | %d | %s | %s | %s |%n",
+                            function.getName(), function.getEntryPoint(), convention,
+                            parameter.getOrdinal(), parameter.getName(),
+                            parameter.getDataType().getDisplayName(),
+                            parameter.getVariableStorage().toString().replace("|", "\\|"));
+                    }
+                }
             }
             out.println();
 
@@ -571,6 +1119,176 @@ public class ExportS5RendererPath extends GhidraScript {
             if (residualFieldAccessCount > 1000) {
                 out.println();
                 out.println("Only the first 1000 candidate operands are listed above; per-function counts include all matches.");
+            }
+            out.println();
+
+            out.println("## VTB2 prebuilt sequence-input vector provenance scan");
+            out.println();
+            out.println("FUN_1800c1a30 copies its starting tensor from the first pointer stored at render-state +0x380. FUN_1800becd0 destroys adjacent vector-like members at +0x368, +0x380 and +0x398 through FUN_1800daae0. This whole-program instruction scan reports candidate reads, writes and address formation for those exact offsets. It does not by itself prove the base register is the same render-state object; each candidate must be traced through its caller.");
+            out.println();
+            out.println("| Address | Function | Entry | Access | Displacement | Operand | Instruction |");
+            out.println("|---:|---|---:|---|---:|---|---|");
+            String[] vtb2InputOffsets = {"+0x368", "+0x380", "+0x398"};
+            LinkedHashMap<String, Integer> vtb2InputAccessCounts = new LinkedHashMap<>();
+            int vtb2InputAccessCount = 0;
+            InstructionIterator vtb2InputScan =
+                currentProgram.getListing().getInstructions(true);
+            while (vtb2InputScan.hasNext()) {
+                monitor.checkCancelled();
+                Instruction ins = vtb2InputScan.next();
+                String assembly = ins.toString();
+                String lowerAssembly = assembly.toLowerCase();
+                int firstSpace = lowerAssembly.indexOf(' ');
+                String mnemonic = firstSpace >= 0
+                    ? lowerAssembly.substring(0, firstSpace)
+                    : lowerAssembly;
+                String[] operands = assembly.split(",");
+                Function containing = currentProgram.getFunctionManager()
+                    .getFunctionContaining(ins.getAddress());
+                if (containing == null) continue;
+                for (int operandIndex = 0; operandIndex < operands.length; operandIndex++) {
+                    String operand = operands[operandIndex].toLowerCase();
+                    if (!operand.contains("[") ||
+                        operand.contains("[rsp") || operand.contains("[rbp")) continue;
+                    String displacement = null;
+                    for (String candidate : vtb2InputOffsets) {
+                        if (operand.matches(".*\\+\\s*" + candidate.substring(1) +
+                            "(?![0-9a-f]).*")) {
+                            displacement = candidate;
+                            break;
+                        }
+                    }
+                    if (displacement == null) continue;
+                    String access;
+                    if ("lea".equals(mnemonic)) {
+                        access = "ADDRESS";
+                    } else if (operandIndex > 0) {
+                        access = "READ";
+                    } else if (mnemonic.startsWith("cmp") || mnemonic.startsWith("test") ||
+                        mnemonic.startsWith("bt")) {
+                        access = "READ";
+                    } else if (mnemonic.startsWith("mov") || mnemonic.startsWith("stos") ||
+                        mnemonic.startsWith("xchg")) {
+                        access = "WRITE";
+                    } else {
+                        access = "READ/WRITE?";
+                    }
+                    String functionKey = containing.getName() + "@" + containing.getEntryPoint();
+                    String countKey = functionKey + " " + displacement + " " + access;
+                    vtb2InputAccessCounts.put(countKey,
+                        vtb2InputAccessCounts.getOrDefault(countKey, 0) + 1);
+                    vtb2InputAccessCount++;
+                    if (vtb2InputAccessCount <= 1200) {
+                        out.printf("| %s | %s | %s | %s | %s | %s | %s |%n",
+                            ins.getAddress(), containing.getName(), containing.getEntryPoint(),
+                            access, displacement, operands[operandIndex].replace("|", "\\|"),
+                            assembly.replace("|", "\\|"));
+                    }
+                }
+            }
+            out.println();
+            out.println("- Total candidate memory accesses: " + vtb2InputAccessCount);
+            out.println();
+            out.println("| Function / offset / access | Count |");
+            out.println("|---|---:|");
+            for (Map.Entry<String, Integer> entry : vtb2InputAccessCounts.entrySet()) {
+                out.printf("| %s | %d |%n", entry.getKey(), entry.getValue());
+            }
+            if (vtb2InputAccessCount > 1200) {
+                out.println();
+                out.println("Only the first 1200 matching operands are listed above; grouped counts include all matches.");
+            }
+            out.println();
+
+            out.println("## Direct callers of the VTB2 input-vector destructor");
+            out.println();
+            out.println("| Caller | Entry | Call site |");
+            out.println("|---|---:|---:|");
+            Address inputVectorDestructor = toAddr("1800daae0");
+            ReferenceIterator inputVectorDestructorRefs =
+                currentProgram.getReferenceManager().getReferencesTo(inputVectorDestructor);
+            int inputVectorDestructorCallerCount = 0;
+            while (inputVectorDestructorRefs.hasNext()) {
+                monitor.checkCancelled();
+                Reference ref = inputVectorDestructorRefs.next();
+                if (!ref.getReferenceType().isCall()) continue;
+                Function caller = currentProgram.getFunctionManager()
+                    .getFunctionContaining(ref.getFromAddress());
+                if (caller == null) continue;
+                inputVectorDestructorCallerCount++;
+                out.printf("| %s | %s | %s |%n",
+                    caller.getName(), caller.getEntryPoint(), ref.getFromAddress());
+            }
+            if (inputVectorDestructorCallerCount == 0) {
+                out.println("| No direct caller recovered | - | - |");
+            }
+            out.println();
+
+            out.println("## VTB2 active input tensor pointer field (+0x4B8) access scan");
+            out.println();
+            out.println("In FUN_1800c7ad0, param_1 is an int-pointer view of the renderer state. The source feature tensor is read from *(void **)(param_1 + 0x12e), i.e. byte displacement +0x4B8, then appended to the staged feature matrix before Dense. This scan finds candidate whole-program accesses to that pointer slot; the register base must still be proven to be the same renderer-state object.");
+            out.println();
+            out.println("| Address | Function | Entry | Access | Displacement | Operand | Instruction |");
+            out.println("|---:|---|---:|---|---:|---|---|");
+            int vtb2SourcePointerCount = 0;
+            LinkedHashMap<String, Integer> vtb2SourcePointerOwners = new LinkedHashMap<>();
+            InstructionIterator vtb2SourcePointerScan =
+                currentProgram.getListing().getInstructions(true);
+            while (vtb2SourcePointerScan.hasNext()) {
+                monitor.checkCancelled();
+                Instruction ins = vtb2SourcePointerScan.next();
+                String assembly = ins.toString();
+                String lowerAssembly = assembly.toLowerCase();
+                int firstSpace = lowerAssembly.indexOf(' ');
+                String mnemonic = firstSpace >= 0
+                    ? lowerAssembly.substring(0, firstSpace)
+                    : lowerAssembly;
+                String[] operands = assembly.split(",");
+                Function containing = currentProgram.getFunctionManager()
+                    .getFunctionContaining(ins.getAddress());
+                if (containing == null) continue;
+                for (int operandIndex = 0; operandIndex < operands.length; operandIndex++) {
+                    String operand = operands[operandIndex].toLowerCase();
+                    if (!operand.contains("[") ||
+                        operand.contains("[rsp") || operand.contains("[rbp") ||
+                        !operand.matches(".*\\+\\s*0x4b8(?![0-9a-f]).*")) continue;
+                    String access;
+                    if ("lea".equals(mnemonic)) {
+                        access = "ADDRESS";
+                    } else if (operandIndex > 0) {
+                        access = "READ";
+                    } else if (mnemonic.startsWith("cmp") || mnemonic.startsWith("test") ||
+                        mnemonic.startsWith("bt")) {
+                        access = "READ";
+                    } else if (mnemonic.startsWith("mov") || mnemonic.startsWith("stos") ||
+                        mnemonic.startsWith("xchg")) {
+                        access = "WRITE";
+                    } else {
+                        access = "READ/WRITE?";
+                    }
+                    String ownerKey = containing.getName() + "@" + containing.getEntryPoint() + " " + access;
+                    vtb2SourcePointerOwners.put(ownerKey,
+                        vtb2SourcePointerOwners.getOrDefault(ownerKey, 0) + 1);
+                    vtb2SourcePointerCount++;
+                    if (vtb2SourcePointerCount <= 600) {
+                        out.printf("| %s | %s | %s | %s | +0x4B8 | %s | %s |%n",
+                            ins.getAddress(), containing.getName(), containing.getEntryPoint(),
+                            access, operands[operandIndex].replace("|", "\\|"),
+                            assembly.replace("|", "\\|"));
+                    }
+                }
+            }
+            out.println();
+            out.println("- Total candidate pointer-slot accesses: " + vtb2SourcePointerCount);
+            out.println();
+            out.println("| Function / access | Count |");
+            out.println("|---|---:|");
+            for (Map.Entry<String, Integer> entry : vtb2SourcePointerOwners.entrySet()) {
+                out.printf("| %s | %d |%n", entry.getKey(), entry.getValue());
+            }
+            if (vtb2SourcePointerCount > 600) {
+                out.println();
+                out.println("Only the first 600 matching operands are listed above; grouped counts include all matches.");
             }
             out.println();
 
@@ -1699,6 +2417,31 @@ public class ExportS5RendererPath extends GhidraScript {
             }
         }
         println("S5API renderer deep report written: " + output.getAbsolutePath());
+    }
+
+    /**
+     * Excludes direct RSP/RBP-relative stack locals from object-field scans.
+     * This is intentionally conservative: register aliases derived from the
+     * stack pointer are not classified here and remain unfiltered candidates.
+     */
+    private boolean isStackFrameDisplacement(
+        Function function,
+        Instruction instruction,
+        long displacement
+    ) {
+        for (int operand = 0; operand < instruction.getNumOperands(); operand++) {
+            Object[] objects = instruction.getOpObjects(operand);
+            for (Object object : objects) {
+                if (!(object instanceof ghidra.program.model.lang.Register)) continue;
+                String registerName =
+                    ((ghidra.program.model.lang.Register)object).getName().toUpperCase();
+                if ("RSP".equals(registerName) || "RBP".equals(registerName) ||
+                    "ESP".equals(registerName) || "EBP".equals(registerName)) {
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 
     private String parameters(Function f) {

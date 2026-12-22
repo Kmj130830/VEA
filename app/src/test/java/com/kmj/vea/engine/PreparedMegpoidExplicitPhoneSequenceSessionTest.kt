@@ -25,7 +25,8 @@ class PreparedMegpoidExplicitPhoneSequenceSessionTest {
 
     private data class Fixture(
         val session: PreparedMegpoidExplicitPhoneSequenceSession,
-        val calls: MutableList<BlockCall>
+        val calls: MutableList<BlockCall>,
+        val pipeline: S5MegpoidAlternateSequenceTransitionPipeline
     )
 
     private fun fixture(
@@ -85,16 +86,17 @@ class PreparedMegpoidExplicitPhoneSequenceSessionTest {
                 pipeline = pipeline,
                 nativeCategoryIndex = nativeCategoryIndex
             ),
-            calls
+            calls,
+            pipeline
         )
     }
 
     private fun schedule(
         phoneCount: Int = 49,
-        phonemeText: String = List(phoneCount) { "a" }.joinToString(" ")
+        phonemeText: String = List(phoneCount) { "a" }.joinToString(" "),
+        samplesPerPhone: Long = 441L
     ): VsmRenderSchedule {
         val sampleRate = 44_100
-        val samplesPerPhone = 441L // 10 ms per explicit phone.
         val totalSamples = phoneCount.toLong() * samplesPerPhone
         val note = VsmScheduledNote(
             trackId = "track-1",
@@ -188,6 +190,53 @@ class PreparedMegpoidExplicitPhoneSequenceSessionTest {
         assertTrue(result.featureEvents.all { it.phoneLabel == "N\\" })
         assertEquals(1f, result.phoneFeatureMatrix.row(0)[1 + 5], 0f)
         assertTrue(result.frameAlignment!!.eventControlByFrame.all { it == 0.75f })
+
+        val pitchInputs = result.buildFramePitchInputs(
+            distributionWidth = 4,
+            minimumFrequencyHz = 100f,
+            maximumFrequencyHz = 1000f
+        )
+        assertTrue(pitchInputs.preparedEvents.all { it.phoneLabel == "N\\" })
+    }
+
+    @Test
+    fun preflightsTemporalAlternateAndResidualPositionScheduleBeforeExecution() {
+        val fixture = fixture()
+        val plan = fixture.pipeline.buildFrameExecutionPlan(inputPositions = 49)
+
+        assertEquals(49, plan.inputPositions)
+        assertEquals(listOf(25, 13, 7), plan.temporalOutputPositions)
+        assertEquals(7, plan.residualRow3InputPositions)
+        assertEquals(listOf(14, 28, 56), plan.alternateOutputPositions)
+        assertEquals(listOf(2, 1, 0), plan.residualRowsAfterAlternate)
+        assertEquals(56, plan.outputPositions)
+        assertTrue(fixture.calls.isEmpty())
+    }
+
+    @Test
+    fun rejectsTooShortTemporalOutputBeforeAnyResidualHistoryRowRuns() {
+        val fixture = fixture()
+        val tooShortInputPositions =
+            fixture.pipeline.minimumInputPositionsForResidualHistory() - 1
+        val input = FloatArray(29 * tooShortInputPositions)
+
+        assertThrows(IllegalArgumentException::class.java) {
+            fixture.pipeline.run(
+                input = input,
+                inputPositions = tooShortInputPositions,
+                gemm = ReferenceS5MegpoidGemmKernel,
+                statistics = ReferenceS5MegpoidStatisticsKernel
+            )
+        }
+        assertTrue(fixture.calls.isEmpty())
+    }
+
+    @Test
+    fun computesMinimumInputWindowNeededFor513BinAcousticOutput() {
+        val fixture = fixture()
+        assertEquals(512, fixture.pipeline.outputPositions(512))
+        assertEquals(520, fixture.pipeline.outputPositions(513))
+        assertEquals(513, fixture.pipeline.minimumInputPositionsForOutputAtLeast(513))
     }
 
     @Test
@@ -264,6 +313,58 @@ class PreparedMegpoidExplicitPhoneSequenceSessionTest {
     }
 
     @Test
+    fun buildsF0GateAndGaussianPitchTracksFromTheOriginalExplicitPhoneEvents() {
+        val fixture = fixture()
+        val result = fixture.session.process(
+            schedule = schedule(),
+            descriptor = descriptor(framePeriodSeconds = 0.01f),
+            gemm = ReferenceS5MegpoidGemmKernel,
+            statistics = ReferenceS5MegpoidStatisticsKernel,
+            eventControlForCategories2To13 = 0.75f
+        )
+
+        val pitchInputs = result.buildFramePitchInputs(
+            distributionWidth = 4,
+            minimumFrequencyHz = 100f,
+            maximumFrequencyHz = 1000f
+        )
+
+        // 0.01f widens to 0.009999999776..., so ceil(0.49 / period)
+        // is 50 while the native phone ownership cast truncates to 49.
+        assertEquals(50, pitchInputs.frameCount)
+        assertEquals(49, result.frameAlignment!!.frameCount)
+        assertEquals(49, pitchInputs.preparedEvents.size)
+        assertTrue(pitchInputs.fundamentalFrequencyHzByFrame.all {
+            kotlin.math.abs(it - 261.62558f) < 0.001f
+        })
+        assertTrue(pitchInputs.gateByFrame.all { it == 0f || it == 1f })
+        assertEquals(50 * 4, pitchInputs.gaussianDistributionByFrame.size)
+        assertTrue(pitchInputs.gaussianDistributionByFrame.all { it.isFinite() })
+    }
+
+    @Test
+    fun keepsCeilingPitchExpansionSeparateFromTruncatedPhoneOwnershipFrames() {
+        val fixture = fixture()
+        val result = fixture.session.process(
+            schedule = schedule(),
+            descriptor = descriptor(framePeriodSeconds = 0.009f),
+            gemm = ReferenceS5MegpoidGemmKernel,
+            statistics = ReferenceS5MegpoidStatisticsKernel,
+            eventControlForCategories2To13 = 0.75f
+        )
+
+        val pitchInputs = result.buildFramePitchInputs(
+            distributionWidth = 3,
+            minimumFrequencyHz = 100f,
+            maximumFrequencyHz = 1000f
+        )
+
+        assertEquals(54, result.frameAlignment!!.frameCount)
+        assertEquals(55, pitchInputs.frameCount)
+        assertEquals(55 * 3, pitchInputs.gaussianDistributionByFrame.size)
+    }
+
+    @Test
     fun keepsNativeFrameAlignmentAbsentWhenTheDescriptorCaptureHasNoPlus30Field() {
         val fixture = fixture()
         val result = fixture.session.process(
@@ -277,6 +378,13 @@ class PreparedMegpoidExplicitPhoneSequenceSessionTest {
         assertEquals(result.phoneFeatureMatrix.rowCount, result.featureEvents.size)
         assertThrows(IllegalStateException::class.java) {
             result.buildNativeTimedFrameInputMatrix()
+        }
+        assertThrows(IllegalStateException::class.java) {
+            result.buildFramePitchInputs(
+                distributionWidth = 4,
+                minimumFrequencyHz = 100f,
+                maximumFrequencyHz = 1000f
+            )
         }
     }
 

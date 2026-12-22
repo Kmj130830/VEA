@@ -177,6 +177,97 @@ class S5MegpoidRuntimeOptionsDescriptorTest {
     }
 
     @Test
+    fun loadsNativePhaseActivationFlagsAndCombinesTheirOrGate() {
+        val absent = S5MegpoidRuntimeOptionsDescriptor.from(tree())
+        assertFalse(absent.phaseTrackFlagAt1F70)
+        assertFalse(absent.phaseHistoryFlagAt1F71)
+        assertFalse(absent.phaseTrackFlagAt1F72)
+        assertFalse(absent.phaseTrackFlagAt1F73)
+        assertFalse(absent.phaseTrackPathEnabled)
+
+        val phase70 = S5MegpoidRuntimeOptionsDescriptor.from(tree(mapOf(
+            S5MegpoidRuntimeOptionKeys.PHASE_TRACK_FLAG_AT_1F70 to
+                S5ModelValue.BooleanValue(true)
+        )))
+        assertTrue(phase70.phaseTrackFlagAt1F70)
+        assertFalse(phase70.phaseHistoryFlagAt1F71)
+        assertTrue(phase70.phaseTrackPathEnabled)
+
+        val phase71 = S5MegpoidRuntimeOptionsDescriptor.from(tree(mapOf(
+            S5MegpoidRuntimeOptionKeys.PHASE_HISTORY_FLAG_AT_1F71 to
+                S5ModelValue.BooleanValue(true)
+        )))
+        assertTrue(phase71.phaseHistoryFlagAt1F71)
+        assertTrue(phase71.phaseTrackPathEnabled)
+
+        val phase72And73 = S5MegpoidRuntimeOptionsDescriptor.from(tree(mapOf(
+            S5MegpoidRuntimeOptionKeys.PHASE_TRACK_FLAG_AT_1F72 to
+                S5ModelValue.BooleanValue(true),
+            S5MegpoidRuntimeOptionKeys.PHASE_TRACK_FLAG_AT_1F73 to
+                S5ModelValue.BooleanValue(true)
+        )))
+        assertTrue(phase72And73.phaseTrackFlagAt1F72)
+        assertTrue(phase72And73.phaseTrackFlagAt1F73)
+        assertTrue(phase72And73.phaseTrackPathEnabled)
+    }
+
+    @Test
+    fun buildsExactFourFlagGateFromTheLoadedVtb2Properties() {
+        val disabled = S5MegpoidRuntimeOptionsDescriptor.from(tree())
+            .buildNativePhaseTrackGate()
+        assertFalse(disabled.phaseTrackingEnabled)
+        assertFalse(disabled.perStateTransformEnabled)
+
+        val phase70 = S5MegpoidRuntimeOptionsDescriptor.from(tree(mapOf(
+            S5MegpoidRuntimeOptionKeys.PHASE_TRACK_FLAG_AT_1F70 to
+                S5ModelValue.BooleanValue(true)
+        ))).buildNativePhaseTrackGate()
+        assertTrue(phase70.enabledAt1F70)
+        assertFalse(phase70.phaseHistoryFlagAt1F71)
+        assertTrue(phase70.phaseTrackingEnabled)
+        assertFalse(phase70.perStateTransformEnabled)
+
+        val phase71 = S5MegpoidRuntimeOptionsDescriptor.from(tree(mapOf(
+            S5MegpoidRuntimeOptionKeys.PHASE_HISTORY_FLAG_AT_1F71 to
+                S5ModelValue.BooleanValue(true)
+        ))).buildNativePhaseTrackGate()
+        assertTrue(phase71.phaseHistoryFlagAt1F71)
+        assertTrue(phase71.phaseTrackingEnabled)
+        assertTrue(phase71.perStateTransformEnabled)
+
+        val phase72And73 = S5MegpoidRuntimeOptionsDescriptor.from(tree(mapOf(
+            S5MegpoidRuntimeOptionKeys.PHASE_TRACK_FLAG_AT_1F72 to
+                S5ModelValue.BooleanValue(true),
+            S5MegpoidRuntimeOptionKeys.PHASE_TRACK_FLAG_AT_1F73 to
+                S5ModelValue.BooleanValue(true)
+        ))).buildNativePhaseTrackGate()
+        assertTrue(phase72And73.enabledAt1F72)
+        assertTrue(phase72And73.enabledAt1F73)
+        assertTrue(phase72And73.phaseTrackingEnabled)
+        assertFalse(phase72And73.perStateTransformEnabled)
+    }
+
+    @Test
+    fun enforcesNativePhaseOptionDependencyE101B() {
+        assertThrows(IllegalArgumentException::class.java) {
+            S5MegpoidRuntimeOptionsDescriptor.from(tree(mapOf(
+                S5MegpoidRuntimeOptionKeys.PHASE_TRACK_FLAG_AT_1F72 to
+                    S5ModelValue.BooleanValue(true),
+                S5MegpoidRuntimeOptionKeys.PHASE_TRACK_FLAG_AT_1F73 to
+                    S5ModelValue.BooleanValue(false)
+            )))
+        }
+
+        val valid = S5MegpoidRuntimeOptionsDescriptor.from(tree(mapOf(
+            S5MegpoidRuntimeOptionKeys.PHASE_TRACK_FLAG_AT_1F72 to
+                S5ModelValue.BooleanValue(true),
+            S5MegpoidRuntimeOptionKeys.PHASE_TRACK_FLAG_AT_1F73 to
+                S5ModelValue.BooleanValue(true)
+        )))
+        assertTrue(valid.phaseTrackPathEnabled)
+    }
+
+    @Test
     fun derivesTheActiveFourPartOutputHeadWidthFromMegpoidOptions() {
         val options = S5MegpoidRuntimeOptionsDescriptor.from(tree())
 
@@ -203,6 +294,58 @@ class S5MegpoidRuntimeOptionsDescriptorTest {
         )
         // Native stores D02 in an int-backed word, so 133.34 is narrowed to 133.
         assertEquals(listOf(1f, 1f, 1f, 0f), table.copyGains().copyOfRange(0, 4).toList())
+    }
+
+    @Test
+    fun buildsMultipartModulationFromTheNativeDelayedThetaAndF0Pair() {
+        val options = S5MegpoidRuntimeOptionsDescriptor.from(tree())
+        val delayed = S5MegpoidDelayedThetaCenterFrame(
+            thetaCenterRadians = 0.375f,
+            fundamentalFrequencyHz = 440f,
+            writtenSlot = 2,
+            thetaReadSlot = 1,
+            frequencyReadSlot = 0,
+            phaseHistoryFlagAt1F71 = true,
+            phaseOverrideFlagAtDb2 = false
+        )
+
+        val direct = options.buildMultipartOutputModulation(
+            positionCount = 513,
+            delayedThetaAndF0 = delayed
+        )
+        val scalarReference = options.buildMultipartOutputModulation(
+            positionCount = 513,
+            fundamentalFrequencyHz = delayed.fundamentalFrequencyHz,
+            thetaCenterRadians = delayed.thetaCenterRadians
+        )
+
+        assertEquals(4, direct.partCount)
+        assertEquals(513, direct.positionCount)
+        org.junit.Assert.assertArrayEquals(
+            scalarReference.copyPhaseLocations(),
+            direct.copyPhaseLocations(),
+            0f
+        )
+        org.junit.Assert.assertArrayEquals(
+            scalarReference.copyDistances(),
+            direct.copyDistances(),
+            0f
+        )
+        org.junit.Assert.assertArrayEquals(
+            scalarReference.copyGains(),
+            direct.copyGains(),
+            0f
+        )
+        org.junit.Assert.assertArrayEquals(
+            scalarReference.copyRotationReal(),
+            direct.copyRotationReal(),
+            0f
+        )
+        org.junit.Assert.assertArrayEquals(
+            scalarReference.copyNativeRotationSine(),
+            direct.copyNativeRotationSine(),
+            0f
+        )
     }
 
     @Test

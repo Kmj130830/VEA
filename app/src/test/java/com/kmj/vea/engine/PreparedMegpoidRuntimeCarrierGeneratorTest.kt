@@ -2,6 +2,7 @@ package com.kmj.vea.engine
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class PreparedMegpoidRuntimeCarrierGeneratorTest {
@@ -30,10 +31,34 @@ class PreparedMegpoidRuntimeCarrierGeneratorTest {
             nearestPartMaskEnabled = false,
             partModulationIdentifier = null
         )
+        // The pitch-control factory reads singerModel.tree for pitch_range,
+        // and the excitation factory reads the nested S5API runtime-options
+        // node for its model-owned FFT gate. Keep both real lookup paths present
+        // while omitting unrelated tensor payloads from this focused fixture.
+        val modelJson = """
+            {
+              "${S5MegpoidRuntimeModelPath.MODEL_CONTEXT_KEY}": {
+                "${S5MegpoidRuntimeModelPath.RESIDUAL_RUNTIME_CONFIG_KEY}": {
+                  "${S5MegpoidRuntimeModelPath.RUNTIME_OPTIONS_KEY}": {}
+                }
+              }
+            }
+        """.trimIndent()
+        val singerModel = S5ModelArchiveMember(
+            entryName = S5ModelArchive.AI_MEGPOID_MODEL,
+            magic = "M9P",
+            formatWord = 0L,
+            encodedSizeBytes = 0,
+            decodedJsonSizeBytes = modelJson.toByteArray().size,
+            sha256 = "test",
+            tree = S5ModelObjectTree.parseUtf8(modelJson)
+        )
         val modelPackage = S5VoicebankModelPackage(
             voicebankId = "test",
             componentId = "test",
-            models = S5ModelArchive(emptyMap())
+            models = S5ModelArchive(
+                mapOf(S5ModelArchive.AI_MEGPOID_MODEL to singerModel)
+            )
         )
         return PreparedMegpoidRuntime(
             modelPackage = modelPackage,
@@ -86,6 +111,85 @@ class PreparedMegpoidRuntimeCarrierGeneratorTest {
         channels = 32,
         positions = 8
     )
+
+    @Test
+    fun createsAnExplicitlySelectableNativeForwardRealFftKernelFromModelGeometry() {
+        val runtime = runtime()
+        val native = runtime.createNativeMegpoidForwardRealFftKernel()
+        val portable = S5MegpoidForwardRealFft(8)
+        val input = floatArrayOf(
+            0.25f, -0.5f, 0.75f, -1f, 1.25f, -1.5f, 1.75f, -2f
+        )
+
+        assertEquals(8, native.fftSize)
+        assertEquals(5, native.binCount)
+        org.junit.Assert.assertArrayEquals(
+            portable.transform(input),
+            native.transform(input),
+            1e-4f
+        )
+    }
+
+    @Test
+    fun wiresTheSelectedNativeForwardFftIntoThePitchPhaseSessionFactory() {
+        val runtime = runtime()
+        val nativeForward = runtime.createNativeMegpoidForwardRealFftKernel()
+        val phaseConfiguration = S5MegpoidNativePhaseTransformStateConfiguration.build(
+            S5MegpoidNativePhaseTransformConstructorArguments(
+                frameSampleCount = 4,
+                windowGeometry = 8,
+                fftSize = 8,
+                phaseScale = 32000f,
+                windowCoreLength = 8,
+                invertOddComplexBins = false,
+                windowShapeMode = 0,
+                interpolationShapeCount = 0,
+                nextStateIndex = 0,
+                recursiveFrequency = 0f,
+                recursiveMode = 0
+            )
+        )
+
+        val session = runtime.createNativeMegpoidPitchPhasePipelineSession(
+            historyDelayFrames = 2,
+            phaseTransformConfiguration = phaseConfiguration,
+            forwardFftKernel = nativeForward
+        )
+
+        assertEquals(0L, session.processedFrameCount)
+        assertEquals(0L, session.processedPhaseTransformFrameCount)
+    }
+
+    @Test
+    fun createsSelectableNativeInverseRealFftKernelFromLoadedSpectrumGeometry() {
+        val runtime = runtime()
+        val native = runtime.createNativeMegpoidInverseRealFftKernel()
+        val reference = S5MegpoidInverseRealFft(8)
+        val spectrum = FloatArray(10).also { it[0] = 8f }
+
+        assertEquals(8, native.fftSize)
+        assertEquals(5, native.binCount)
+        val actual = native.transform(spectrum)
+        val expected = reference.transform(spectrum).map { it * 8f }.toFloatArray()
+        org.junit.Assert.assertArrayEquals(expected, actual, 1.0e-4f)
+    }
+
+    @Test
+    fun createsNativeInverseSelectedSpectralOutputSessionWithoutChangingDefaultFactory() {
+        val runtime = runtime()
+        val portableSession = runtime.createSpectralOutputSession()
+        val nativeSession = runtime.createNativeMegpoidSpectralOutputSession()
+        val spectrum = FloatArray(10).also { it[0] = 16f }
+
+        assertEquals(0L, portableSession.processedFrameCount)
+        assertEquals(0L, nativeSession.processedFrameCount)
+
+        val output = nativeSession.processSpectrumFrame(spectrum)
+        assertEquals(4, output.size)
+        assertTrue(output.all { it.isFinite() })
+        assertEquals(1L, nativeSession.processedFrameCount)
+        assertEquals(0L, portableSession.processedFrameCount)
+    }
 
     @Test
     fun rejectsWrongMultipartCountBeforeAdvancingCarrierGenerator() {

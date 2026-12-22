@@ -26,6 +26,20 @@ class S5MegpoidAlternateSequenceTransitionPipelineTest {
         val calls: MutableList<BlockCall>
     )
 
+    private class RecordingAlternateKernel(
+        private val inputPositions: MutableList<Int>
+    ) : S5MegpoidAlternateProjectionKernel {
+        override fun project(
+            stage: S5MegpoidAlternateTemporalProjection,
+            input: FloatArray,
+            inputPositions: Int,
+            gemm: S5MegpoidGemmKernel
+        ): FloatArray {
+            this.inputPositions += inputPositions
+            return stage.project(input, inputPositions, gemm)
+        }
+    }
+
     private fun fixture(): Fixture {
         val channels = 32
         val dense = S5MegpoidDenseNormalizationStage(
@@ -90,13 +104,16 @@ class S5MegpoidAlternateSequenceTransitionPipelineTest {
     fun executesResidualRowsInNativeReverseOrderAndDoublesAtEveryAlternateStage() {
         val fixture = fixture()
         val inputPositions = fixture.pipeline.minimumInputPositionsForResidualHistory()
+        val alternateInputPositions = mutableListOf<Int>()
         val output = fixture.pipeline.run(
             input = FloatArray(fixture.pipeline.inputFeatures * inputPositions),
             inputPositions = inputPositions,
             gemm = ReferenceS5MegpoidGemmKernel,
-            statistics = ReferenceS5MegpoidStatisticsKernel
+            statistics = ReferenceS5MegpoidStatisticsKernel,
+            alternateKernel = RecordingAlternateKernel(alternateInputPositions)
         )
 
+        assertEquals(listOf(7, 14, 28), alternateInputPositions)
         assertEquals(
             listOf(
                 BlockCall(3, 0), BlockCall(3, 1),
@@ -109,6 +126,34 @@ class S5MegpoidAlternateSequenceTransitionPipelineTest {
         assertEquals(32, output.channels)
         assertEquals(56, output.positions)
         assertEquals(32 * 56, output.features.size)
+    }
+
+    @Test
+    fun runsTheCompleteNativeDenseInputFrameThroughTheVtb2Pipeline() {
+        val fixture = fixture()
+        val inputPositions = fixture.pipeline.minimumInputPositionsForResidualHistory()
+        val frame = S5MegpoidDenseInputFrameBuilder.build(
+            positions = inputPositions,
+            expectedInputFeatures = fixture.pipeline.inputFeatures,
+            orderedPrefixPairsInNativeOrder = listOf(
+                S5MegpoidDenseInputLanePair(
+                    firstLane = FloatArray(inputPositions) { 0.25f },
+                    secondLane = FloatArray(inputPositions) { -0.25f }
+                )
+            ),
+            phonePanelFeatureWidth = fixture.pipeline.inputFeatures - 2,
+            phonePanelFeatureMajor = FloatArray((fixture.pipeline.inputFeatures - 2) * inputPositions)
+        )
+
+        val output = fixture.pipeline.runDenseInputFrame(
+            inputFrame = frame,
+            gemm = ReferenceS5MegpoidGemmKernel,
+            statistics = ReferenceS5MegpoidStatisticsKernel
+        )
+
+        assertEquals(32, output.channels)
+        assertEquals(56, output.positions)
+        assertEquals(8, fixture.calls.size)
     }
 
     @Test

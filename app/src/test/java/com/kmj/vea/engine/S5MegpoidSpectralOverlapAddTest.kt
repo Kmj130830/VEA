@@ -78,6 +78,50 @@ class S5MegpoidSpectralOverlapAddTest {
     }
 
     @Test
+    fun processSpectrumUsesAnInjectedNativeInverseFftKernel() {
+        val fftSize = 8
+        val nativeInverse = S5MegpoidNativeInverseRealFftAdapter(
+            fftSize = fftSize,
+            plan = S5MegpoidNativeFftPlanDescriptorBuilder.build(fftSize),
+            complexKernel = S5MegpoidNativeFftComplexDirectionKernelSelector
+        )
+        val overlap = S5MegpoidSpectralOverlapAdd(
+            parameters(
+                outputSamples = 4,
+                geometry = 8,
+                fftSize = fftSize,
+                windowOffset = 0,
+                overlapCount = 1,
+                ringMask = 0
+            ),
+            inverseFft = nativeInverse
+        )
+        val dcSpectrum = FloatArray(fftSize + 2)
+        dcSpectrum[0] = fftSize.toFloat()
+
+        val output = overlap.processSpectrum(dcSpectrum)
+
+        // FUN_18012c740 applies 1/N to the raw inverse frame before windowing.
+        output.forEach { assertEquals(1f, it, 1.0e-4f) }
+    }
+
+    @Test
+    fun rejectsInjectedInverseKernelWithMismatchedFftGeometry() {
+        val wrongKernel = S5MegpoidNativeInverseRealFftAdapter(
+            fftSize = 16,
+            plan = S5MegpoidNativeFftPlanDescriptorBuilder.build(16),
+            complexKernel = S5MegpoidNativeFftComplexDirectionKernelSelector
+        )
+
+        assertThrows(IllegalArgumentException::class.java) {
+            S5MegpoidSpectralOverlapAdd(
+                parameters(fftSize = 8),
+                inverseFft = wrongKernel
+            )
+        }
+    }
+
+    @Test
     fun rightAlignsPartialNativeOverlapSegmentsInOutputBlock() {
         val overlap = S5MegpoidSpectralOverlapAdd(
             parameters(

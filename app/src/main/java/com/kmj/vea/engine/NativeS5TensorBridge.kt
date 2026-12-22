@@ -334,6 +334,114 @@ object NativeS5TensorBridge {
     }
 
     /**
+     * Converts VTMG [bank][input][paddedOutput] storage into row-major
+     * [bank][output][input] matrices used by the native GEMM bridge.
+     */
+    fun convertVtmgBankWeightsForV0Naive(
+        packedWeights: FloatArray,
+        outputFeatures: Int,
+        inputFeatures: Int,
+        paddedOutputFeatures: Int,
+        banks: Int
+    ): FloatArray {
+        check(loaded) { "Native S5 tensor library is not loaded." }
+        require(outputFeatures > 0 && inputFeatures > 0 && banks > 0)
+        require(paddedOutputFeatures >= outputFeatures && paddedOutputFeatures % 8 == 0)
+        val expectedSource = banks.toLong() * inputFeatures.toLong() * paddedOutputFeatures.toLong()
+        val expectedDestination = banks.toLong() * outputFeatures.toLong() * inputFeatures.toLong()
+        require(expectedSource == packedWeights.size.toLong()) {
+            "Packed VTMG matrix length does not match its dimensions."
+        }
+        require(expectedDestination <= Int.MAX_VALUE.toLong()) {
+            "Converted GEMM weights exceed the supported array size."
+        }
+        require(packedWeights.all { it.isFinite() }) {
+            "Packed VTMG weights contain a non-finite value."
+        }
+        return nativeVtmgBankToV0NaiveA(
+            packedWeights, outputFeatures, inputFeatures, paddedOutputFeatures, banks
+        ) ?: throw IllegalArgumentException("Could not convert VTMG weights to v0_naive layout.")
+    }
+
+    /**
+     * Executes S5API C72D0: endpoint-clamped 2x interpolation followed by
+     * a three-tap projection. Input/output tensors are channel-major.
+     */
+    fun applyUpsample2Conv3Projection(
+        input: FloatArray,
+        weights: FloatArray,
+        bias: FloatArray?,
+        inputChannels: Int,
+        outputChannels: Int,
+        positions: Int
+    ): FloatArray {
+        check(loaded) { "Native S5 tensor library is not loaded." }
+        require(inputChannels > 0 && outputChannels > 0 && positions > 0)
+        val expectedInput = inputChannels.toLong() * positions.toLong()
+        val expectedWeights = outputChannels.toLong() * inputChannels.toLong() * 3L
+        val expectedOutput = outputChannels.toLong() * positions.toLong() * 2L
+        require(expectedInput == input.size.toLong()) {
+            "Input length does not match [inputChannel][position]."
+        }
+        require(expectedWeights == weights.size.toLong()) {
+            "Weight length does not match [outputChannel][inputChannel*3]."
+        }
+        require(bias == null || bias.size == outputChannels) {
+            "Bias must contain one value per output channel."
+        }
+        require(expectedOutput <= Int.MAX_VALUE.toLong()) {
+            "Upsample projection output exceeds the supported array size."
+        }
+        require(input.all { it.isFinite() } && weights.all { it.isFinite() } &&
+            (bias == null || bias.all { it.isFinite() })) {
+            "Upsample projection parameters contain a non-finite value."
+        }
+        return nativeUpsample2Conv3Projection(
+            input, weights, bias, inputChannels, outputChannels, positions
+        ) ?: throw IllegalArgumentException("S5 2x upsample/3-tap projection failed.")
+    }
+
+    /**
+     * Executes S5API C5440: zero-padded stride-two Conv1D.
+     * Output length follows the recovered native kernel-width expression.
+     */
+    fun applyStride2Conv1dProjection(
+        input: FloatArray,
+        weights: FloatArray,
+        bias: FloatArray?,
+        inputChannels: Int,
+        outputChannels: Int,
+        positions: Int,
+        kernelWidth: Int
+    ): FloatArray {
+        check(loaded) { "Native S5 tensor library is not loaded." }
+        require(inputChannels > 0 && outputChannels > 0 && positions > 0 && kernelWidth > 0)
+        val expectedInput = inputChannels.toLong() * positions.toLong()
+        val expectedWeights = outputChannels.toLong() * inputChannels.toLong() * kernelWidth.toLong()
+        val outputPositions = (positions.toLong() - (kernelWidth.toLong() % 2L)) / 2L + 1L
+        val expectedOutput = outputChannels.toLong() * outputPositions
+        require(expectedInput == input.size.toLong()) {
+            "Input length does not match [inputChannel][position]."
+        }
+        require(expectedWeights == weights.size.toLong()) {
+            "Weight length does not match [outputChannel][inputChannel][kernelTap]."
+        }
+        require(bias == null || bias.size == outputChannels) {
+            "Bias must contain one value per output channel."
+        }
+        require(expectedOutput in 1..Int.MAX_VALUE.toLong()) {
+            "Stride-2 Conv1D output exceeds the supported array size."
+        }
+        require(input.all { it.isFinite() } && weights.all { it.isFinite() } &&
+            (bias == null || bias.all { it.isFinite() })) {
+            "Stride-2 projection parameters contain a non-finite value."
+        }
+        return nativeStride2Conv1dProjection(
+            input, weights, bias, inputChannels, outputChannels, positions, kernelWidth
+        ) ?: throw IllegalArgumentException("S5 stride-2 Conv1D projection failed.")
+    }
+
+    /**
      * Runs the banked linear projection recovered in FUN_1800c6390.
      * Weights are [bank][outputFeature][inputFeature]; input is [inputFeature][position].
      * Output is [outputFeature][position][bank]. Bias may be null.
@@ -523,6 +631,21 @@ object NativeS5TensorBridge {
         projectWeights: FloatArray, residualInput: FloatArray,
         residualScale: FloatArray, residualBias: FloatArray?,
         channels: Int, positions: Int, expandedFeatures: Int, epsilon: Float
+    ): FloatArray?
+    private external fun nativeVtmgBankToV0NaiveA(
+        packedWeights: FloatArray,
+        outputFeatures: Int,
+        inputFeatures: Int,
+        paddedOutputFeatures: Int,
+        banks: Int
+    ): FloatArray?
+    private external fun nativeUpsample2Conv3Projection(
+        input: FloatArray, weights: FloatArray, bias: FloatArray?,
+        inputChannels: Int, outputChannels: Int, positions: Int
+    ): FloatArray?
+    private external fun nativeStride2Conv1dProjection(
+        input: FloatArray, weights: FloatArray, bias: FloatArray?,
+        inputChannels: Int, outputChannels: Int, positions: Int, kernelWidth: Int
     ): FloatArray?
     private external fun nativeApplyBankedLinear(
         weights: FloatArray, weightRowStride: Int, weightBankStride: Int,

@@ -92,6 +92,24 @@ class S5MegpoidNativePhoneCategoryIndexTest {
     }
 
     @Test
+    fun validatesDescriptorWidthAgainstMaximumNativeCategoryIdPlusOne() {
+        val index = S5MegpoidNativePhoneCategoryIndex.fromSelectedModelContext(
+            contextWithMap("""{"sil":0,"br":1,"N":136}""")
+        )
+
+        assertEquals(3, index.size)
+        assertEquals(136, index.maximumCategoryIndex)
+        assertEquals(137, index.categoryWidth)
+        index.requireCategoryWidthMatches(137)
+        assertThrows(IllegalArgumentException::class.java) {
+            index.requireCategoryWidthMatches(136)
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            index.requireCategoryWidthMatches(14)
+        }
+    }
+
+    @Test
     fun resolvesNativeLabelsInTheSameOrderAsTheVendorLookup() {
         val index = S5MegpoidNativePhoneCategoryIndex.fromSelectedModelContext(
             contextWithMap(

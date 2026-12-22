@@ -45,19 +45,23 @@ data class S5MegpoidOverlapAddParameters(
  * Stateful spectral-frame inverse transform and overlap-add stage.
  *
  * This ports the observed buffer flow in FUN_18012c740:
- *   1. inverse-transform one-sided complex spectrum to N real samples;
- *   2. normalize the frame by N (performed by S5MegpoidInverseRealFft);
- *   3. apply the frame window and store it in the current circular-ring slot;
+ *   1. inverse-transform one-sided complex spectrum to N real samples using
+ *      the injected inverse kernel (portable normalized by default; native
+ *      adapter preserves the raw FUN_180040630 scale);
+ *   2. apply the frame window and store it in the current circular-ring slot;
  *   4. advance the ring cursor;
  *   5. accumulate the configured newest-to-oldest ring contributions into
  *      outputSamples samples using the descriptor's geometry fields;
  *   6. apply the output window.
  *
- * The two windows and raw geometry fields must come from a verified native
- * transform descriptor. This class does not synthesize their values.
+ * The inverse kernel may be the portable normalized reference or an injected
+ * native adapter. The two windows and raw geometry fields must come from a
+ * verified native transform descriptor; this class does not synthesize them.
  */
 class S5MegpoidSpectralOverlapAdd(
-    parameters: S5MegpoidOverlapAddParameters
+    parameters: S5MegpoidOverlapAddParameters,
+    private val inverseFft: S5MegpoidInverseRealFftKernel =
+        S5MegpoidInverseRealFft(parameters.fftSize)
 ) {
     private val outputSamples = parameters.outputSamples
     private val geometryParameterAt04 = parameters.geometryParameterAt04
@@ -68,8 +72,17 @@ class S5MegpoidSpectralOverlapAdd(
     private val alternatingBinSignAt90 = parameters.alternatingBinSignAt90
     private val frameWindow = parameters.frameWindow.copyOf()
     private val outputWindow = parameters.outputWindow.copyOf()
-    private val inverseFft = S5MegpoidInverseRealFft(fftSize)
     private val ring = FloatArray(checkedProduct(parameters.ringSlotCount, fftSize))
+
+    init {
+        require(inverseFft.fftSize == fftSize && inverseFft.binCount == fftSize / 2 + 1) {
+            "The injected inverse FFT kernel does not match the overlap-add FFT geometry."
+        }
+        require(inverseFft.postTransformScale.isFinite() &&
+            inverseFft.postTransformScale > 0f) {
+            "The inverse FFT post-transform scale must be finite and positive."
+        }
+    }
 
     /** Number of samples emitted by each processSpectrum/processFrame call. */
     val outputSampleCount: Int get() = outputSamples
@@ -81,8 +94,19 @@ class S5MegpoidSpectralOverlapAdd(
 
     /** Converts model-produced complex bins and emits one output block. */
     @Synchronized
-    fun processSpectrum(interleavedSpectrum: FloatArray): FloatArray =
-        processFrame(inverseFft.transform(interleavedSpectrum, alternatingBinSignAt90))
+    fun processSpectrum(interleavedSpectrum: FloatArray): FloatArray {
+        val inverseFrame = inverseFft.transform(
+            interleavedSpectrum,
+            alternatingBinSignAt90
+        )
+        val scale = inverseFft.postTransformScale
+        val outputFrame = if (scale == 1f) {
+            inverseFrame
+        } else {
+            FloatArray(fftSize) { sample -> inverseFrame[sample] * scale }
+        }
+        return processFrame(outputFrame)
+    }
 
     /**
      * Accepts an already inverse-transformed N-sample frame.
