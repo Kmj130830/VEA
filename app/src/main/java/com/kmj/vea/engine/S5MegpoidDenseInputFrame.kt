@@ -15,14 +15,6 @@ data class S5MegpoidDenseInputLanePair(
 )
 
 /**
- * Immutable snapshot of the complete VTB2 Dense input in native GEMM layout:
- * [inputFeature][sequencePosition].
- *
- * Native FUN_1800c7ad0 appends its enabled one-dimensional prefix lanes first
- * and copies the +0x4B8 phone panel last. FUN_1800c5260 passes this buffer as
- * GEMM B=[K][N], with K=inputFeatures and N=sequence positions.
- */
-/**
  * One VTB2 +0xD0E part record's interleaved float payload.
  *
  * Native FUN_1800c7ad0 reads one float pointer from each 0x18-byte record and
