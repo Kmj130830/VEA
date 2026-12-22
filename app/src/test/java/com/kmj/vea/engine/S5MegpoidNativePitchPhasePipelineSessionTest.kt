@@ -1,5 +1,10 @@
 package com.kmj.vea.engine
 
+import com.kmj.vea.data.PitchPoint
+import com.kmj.vea.data.VeaClip
+import com.kmj.vea.data.VeaNote
+import com.kmj.vea.data.VeaProject
+import com.kmj.vea.data.VeaTrack
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertThrows
@@ -369,6 +374,80 @@ class S5MegpoidNativePitchPhasePipelineSessionTest {
         }
         assertEquals(3L, batchSession.processedFrameCount)
         assertEquals(3L, batchSession.processedPhaseTransformFrameCount)
+    }
+
+    @Test
+    fun scheduledNotePitchPointsFlowThroughPitchAndPhaseFrames() {
+        val track = VeaTrack(
+            id = "pitch-track",
+            name = "Pitch automation",
+            clips = listOf(
+                VeaClip(
+                    id = "pitch-clip",
+                    name = "Pitch curve",
+                    startBar = 1,
+                    lengthBars = 1,
+                    notes = listOf(
+                        VeaNote(
+                            id = "bent-note",
+                            startTick = 480,
+                            lengthTick = 480,
+                            pitch = 69,
+                            lyric = "ら",
+                            phoneme = "r a",
+                            pitchPoints = listOf(
+                                PitchPoint(0, -25),
+                                PitchPoint(240, 45),
+                                PitchPoint(480, -10)
+                            )
+                        )
+                    )
+                )
+            )
+        )
+        val schedule = VsmMidiInputScheduler.schedule(VeaProject(bpm = 120), track)
+        val scheduledNote = schedule.chunks.flatMap { it.noteStarts }.single()
+        val pitchWindow = VsmComposedNotePitchFrameBuilder.buildForScheduledNote(
+            note = scheduledNote,
+            tempoMap = VsmTempoMap(),
+            windowStartFrameIndex = 172L,
+            frameCount = 87,
+            providerPitchContributionCentsByFrame = FloatArray(260)
+        )
+        val modelBounds = S5MegpoidFramePitchBounds(
+            minimumPitchCents = -1049f,
+            maximumPitchCents = 1200f,
+            minimumAllowedPitchCents = -3600f,
+            maximumAllowedPitchCents = 1200f
+        )
+        val expectedF0 = pitchWindow.copyComposedFundamentalFrequencyHz(modelBounds)
+
+        val session = S5MegpoidNativePitchPhasePipelineSession(
+            pitchControlSession = pitchControlSession(),
+            phaseTransformSession = phaseTransformSession()
+        )
+        val frames = session.processComposedPitchWindow(
+            pitchWindow = pitchWindow,
+            phaseHistoryFlagAt1F71 = true,
+            phaseOverrideFlagAtDb2 = false,
+            phaseTransformSelectors = IntArray(pitchWindow.frameCount) { 3 }
+        )
+
+        assertEquals(87, frames.size)
+        assertEquals(-25f, frames.first().pitchControl.clampedPitchCents, 0f)
+        assertEquals(45f, frames[43].pitchControl.clampedPitchCents, 0f)
+        assertEquals(-10f, frames.last().pitchControl.clampedPitchCents, 0f)
+
+        for (index in frames.indices) {
+            assertEquals(expectedF0[index], frames[index].pitchControl.fundamentalFrequencyHz, 0f)
+            assertEquals(
+                frames[index].pitchControl.fundamentalFrequencyHz,
+                frames[index].phaseTransform!!.currentFrequencyHz,
+                0f
+            )
+        }
+        assertEquals(87L, session.processedFrameCount)
+        assertEquals(87L, session.processedPhaseTransformFrameCount)
     }
 
     @Test
