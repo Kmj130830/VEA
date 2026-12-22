@@ -609,7 +609,7 @@ public class ExportS5RendererPath extends GhidraScript {
                         operand.contains("[rsp") || operand.contains("[rbp")) continue;
                     String displacement = null;
                     for (String candidate : vtb2InputOffsets) {
-                        if (operand.matches(".*\\\\+\\\\s*" + candidate.substring(1) +
+                        if (operand.matches(".*\\+\\s*" + candidate.substring(1) +
                             "(?![0-9a-f]).*")) {
                             displacement = candidate;
                             break;
@@ -638,8 +638,8 @@ public class ExportS5RendererPath extends GhidraScript {
                     if (vtb2InputAccessCount <= 1200) {
                         out.printf("| %s | %s | %s | %s | %s | %s | %s |%n",
                             ins.getAddress(), containing.getName(), containing.getEntryPoint(),
-                            access, displacement, operands[operandIndex].replace("|", "\\\\|"),
-                            assembly.replace("|", "\\\\|"));
+                            access, displacement, operands[operandIndex].replace("|", "\\|"),
+                            assembly.replace("|", "\\|"));
                     }
                 }
             }
