@@ -138,6 +138,8 @@ class S5MegpoidDenseInputFrameBuilderTest {
                 phonePanelFeatureMajor = floatArrayOf()
             )
         }
+    }
+
     @Test
     fun deinterleavesOrderedPartRecordsAppliesNativeScaleAndAppendsTrailingPair() {
         val frame = S5MegpoidDenseInputFrameBuilder.buildFromInterleavedPartRecords(
@@ -230,7 +232,5 @@ class S5MegpoidDenseInputFrameBuilderTest {
                 phonePanelFeatureMajor = FloatArray(2)
             )
         }
-    }
-
     }
 }
