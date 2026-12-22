@@ -2378,6 +2378,31 @@ public class ExportS5RendererPath extends GhidraScript {
         println("S5API renderer deep report written: " + output.getAbsolutePath());
     }
 
+    /**
+     * Excludes direct RSP/RBP-relative stack locals from object-field scans.
+     * This is intentionally conservative: register aliases derived from the
+     * stack pointer are not classified here and remain unfiltered candidates.
+     */
+    private boolean isStackFrameDisplacement(
+        Function function,
+        Instruction instruction,
+        long displacement
+    ) {
+        for (int operand = 0; operand < instruction.getNumOperands(); operand++) {
+            Object[] objects = instruction.getOpObjects(operand);
+            for (Object object : objects) {
+                if (!(object instanceof ghidra.program.model.lang.Register)) continue;
+                String registerName =
+                    ((ghidra.program.model.lang.Register)object).getName().toUpperCase();
+                if ("RSP".equals(registerName) || "RBP".equals(registerName) ||
+                    "ESP".equals(registerName) || "EBP".equals(registerName)) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
     private String parameters(Function f) {
         StringBuilder b = new StringBuilder();
         ghidra.program.model.listing.Parameter[] ps = f.getParameters();
