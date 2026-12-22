@@ -71,6 +71,37 @@ internal class VsmComposedNotePitchFrameSnapshot(
         )
         S5MegpoidFramePitchConverter.fromPitchCents(callbackPitchCents, bounds)
     }
+
+    /**
+     * Diagnostic view of one composed pitch frame.
+     *
+     * Unlike the callback-compatible conversion above, this helper retains a
+     * missing DirectPitches frame as null instead of applying the native
+     * callback's -6900-cent fallback. It is suitable for analysis/display, not
+     * as a replacement for the render callback input.
+     */
+    fun fundamentalFrequencyHzAt(
+        frameIndex: Int,
+        bounds: S5MegpoidFramePitchBounds
+    ): Float? {
+        require(frameIndex in 0 until frameCount) {
+            "Composed Note pitch frame index is outside the captured window."
+        }
+        val pitchCents = composedPitch[frameIndex]
+        if (pitchCents.toRawBits() ==
+            VsmComposedNotePitchFrameBuilder.NATIVE_MISSING_DIRECT_PITCH.toRawBits()
+        ) {
+            return null
+        }
+        return S5MegpoidFramePitchConverter.fromPitchCents(pitchCents, bounds)
+    }
+
+    /** Converts the diagnostic lane while preserving missing frames as null. */
+    fun copyFundamentalFrequencyHzByFrame(
+        bounds: S5MegpoidFramePitchBounds
+    ): List<Float?> = List(frameCount) { frameIndex ->
+        fundamentalFrequencyHzAt(frameIndex, bounds)
+    }
 }
 
 /**
