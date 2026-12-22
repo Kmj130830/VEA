@@ -1082,6 +1082,16 @@ Android now has a native-layout input value boundary:
 - `S5MegpoidAlternateSequenceTransitionPipeline.runDenseInputFrame()`
   passes this complete shape-checked frame into the actual Dense →
   Temporal → Alternate → Residual sequence.
+- `S5MegpoidModelOperatorPreparation` now exposes
+  `buildDenseInputFrame()` and
+  `buildDenseInputFrameFromPartRecords()`; both obtain K from the selected
+  model's actual Dense weight tensor instead of accepting a guessed width.
+- Its `runDenseInputFrameThroughVtb2()` preflights the temporal/alternate
+  position geometry and the selected 513-bin spectral minimum before touching
+  residual history, then executes the loaded Dense/Temporal/Alternate/eight
+  Residual blocks and validates the returned [32][positions] tensor.
+  This is a VTB2 graph execution entry point; it does not yet run the
+  multipart head, carrier fusion or PCM output.
 - `buildFromInterleavedPartRecords()` ports the +0xd00 >= 2 branch:
   it splits each interleaved part payload into even/odd lanes, applies the
   native scale only when the caller says the +0xd5b flag is enabled, appends
