@@ -96,6 +96,27 @@ class VsmComposedNotePitchFrameBuilderTest {
     }
 
     @Test
+    fun diagnosticF0ViewPreservesMissingPitchFramesAsNull() {
+        val sentinel = VsmComposedNotePitchFrameBuilder.NATIVE_MISSING_DIRECT_PITCH
+        val snapshot = VsmComposedNotePitchFrameBuilder.build(
+            noteMidiPitch = 69,
+            directPitchCentsByWindowFrame = floatArrayOf(0f, sentinel, 1200f),
+            windowStartFrameIndex = 0L,
+            providerPitchContributionCentsByFrame = FloatArray(0)
+        )
+        val bounds = S5MegpoidFramePitchBounds(
+            minimumPitchCents = 0f,
+            maximumPitchCents = 1200f,
+            minimumAllowedPitchCents = -3600f,
+            maximumAllowedPitchCents = 1200f
+        )
+
+        assertEquals(listOf(440f, null, 880f), snapshot.copyFundamentalFrequencyHzByFrame(bounds))
+        assertEquals(null, snapshot.fundamentalFrequencyHzAt(1, bounds))
+        assertEquals(sentinel.toRawBits(), snapshot.copyComposedPitchCents()[1].toRawBits())
+    }
+
+    @Test
     fun convertsComposedPitchFramesToHzAfterNativeCallbackClamp() {
         val sentinel = VsmComposedNotePitchFrameBuilder.NATIVE_MISSING_DIRECT_PITCH
         val snapshot = VsmComposedNotePitchFrameBuilder.build(
