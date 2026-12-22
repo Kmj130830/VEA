@@ -54,11 +54,11 @@ internal class VsmComposedNotePitchFrameSnapshot(
      * Converts the composed Note-state pitch lane to the native excitation F0
      * domain using the selected model's active pitch-range bounds.
      *
-     * The native -Float.MAX_VALUE missing-pitch cents sentinel is intentionally
-     * passed through the same converter as every other value. Its power-of-two
-     * conversion underflows to 0 Hz, and the native sub-40-Hz rule bypasses
-     * the pitch clamp. Callers that need to distinguish a missing point must
-     * inspect copyComposedPitchCents() before converting.
+     * The native callback first clamps every cents value to [-6900, 6200]. Thus
+     * the -Float.MAX_VALUE missing-pitch sentinel becomes -6900 cents before
+     * F0 conversion; the resulting sub-40-Hz value bypasses the F0 bounds.
+     * Callers that need to distinguish a missing point must inspect
+     * copyComposedPitchCents() before converting.
      *
      * This does not align the Note-state frame origin with the separate 0x58
      * timed-phone pitch track or bind either lane to a renderer stage.
@@ -66,7 +66,10 @@ internal class VsmComposedNotePitchFrameSnapshot(
     fun copyComposedFundamentalFrequencyHz(
         bounds: S5MegpoidFramePitchBounds = S5MegpoidFramePitchBounds.DEFAULT
     ): FloatArray = FloatArray(composedPitch.size) { index ->
-        S5MegpoidFramePitchConverter.fromPitchCents(composedPitch[index], bounds)
+        val callbackPitchCents = S5MegpoidRegionFrameStateBuilder.clampPitchCents(
+            composedPitch[index]
+        )
+        S5MegpoidFramePitchConverter.fromPitchCents(callbackPitchCents, bounds)
     }
 }
 
