@@ -42,7 +42,15 @@ public class ExportS5RendererPath extends GhidraScript {
         // Prioritize the phone-feature render-context owner and its category
         // tree builder before the broader generic frame call closure can fill
         // the bounded selection set.
-        String[] priorityPhoneContextSeeds = {"1800591d0", "180050aa0"};
+        String[] priorityPhoneContextSeeds = {
+            "1800591d0", "180050aa0",
+            // The +0x4B8 panel's float/half projection weights are loaded by
+            // FUN_1800ced10. Keep its tensor converter and exact typed-value
+            // extraction helpers in the bounded report before the broad closure.
+            "1800ced10", "180131320", "1800be330", "1800c0960",
+            "1800b6a20", "1800db910", "1800dbad0", "1800e7320",
+            "1800dc260", "18007b870"
+        };
         for (String seedHex : priorityPhoneContextSeeds) {
             Function seed = currentProgram.getFunctionManager().getFunctionAt(toAddr(seedHex));
             if (seed == null) {
@@ -522,6 +530,16 @@ public class ExportS5RendererPath extends GhidraScript {
                 {"1800cdbb0", "renderer-root copy constructor"},
                 {"1800af170", "renderer-root model configuration loader"},
                 {"1800af230", "renderer-root option/state setter"},
+                {"1800ced10", "model configuration tensor and projection-weight loader"},
+                {"180131320", "float-to-half projection-weight converter"},
+                {"1800be330", "temporary model tensor value materializer"},
+                {"1800c0960", "model property value lookup"},
+                {"1800b6a20", "model numeric property decoder"},
+                {"1800db910", "projection tensor property-key resolver"},
+                {"1800dbad0", "projection branch option-key resolver"},
+                {"1800e7320", "projection tensor key resolver"},
+                {"1800dc260", "required model property presence check"},
+                {"18007b870", "activation/vector workspace resize helper"},
                 {"180131fa0", "renderer state producer candidate"},
                 {"18008e350", "render-context and model descriptor builder"},
                 {"180068190", "named VTMG projection descriptor loader"},
