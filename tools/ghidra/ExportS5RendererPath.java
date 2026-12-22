@@ -324,6 +324,116 @@ public class ExportS5RendererPath extends GhidraScript {
             out.println("- Pointer identity is still unproven until each caller's argument setup is traced against the c7ad0 render-root argument.");
             out.println();
 
+            out.println("## Instruction windows for the VTB2 +0x4B8 phone-panel member");
+            out.println();
+            out.println("The renderer-root constructor zeroes the three-qword member at +0x4B8, and its copy constructor does not copy that member. FUN_1800d5a00 contains one address-forming instruction at 0x1800d63db. Preserve the exact neighboring instructions to identify which helper receives that member address and whether it is a descriptor read, allocation, copy, or value producer.");
+            out.println();
+            String[][] vtb2PhonePanelSites = {
+                {"1800d63db", "FUN_1800d5a00 root +0x4B8 address formation"},
+                {"1800c9f2f", "FUN_1800c7ad0 phone panel pointer read"},
+                {"1800ca48e", "FUN_1800c7ad0 alternate phone panel pointer read"},
+                {"1800ca4df", "FUN_1800c7ad0 phone panel pointer use"},
+                {"1800ca80a", "FUN_1800c7ad0 phone panel memcpy source"}
+            };
+            for (String[] target : vtb2PhonePanelSites) {
+                monitor.checkCancelled();
+                Address focusAddress = toAddr(target[0]);
+                Instruction focus = currentProgram.getListing().getInstructionAt(focusAddress);
+                Function owner = currentProgram.getFunctionManager().getFunctionContaining(focusAddress);
+                out.println("### " + target[1] + " at " + focusAddress);
+                out.println();
+                if (focus == null || owner == null) {
+                    out.println("Instruction/function not recovered.");
+                    out.println();
+                    continue;
+                }
+                out.println("- Function: " + owner.getName() + " at " + owner.getEntryPoint());
+                out.println("- Focus instruction: `" + focus.toString() + "`");
+                out.println();
+                out.println("```asm");
+                InstructionIterator window = currentProgram.getListing()
+                    .getInstructions(owner.getBody(), true);
+                ArrayDeque<Instruction> preceding = new ArrayDeque<>();
+                boolean found = false;
+                int afterCount = 0;
+                while (window.hasNext()) {
+                    monitor.checkCancelled();
+                    Instruction ins = window.next();
+                    if (!found) {
+                        if (ins.getAddress().equals(focusAddress)) {
+                            for (Instruction prior : preceding) {
+                                out.println(prior.getAddress() + "  " + prior.toString());
+                            }
+                            out.println(ins.getAddress() + "  " + ins.toString() + "  ; <== focus");
+                            found = true;
+                        } else {
+                            preceding.addLast(ins);
+                            while (preceding.size() > 28) preceding.removeFirst();
+                        }
+                    } else {
+                        out.println(ins.getAddress() + "  " + ins.toString());
+                        afterCount++;
+                        if (afterCount >= 36) break;
+                    }
+                }
+                out.println("```");
+                out.println();
+            }
+
+            out.println("## Direct callers and implementation of vector helpers used by the phone-panel path");
+            out.println();
+            out.println("| Target | Function | Entry | Direct caller | Call site |");
+            out.println("|---:|---|---:|---|---:|");
+            String[][] vtb2PanelVectorHelpers = {
+                {"1800151c0", "three-qword vector constructor/destructor helper"},
+                {"18001a840", "three-qword float-vector copy helper"},
+                {"1800c0290", "generic small-state copy helper"},
+                {"1800c03a0", "generic state copy helper"},
+                {"18005cba0", "descriptor-to-local-buffer preparation helper"},
+                {"18018518a", "native float-array copy helper"}
+            };
+            for (String[] target : vtb2PanelVectorHelpers) {
+                Address targetAddress = toAddr(target[0]);
+                Function targetFunction =
+                    currentProgram.getFunctionManager().getFunctionAt(targetAddress);
+                if (targetFunction == null) {
+                    targetFunction = currentProgram.getFunctionManager()
+                        .getFunctionContaining(targetAddress);
+                }
+                if (targetFunction != null &&
+                    !selected.containsKey(targetFunction.getEntryPoint()) &&
+                    selected.size() < MAX_FUNCTIONS) {
+                    selected.put(targetFunction.getEntryPoint(), targetFunction);
+                    queue.addLast(new Work(targetFunction, 0));
+                }
+                ReferenceIterator refs =
+                    currentProgram.getReferenceManager().getReferencesTo(targetAddress);
+                int callerCount = 0;
+                while (refs.hasNext()) {
+                    monitor.checkCancelled();
+                    Reference ref = refs.next();
+                    if (!ref.getReferenceType().isCall()) continue;
+                    Function caller = currentProgram.getFunctionManager()
+                        .getFunctionContaining(ref.getFromAddress());
+                    if (caller == null) continue;
+                    callerCount++;
+                    if (!selected.containsKey(caller.getEntryPoint()) &&
+                        selected.size() < MAX_FUNCTIONS) {
+                        selected.put(caller.getEntryPoint(), caller);
+                        queue.addLast(new Work(caller, 0));
+                    }
+                    out.printf("| %s | %s | %s | %s | %s |%n",
+                        target[1], targetAddress, targetFunction == null ? "not recovered" :
+                            targetFunction.getName(), caller.getName(), ref.getFromAddress());
+                }
+                if (callerCount == 0) {
+                    out.printf("| %s | %s | %s | no direct caller recovered | - |%n",
+                        target[1], targetAddress,
+                        targetFunction == null ? "not recovered" : targetFunction.getName());
+                }
+            }
+            out.println();
+
             out.println("## Spectral output and transform-state construction cross-references");
             out.println();
             out.println("| Target address | Recovered target | Direct caller | Call site |");
