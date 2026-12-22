@@ -71,8 +71,8 @@ class S5MegpoidPhonePanelHalfProjectionWeights(
  * Portable reference for the half-float phone-panel projection.
  *
  * It reproduces the recovered tensor geometry and scalar mathematical
- * operation:
- *   panel[o] = sum_k(float16(weights[o,k]) * activation[k])
+ * operation over the full padded workspace:
+ *   panel[o] = sum_k(float16(weights[o,k]) * activationWorkspace[k])
  * followed by the optional +0x120 additive lane and optional tanhf.
  *
  * Native FUN_180131220 uses F16C/AVX vector accumulation and a particular
@@ -82,17 +82,17 @@ class S5MegpoidPhonePanelHalfProjectionWeights(
 object S5MegpoidPhonePanelProjectionReference {
     fun project(
         weights: S5MegpoidPhonePanelHalfProjectionWeights,
-        activation: FloatArray,
+        activationWorkspace: FloatArray,
         additiveLaneEnabled: Boolean = false,
         additiveLane: FloatArray? = null,
         tanhEnabled: Boolean = false
     ): FloatArray {
         val shape = weights.shape
-        require(activation.size == shape.inputFeatures) {
-            "Phone-panel activation must contain exactly inputFeatures values."
+        require(activationWorkspace.size == shape.paddedInputFeatures) {
+            "Phone-panel activation workspace must contain roundUp(inputFeatures, 8) values."
         }
-        require(activation.all { it.isFinite() }) {
-            "Phone-panel activation contains a non-finite input value."
+        require(activationWorkspace.all { it.isFinite() }) {
+            "Phone-panel activation workspace contains a non-finite input value."
         }
         if (additiveLaneEnabled && additiveLane != null) {
             require(additiveLane.size == shape.outputCount) {
@@ -103,9 +103,9 @@ object S5MegpoidPhonePanelProjectionReference {
         val output = FloatArray(shape.outputCount)
         for (out in 0 until shape.outputCount) {
             var sum = 0.0f
-            for (input in 0 until shape.inputFeatures) {
+            for (input in 0 until shape.paddedInputFeatures) {
                 val weight = binary16ToFloat(weights.halfAt(out, input))
-                sum += weight * activation[input]
+                sum += weight * activationWorkspace[input]
             }
             if (additiveLaneEnabled && additiveLane != null) {
                 sum += additiveLane[out]
