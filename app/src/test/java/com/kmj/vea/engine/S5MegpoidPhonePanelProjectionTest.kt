@@ -77,7 +77,7 @@ class S5MegpoidPhonePanelProjectionTest {
             S5MegpoidPhonePanelProjectionReference.floatToBinary16(Float.POSITIVE_INFINITY)
         )
         assertTrue(
-            S5MegpoidPhonePanelProjectionReference.floatToBinary16(Float.NaN).toInt() and 0x7c00 ==
+            (S5MegpoidPhonePanelProjectionReference.floatToBinary16(Float.NaN).toInt() and 0x7c00) ==
                 0x7c00
         )
     }
