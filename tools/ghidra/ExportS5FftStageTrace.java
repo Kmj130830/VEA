@@ -24,6 +24,8 @@ public class ExportS5FftStageTrace extends GhidraScript {
     private static final String[] TARGETS = {
         "180040630", // real-spectrum FFT executor
         "180082a30", // complex-direction dispatcher / real-spectrum split
+        "180082220", // native Float coefficient-table constructor
+        "18004ec80", // FFT plan descriptor and coefficient-suffix setup
         "18007a000", // FFT size -> plan-table index
         "18007d700", // negative-direction complex core
         "18007fca0", // positive-direction complex core
@@ -43,7 +45,8 @@ public class ExportS5FftStageTrace extends GhidraScript {
 
     private static final String[] CALL_TARGETS = {
         "18007db00", "18007ddc0", "18007e140", "18007e820",
-        "1800803f0", "180080940", "1800800c0"
+        "1800803f0", "180080940", "1800800c0",
+        "180082220", "18004ec80"
     };
 
     private final LinkedHashMap<Address, Function> functions = new LinkedHashMap<>();
@@ -158,7 +161,10 @@ public class ExportS5FftStageTrace extends GhidraScript {
             out.println("Windows show 18 instructions before and 5 after each selected CALL.");
             out.println("Register setup and coefficient/workspace pointer arithmetic remain visible.");
             out.println();
-            String[] parentFunctions = { "1800800c0", "180081080", "180040630", "180082a30" };
+            String[] parentFunctions = {
+                "1800800c0", "180081080", "180040630", "180082a30",
+                "18004ec80", "180082220"
+            };
             for (String parentHex : parentFunctions) {
                 Function parent = functionAt(parentHex);
                 if (parent == null) {
