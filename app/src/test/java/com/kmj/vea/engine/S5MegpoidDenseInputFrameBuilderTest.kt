@@ -138,5 +138,99 @@ class S5MegpoidDenseInputFrameBuilderTest {
                 phonePanelFeatureMajor = floatArrayOf()
             )
         }
+    @Test
+    fun deinterleavesOrderedPartRecordsAppliesNativeScaleAndAppendsTrailingPair() {
+        val frame = S5MegpoidDenseInputFrameBuilder.buildFromInterleavedPartRecords(
+            positions = 2,
+            expectedInputFeatures = 7,
+            orderedPartRecords = listOf(
+                S5MegpoidInterleavedDenseInputPartRecord(
+                    floatArrayOf(1f, 10f, 2f, 20f)
+                ),
+                S5MegpoidInterleavedDenseInputPartRecord(
+                    floatArrayOf(3f, 30f, 4f, 40f)
+                )
+            ),
+            partLaneScaleEnabled = true,
+            nativePartLaneScale = 0.5f,
+            trailingPrefixPairsInNativeOrder = listOf(
+                S5MegpoidDenseInputLanePair(
+                    firstLane = floatArrayOf(7f, 8f),
+                    secondLane = floatArrayOf(70f, 80f)
+                )
+            ),
+            phonePanelFeatureWidth = 1,
+            phonePanelFeatureMajor = floatArrayOf(100f, 200f)
+        )
+
+        assertArrayEquals(
+            floatArrayOf(
+                0.5f, 1f,
+                5f, 10f,
+                1.5f, 2f,
+                15f, 20f,
+                7f, 8f,
+                70f, 80f,
+                100f, 200f
+            ),
+            frame.copyFeatureMajorValues(),
+            0f
+        )
+    }
+
+    @Test
+    fun usesUnitScaleWhenTheNativePartScaleFlagIsDisabled() {
+        val frame = S5MegpoidDenseInputFrameBuilder.buildFromInterleavedPartRecords(
+            positions = 2,
+            expectedInputFeatures = 3,
+            orderedPartRecords = listOf(
+                S5MegpoidInterleavedDenseInputPartRecord(
+                    floatArrayOf(2f, 20f, 4f, 40f)
+                )
+            ),
+            partLaneScaleEnabled = false,
+            nativePartLaneScale = 0.25f,
+            phonePanelFeatureWidth = 1,
+            phonePanelFeatureMajor = floatArrayOf(1f, 1f)
+        )
+
+        assertArrayEquals(
+            floatArrayOf(2f, 4f, 20f, 40f, 1f, 1f),
+            frame.copyFeatureMajorValues(),
+            0f
+        )
+    }
+
+    @Test
+    fun rejectsMalformedPartRecordsAndNonFiniteEnabledScale() {
+        assertThrows(IllegalArgumentException::class.java) {
+            S5MegpoidDenseInputFrameBuilder.buildFromInterleavedPartRecords(
+                positions = 2,
+                expectedInputFeatures = 3,
+                orderedPartRecords = listOf(
+                    S5MegpoidInterleavedDenseInputPartRecord(floatArrayOf(1f, 2f, 3f))
+                ),
+                partLaneScaleEnabled = false,
+                nativePartLaneScale = 1f,
+                phonePanelFeatureWidth = 1,
+                phonePanelFeatureMajor = FloatArray(2)
+            )
+        }
+
+        assertThrows(IllegalArgumentException::class.java) {
+            S5MegpoidDenseInputFrameBuilder.buildFromInterleavedPartRecords(
+                positions = 2,
+                expectedInputFeatures = 3,
+                orderedPartRecords = listOf(
+                    S5MegpoidInterleavedDenseInputPartRecord(floatArrayOf(1f, 2f, 3f, 4f))
+                ),
+                partLaneScaleEnabled = true,
+                nativePartLaneScale = Float.NaN,
+                phonePanelFeatureWidth = 1,
+                phonePanelFeatureMajor = FloatArray(2)
+            )
+        }
+    }
+
     }
 }
