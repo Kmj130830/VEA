@@ -102,6 +102,41 @@ class S5MegpoidDenseInputFrame private constructor(
  */
 object S5MegpoidDenseInputFrameBuilder {
     /**
+     * Runs the recovered half-float phone-panel projection, then appends its
+     * output after all native prefix lane pairs. This composes the two known
+     * input transformations without guessing where projection weights or
+     * frame activations are produced.
+     */
+    fun buildWithHalfProjectedPhonePanel(
+        positions: Int,
+        expectedInputFeatures: Int,
+        orderedPrefixPairsInNativeOrder: List<S5MegpoidDenseInputLanePair>,
+        projectionWeights: S5MegpoidPhonePanelHalfProjectionWeights,
+        activationWorkspace: FloatArray,
+        additiveLaneEnabled: Boolean = false,
+        additiveLane: FloatArray? = null,
+        tanhEnabled: Boolean = false
+    ): S5MegpoidDenseInputFrame {
+        require(projectionWeights.shape.positions == positions) {
+            "Phone-panel projection positions do not match the VTB2 Dense input frame."
+        }
+        val phonePanelFeatureMajor = S5MegpoidPhonePanelProjectionReference.project(
+            weights = projectionWeights,
+            activationWorkspace = activationWorkspace,
+            additiveLaneEnabled = additiveLaneEnabled,
+            additiveLane = additiveLane,
+            tanhEnabled = tanhEnabled
+        )
+        return build(
+            positions = positions,
+            expectedInputFeatures = expectedInputFeatures,
+            orderedPrefixPairsInNativeOrder = orderedPrefixPairsInNativeOrder,
+            phonePanelFeatureWidth = projectionWeights.shape.panelWidth,
+            phonePanelFeatureMajor = phonePanelFeatureMajor
+        )
+    }
+
+    /**
      * Builds the native param[0xd00] >= 2 input branch.
      *
      * Each part record contributes two lanes in vector order. Native c7ad0
