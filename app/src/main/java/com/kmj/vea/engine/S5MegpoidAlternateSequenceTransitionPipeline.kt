@@ -127,7 +127,42 @@ class S5MegpoidAlternateSequenceTransitionPipeline(
     fun outputPositions(inputPositions: Int): Int =
         buildFrameExecutionPlan(inputPositions).outputPositions
 
-    /** Runs a phone matrix after validating its feature width against Dense. */
+    /**
+     * Runs the complete native-layout VTB2 Dense input assembled from ordered
+     * prefix lanes and the trailing phone panel. This is the production-shaped
+     * entry point once native lane providers have been bound to the renderer.
+     *
+     * Unlike [runPhoneFeatureMatrix], this method does not assume the phone
+     * panel alone spans the model's complete Dense input feature width.
+     */
+    @Synchronized
+    fun runDenseInputFrame(
+        inputFrame: S5MegpoidDenseInputFrame,
+        epsilon: Float = S5MegpoidResidualBlockShape.DEFAULT_EPSILON,
+        gemm: S5MegpoidGemmKernel = NativeS5MegpoidGemmKernel,
+        statistics: S5MegpoidStatisticsKernel = NativeS5MegpoidStatisticsKernel,
+        alternateKernel: S5MegpoidAlternateProjectionKernel =
+            DefaultS5MegpoidAlternateProjectionKernel
+    ): S5MegpoidSequenceTransitionOutput {
+        require(inputFrame.inputFeatures == inputFeatures) {
+            "Native Dense input has ${inputFrame.inputFeatures} features; " +
+                "the loaded VTB2 model requires $inputFeatures."
+        }
+        return run(
+            input = inputFrame.copyFeatureMajorValues(),
+            inputPositions = inputFrame.positions,
+            epsilon = epsilon,
+            gemm = gemm,
+            statistics = statistics,
+            alternateKernel = alternateKernel
+        )
+    }
+
+    /**
+     * Compatibility/event-only entry point. It is valid only when the supplied
+     * phone matrix is already the complete Dense input; native c7ad0 normally
+     * assembles additional prefix lanes before its +0x4B8 panel.
+     */
     @Synchronized
     fun runPhoneFeatureMatrix(
         phoneMatrix: S5ApiDefaultPhoneFeatureMatrix,
