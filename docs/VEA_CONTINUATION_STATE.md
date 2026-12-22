@@ -1078,18 +1078,32 @@ The model-weight producer is now partially recovered:
 - `FUN_1800ced10` reads the selected model configuration tree and stores
   the projection's float tensor in the root +0x110 field through the
   typed model-value/property helpers.
-- It then calls `FUN_180131320` with the +0x110 tensor, the resolved
-  element dimensions and root +0x168 as the destination, creating the
-  half-float matrix consumed by `FUN_180131220`. The exact conversion,
-  packing and orientation performed inside `FUN_180131320` remain to
-  be inspected before assigning a simple float32-to-float16 description.
+- It then calls `FUN_180131320` with the +0x110 tensor, output-row
+  count M, input width K, and root +0x168 as the destination. The conversion
+  routine is now fully recovered:
+  - source is M contiguous float32 rows, each with stride K;
+  - destination is M binary16 rows, each with stride
+    `roundUp(K, 8)`;
+  - it zeroes the entire destination first, so every padded weight tail
+    is exactly zero;
+  - it converts eight values at a time using F16C
+    `vcvtps2ph_f16c(..., 0)`, followed by a scalar remainder using the
+    same immediate. This is IEEE round-to-nearest, ties-to-even.
+- Android now has `S5MegpoidPhonePanelHalfProjectionWeights.fromFloat32Rows()`
+  and a binary16 reference decoder/converter. Its reference projection
+  validates `panelWidth * positions` output rows and
+  `roundUp(K,8)` weight/activation workspace width, then applies the
+  optional +0x120 additive lane and optional tanhf. It is intentionally a
+  scalar comparison oracle; native F16C/AVX reduction order and final
+  bit-level parity remain unverified.
 - The same configuration path sizes the root +0x1a8 activation workspace
   and sets root `param_1[0x58]` to select the half-float projection path.
 - At frame time, `FUN_1800c7ad0` copies its incoming fourth-argument
-  activation vector (`local_1d0 = param_4)) into root +0x1a8 before
+  activation vector (`local_1d0 = param_4`) into root +0x1a8 before
   calling `FUN_180131220`. The alternate GEMM branch consumes that
   frame activation with the +0x110 weight tensor and writes directly
-  into +0x4b8.
+  into +0x4b8. The activation argument's outer wrapper storage/register
+  assignment remains under ABI verification.
 - This shows that +0x1a8 is a frame-local activation workspace, not
   another static model weight. The exact source and layout of the fourth
   argument at the outer `Func_92864e29 -> FUN_180126c20 -> FUN_1800aec40`
@@ -1100,11 +1114,10 @@ The model-weight producer is now partially recovered:
 
 This establishes that +0x4b8 is a model-projected per-position feature panel,
 not simply the VSM `Func_417eec3e` event matrix. The remaining producer
-work is to inspect `FUN_180131320`, resolve the actual fourth-argument
-activation tensor at the wrapper callsite, identify the optional +0x120
-additive source, and map the alternate outer selector branch. Keep the panel
-distinct from event preparation until a common owner or tensor pointer is
-proven.
+work is to recover the activation argument's actual register/stack storage
+through the wrapper chain, identify the optional +0x120 additive source,
+and map the alternate outer selector branch. Keep the panel distinct from
+event preparation until a common owner or tensor pointer is proven.
 
 The downstream Dense call layout is also recovered. In
 `FUN_1800c5260`, the descriptor provides input width `K), output width
