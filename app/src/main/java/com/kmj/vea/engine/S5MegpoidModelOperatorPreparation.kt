@@ -164,6 +164,109 @@ class S5MegpoidModelOperatorPreparation internal constructor(
         }
 
     /**
+     * Builds a complete native-layout VTB2 Dense input using the selected
+     * model's actual Dense K dimension. Prefix lanes are supplied by the
+     * caller in the native branch order; the phone panel remains the final
+     * [feature][position] block.
+     */
+    fun buildDenseInputFrame(
+        positions: Int,
+        orderedPrefixPairsInNativeOrder: List<S5MegpoidDenseInputLanePair>,
+        phonePanelFeatureWidth: Int,
+        phonePanelFeatureMajor: FloatArray
+    ): S5MegpoidDenseInputFrame {
+        ownerRuntime.requireOpenForOperatorBundle()
+        return S5MegpoidDenseInputFrameBuilder.build(
+            positions = positions,
+            expectedInputFeatures = sequencePipeline.inputFeatures,
+            orderedPrefixPairsInNativeOrder = orderedPrefixPairsInNativeOrder,
+            phonePanelFeatureWidth = phonePanelFeatureWidth,
+            phonePanelFeatureMajor = phonePanelFeatureMajor
+        )
+    }
+
+    /**
+     * Builds the native param[0xd00] >= 2 branch from already populated
+     * per-part interleaved payloads. This does not create the opaque native
+     * per-part contexts or populate the record payloads; those remain caller
+     * responsibilities until their producer is connected.
+     */
+    fun buildDenseInputFrameFromPartRecords(
+        positions: Int,
+        orderedPartRecords: List<S5MegpoidInterleavedDenseInputPartRecord>,
+        partLaneScaleEnabled: Boolean,
+        nativePartLaneScale: Float,
+        trailingPrefixPairsInNativeOrder: List<S5MegpoidDenseInputLanePair> = emptyList(),
+        phonePanelFeatureWidth: Int,
+        phonePanelFeatureMajor: FloatArray
+    ): S5MegpoidDenseInputFrame {
+        ownerRuntime.requireOpenForOperatorBundle()
+        return S5MegpoidDenseInputFrameBuilder.buildFromInterleavedPartRecords(
+            positions = positions,
+            expectedInputFeatures = sequencePipeline.inputFeatures,
+            orderedPartRecords = orderedPartRecords,
+            partLaneScaleEnabled = partLaneScaleEnabled,
+            nativePartLaneScale = nativePartLaneScale,
+            trailingPrefixPairsInNativeOrder = trailingPrefixPairsInNativeOrder,
+            phonePanelFeatureWidth = phonePanelFeatureWidth,
+            phonePanelFeatureMajor = phonePanelFeatureMajor
+        )
+    }
+
+    /**
+     * Executes one complete, already assembled VTB2 Dense input against this
+     * preparation bundle's selected model parameters. Geometry is preflighted
+     * before the residual-history state is advanced.
+     *
+     * The returned tensor is the post-Residual [32][positions] feature output;
+     * the separate multipart head / carrier / spectral output path is not run
+     * by this graph-only entry point.
+     */
+    @Synchronized
+    fun runDenseInputFrameThroughVtb2(
+        inputFrame: S5MegpoidDenseInputFrame,
+        epsilon: Float = S5MegpoidResidualBlockShape.DEFAULT_EPSILON,
+        gemm: S5MegpoidGemmKernel = NativeS5MegpoidGemmKernel,
+        statistics: S5MegpoidStatisticsKernel = NativeS5MegpoidStatisticsKernel
+    ): S5MegpoidSequenceTransitionOutput {
+        ownerRuntime.requireOpenForOperatorBundle()
+        check(ownerRuntime.runtimeOptions.alternateTransitionEnabled) {
+            "The model-selected VTB2 sequence path is not the Alternate branch."
+        }
+        require(inputFrame.inputFeatures == sequencePipeline.inputFeatures) {
+            "Dense input width does not match the selected model's loaded Dense weight tensor."
+        }
+        require(activeMultipartOutputStage.inputFeatures == 32) {
+            "The VTB2 post-Residual tensor must have 32 channels before the active output head."
+        }
+
+        val plan = sequencePipeline.buildFrameExecutionPlan(inputFrame.positions)
+        val minimumSpectralPositions = ownerRuntime.spectrumOutputShape.complexBinCount
+        require(plan.outputPositions >= minimumSpectralPositions &&
+            plan.outputPositions % 8 == 0) {
+            "The VTB2 output has ${plan.outputPositions} positions; the selected output requires " +
+                "at least $minimumSpectralPositions positions aligned to eight."
+        }
+
+        val output = sequencePipeline.runDenseInputFrame(
+            inputFrame = inputFrame,
+            epsilon = epsilon,
+            gemm = gemm,
+            statistics = statistics
+        )
+        require(output.channels == activeMultipartOutputStage.inputFeatures &&
+            output.positions == plan.outputPositions &&
+            output.features.size.toLong() ==
+            output.channels.toLong() * output.positions.toLong()) {
+            "The executed VTB2 sequence tensor does not match its preflighted model geometry."
+        }
+        require(output.features.all { it.isFinite() }) {
+            "The VTB2 sequence output contains a non-finite feature value."
+        }
+        return output
+    }
+
+    /**
      * Convenience entry point that prepares the native multipart modulation
      * table from the selected VTB2 options and this frame's F0 / theta center.
      * Both frame controls remain mandatory caller inputs; no pitch or phase
