@@ -50,7 +50,11 @@ object S5MegpoidNativeFft256StageCallPlan {
 
         val sixtyFourPrepassCoefficient = coefficientBaseSize - 32
         val sixteenKernelCoefficient = coefficientBaseSize - 8
+        // The first alternate prepass uses param_5 + (param_4 - 0x40).
         val inversePrepassCoefficient = coefficientBaseSize - 64
+        // In FUN_1800800C0's param2==0 tail, param_5 is advanced by
+        // (param_4 - 0x80) before the final 64-Float alternate prepass.
+        val tailInversePrepassCoefficient = coefficientBaseSize - 128
 
         fun large(
             kernel: S5MegpoidNativeFft256StageKernel,
@@ -109,7 +113,7 @@ object S5MegpoidNativeFft256StageCallPlan {
             calls += large(
                 S5MegpoidNativeFft256StageKernel.FUN_180080940,
                 workOffset = 192,
-                coefficientOffset = inversePrepassCoefficient
+                coefficientOffset = tailInversePrepassCoefficient
             )
             calls += small(S5MegpoidNativeFft256StageKernel.FUN_18007DDC0, 240)
         } else {
