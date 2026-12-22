@@ -512,6 +512,153 @@ public class ExportS5RendererPath extends GhidraScript {
             }
             out.println();
 
+            out.println("## VTB2 phone-panel projection state fields and producer ownership");
+            out.println();
+            out.println("In FUN_1800c7ad0, the +0x4B8 panel is the output of a selector-dependent projection. The float16 path uses a matrix pointer at root +0x168 and frame activations copied through root +0x1A8; the GEMM path reads projection parameters through root +0x110 and writes the panel directly. An optional source at root +0x120 is added to the panel, then byte flag +0x49 applies tanhf elementwise. The next scan tracks all four projection-related root offsets so their constructors, setters and model-tensor producers can be distinguished from same-offset fields in unrelated objects.");
+            out.println();
+            String[][] vtb2ProjectionFieldTargets = {
+                {"1800bca40", "renderer-root constructor"},
+                {"1800d5a00", "renderer-root runtime initializer"},
+                {"1800cdbb0", "renderer-root copy constructor"},
+                {"1800af170", "renderer-root model configuration loader"},
+                {"1800af230", "renderer-root option/state setter"},
+                {"180131fa0", "renderer state producer candidate"},
+                {"18008e350", "render-context and model descriptor builder"},
+                {"180068190", "named VTMG projection descriptor loader"},
+                {"180064670", "named VTMG projection descriptor constructor"},
+                {"180056d60", "generic pre-projection context constructor"}
+            };
+            out.println("| Target | Function | Entry |");
+            out.println("|---:|---|---:|");
+            for (String[] target : vtb2ProjectionFieldTargets) {
+                Address targetAddress = toAddr(target[0]);
+                Function targetFunction =
+                    currentProgram.getFunctionManager().getFunctionAt(targetAddress);
+                if (targetFunction == null) {
+                    targetFunction = currentProgram.getFunctionManager()
+                        .getFunctionContaining(targetAddress);
+                }
+                if (targetFunction != null &&
+                    !selected.containsKey(targetFunction.getEntryPoint()) &&
+                    selected.size() < MAX_FUNCTIONS) {
+                    selected.put(targetFunction.getEntryPoint(), targetFunction);
+                    queue.addLast(new Work(targetFunction, 0));
+                }
+                out.printf("| %s at %s | %s | %s |%n", target[1], targetAddress,
+                    targetFunction == null ? "not recovered" : targetFunction.getName(),
+                    targetFunction == null ? "-" : targetFunction.getEntryPoint());
+            }
+            out.println();
+            out.println("| Target | Direct caller | Caller entry | Call site |");
+            out.println("|---:|---|---:|---:|");
+            for (String[] target : vtb2ProjectionFieldTargets) {
+                Address targetAddress = toAddr(target[0]);
+                ReferenceIterator refs =
+                    currentProgram.getReferenceManager().getReferencesTo(targetAddress);
+                int callerCount = 0;
+                while (refs.hasNext()) {
+                    monitor.checkCancelled();
+                    Reference ref = refs.next();
+                    if (!ref.getReferenceType().isCall()) continue;
+                    Function caller = currentProgram.getFunctionManager()
+                        .getFunctionContaining(ref.getFromAddress());
+                    if (caller == null) continue;
+                    callerCount++;
+                    if (!selected.containsKey(caller.getEntryPoint()) &&
+                        selected.size() < MAX_FUNCTIONS) {
+                        selected.put(caller.getEntryPoint(), caller);
+                        queue.addLast(new Work(caller, 0));
+                    }
+                    out.printf("| %s at %s | %s | %s | %s |%n",
+                        target[1], targetAddress, caller.getName(),
+                        caller.getEntryPoint(), ref.getFromAddress());
+                }
+                if (callerCount == 0) {
+                    out.printf("| %s at %s | no direct caller recovered | - | - |%n",
+                        target[1], targetAddress);
+                }
+            }
+            out.println();
+
+            out.println("### Whole-program candidate accesses to projection-state offsets");
+            out.println();
+            out.println("| Address | Function | Entry | Access | Displacement | Operand | Instruction |");
+            out.println("|---:|---|---:|---|---:|---|---|");
+            long[] vtb2ProjectionOffsets = {0x110L, 0x120L, 0x168L, 0x1a8L};
+            LinkedHashMap<String, Integer> vtb2ProjectionAccessCounts = new LinkedHashMap<>();
+            int vtb2ProjectionAccessCount = 0;
+            InstructionIterator vtb2ProjectionInstructions =
+                currentProgram.getListing().getInstructions(
+                    currentProgram.getMemory().getAllInitializedAddressSet(), true);
+            while (vtb2ProjectionInstructions.hasNext()) {
+                monitor.checkCancelled();
+                Instruction ins = vtb2ProjectionInstructions.next();
+                Function containing = currentProgram.getFunctionManager()
+                    .getFunctionContaining(ins.getAddress());
+                if (containing == null) continue;
+                String mnemonic = ins.getMnemonicString().toUpperCase();
+                for (int operandIndex = 0; operandIndex < ins.getNumOperands(); operandIndex++) {
+                    boolean hasRegister = false;
+                    long matchedOffset = -1L;
+                    Object[] objects = ins.getOpObjects(operandIndex);
+                    for (Object object : objects) {
+                        if (object instanceof ghidra.program.model.lang.Register) {
+                            hasRegister = true;
+                        } else if (object instanceof ghidra.program.model.scalar.Scalar) {
+                            long value = ((ghidra.program.model.scalar.Scalar)object)
+                                .getUnsignedValue();
+                            for (long candidate : vtb2ProjectionOffsets) {
+                                if (value == candidate) {
+                                    matchedOffset = candidate;
+                                    break;
+                                }
+                            }
+                        }
+                    }
+                    if (!hasRegister || matchedOffset < 0 ||
+                        isStackFrameDisplacement(containing, ins, matchedOffset)) continue;
+                    String access;
+                    if ("LEA".equals(mnemonic)) {
+                        access = "ADDRESS";
+                    } else if (operandIndex > 0) {
+                        access = "READ";
+                    } else if (mnemonic.startsWith("CMP") || mnemonic.startsWith("TEST") ||
+                        mnemonic.startsWith("BT")) {
+                        access = "READ";
+                    } else if (mnemonic.startsWith("MOV") || mnemonic.startsWith("STOS") ||
+                        mnemonic.startsWith("XCHG")) {
+                        access = "WRITE";
+                    } else {
+                        access = "READ/WRITE?";
+                    }
+                    String countKey = containing.getName() + "@" + containing.getEntryPoint() +
+                        " +0x" + Long.toHexString(matchedOffset) + " " + access;
+                    vtb2ProjectionAccessCounts.put(countKey,
+                        vtb2ProjectionAccessCounts.getOrDefault(countKey, 0) + 1);
+                    vtb2ProjectionAccessCount++;
+                    if (vtb2ProjectionAccessCount <= 1600) {
+                        out.printf("| %s | %s | %s | %s | +0x%x | %s | %s |%n",
+                            ins.getAddress(), containing.getName(), containing.getEntryPoint(),
+                            access, matchedOffset,
+                            ins.getDefaultOperandRepresentation(operandIndex).replace("|", "\\|"),
+                            ins.toString().replace("|", "\\|"));
+                    }
+                }
+            }
+            out.println();
+            out.println("- Total candidate projection-field accesses: " + vtb2ProjectionAccessCount);
+            out.println();
+            out.println("| Function / field / access | Count |");
+            out.println("|---|---:|");
+            for (Map.Entry<String, Integer> entry : vtb2ProjectionAccessCounts.entrySet()) {
+                out.printf("| %s | %d |%n", entry.getKey(), entry.getValue());
+            }
+            if (vtb2ProjectionAccessCount > 1600) {
+                out.println();
+                out.println("Only the first 1600 matching operands are listed; grouped counts include all matches.");
+            }
+            out.println();
+
             out.println("## Spectral output and transform-state construction cross-references");
             out.println();
             out.println("| Target address | Recovered target | Direct caller | Call site |");
