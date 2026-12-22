@@ -175,6 +175,10 @@ public class ExportS5RendererPath extends GhidraScript {
                 "180127720", "180127a40",
                 "18012b470", "18012b450", "18012c730", "18001a840", "180129a50", "180129540", "1800c7ad0",
                 "180128c40", "180129240", "180129760", "1800d8940", "1800bca40", "1800af170",
+                // The VTB2 +0x4B8 phone panel is passed to one of two
+                // selector-dependent helpers before Dense input staging.
+                // Trace these panel producer/transform candidates directly.
+                "180131220", "1800c3840", "180185244",
                 "1800af230", "180126940", "180127220", "180127630",
                 // Trace the VTB2 sequence's prebuilt input-vector owner:
                 // FUN_1800c1a30 reads the data pointer at render state +0x380,
@@ -333,7 +337,10 @@ public class ExportS5RendererPath extends GhidraScript {
                 {"1800c9f2f", "FUN_1800c7ad0 phone panel pointer read"},
                 {"1800ca48e", "FUN_1800c7ad0 alternate phone panel pointer read"},
                 {"1800ca4df", "FUN_1800c7ad0 phone panel pointer use"},
-                {"1800ca80a", "FUN_1800c7ad0 phone panel memcpy source"}
+                {"1800ca80a", "FUN_1800c7ad0 phone panel memcpy source"},
+                {"1800c9f7b", "FUN_1800c7ad0 selector branch calls FUN_180131220"},
+                {"1800c9fac", "FUN_1800c7ad0 selector branch calls FUN_1800c3840"},
+                {"1800ca4a4", "FUN_1800c7ad0 per-float phone panel transform"}
             };
             for (String[] target : vtb2PhonePanelSites) {
                 monitor.checkCancelled();
@@ -390,7 +397,10 @@ public class ExportS5RendererPath extends GhidraScript {
                 {"1800c0290", "generic small-state copy helper"},
                 {"1800c03a0", "generic state copy helper"},
                 {"18005cba0", "descriptor-to-local-buffer preparation helper"},
-                {"18018518a", "native float-array copy helper"}
+                {"18018518a", "native float-array copy helper"},
+                {"180131220", "selector-1 VTB2 phone-panel producer/transform"},
+                {"1800c3840", "alternate VTB2 phone-panel producer/transform"},
+                {"180185244", "per-float phone-panel transform"}
             };
             for (String[] target : vtb2PanelVectorHelpers) {
                 Address targetAddress = toAddr(target[0]);
