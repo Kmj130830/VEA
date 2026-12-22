@@ -434,6 +434,71 @@ public class ExportS5RendererPath extends GhidraScript {
             }
             out.println();
 
+            out.println("## VTB2 +0xD0E part-record vector and per-part context helpers");
+            out.println();
+            out.println("FUN_1800d5a00 maintains the +0xD0E vector as 0x18-byte records, with one record per selected D00 part. It also creates one opaque context handle per part via FUN_1801292f0 and stores those handles in the adjacent +0xD08 pointer vector. The following helper bodies and callsites are needed to recover the record's exact data pointer, element ownership and production path.");
+            out.println();
+            out.println("| Address | Function | Role to verify |");
+            out.println("|---:|---|---|");
+            String[][] vtb2PartRecordTargets = {
+                {"1800d99f0", "part-record vector reserve", "capacity/ownership"},
+                {"1800b44f0", "part-record vector grow/construct", "0x18-byte record initialization"},
+                {"1800b6920", "part-record range destroy/reset", "payload lifetime"},
+                {"1800b0cb0", "part-record range move", "record copy/move semantics"},
+                {"18000d410", "float-vector resize fill helper", "whether default values are zeroed"},
+                {"1800b2650", "part context-handle vector push", "handle storage"},
+                {"1801292f0", "per-part opaque context constructor", "record-to-context dependency"},
+                {"180129a80", "per-part context destructor", "handle lifetime"}
+            };
+            for (String[] target : vtb2PartRecordTargets) {
+                Address targetAddress = toAddr(target[0]);
+                Function targetFunction =
+                    currentProgram.getFunctionManager().getFunctionAt(targetAddress);
+                if (targetFunction == null) {
+                    targetFunction = currentProgram.getFunctionManager()
+                        .getFunctionContaining(targetAddress);
+                }
+                if (targetFunction != null &&
+                    !selected.containsKey(targetFunction.getEntryPoint()) &&
+                    selected.size() < MAX_FUNCTIONS) {
+                    selected.put(targetFunction.getEntryPoint(), targetFunction);
+                    queue.addLast(new Work(targetFunction, 0));
+                }
+                out.printf("| %s | %s | %s |%n", targetAddress,
+                    targetFunction == null ? "not recovered" : targetFunction.getName(),
+                    target[2]);
+            }
+            out.println();
+            out.println("| Target | Direct caller | Caller entry | Call site |");
+            out.println("|---:|---|---:|---:|");
+            for (String[] target : vtb2PartRecordTargets) {
+                Address targetAddress = toAddr(target[0]);
+                ReferenceIterator refs =
+                    currentProgram.getReferenceManager().getReferencesTo(targetAddress);
+                int callerCount = 0;
+                while (refs.hasNext()) {
+                    monitor.checkCancelled();
+                    Reference ref = refs.next();
+                    if (!ref.getReferenceType().isCall()) continue;
+                    Function caller = currentProgram.getFunctionManager()
+                        .getFunctionContaining(ref.getFromAddress());
+                    if (caller == null) continue;
+                    callerCount++;
+                    if (!selected.containsKey(caller.getEntryPoint()) &&
+                        selected.size() < MAX_FUNCTIONS) {
+                        selected.put(caller.getEntryPoint(), caller);
+                        queue.addLast(new Work(caller, 0));
+                    }
+                    out.printf("| %s | %s | %s | %s |%n",
+                        targetAddress, caller.getName(), caller.getEntryPoint(),
+                        ref.getFromAddress());
+                }
+                if (callerCount == 0) {
+                    out.printf("| %s | no direct caller recovered | - | - |%n", targetAddress);
+                }
+            }
+            out.println();
+
             out.println("## Spectral output and transform-state construction cross-references");
             out.println();
             out.println("| Target address | Recovered target | Direct caller | Call site |");
