@@ -238,7 +238,11 @@ public class ExportS5RendererPath extends GhidraScript {
                 "1800af720", "1800bbcc0", "1800c05e0", "1800be930",
                 // Populate the root scalar fields consumed by FUN_1800d5a00.
                 "1800ced10", "1800bc5e0", "1800d4bf0", "1800d5a00",
-                "1800ccafd"
+                "1800ccafd",
+                // FUN_1800c3740 forwards the Dense GEMM contract to this
+                // native dispatcher. Decompile it explicitly to verify matrix
+                // order, strides, and the actual backend call selected.
+                "18013aa00", "18013a850"
             };
             out.println("## Explicit internal call targets");
             out.println();
