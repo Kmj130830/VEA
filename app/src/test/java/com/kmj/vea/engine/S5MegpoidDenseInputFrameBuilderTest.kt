@@ -51,7 +51,7 @@ class S5MegpoidDenseInputFrameBuilderTest {
         val panel = floatArrayOf(3f, 4f)
         val frame = S5MegpoidDenseInputFrameBuilder.build(
             positions = 2,
-            expectedInputFeatures = 2,
+            expectedInputFeatures = 1,
             orderedPrefixPairsInNativeOrder = emptyList(),
             phonePanelFeatureWidth = 1,
             phonePanelFeatureMajor = panel
