@@ -659,6 +659,84 @@ public class ExportS5RendererPath extends GhidraScript {
             }
             out.println();
 
+            out.println("## VSM Func_92864e29 -> VTB2 render-wrapper argument handoff");
+            out.println();
+            out.println("The VTB2 core receives its fourth argument as the current projection activation pointer. FUN_1800aec40 forwards four values to FUN_1800c7ad0; the wrapper FUN_180126c20 constructs that call record, and its caller includes the VSM-facing Func_92864e29 provider. Preserve callsite register/stack setup to recover which provider frame buffer is forwarded as the activation, rather than inferring it from decompiler parameter types.");
+            out.println();
+            out.println("| Target | Direct caller | Entry | Call site |");
+            out.println("|---:|---|---:|---:|");
+            String[][] vtb2ActivationHandoffTargets = {
+                {"180126c20", "public VTB2 renderer wrapper"},
+                {"1800aec40", "render-root argument forwarding helper"},
+                {"1800c7ad0", "active VTB2 Dense/sequence core"}
+            };
+            for (String[] target : vtb2ActivationHandoffTargets) {
+                Address targetAddress = toAddr(target[0]);
+                Function targetFunction =
+                    currentProgram.getFunctionManager().getFunctionAt(targetAddress);
+                if (targetFunction == null) {
+                    targetFunction = currentProgram.getFunctionManager()
+                        .getFunctionContaining(targetAddress);
+                }
+                if (targetFunction != null &&
+                    !selected.containsKey(targetFunction.getEntryPoint()) &&
+                    selected.size() < MAX_FUNCTIONS) {
+                    selected.put(targetFunction.getEntryPoint(), targetFunction);
+                    queue.addLast(new Work(targetFunction, 0));
+                }
+                ReferenceIterator refs =
+                    currentProgram.getReferenceManager().getReferencesTo(targetAddress);
+                while (refs.hasNext()) {
+                    monitor.checkCancelled();
+                    Reference ref = refs.next();
+                    if (!ref.getReferenceType().isCall()) continue;
+                    Function caller = currentProgram.getFunctionManager()
+                        .getFunctionContaining(ref.getFromAddress());
+                    if (caller == null) continue;
+                    if (!selected.containsKey(caller.getEntryPoint()) &&
+                        selected.size() < MAX_FUNCTIONS) {
+                        selected.put(caller.getEntryPoint(), caller);
+                        queue.addLast(new Work(caller, 0));
+                    }
+                    out.printf("| %s at %s | %s | %s | %s |%n",
+                        target[1], targetAddress, caller.getName(),
+                        caller.getEntryPoint(), ref.getFromAddress());
+                    out.println();
+                    out.println("### Callsite window: " + caller.getName() + " -> " +
+                        target[1] + " at " + ref.getFromAddress());
+                    out.println();
+                    out.println("```asm");
+                    InstructionIterator callerInstructions =
+                        currentProgram.getListing().getInstructions(caller.getBody(), true);
+                    ArrayDeque<Instruction> preceding = new ArrayDeque<>();
+                    boolean foundCallsite = false;
+                    int afterCallsite = 0;
+                    while (callerInstructions.hasNext()) {
+                        monitor.checkCancelled();
+                        Instruction ins = callerInstructions.next();
+                        if (!foundCallsite) {
+                            if (ins.getAddress().equals(ref.getFromAddress())) {
+                                for (Instruction prior : preceding) {
+                                    out.println(prior.getAddress() + "  " + prior.toString());
+                                }
+                                out.println(ins.getAddress() + "  " + ins.toString() + "  ; <== call");
+                                foundCallsite = true;
+                            } else {
+                                preceding.addLast(ins);
+                                while (preceding.size() > 32) preceding.removeFirst();
+                            }
+                        } else {
+                            out.println(ins.getAddress() + "  " + ins.toString());
+                            afterCallsite++;
+                            if (afterCallsite >= 16) break;
+                        }
+                    }
+                    out.println("```");
+                    out.println();
+                }
+            }
+            out.println();
+
             out.println("## Spectral output and transform-state construction cross-references");
             out.println();
             out.println("| Target address | Recovered target | Direct caller | Call site |");
