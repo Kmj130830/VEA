@@ -932,37 +932,61 @@ other renderer-state buffers and descriptor records. The complete Dense input
 therefore cannot be reconstructed by assuming that the phone-event matrix is
 the only lane.
 
-A separate S5API/VSM candidate chain has been identified but not joined:
-- `Func_417eec3e` prepares timed phone-event rows and the mode-0 phone feature
-  matrix through `FUN_18003ab70` / `FUN_18006c720`.
-- Its context also initializes a vector-like field at `+0x4B8`.
-- At the end of that export it calls `Func_95d13855` (S5API export slot 8)
-  with the same context and a pointer to its locally built matrix.
-- Its alternate layout branch calls `Func_efe389ac` (slot 9).
+A separate S5API/VSM phone-event path was investigated, but its
+relationship to the VTB2 renderer-root input panel is **not established**:
 
-These observations make slot 8 the immediate setter/transfer target. They do
-**not** yet prove that the export's `param_1` is the same renderer-state
-object consumed by `FUN_1800c7ad0`, or that the matrix is copied unchanged
-into the state `+0x4B8) panel. Matching field offsets are not enough to
-prove object identity.
+- `Func_417eec3e` prepares timed phone-event rows and a mode-0 phone feature
+  matrix through `FUN_18003ab70` / `FUN_18006c720`. In its own context it
+  initializes a vector-like member at `R14 + 0x4B8` through
+  `FUN_18005cba0`; this does not prove that R14 is the VTB2 renderer root.
+- Its trailing S5API slot-8 call is `Func_95d13855`. Ghidra decompilation
+  shows that this function writes six integers into a caller-provided output
+  structure (sample rate, frame/feature values and mode flags); it does not
+  assign the `+0x4B8` tensor pointer.
+- Its slot-9 call, `Func_efe389ac`, returns an event end-position/count
+  derived from the last record's duration and the selected frame period.
+  It is not a tensor setter either.
+- Consequently the previous hypothesis that slot 8 transfers the completed
+  phone matrix into the VTB2 `+0x4B8` panel is withdrawn.
+
+The actual VTB2 renderer-root object is allocated as a `0x37A0)-byte object
+and initialized by `FUN_1800bca40). Direct callsites show that both
+`FUN_180126940` and `FUN_1800ccce0` allocate/zero this object and pass its
+pointer to that constructor. The root's `+0x4B8` slot is therefore a member
+of this renderer-state object. However, the constructor only establishes
+the vector member's storage; it does not identify the runtime producer of
+the panel values.
+
+The whole-program +0x4B8 access scan reports these candidate operations:
+- `FUN_1800bca40`: initializes the renderer-root object.
+- `FUN_18009acc0`: writes a pointer to `[RBX + 0x4B8]`.
+- `FUN_180131fa0`: writes a pointer to `[RCX + 0x4B8]` during a larger
+  state-initialization routine.
+- `FUN_180013c00`: writes `[RCX + 0x4B8]` in a distinct large DSP/context
+  constructor.
+- `FUN_1800181e0`: reads and writes `[RDI + 0x4B8]`, consistent with a
+  vector-like copy/assignment helper.
+
+Those are still candidate base pointers, not yet proven identical objects.
+The new caller scan queues every direct caller of these functions for
+decompilation so that the root pointer can be followed through arguments.
 
 Current tracing commits:
-- `d74767a`: whole-program candidate scan for renderer fields
-  `+0x368/+0x380/+0x398) and explicit owner destructor helpers.
-- `ce8412c`: whole-program candidate scan for the VTB2 active source pointer
-  `+0x4B8).
-- `37c2d23`: add S5API slot 8 (`Func_95d13855`) and slot 9
-  (`Func_efe389ac`) as explicit decompilation targets.
+- `d74767a`: whole-program candidate scan for `+0x368/+0x380/+0x398).
+- `ce8412c`: whole-program candidate scan for the VTB2 panel pointer
+  `+0x4B8`.
+- `37c2d23`: added slot 8/slot 9 descriptor/event-boundary targets.
+- `b07bef9`: added direct-caller tracing and caller decompilation for the
+  `+0x4B8) candidate owners.
 
 Next implementation gate (do not bypass it with an assumed matrix concatenation):
-1. Decompile `Func_95d13855` and identify its exact pointer writes, copy
-   lengths, ownership transfers and any row/column metadata updates.
-2. Trace the VSM caller that invokes slot 10 (`Func_417eec3e`) and determine
-   whether its context pointer is the object passed to S5API slot 24
-   (`Func_92864e29`) or to the render-state allocator/configuration path.
-3. Recover every prefix lane assembled in `FUN_1800c7ad0`, including its
+1. Resolve whether `FUN_18009acc0` or `FUN_180131fa0` populates the
+   `+0x4B8) member of the exact `FUN_1800bca40)-constructed render root.
+2. Trace how that candidate setter receives its root and panel buffer, and
+   recover vector length/capacity, row width, copy/move behavior and lifetime.
+3. Recover every prefix lane assembled in `FUN_1800c7ad0), including its
    source pointer, enabling flag, feature width, frame count and concatenation
-   order, then map those lanes to their native producer.
+   order, then map those lanes to their actual producers.
 4. Replace the current single-phone-matrix assumption with a typed
    `VTB2DenseInputFrame`/builder only after the above sources and exact
    geometry are proven. Keep the phone panel and other prefix lanes separately
