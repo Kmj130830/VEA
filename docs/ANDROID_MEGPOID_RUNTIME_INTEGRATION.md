@@ -374,7 +374,7 @@ Next model-only milestone: trace and implement the deterministic bridge from the
 
 `VeaNote.pitchPoints` is note-relative: the piano-roll editor stores each point at `absoluteTick - note.startTick`, with pitch deviation in cents. The render scheduler previously copied only the note's MIDI pitch and dropped this curve. It now carries each point as `VsmScheduledPitchPoint(tick, absoluteSample, cents)` on `VsmScheduledNote`; the absolute sample is computed from the absolute tick using the same tempo conversion and nearest-sample rounding as note boundaries. Points are sorted by relative tick, while out-of-note and duplicate-tick points are rejected.
 
-This closes only the editor-to-scheduler data-loss boundary. It does not yet interpolate the curve into a per-frame pitch-cent/F0 track, call `S5MegpoidFramePitchConverter` for every frame, or build the Gaussian pitch-distribution matrix consumed by the VTMG pre-projection chain. The next step is to establish the frame-time lookup/interpolation contract and then construct that per-frame track without assuming an unverified interpolation rule.
+The curve is no longer an unknown interpolation boundary. `VsmNoteFrameCurveSnapshot.expandToFrames()` follows the recovered VSM DirectPitches rule: map points through 44.1 kHz sample coordinates with a 0.5-second render lead-in, fill each half-open frame interval with the preceding point's cents value, and write the terminal point only at its own frame. This is piecewise-constant hold behavior, not linear interpolation. `VsmComposedNotePitchFrameBuilder` then joins the note MIDI baseline and provider contribution on that absolute frame index. `VsmComposedNotePitchFrameSnapshot.copyComposedFundamentalFrequencyHz()` now converts valid composed cents values to Hz using the selected model pitch bounds while preserving the native missing-pitch sentinel. The resulting Note-state lane is still separate from the timed-phone F0/gate/Gaussian inputs; matching their frame origins and binding the lane to an active renderer consumer remain open.
 
 
 ## S5API pitch-track trace findings — 2026-12-09
@@ -412,8 +412,7 @@ helpers. The exact roles and units of the two arrays remain open until those
 additional functions are recovered and cross-checked against the caller's
 subsequent reads.
 
-No Android renderer behavior or F0 interpolation rule is changed by this
-analysis step. G2P remains out of scope.
+The analysis does not connect the Note-state pitch lane to the active renderer. G2P remains out of scope.
 
 
 ## S5API pitch track and Gaussian tail semantics — 2026-12-09
@@ -450,13 +449,7 @@ F0 values into a frame track with the recovered piecewise-constant
 matching frame-major Gaussian matrix for the existing projected-frame
 session API.
 
-The remaining pitch-related input gap is applying note-relative
-`VeaNote.pitchPoints` to F0. Their source points remain preserved in the
-scheduler, but native curve evaluation and frame interpolation must be
-recovered before applying them. The exact 0/1 gate and Gaussian matrix are
-now prepared together by `S5ApiFramePitchInputsBuilder`. Its
-`gateByFrame[frameIndex]` is the scalar to pass as
-`pitchTailScale` to `S5ApiFrameModelFrameSession.processProjectedFrameFromPitchMatrix()`.
+The note-relative `VeaNote.pitchPoints` curve now has a recovered frame-domain path through `VsmNoteFrameCurveSnapshot` and `VsmComposedNotePitchFrameBuilder`. Its points are held piecewise-constantly between native frame boundaries, composed with MIDI pitch and the provider contribution, and convertible to Hz with the selected model pitch bounds. The remaining pitch-input gap is not curve interpolation; it is the verified join between this 0.5-second-lead-in Note-state lane and the separately timed 0x58 phone-event F0/gate/Gaussian inputs. The exact 0/1 gate and Gaussian matrix are prepared together by `S5ApiFramePitchInputsBuilder`. Its `gateByFrame[frameIndex]` is the scalar to pass as `pitchTailScale` to `S5ApiFrameModelFrameSession.processProjectedFrameFromPitchMatrix()`.
 The earlier producer trace found the export entry referenced as data and an
 external entry point, but no direct internal callers; further source-side
 handoff work must follow VSM's dynamic export table and callback path.
@@ -490,11 +483,7 @@ phone events with the note's base MIDI pitch converted through the existing
 its `buildDistributionMatrix()` helper composes it with the existing Gaussian
 row builder for `S5ApiFrameModelFrameSession.processProjectedFrameFromPitchMatrix`.
 
-This does not yet apply `VeaNote.pitchPoints` to the F0 track. Their source
-points remain preserved in the schedule, but native curve evaluation and
-frame interpolation must be recovered before applying them. The separate
-0/1 event gate also remains a distinct input. Explicit phone labels remain
-the only supported input; no G2P work was done.
+The DirectPitches frame expansion and pitch-cents composition path are implemented, and `VsmComposedNotePitchFrameSnapshot.copyComposedFundamentalFrequencyHz()` converts non-sentinel frames using the model's active pitch bounds. This still does not make the Note-state lane interchangeable with the 0x58 phone-event F0 track: their frame origins and render-state consumers need an explicit, verified join. The separate 0/1 event gate remains distinct. Explicit phone labels remain the only supported input; no G2P work was done.
 
 Unit coverage added for MIDI-to-F0 conversion and native ceil-boundary
 piecewise-constant frame expansion. The Android CI run is the validation
