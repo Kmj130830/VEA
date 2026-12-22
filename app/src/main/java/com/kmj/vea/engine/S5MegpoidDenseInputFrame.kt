@@ -22,6 +22,43 @@ data class S5MegpoidDenseInputLanePair(
  * and copies the +0x4B8 phone panel last. FUN_1800c5260 passes this buffer as
  * GEMM B=[K][N], with K=inputFeatures and N=sequence positions.
  */
+/**
+ * One VTB2 +0xD0E part record's interleaved float payload.
+ *
+ * Native FUN_1800c7ad0 reads one float pointer from each 0x18-byte record and
+ * deinterleaves [lane0(position0), lane1(position0), lane0(position1),
+ * lane1(position1), ...] into two contiguous feature lanes.
+ */
+class S5MegpoidInterleavedDenseInputPartRecord(interleavedValues: FloatArray) {
+    private val values = interleavedValues.copyOf()
+
+    internal fun splitToLanePair(
+        positions: Int,
+        scale: Float
+    ): S5MegpoidDenseInputLanePair {
+        require(positions > 0) { "Part-record position count must be positive." }
+        require(scale.isFinite()) { "Native per-part lane scale must be finite." }
+        val expectedValues = positions.toLong() * 2L
+        require(expectedValues <= Int.MAX_VALUE.toLong() &&
+            values.size.toLong() == expectedValues) {
+            "A VTB2 part record must contain exactly two interleaved lanes per position."
+        }
+
+        val firstLane = FloatArray(positions)
+        val secondLane = FloatArray(positions)
+        for (position in 0 until positions) {
+            val interleavedOffset = position * 2
+            firstLane[position] = values[interleavedOffset] * scale
+            secondLane[position] = values[interleavedOffset + 1] * scale
+        }
+        return S5MegpoidDenseInputLanePair(firstLane, secondLane)
+    }
+}
+
+/**
+ * Immutable snapshot of the complete VTB2 Dense input in native GEMM layout:
+ * [inputFeature][sequencePosition].
+ */
 class S5MegpoidDenseInputFrame private constructor(
     val inputFeatures: Int,
     val positions: Int,
@@ -72,6 +109,51 @@ class S5MegpoidDenseInputFrame private constructor(
  * FUN_1800c7ad0 copies into the final Dense input buffer.
  */
 object S5MegpoidDenseInputFrameBuilder {
+    /**
+     * Builds the native param[0xd00] >= 2 input branch.
+     *
+     * Each part record contributes two lanes in vector order. Native c7ad0
+     * multiplies each lane by 1.0 unless the root +0xd5b scale flag is enabled;
+     * when enabled, it uses the root +0xdaa scalar. Any optional +0x3412 lane
+     * pair follows all part records, and the +0x4b8 phone panel remains last.
+     */
+    fun buildFromInterleavedPartRecords(
+        positions: Int,
+        expectedInputFeatures: Int,
+        orderedPartRecords: List<S5MegpoidInterleavedDenseInputPartRecord>,
+        partLaneScaleEnabled: Boolean,
+        nativePartLaneScale: Float,
+        trailingPrefixPairsInNativeOrder: List<S5MegpoidDenseInputLanePair> = emptyList(),
+        phonePanelFeatureWidth: Int,
+        phonePanelFeatureMajor: FloatArray
+    ): S5MegpoidDenseInputFrame {
+        val scale = if (partLaneScaleEnabled) nativePartLaneScale else 1.0f
+        require(scale.isFinite()) {
+            "Enabled native per-part lane scaling must use a finite scalar."
+        }
+        val orderedPairs = ArrayList<S5MegpoidDenseInputLanePair>(
+            orderedPartRecords.size + trailingPrefixPairsInNativeOrder.size
+        )
+        for ((recordIndex, record) in orderedPartRecords.withIndex()) {
+            try {
+                orderedPairs += record.splitToLanePair(positions, scale)
+            } catch (failure: IllegalArgumentException) {
+                throw IllegalArgumentException(
+                    "Invalid VTB2 part record $recordIndex: ${failure.message}",
+                    failure
+                )
+            }
+        }
+        orderedPairs.addAll(trailingPrefixPairsInNativeOrder)
+        return build(
+            positions = positions,
+            expectedInputFeatures = expectedInputFeatures,
+            orderedPrefixPairsInNativeOrder = orderedPairs,
+            phonePanelFeatureWidth = phonePanelFeatureWidth,
+            phonePanelFeatureMajor = phonePanelFeatureMajor
+        )
+    }
+
     fun build(
         positions: Int,
         expectedInputFeatures: Int,
