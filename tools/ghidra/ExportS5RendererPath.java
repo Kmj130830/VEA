@@ -448,7 +448,10 @@ public class ExportS5RendererPath extends GhidraScript {
                 {"18000d410", "float-vector resize fill helper", "whether default values are zeroed"},
                 {"1800b2650", "part context-handle vector push", "handle storage"},
                 {"1801292f0", "per-part opaque context constructor", "record-to-context dependency"},
-                {"180129a80", "per-part context destructor", "handle lifetime"}
+                {"180129a80", "per-part context destructor", "handle lifetime"},
+                {"18012b310", "per-frame per-part lane generator/consumer", "record payload and frame phase"},
+                {"18012b620", "per-state transform kernel", "lane output mutation"},
+                {"18012b4a0", "carrier frame generator core", "source/transform relationship"}
             };
             for (String[] target : vtb2PartRecordTargets) {
                 Address targetAddress = toAddr(target[0]);
