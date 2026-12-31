@@ -6,6 +6,9 @@ package com.kmj.vea.engine
  * The record layout recovered from Func_34c88d60 / Func_92864e29 is:
  * [7 scalar/header floats][K activation values][K alternate activation values].
  * K is the native feature width; the total row stride is 7 + 2*K floats.
+ * When the VSM provider supplies multiple rows, Func_92864e29 starts at
+ * the base pointer and reads the first row's two K-wide lanes. This snapshot
+ * therefore retains only that first row from a possibly larger backing array.
  *
  * Func_92864e29 interpolates the two K-wide lanes using the frame-state float
  * at offset +0x24:
@@ -24,8 +27,13 @@ class S5MegpoidVsmPhonePanelActivationRecord(
         require(inputFeatures > 0) {
             "Native VTB2 activation feature width must be positive."
         }
-        require(values.size == rowStride) {
-            "Native VSM activation row must contain 7 + 2*K floats."
+        require(values.size >= rowStride) {
+            "Native VSM activation buffer must contain at least the first 7 + 2*K row."
+        }
+        if (values.size > rowStride) {
+            // The native consumer's lane pointers are rooted at +0x16a0 + 7
+            // and +0x16a0 + 7 + K; later rows are outside this first-row view.
+            values.copyOfRange(0, rowStride).copyInto(values)
         }
     }
 
