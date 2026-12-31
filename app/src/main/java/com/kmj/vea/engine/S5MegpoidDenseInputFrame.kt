@@ -137,6 +137,48 @@ object S5MegpoidDenseInputFrameBuilder {
     }
 
     /**
+     * Extracts the per-frame VSM activation lanes, applies the native
+     * frame-state +0x24 interpolation, pads the K-wide result for the
+     * half-float projection kernel, and appends the projected phone panel
+     * after the ordered prefix lanes.
+     */
+    fun buildWithVsmActivationRecord(
+        positions: Int,
+        expectedInputFeatures: Int,
+        orderedPrefixPairsInNativeOrder: List<S5MegpoidDenseInputLanePair>,
+        projectionWeights: S5MegpoidPhonePanelHalfProjectionWeights,
+        activationRecord: S5MegpoidVsmPhonePanelActivationRecord,
+        blendControlAtFrameState24: Float,
+        paddedActivationTail: FloatArray =
+            FloatArray(projectionWeights.shape.paddedInputFeatures - activationRecord.inputFeatures),
+        additiveLaneEnabled: Boolean = false,
+        additiveLane: FloatArray? = null,
+        tanhEnabled: Boolean = false
+    ): S5MegpoidDenseInputFrame {
+        require(activationRecord.inputFeatures == projectionWeights.shape.inputFeatures) {
+            "VSM activation width does not match the loaded phone-panel projection K."
+        }
+        require(paddedActivationTail.size ==
+            projectionWeights.shape.paddedInputFeatures - activationRecord.inputFeatures) {
+            "VSM activation padding does not match the projection's rounded K."
+        }
+        val activationWorkspace = activationRecord.copyPaddedActivationWorkspace(
+            blendControlAtFrameState24 = blendControlAtFrameState24,
+            paddedTail = paddedActivationTail
+        )
+        return buildWithHalfProjectedPhonePanel(
+            positions = positions,
+            expectedInputFeatures = expectedInputFeatures,
+            orderedPrefixPairsInNativeOrder = orderedPrefixPairsInNativeOrder,
+            projectionWeights = projectionWeights,
+            activationWorkspace = activationWorkspace,
+            additiveLaneEnabled = additiveLaneEnabled,
+            additiveLane = additiveLane,
+            tanhEnabled = tanhEnabled
+        )
+    }
+
+    /**
      * Builds the native param[0xd00] >= 2 input branch.
      *
      * Each part record contributes two lanes in vector order. Native c7ad0
