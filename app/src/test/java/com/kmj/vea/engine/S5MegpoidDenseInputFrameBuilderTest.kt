@@ -91,6 +91,59 @@ class S5MegpoidDenseInputFrameBuilderTest {
     }
 
     @Test
+    fun composesVsmInterpolatedActivationIntoTheHalfProjectedDenseFrame() {
+        val shape = S5MegpoidPhonePanelProjectionShape(
+            panelWidth = 2,
+            positions = 2,
+            inputFeatures = 2
+        )
+        val projectionWeights = S5MegpoidPhonePanelHalfProjectionWeights.fromFloat32Rows(
+            shape = shape,
+            float32Rows = floatArrayOf(
+                1f, 0f,
+                0f, 1f,
+                1f, 1f,
+                -1f, 0f
+            )
+        )
+        val vsmRecord = S5MegpoidVsmPhonePanelActivationRecord(
+            inputFeatures = 2,
+            rowValues = floatArrayOf(
+                90f, 91f, 92f, 93f, 94f, 95f, 96f,
+                2f, 3f,
+                6f, 7f
+            )
+        )
+
+        val frame = S5MegpoidDenseInputFrameBuilder.buildWithVsmActivationRecord(
+            positions = 2,
+            expectedInputFeatures = 4,
+            orderedPrefixPairsInNativeOrder = listOf(
+                S5MegpoidDenseInputLanePair(
+                    firstLane = floatArrayOf(11f, 12f),
+                    secondLane = floatArrayOf(21f, 22f)
+                )
+            ),
+            projectionWeights = projectionWeights,
+            activationRecord = vsmRecord,
+            blendControlAtFrameState24 = -0.5f
+        )
+
+        assertEquals(4, frame.inputFeatures)
+        assertEquals(2, frame.positions)
+        assertArrayEquals(
+            floatArrayOf(
+                11f, 12f,
+                21f, 22f,
+                4f, 5f,
+                9f, -4f
+            ),
+            frame.copyFeatureMajorValues(),
+            0f
+        )
+    }
+
+    @Test
     fun keepsTheFrameDetachedFromSourceAndReturnedArrays() {
         val panel = floatArrayOf(3f, 4f)
         val frame = S5MegpoidDenseInputFrameBuilder.build(
