@@ -71,6 +71,32 @@ class S5MegpoidVsmPhonePanelActivationRecord(
     companion object {
         const val HEADER_FLOATS = 7
 
+        /**
+         * Reconstructs the provider-side Func_133d38ab row post-processing
+         * from a caller-populated backing matrix:
+         *   1. apply FUN_1800789f0 to the first K-wide lane, in place and in
+         *      ascending row order;
+         *   2. snapshot the first 7 + 2*K row for Func_92864e29 consumption.
+         *
+         * This accepts the already populated header/lane values; it does not
+         * recreate the event-to-lane producer inside Func_133d38ab.
+         */
+        fun fromNativeRegionBackingRows(
+            inputFeatures: Int,
+            frameCount: Int,
+            backingRows: FloatArray
+        ): S5MegpoidVsmPhonePanelActivationRecord {
+            val rowStride = checkedRowStride(inputFeatures)
+            val filteredRows = backingRows.copyOf()
+            S5MegpoidVsmActivationLaneFilterReference.filterFirstLaneInPlace(
+                backingRows = filteredRows,
+                frameCount = frameCount,
+                rowStride = rowStride,
+                laneWidth = inputFeatures
+            )
+            return S5MegpoidVsmPhonePanelActivationRecord(inputFeatures, filteredRows)
+        }
+
         private fun copyFirstNativeRow(inputFeatures: Int, rowValues: FloatArray): FloatArray {
             val stride = checkedRowStride(inputFeatures)
             require(rowValues.size >= stride) {
