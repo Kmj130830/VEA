@@ -74,8 +74,7 @@ class S5MegpoidVsmPhonePanelActivationRecord(
         /**
          * Reconstructs the provider-side Func_133d38ab row post-processing
          * from a caller-populated backing matrix:
-         *   1. apply FUN_1800789f0 to the first K-wide lane, in place and in
-         *      ascending row order;
+         *   1. apply FUN_1800789f0 from lane A at +7 into lane B at +7+K;
          *   2. snapshot the first 7 + 2*K row for Func_92864e29 consumption.
          *
          * This accepts the already populated header/lane values; it does not
@@ -88,7 +87,7 @@ class S5MegpoidVsmPhonePanelActivationRecord(
         ): S5MegpoidVsmPhonePanelActivationRecord {
             val rowStride = checkedRowStride(inputFeatures)
             val filteredRows = backingRows.copyOf()
-            S5MegpoidVsmActivationLaneFilterReference.filterFirstLaneInPlace(
+            S5MegpoidVsmActivationLaneFilterReference.fillSecondLaneFromFirstInPlace(
                 backingRows = filteredRows,
                 frameCount = frameCount,
                 rowStride = rowStride,
