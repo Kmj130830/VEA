@@ -107,6 +107,21 @@ class S5MegpoidVsmPhonePanelActivationTest {
     }
 
     @Test
+    fun defaultsTheRoundedUpNativeActivationTailToZero() {
+        val activation = record(
+            inputFeatures = 3,
+            laneA = floatArrayOf(1f, 2f, 3f),
+            laneB = floatArrayOf(7f, 8f, 9f)
+        )
+
+        assertArrayEquals(
+            floatArrayOf(1f, 2f, 3f, 0f, 0f, 0f, 0f, 0f),
+            activation.copyPaddedActivationWorkspace(0f),
+            0f
+        )
+    }
+
+    @Test
     fun rejectsPaddedTailWithIncorrectRoundedWidth() {
         val activation = record(
             inputFeatures = 3,
