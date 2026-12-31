@@ -69,6 +69,28 @@ class S5MegpoidVsmPhonePanelActivationTest {
     }
 
     @Test
+    fun snapshotsOnlyTheFirstNativeActivationRowFromMultirowBackingBuffer() {
+        val first = floatArrayOf(
+            10f, 11f, 12f, 13f, 14f, 15f, 16f,
+            1f, 2f,
+            5f, 6f
+        )
+        val second = FloatArray(first.size) { 100f + it }
+        val activation = S5MegpoidVsmPhonePanelActivationRecord(
+            inputFeatures = 2,
+            rowValues = first + second
+        )
+
+        assertEquals(first.size, activation.rowStride)
+        assertArrayEquals(first, activation.copyRowValues(), 0f)
+        assertArrayEquals(
+            floatArrayOf(3f, 4f),
+            activation.copyInterpolatedActivation(0f),
+            0f
+        )
+    }
+
+    @Test
     fun rejectsRecordStrideThatDoesNotMatchSevenPlusTwoK() {
         assertThrows(IllegalArgumentException::class.java) {
             S5MegpoidVsmPhonePanelActivationRecord(
