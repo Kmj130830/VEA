@@ -45,10 +45,9 @@ class S5MegpoidVsmPhonePanelActivationTest {
     }
 
     @Test
-    fun zeroInitializedNativeSecondLaneMakesInterpolationAFrameScalar() {
-        // FUN_18009e3c0 zeroes the complete row backing buffer before
-        // Func_133d38ab writes lane A at offset +7. In this region path,
-        // the second K-wide lane therefore stays zero.
+    fun zeroAlternateLaneMakesInterpolationScaleTheFirstLane() {
+        // This is a generic record-level case with an explicitly zero lane B.
+        // The native region producer normally fills lane B via FUN_1800789f0.
         val activation = record(
             inputFeatures = 3,
             laneA = floatArrayOf(2f, -4f, 6f),
