@@ -50,7 +50,10 @@ public class ExportS5RendererPath extends GhidraScript {
             "1800ced10", "180131320", "1800be330", "1800c0960",
             "1800b6a20", "1800db910", "1800dbad0", "1800e7320",
             "1800dc260", "18007b870",
-            // Per-row initializer used by Func_133d38ab before its K-lane copy.
+            // Provider-side lane-A production path from Func_133d38ab.
+            "180084040", "18003ab70", "18006f300",
+            "180007a90", "180007ec0", "180074f70", "18003f4b0",
+            // Per-row destination-lane filter and native row growth helpers.
             "1800789f0", "18000d410"
         };
         for (String seedHex : priorityPhoneContextSeeds) {
@@ -795,6 +798,100 @@ public class ExportS5RendererPath extends GhidraScript {
                             parameter.getDataType().getDisplayName(),
                             parameter.getVariableStorage().toString().replace("|", "\\|"));
                     }
+                }
+            }
+            out.println();
+
+            out.println("## VSM activation lane-A producer and event-to-row conversion");
+            out.println();
+            out.println("Func_133d38ab writes the first K-wide lane at row +7 from the buffer produced by FUN_18003ab70. The row metadata comes from the 0x28-byte event descriptors after conversion into 0x38-byte internal records and expansion into 0x84-byte frame records. Trace the direct producers, their caller edges and exact callsite register/stack windows before assigning semantic names to lane A or its header.");
+            out.println();
+            String[][] vsmLaneAProducerTargets = {
+                {"180084040", "Func_133d38ab provider callback"},
+                {"18003ab70", "lane-A frame-data producer"},
+                {"18006f300", "event-sequence to 0x84-byte frame-record expansion"},
+                {"180007a90", "sorted 0x38-byte internal sequence builder"},
+                {"180007ec0", "secondary internal sequence transform"},
+                {"180074f70", "frame-local state extraction helper"},
+                {"18003f4b0", "frame-local state copy/transform helper"},
+                {"1800789f0", "lane-B cosine-window producer"}
+            };
+            out.println("| Target | Function | Entry | Direct caller | Caller entry | Call site |");
+            out.println("|---:|---|---:|---|---:|---:|");
+            for (String[] target : vsmLaneAProducerTargets) {
+                monitor.checkCancelled();
+                Address targetAddress = toAddr(target[0]);
+                Function targetFunction =
+                    currentProgram.getFunctionManager().getFunctionAt(targetAddress);
+                if (targetFunction == null) {
+                    targetFunction = currentProgram.getFunctionManager()
+                        .getFunctionContaining(targetAddress);
+                }
+                if (targetFunction != null &&
+                    !selected.containsKey(targetFunction.getEntryPoint()) &&
+                    selected.size() < MAX_FUNCTIONS) {
+                    selected.put(targetFunction.getEntryPoint(), targetFunction);
+                    queue.addLast(new Work(targetFunction, 0));
+                }
+                ReferenceIterator refs =
+                    currentProgram.getReferenceManager().getReferencesTo(targetAddress);
+                int callerCount = 0;
+                while (refs.hasNext()) {
+                    monitor.checkCancelled();
+                    Reference ref = refs.next();
+                    if (!ref.getReferenceType().isCall()) continue;
+                    Function caller = currentProgram.getFunctionManager()
+                        .getFunctionContaining(ref.getFromAddress());
+                    if (caller == null) continue;
+                    callerCount++;
+                    if (!selected.containsKey(caller.getEntryPoint()) &&
+                        selected.size() < MAX_FUNCTIONS) {
+                        selected.put(caller.getEntryPoint(), caller);
+                        queue.addLast(new Work(caller, 0));
+                    }
+                    out.printf("| %s at %s | %s | %s | %s | %s | %s |%n",
+                        target[1], targetAddress,
+                        targetFunction == null ? "not recovered" : targetFunction.getName(),
+                        targetFunction == null ? "-" : targetFunction.getEntryPoint(),
+                        caller.getName(), caller.getEntryPoint(), ref.getFromAddress());
+                    out.println();
+                    out.println("### Callsite window: " + caller.getName() + " -> " +
+                        target[1] + " at " + ref.getFromAddress());
+                    out.println();
+                    out.println("```asm");
+                    InstructionIterator callerInstructions =
+                        currentProgram.getListing().getInstructions(caller.getBody(), true);
+                    ArrayDeque<Instruction> preceding = new ArrayDeque<>();
+                    boolean foundCallsite = false;
+                    int afterCallsite = 0;
+                    while (callerInstructions.hasNext()) {
+                        monitor.checkCancelled();
+                        Instruction ins = callerInstructions.next();
+                        if (!foundCallsite) {
+                            if (ins.getAddress().equals(ref.getFromAddress())) {
+                                for (Instruction prior : preceding) {
+                                    out.println(prior.getAddress() + "  " + prior.toString());
+                                }
+                                out.println(ins.getAddress() + "  " + ins.toString() + "  ; <== call");
+                                foundCallsite = true;
+                            } else {
+                                preceding.addLast(ins);
+                                while (preceding.size() > 160) preceding.removeFirst();
+                            }
+                        } else {
+                            out.println(ins.getAddress() + "  " + ins.toString());
+                            afterCallsite++;
+                            if (afterCallsite >= 20) break;
+                        }
+                    }
+                    out.println("```");
+                    out.println();
+                }
+                if (callerCount == 0) {
+                    out.printf("| %s at %s | %s | %s | no direct caller recovered | - | - |%n",
+                        target[1], targetAddress,
+                        targetFunction == null ? "not recovered" : targetFunction.getName(),
+                        targetFunction == null ? "-" : targetFunction.getEntryPoint());
                 }
             }
             out.println();
