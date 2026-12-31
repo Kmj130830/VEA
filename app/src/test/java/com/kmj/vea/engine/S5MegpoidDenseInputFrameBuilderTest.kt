@@ -164,12 +164,34 @@ class S5MegpoidDenseInputFrameBuilderTest {
                 6f, 8f
             )
         )
-        val modeThreeFrameState = ByteArray(S5MegpoidRegionFrameStateBuilder.RECORD_BYTES)
-            .also {
-                ByteBuffer.wrap(it).order(ByteOrder.LITTLE_ENDIAN)
-                    .putInt(S5MegpoidRegionFrameStateBuilder.INTERPOLATION_OFFSET_24, (-0.5f).toRawBits())
-            }
-        val nonModeThreeFrameState = ByteArray(S5MegpoidRegionFrameStateBuilder.RECORD_BYTES)
+        val modeThreeFrameArrays = S5MegpoidRegionFrameContextArrays.snapshot(
+            pitchContributionCents = floatArrayOf(0f),
+            laneAt60 = floatArrayOf(0f),
+            laneAt90Words = intArrayOf(0),
+            laneAtA8 = floatArrayOf(0f),
+            laneAtD8Words = intArrayOf((-0.5f).toRawBits())
+        )
+        val nonModeThreeFrameArrays = S5MegpoidRegionFrameContextArrays.snapshot(
+            pitchContributionCents = floatArrayOf(0f),
+            laneAt60 = floatArrayOf(0f),
+            laneAt90Words = intArrayOf(0),
+            laneAtA8 = floatArrayOf(0f),
+            laneAtD8Words = intArrayOf((-0.5f).toRawBits())
+        )
+        val modeThreeFrameState = S5MegpoidRegionFrameStateBuilder.build(
+            baseRecord = ByteArray(S5MegpoidRegionFrameStateBuilder.RECORD_BYTES),
+            frameIndex = 0,
+            frameArrays = modeThreeFrameArrays,
+            pitchOffsetCents = 0f,
+            renderMode = 3
+        )
+        val nonModeThreeFrameState = S5MegpoidRegionFrameStateBuilder.build(
+            baseRecord = ByteArray(S5MegpoidRegionFrameStateBuilder.RECORD_BYTES),
+            frameIndex = 0,
+            frameArrays = nonModeThreeFrameArrays,
+            pitchOffsetCents = 0f,
+            renderMode = 2
+        )
 
         val modeThreeFrame = S5MegpoidDenseInputFrameBuilder.buildWithVsmFrameStateRecord(
             positions = 2,
