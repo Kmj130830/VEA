@@ -213,6 +213,59 @@ class S5MegpoidDenseInputFrameBuilderTest {
     }
 
     @Test
+    fun composesRawNativeVsmRowsThroughFilterFrameStateAndPhoneProjection() {
+        val shape = S5MegpoidPhonePanelProjectionShape(
+            panelWidth = 1,
+            positions = 2,
+            inputFeatures = 1
+        )
+        val projectionWeights = S5MegpoidPhonePanelHalfProjectionWeights.fromFloat32Rows(
+            shape = shape,
+            float32Rows = floatArrayOf(1f, 1f)
+        )
+        val rowStride = 7 + 2
+        val backingRows = FloatArray(2 * rowStride).apply {
+            this[7] = 10f
+            this[rowStride + 7] = 20f
+            // The parent VSM callback zeroes the complete backing buffer
+            // before Func_133d38ab writes lane A, so lane B remains zero.
+        }
+        val frameArrays = S5MegpoidRegionFrameContextArrays.snapshot(
+            pitchContributionCents = floatArrayOf(0f),
+            laneAt60 = floatArrayOf(0f),
+            laneAt90Words = intArrayOf(0),
+            laneAtA8 = floatArrayOf(0f),
+            laneAtD8Words = intArrayOf((-0.5f).toRawBits())
+        )
+        val frameState = S5MegpoidRegionFrameStateBuilder.build(
+            baseRecord = ByteArray(S5MegpoidRegionFrameStateBuilder.RECORD_BYTES),
+            frameIndex = 0,
+            frameArrays = frameArrays,
+            pitchOffsetCents = 0f,
+            renderMode = 3
+        )
+
+        val frame = S5MegpoidDenseInputFrameBuilder.buildWithNativeVsmBackingRows(
+            positions = 2,
+            expectedInputFeatures = 1,
+            orderedPrefixPairsInNativeOrder = emptyList(),
+            projectionWeights = projectionWeights,
+            activationFrameCount = 2,
+            activationBackingRows = backingRows,
+            frameStateRecord = frameState
+        )
+
+        // The native in-place Hamming helper turns row 0 into approximately
+        // 15.1955 from row 1's right-side taps. Frame-state +0x24=-0.5 then
+        // scales the zero-second-lane interpolation by 0.5.
+        assertArrayEquals(
+            floatArrayOf(7.5978f, 7.5978f),
+            frame.copyFeatureMajorValues(),
+            1.0e-3f
+        )
+    }
+
+    @Test
     fun keepsTheFrameDetachedFromSourceAndReturnedArrays() {
         val panel = floatArrayOf(3f, 4f)
         val frame = S5MegpoidDenseInputFrameBuilder.build(
