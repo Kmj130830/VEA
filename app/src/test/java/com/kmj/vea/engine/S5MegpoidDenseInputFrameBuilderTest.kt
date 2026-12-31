@@ -144,6 +144,53 @@ class S5MegpoidDenseInputFrameBuilderTest {
     }
 
     @Test
+    fun readsTheVsmInterpolationOffsetFromTheNativeFrameStateRecord() {
+        val shape = S5MegpoidPhonePanelProjectionShape(
+            panelWidth = 1,
+            positions = 2,
+            inputFeatures = 2
+        )
+        val weights = S5MegpoidPhonePanelHalfProjectionWeights.fromFloat32Rows(
+            shape = shape,
+            float32Rows = floatArrayOf(1f, 0f, 0f, 1f)
+        )
+        val activationRecord = S5MegpoidVsmPhonePanelActivationRecord(
+            inputFeatures = 2,
+            rowValues = floatArrayOf(
+                0f, 0f, 0f, 0f, 0f, 0f, 0f,
+                2f, 4f,
+                6f, 8f
+            )
+        )
+        val modeThreeFrameState = ByteArray(S5MegpoidRegionFrameStateBuilder.RECORD_BYTES)
+            .also {
+                ByteBuffer.wrap(it).order(ByteOrder.LITTLE_ENDIAN)
+                    .putInt(S5MegpoidRegionFrameStateBuilder.INTERPOLATION_OFFSET_24, (-0.5f).toRawBits())
+            }
+        val nonModeThreeFrameState = ByteArray(S5MegpoidRegionFrameStateBuilder.RECORD_BYTES)
+
+        val modeThreeFrame = S5MegpoidDenseInputFrameBuilder.buildWithVsmFrameStateRecord(
+            positions = 2,
+            expectedInputFeatures = 1,
+            orderedPrefixPairsInNativeOrder = emptyList(),
+            projectionWeights = weights,
+            activationRecord = activationRecord,
+            frameStateRecord = modeThreeFrameState
+        )
+        val nonModeThreeFrame = S5MegpoidDenseInputFrameBuilder.buildWithVsmFrameStateRecord(
+            positions = 2,
+            expectedInputFeatures = 1,
+            orderedPrefixPairsInNativeOrder = emptyList(),
+            projectionWeights = weights,
+            activationRecord = activationRecord,
+            frameStateRecord = nonModeThreeFrameState
+        )
+
+        assertArrayEquals(floatArrayOf(4f, 6f), modeThreeFrame.copyFeatureMajorValues(), 0f)
+        assertArrayEquals(floatArrayOf(2f, 4f), nonModeThreeFrame.copyFeatureMajorValues(), 0f)
+    }
+
+    @Test
     fun keepsTheFrameDetachedFromSourceAndReturnedArrays() {
         val panel = floatArrayOf(3f, 4f)
         val frame = S5MegpoidDenseInputFrameBuilder.build(
