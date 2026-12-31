@@ -45,6 +45,34 @@ class S5MegpoidVsmPhonePanelActivationTest {
     }
 
     @Test
+    fun zeroInitializedNativeSecondLaneMakesInterpolationAFrameScalar() {
+        // FUN_18009e3c0 zeroes the complete row backing buffer before
+        // Func_133d38ab writes lane A at offset +7. In this region path,
+        // the second K-wide lane therefore stays zero.
+        val activation = record(
+            inputFeatures = 3,
+            laneA = floatArrayOf(2f, -4f, 6f),
+            laneB = floatArrayOf(0f, 0f, 0f)
+        )
+
+        assertArrayEquals(
+            floatArrayOf(1f, -2f, 3f),
+            activation.copyInterpolatedActivation(-0.5f),
+            0f
+        )
+        assertArrayEquals(
+            floatArrayOf(2f, -4f, 6f),
+            activation.copyInterpolatedActivation(0f),
+            0f
+        )
+        assertArrayEquals(
+            floatArrayOf(0f, 0f, 0f),
+            activation.copyInterpolatedActivation(-1f),
+            0f
+        )
+    }
+
+    @Test
     fun skipsExactlySevenHeaderFloatsAndPreservesExplicitPaddedTail() {
         val activation = record(
             inputFeatures = 3,
