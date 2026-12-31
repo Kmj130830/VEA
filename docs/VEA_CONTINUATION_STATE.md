@@ -1127,13 +1127,23 @@ The VSM-to-activation producer chain is now traced:
   `0.54 - 0.46*cos(pi*t/30)` and filters the K-float region beginning at
   row offset 7 over the frame axis. It modifies that same lane in place,
   processing rows in ascending order; it does not write the second lane.
-  Keep this in-place ordering explicit if porting the native filter later.
+  Android now has `S5MegpoidVsmActivationLaneFilterReference`, a scalar
+  reference that preserves the clear-then-read aliasing and ascending-row
+  update order. Bit-exact native SIMD parity is not claimed.
+- The parent `FUN_18009e3c0` obtains the frame count through provider +0xa0
+  (`Func_b2d96da8`), allocates `frameCount * rowStride` float32 values,
+  and zeroes the entire backing buffer before calling provider +0xa8
+  (`Func_133d38ab`) with that output pointer.
+- `Func_133d38ab` writes the seven header fields and the first K-wide lane
+  beginning at row offset 7. Its mode-2 extension branch can enlarge that
+  first lane by an additional K2 values; the final descriptor then treats
+  each lane width as K+K2.
 - The second K-wide lane at row offset `7+K` is not written by
-  `Func_133d38ab` or `FUN_1800789f0`. In this region-render call path it
+  `Func_133d38ab` or `FUN_1800789f0`. In this region-render path it
   therefore remains at the zero values supplied by the parent buffer
-  memset. For this observed path, the native interpolation simplifies to
-  `activation[i] = laneA[i] * (frameState24 + 1.0)`; keep the generic
-  two-lane reader because other provider paths may supply a nonzero lane B.
+  memset. The native interpolation simplifies to
+  `activation[i] = laneA[i] * (frameState24 + 1.0)`; retain the generic
+  two-lane reader because other provider paths may supply nonzero lane B.
 - `Func_34c88d60` reports the row stride as `7 + 2*K` and the lane
   prefix as 7. `Func_6b47c126` copies that full row stride from the
   provider's float buffer into the render handle at +0x16a0.
@@ -1192,22 +1202,32 @@ Android now has a native-layout input value boundary:
   activation workspace, computes each panel output row, then applies the
   optional additive vector and optional tanhf. It is scalar/reference-only;
   native SIMD reduction parity is not claimed.
-- `S5MegpoidVsmPhonePanelActivationRecord` snapshots only the first
-  `7+2*K` row from a possibly multirow backing buffer, extracts the two
-  K-wide lanes at offsets 7 and `7+K), and reproduces the native
-  `(A-B)*(frameState24+1)+B) interpolation.
+- `S5MegpoidVsmActivationLaneFilterReference` reproduces the 31-tap
+  Hamming operation over the first K-wide lane, preserving the native
+  in-place row order and untouched second lane.
+- `S5MegpoidVsmPhonePanelActivationRecord.fromNativeRegionBackingRows()`
+  filters the provider's row-major backing matrix and snapshots only the
+  first `7+2*K` row. It extracts the two lanes at offsets 7 and `7+K`,
+  retaining lane B as supplied by the backing buffer.
+- The region-render parent zeroes the complete backing buffer before
+  `Func_133d38ab`; for this path lane B remains zero, so interpolation
+  reduces to lane A times `frameState24+1`. The generic record reader
+  continues to support a nonzero second lane from other providers.
 - The VSM frame-state writer supplies +0x24 from context +0xd8 in mode 3
   and writes zero in other modes. `buildWithVsmFrameStateRecord()` reads
   this value from the actual 0x28-byte frame-state record. The default
   activation padding is zero, matching the native +0x1a8 workspace resize.
+- `S5MegpoidDenseInputFrameBuilder.buildWithNativeVsmBackingRows()`
+  composes provider-row filtering, first-row extraction, frame-state
+  interpolation, padded half projection and ordered prefix-pair assembly.
 - `S5MegpoidDenseInputFrameBuilder.buildWithVsmFrameStateRecord()`
-  composes VSM lane interpolation, padded half projection, and ordered
-  prefix-pair assembly into one Dense input frame.
+  remains available when the caller already owns a filtered activation row.
 - `S5MegpoidModelOperatorPreparation` exposes
   `buildDenseInputFrame()`,
   `buildDenseInputFrameFromPartRecords()`,
-  `buildDenseInputFrameWithHalfProjection()), and
-  `buildDenseInputFrameFromVsmFrameStateRecord()`. Each obtains Dense K
+  `buildDenseInputFrameWithHalfProjection()`,
+  `buildDenseInputFrameFromVsmFrameStateRecord()), and
+  `buildDenseInputFrameFromNativeVsmBackingRows()`. Each obtains Dense K
   from the selected model's actual weight tensor rather than accepting a
   guessed width.
 - `runDenseInputFrameThroughVtb2()` preflights the temporal/alternate
@@ -1221,17 +1241,18 @@ Android now has a native-layout input value boundary:
   native scale only when the caller says the +0xd5b flag is enabled, appends
   any trailing native lane pairs, then appends the phone panel.
 - The composed builder can generate the +0x4b8 panel when supplied decoded
-  projection weights and the VSM activation backing row. The actual
-  model-tree property lookup for those weights, interleaved part-record
-  payload population, optional +0x120 additive lane, and alternate outer
-  selector branch remain upstream/integration work.
+  projection weights and the VSM activation backing rows. The actual
+  model-tree property lookup for those weights, the event-to-lane producer,
+  optional +0x120 additive lane and alternate outer selector branch remain
+  open integration tasks.
 
 Tests cover prefix-pair order, part-record deinterleaving, conditional scale,
 F32-to-F16 conversion, zero padded weight rows, frame-state-driven activation
-interpolation, zero padded activation tail, phone-panel projection, trailing
-panel order, exact feature width, position lengths, detached ownership and
-execution through the model-backed VTB2 pipeline. This advances the input
-contract but does not prove end-to-end Megpoid PCM/WAV parity.
+interpolation, native 31-tap in-place lane filtering, zero padded activation
+tail, phone-panel projection, trailing panel order, exact feature width,
+position lengths, detached ownership and execution through the model-backed
+VTB2 pipeline. This advances the input contract but does not prove
+end-to-end Megpoid PCM/WAV parity.
 
 ### B. Pitch/phase connection — 100%
 
