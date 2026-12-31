@@ -18,24 +18,10 @@ class S5MegpoidVsmPhonePanelActivationRecord(
     val inputFeatures: Int,
     rowValues: FloatArray
 ) {
-    private val values = rowValues.copyOf()
+    private val values: FloatArray = copyFirstNativeRow(inputFeatures, rowValues)
 
     val rowStride: Int
-        get() = checkedRowStride(inputFeatures)
-
-    init {
-        require(inputFeatures > 0) {
-            "Native VTB2 activation feature width must be positive."
-        }
-        require(values.size >= rowStride) {
-            "Native VSM activation buffer must contain at least the first 7 + 2*K row."
-        }
-        if (values.size > rowStride) {
-            // The native consumer's lane pointers are rooted at +0x16a0 + 7
-            // and +0x16a0 + 7 + K; later rows are outside this first-row view.
-            values.copyOfRange(0, rowStride).copyInto(values)
-        }
-    }
+        get() = values.size
 
     /**
      * Returns the K-wide activation vector assembled by Func_92864e29.
@@ -82,6 +68,16 @@ class S5MegpoidVsmPhonePanelActivationRecord(
 
     companion object {
         const val HEADER_FLOATS = 7
+
+        private fun copyFirstNativeRow(inputFeatures: Int, rowValues: FloatArray): FloatArray {
+            val stride = checkedRowStride(inputFeatures)
+            require(rowValues.size >= stride) {
+                "Native VSM activation buffer must contain at least the first 7 + 2*K row."
+            }
+            // Func_92864e29 indexes from the original base pointer and consumes
+            // exactly the first row; later records must not leak into this view.
+            return rowValues.copyOfRange(0, stride)
+        }
 
         private fun checkedRowStride(inputFeatures: Int): Int {
             require(inputFeatures > 0) {
