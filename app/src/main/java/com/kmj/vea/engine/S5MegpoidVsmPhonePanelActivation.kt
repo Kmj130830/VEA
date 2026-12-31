@@ -1,0 +1,89 @@
+package com.kmj.vea.engine
+
+/**
+ * Native VSM-to-S5API activation record consumed by Func_92864e29.
+ *
+ * The record layout recovered from Func_34c88d60 / Func_92864e29 is:
+ * [7 scalar/header floats][K activation values][K alternate activation values].
+ * K is the native feature width; the total row stride is 7 + 2*K floats.
+ *
+ * Func_92864e29 interpolates the two K-wide lanes using the frame-state float
+ * at offset +0x24:
+ *   activation[i] = (laneA[i] - laneB[i]) * (blendControl + 1) + laneB[i]
+ */
+class S5MegpoidVsmPhonePanelActivationRecord(
+    val inputFeatures: Int,
+    rowValues: FloatArray
+) {
+    private val values = rowValues.copyOf()
+
+    val rowStride: Int
+        get() = checkedRowStride(inputFeatures)
+
+    init {
+        require(inputFeatures > 0) {
+            "Native VTB2 activation feature width must be positive."
+        }
+        require(values.size == rowStride) {
+            "Native VSM activation row must contain 7 + 2*K floats."
+        }
+    }
+
+    /**
+     * Returns the K-wide activation vector assembled by Func_92864e29.
+     * The arithmetic order mirrors the native scalar tail path.
+     */
+    fun copyInterpolatedActivation(blendControlAtFrameState24: Float): FloatArray {
+        val factor = blendControlAtFrameState24 + 1.0f
+        val firstLaneOffset = HEADER_FLOATS
+        val secondLaneOffset = HEADER_FLOATS + inputFeatures
+        return FloatArray(inputFeatures) { index ->
+            val first = values[firstLaneOffset + index]
+            val second = values[secondLaneOffset + index]
+            (first - second) * factor + second
+        }
+    }
+
+    /**
+     * Converts the native K-wide result into the rounded-up workspace read by
+     * FUN_180131220. The tail is explicitly supplied by the caller because
+     * the kernel reads roundUp(K, 8) values, while Func_1800c7ad0 copies K.
+     */
+    fun copyPaddedActivationWorkspace(
+        blendControlAtFrameState24: Float,
+        paddedTail: FloatArray = FloatArray(paddedInputFeatures - inputFeatures)
+    ): FloatArray {
+        require(paddedTail.size == paddedInputFeatures - inputFeatures) {
+            "Padded activation tail must contain roundUp(K, 8) - K floats."
+        }
+        val activation = copyInterpolatedActivation(blendControlAtFrameState24)
+        return FloatArray(paddedInputFeatures).also { output ->
+            activation.copyInto(output, destinationOffset = 0)
+            paddedTail.copyInto(output, destinationOffset = inputFeatures)
+        }
+    }
+
+    val paddedInputFeatures: Int
+        get() = ((inputFeatures.toLong() + 7L) / 8L * 8L).also {
+            require(it <= Int.MAX_VALUE.toLong()) {
+                "Padded activation width exceeds the supported FloatArray size."
+            }
+        }.toInt()
+
+    fun copyRowValues(): FloatArray = values.copyOf()
+
+    companion object {
+        const val HEADER_FLOATS = 7
+
+        private fun checkedRowStride(inputFeatures: Int): Int {
+            require(inputFeatures > 0) {
+                "Native VTB2 activation feature width must be positive."
+            }
+            val stride = HEADER_FLOATS.toLong() + inputFeatures.toLong() * 2L
+            require(stride <= Int.MAX_VALUE.toLong()) {
+                "Native VSM activation row exceeds the supported FloatArray size."
+            }
+            return stride.toInt()
+        }
+    }
+}
