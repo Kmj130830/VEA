@@ -1097,27 +1097,56 @@ The model-weight producer is now partially recovered:
   scalar comparison oracle; native F16C/AVX reduction order and final
   bit-level parity remain unverified.
 - The same configuration path sizes the root +0x1a8 activation workspace
-  and sets root `param_1[0x58]` to select the half-float projection path.
-- At frame time, `FUN_1800c7ad0` copies its incoming fourth-argument
-  activation vector (`local_1d0 = param_4`) into root +0x1a8 before
-  calling `FUN_180131220`. The alternate GEMM branch consumes that
-  frame activation with the +0x110 weight tensor and writes directly
-  into +0x4b8. The activation argument's outer wrapper storage/register
-  assignment remains under ABI verification.
-- This shows that +0x1a8 is a frame-local activation workspace, not
-  another static model weight. The exact source and layout of the fourth
-  argument at the outer `Func_92864e29 -> FUN_180126c20 -> FUN_1800aec40`
-  wrapper boundary is still being traced.
+  to `roundUp(K,8)) and sets root `param_1[0x58]` to select the
+  half-float projection path. It uses `FUN_18007b870` with a zero
+  fill value; its growth helper `FUN_18000d410` zero-initializes new
+  float entries. Since the frame path overwrites only K values, the padded
+  tail remains zero for the half-float kernel.
+
+The VSM-to-activation producer chain is now traced:
+- The region callback invokes provider +0xa8 (`Func_133d38ab`) to populate
+  a flat float backing buffer before it creates the render-block handle
+  through provider +0xb0 (`Func_6b47c126`).
+- `Func_133d38ab` converts the incoming 0x28-byte event rows into an
+  internal sequence and writes activation backing rows. The first seven
+  float slots are header/metadata; the row stride contains two K-wide
+  activation lanes after that prefix. Their application-level meanings
+  are still not named.
+- `Func_34c88d60` reports the row stride as `7 + 2*K` and the lane
+  prefix as 7. `Func_6b47c126` copies that full row stride from the
+  provider's float buffer into the render handle at +0x16a0.
+- At frame time, `Func_92864e29` derives K from that descriptor and reads
+  the first row's lane A from handle `+0x16a0 + 7*4), and lane B from
+  `+0x16a0 + (7+K)*4`. It reads the frame-state float at
+  `+0x24` and computes each activation value as
+  `(laneA - laneB) * (frameState24 + 1.0) + laneB`.
+- The resulting K-wide activation is forwarded through
+  `FUN_180126c20 -> FUN_1800aec40`; the final render core receives it
+  as the fourth argument in R9. `FUN_1800c7ad0` copies those K values
+  into the root +0x1a8 workspace before calling `FUN_180131220`.
+- VSM's frame-state writer only populates +0x24 in render mode 3, copying
+  the raw float word from `S5RendererContext +0xd8`. In other modes it
+  writes zero. The consumer uses the raw value plus 1.0; no clamp was
+  recovered.
 - Optional additive vector root +0x120 remains unresolved. Root byte
   +0x10c gates the elementwise add, but its producer and shape source
   still require pointer provenance.
 
+Android now represents the native VSM activation row as
+`S5MegpoidVsmPhonePanelActivationRecord`, owns only the first
+`7+2*K` row from a possibly multirow source buffer, and reproduces the
+two-lane interpolation. `buildWithVsmFrameStateRecord()` obtains the
+offset from the real 0x28-byte frame-state record at +0x24 instead of
+requiring a separately supplied scalar. The model-preparation API exposes
+the same route as `buildDenseInputFrameFromVsmFrameStateRecord()`.
+
 This establishes that +0x4b8 is a model-projected per-position feature panel,
 not simply the VSM `Func_417eec3e` event matrix. The remaining producer
-work is to recover the activation argument's actual register/stack storage
-through the wrapper chain, identify the optional +0x120 additive source,
-and map the alternate outer selector branch. Keep the panel distinct from
-event preparation until a common owner or tensor pointer is proven.
+work is to identify the semantic meaning and exact write path of each
+header/feature lane, identify the optional +0x120 additive source, and map
+the alternate outer selector branch. Keep the panel distinct from the
+separate event-preparation path until a common owner or tensor pointer is
+proven.
 
 The downstream Dense call layout is also recovered. In
 `FUN_1800c5260`, the descriptor provides input width `K), output width
@@ -1129,56 +1158,58 @@ inside `FUN_18013aa00) is now an explicit Ghidra target for a narrower
 follow-up; numerical parity is still open.
 
 Android now has a native-layout input value boundary:
-- `S5MegpoidDenseInputFrame` owns an immutable `[K][N]` snapshot.
-- `S5MegpoidDenseInputFrameBuilder` appends caller-supplied lane pairs in
-  native order, then appends an already feature-major phone panel. It checks
-  that `2 * pairCount + phonePanelWidth == loadedDenseInputFeatures) and
-  that every lane has exactly `N) values.
-- `S5MegpoidAlternateSequenceTransitionPipeline.runDenseInputFrame()`
-  passes this complete shape-checked frame into the actual Dense →
-  Temporal → Alternate → Residual sequence.
+- `S5MegpoidDenseInputFrame` owns an immutable feature-major `[K][N]`
+  snapshot. Prefix pairs are appended in native order and the projected
+  phone panel is appended last; width and per-lane position lengths are
+  checked against the selected model's Dense K.
 - `S5MegpoidPhonePanelHalfProjectionWeights.fromFloat32Rows()`
   reproduces `FUN_180131320`: output-major rows, float32 source stride K,
-  zeroed `roundUp(K,8)) half-float destination rows, and
+  zeroed `roundUp(K,8)` binary16 destination rows and
   round-to-nearest-even F16C conversion.
-- `S5MegpoidPhonePanelProjectionReference` consumes the full padded
+- `S5MegpoidPhonePanelProjectionReference` consumes the complete padded
   activation workspace, computes each panel output row, then applies the
   optional additive vector and optional tanhf. It is scalar/reference-only;
   native SIMD reduction parity is not claimed.
-- `S5MegpoidDenseInputFrameBuilder.buildWithHalfProjectedPhonePanel()`
-  composes the projection result with the ordered native prefix pairs and
-  appends the projected panel last.
-- `S5MegpoidModelOperatorPreparation` now exposes
+- `S5MegpoidVsmPhonePanelActivationRecord` snapshots only the first
+  `7+2*K` row from a possibly multirow backing buffer, extracts the two
+  K-wide lanes at offsets 7 and `7+K), and reproduces the native
+  `(A-B)*(frameState24+1)+B) interpolation.
+- The VSM frame-state writer supplies +0x24 from context +0xd8 in mode 3
+  and writes zero in other modes. `buildWithVsmFrameStateRecord()` reads
+  this value from the actual 0x28-byte frame-state record. The default
+  activation padding is zero, matching the native +0x1a8 workspace resize.
+- `S5MegpoidDenseInputFrameBuilder.buildWithVsmFrameStateRecord()`
+  composes VSM lane interpolation, padded half projection, and ordered
+  prefix-pair assembly into one Dense input frame.
+- `S5MegpoidModelOperatorPreparation` exposes
   `buildDenseInputFrame()`,
-  `buildDenseInputFrameFromPartRecords()), and
-  `buildDenseInputFrameWithHalfProjection()`; each obtains Dense K from
-  the selected model's actual weight tensor instead of accepting a guessed
-  width.
-- Its `runDenseInputFrameThroughVtb2()` preflights the temporal/alternate
-  position geometry and the selected 513-bin spectral minimum before touching
-  residual history, then executes the loaded Dense/Temporal/Alternate/eight
-  Residual blocks and validates the returned [32][positions] tensor.
-  This is a VTB2 graph execution entry point; it does not yet run the
-  multipart head, carrier fusion or PCM output.
+  `buildDenseInputFrameFromPartRecords()`,
+  `buildDenseInputFrameWithHalfProjection()), and
+  `buildDenseInputFrameFromVsmFrameStateRecord()`. Each obtains Dense K
+  from the selected model's actual weight tensor rather than accepting a
+  guessed width.
+- `runDenseInputFrameThroughVtb2()` preflights the temporal/alternate
+  position geometry and the selected 513-bin spectral minimum before
+  touching residual history, then executes the loaded Dense/Temporal/
+  Alternate/eight Residual blocks and validates the returned
+  `[32][positions]` tensor. This is a VTB2 graph execution entry point;
+  it does not yet run the multipart head, carrier fusion or PCM output.
 - `buildFromInterleavedPartRecords()` ports the +0xd00 >= 2 branch:
   it splits each interleaved part payload into even/odd lanes, applies the
   native scale only when the caller says the +0xd5b flag is enabled, appends
   any trailing native lane pairs, then appends the phone panel.
-- The composed builder can now generate the +0x4b8 panel when supplied
-  already decoded half weights and the padded frame activation workspace.
-  It still does not load those weights from the selected model tree, populate
-  the activation workspace from the proven wrapper source, create per-part
-  contexts, populate the interleaved record payload, select renderer flags,
-  or generate the optional +0x120 additive lane. These remain upstream
-  producer responsibilities.
+- The composed builder can generate the +0x4b8 panel when supplied decoded
+  projection weights and the VSM activation backing row. The actual
+  model-tree property lookup for those weights, interleaved part-record
+  payload population, optional +0x120 additive lane, and alternate outer
+  selector branch remain upstream/integration work.
 
-Tests now cover prefix-pair order, part-record deinterleaving, conditional
-scale application, trailing phone-panel order, exact feature width, position
-lengths, detached ownership and execution through the model-backed VTB2
-pipeline. This advances the native staging transform contract, but **does
-not complete the dataflow binding**: the part-record payload writer, phone
-panel producer, exact owner identity, and VSM-to-renderer pointer handoff
-remain open.
+Tests cover prefix-pair order, part-record deinterleaving, conditional scale,
+F32-to-F16 conversion, zero padded weight rows, frame-state-driven activation
+interpolation, zero padded activation tail, phone-panel projection, trailing
+panel order, exact feature width, position lengths, detached ownership and
+execution through the model-backed VTB2 pipeline. This advances the input
+contract but does not prove end-to-end Megpoid PCM/WAV parity.
 
 ### B. Pitch/phase connection — 100%
 
