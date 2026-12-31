@@ -92,9 +92,12 @@ multi-part output-head representation.
 Android now exposes `usesMultiPartOutputHead` and
 `postResidualHeadFeatureWidth` on `S5MegpoidRuntimeOptionsDescriptor`.
 Tests cover the actual 4-part/8-feature case, disabled mode, one-part
-fallback and integer overflow rejection. The per-part projection,
-interpolation, carrier-history and final reduction kernels are still not
-wired to VTB2 tensors.
+fallback and integer overflow rejection. The active 32-to-8 projection,
+four-pair extraction, native 513-bin prefix, part rotation/gain, complex
+accumulation and terminal spectral/PCM path are now composed by
+`S5MegpoidModelOperatorPreparation`. This is connected execution code,
+not yet native numerical parity: its frame-local controls and enabled
+carrier source still enter as explicit caller-owned inputs.
 
 ## 2. Independent carrier-fusion selector
 
@@ -433,7 +436,7 @@ complex mode remains available for other banks/configurations.
 ## 6. Remaining output-head work
 
 1. Complete the note/phone-to-frame input path. The current timed event map and prepared phone features do not yet reproduce all native frame-history selectors, relative-time inputs and active render-context feature generation.
-2. Connect real per-frame F0, theta, amplitude and carrier controls to the prepared sequence/output path. The modulation builder and carrier workspace accept explicit values but do not infer the native render-state schedule.
+2. Keep real per-frame F0/theta controls aligned with the prepared sequence/output path. The delayed theta/F0 ring pair now has a typed handoff into multipart modulation, but the native render-frame schedule and amplitude/control-array producers are not yet reproduced.
 3. Complete the selected carrier-source dispatch and history scheduling, including the runtime values used by the active conditioned carrier input and the scalar/vectorized generator route.
 4. Compare the 32-to-8 projection, 513-bin complex spectrum, carrier fusion and overlap-add output against authorized native reference frames, including voiced/unvoiced transitions, startup, history wrap and chunk boundaries.
 5. Only after those differential checks, connect the complete note-to-frame path to `SynthesisEngine.render()` and enable WAV export.

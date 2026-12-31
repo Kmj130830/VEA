@@ -5,6 +5,30 @@ import kotlin.math.cos
 import kotlin.math.sin
 
 /**
+ * Injectable inverse real-to-time transform contract for the spectral output path.
+ *
+ * Implementations return exactly N time-domain Float32 samples from N/2+1
+ * interleaved one-sided complex bins. Normalization remains implementation-
+ * specific because the native S5API wrapper and portable reference differ.
+ */
+interface S5MegpoidInverseRealFftKernel {
+    val fftSize: Int
+    val binCount: Int
+
+    /**
+     * Multiplier applied by the outer FUN_18012c740 output converter after
+     * FUN_180040630 has returned its raw inverse frame. Portable reference
+     * kernels already normalize internally; the native adapter exposes 1/N.
+     */
+    val postTransformScale: Float
+        get() = 1f
+    fun transform(
+        interleavedSpectrum: FloatArray,
+        alternatingBinSign: Boolean = false
+    ): FloatArray
+}
+
+/**
  * Contract-level inverse real-spectrum transform for the Megpoid output path.
  *
  * S5API's outer output converter optionally negates both components of bins
@@ -23,8 +47,8 @@ import kotlin.math.sin
  * SynthesisEngine.render() until the transform/overlap descriptor is fully
  * populated and its numerical behavior is validated.
  */
-class S5MegpoidInverseRealFft(val fftSize: Int) {
-    val binCount: Int
+class S5MegpoidInverseRealFft(override val fftSize: Int) : S5MegpoidInverseRealFftKernel {
+    override val binCount: Int
 
     init {
         require(fftSize >= 2 && fftSize % 2 == 0) {
@@ -44,9 +68,9 @@ class S5MegpoidInverseRealFft(val fftSize: Int) {
      * odd-indexed bin (1, 3, 5, ...). It is distinct from FUN_180040630's
      * imaginary-only conjugation of all interior bins.
      */
-    fun transform(
+    override fun transform(
         interleavedSpectrum: FloatArray,
-        alternatingBinSign: Boolean = false
+        alternatingBinSign: Boolean
     ): FloatArray {
         require(interleavedSpectrum.size.toLong() == binCount.toLong() * 2L) {
             "The spectrum must contain exactly N/2 + 1 interleaved complex bins."

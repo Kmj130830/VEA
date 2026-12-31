@@ -23,10 +23,10 @@ The VSM resolver at FUN_180086750 performs GetProcAddress lookups in this exact 
 | 12 | Func_52f85f15 | 0x8e340 | uint32 (int64) |
 | 13 | Func_2db29822 | 0x85540 | uint64 (int64, int64*, float*) |
 | 14 | Func_47a12a73 | 0x873a0 | int64 (uint64, int) |
-| 15 | Func_34c88d60 | 0x85bf0 | uint64 (int64, int32*) |
-| 16 | Func_b8d5dd29 | 0x989a0 | uint32 (int64, int64*) |
-| 17 | Func_e7f8fafc | 0x9a270 | uint64 (int64, int64*, void**) |
-| 18 | Func_2c6cd280 | 0x854e0 | void (void*) |
+| 15 | Func_2c6cd280 | 0x854e0 | void (void*) |
+| 16 | Func_34c88d60 | 0x85bf0 | uint64 (int64, int32*) |
+| 17 | Func_b8d5dd29 | 0x989a0 | uint32 (int64, int64*) |
+| 18 | Func_e7f8fafc | 0x9a270 | uint64 (int64, int64*, void**) |
 | 19 | Func_b2d96da8 | 0x97fb0 | int (int64, int64*) |
 | 20 | Func_133d38ab | 0x84040 | uint64 (int64, int64*, int64*) |
 | 21 | Func_6b47c126 | 0x91610 | int64 (int64, void**, int64*) |
@@ -38,6 +38,15 @@ The VSM resolver at FUN_180086750 performs GetProcAddress lookups in this exact 
 | 27 | Func_2b8131bb | 0x85460 | uint32 (void) |
 
 RVA values are relative to PE image base 0x180000000, not file offsets. Prototypes are Ghidra-recovered and should be treated as provisional until call sites confirm argument and ownership semantics.
+
+**Table-index correction (2026-12-19):** the resolver's GetProcAddress lookup
+order is not the same as the destination pointer-table order for four
+mid-table entries. `Func_2c6cd280` is stored at resolver array index
+`0x10` (export slot 15); `Func_34c88d60`, `Func_b8d5dd29`, and
+`Func_e7f8fafc` are stored at indexes `0x11`, `0x12`, and `0x13`
+(export slots 16, 17, and 18). Slot numbers in this table denote the actual
+function-pointer offset, `owner + 0x158 + slot * 8`, not GetProcAddress
+call sequence order.
 
 ## Render-path observations
 

@@ -131,6 +131,40 @@ class S5MegpoidAlternateTemporalProjection(
         return output
     }
 
+    /**
+     * Executes the recovered C72D0 native kernel without reordering the raw
+     * model payload. Native descriptor setup attaches the decoded vector as-is;
+     * axis-to-GEMM interpretation is still subject to model/reference parity.
+     */
+    fun projectNative(input: FloatArray, inputPositions: Int): FloatArray {
+        require(inputPositions > 0) {
+            "Alternate transition requires at least one input position."
+        }
+        require(input.size.toLong() ==
+            inputFeatures.toLong() * inputPositions.toLong()) {
+            "Alternate transition input must match [inputFeature][position]."
+        }
+        require(input.all { it.isFinite() }) {
+            "Alternate transition input contains a non-finite value."
+        }
+        val output = NativeS5TensorBridge.applyUpsample2Conv3Projection(
+            input = input,
+            weights = weights,
+            bias = bias,
+            inputChannels = inputFeatures,
+            outputChannels = outputFeatures,
+            positions = inputPositions
+        )
+        require(output.size.toLong() ==
+            outputFeatures.toLong() * inputPositions.toLong() * 2L) {
+            "Native C72D0 returned an unexpected output tensor size."
+        }
+        require(output.all { it.isFinite() }) {
+            "Native C72D0 returned a non-finite value."
+        }
+        return output
+    }
+
     fun copyWeights(): FloatArray = weights.copyOf()
     fun copyBias(): FloatArray = bias.copyOf()
 

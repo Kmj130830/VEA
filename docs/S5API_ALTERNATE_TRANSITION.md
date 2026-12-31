@@ -173,3 +173,41 @@ weight-axis interpretation relative to the native `[M][3*C]` GEMM rows,
 followed by comparison against a reference native render. Note-to-phone
 timing and the active phone-feature descriptor are also still separate
 upstream inputs. No end-to-end vocal render or PCM/WAV output is claimed.
+
+
+## Android C72D0 JNI execution path — 2026-12-19
+
+The Android implementation now exposes the same C72D0 operator through
+`NativeS5TensorBridge.applyUpsample2Conv3Projection`. The native kernel
+performs the recovered endpoint-clamped interpolation, zero-padded
+three-tap window construction, row-major GEMM and unconditional bias
+broadcast in one call.
+
+`S5MegpoidAlternateTemporalProjection.projectNative()` passes the stored
+weight and bias arrays directly to JNI. It performs no tensor transpose
+or axis reorder. The decoded model payload therefore retains the same
+linear element order as the source typed tensor.
+
+`S5MegpoidAlternateProjectionKernel` separates execution choice from the
+pipeline:
+
+- `NativeS5MegpoidAlternateProjectionKernel` executes the native C72D0
+  implementation.
+- `ReferenceS5MegpoidAlternateProjectionKernel` executes the Kotlin scalar
+  reference implementation using the supplied GEMM.
+- `DefaultS5MegpoidAlternateProjectionKernel` selects JNI when
+  `NativeS5TensorBridge.isLoaded` and otherwise falls back to the Kotlin
+  reference. Callers can explicitly inject either strategy.
+
+The Alternate sequence pipeline now dispatches every reverse transition
+through this kernel boundary. Its host unit test injects a recording
+reference kernel and checks the three input lengths are 7, 14 and 28
+positions after the initial residual row.
+
+The existing C++ projection test covers the C72D0 scalar sample and bias
+result. Android CI separately compiles the arm64 JNI implementation and
+verifies the resulting shared library. This validates the operator port and
+its integration boundary, but does not establish that the raw VTB2 tensor
+axes correspond to the GEMM's output/input axes for the actual vendor
+voicebank. A golden/native render comparison is still required for that
+model-weight parity claim.

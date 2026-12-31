@@ -61,7 +61,9 @@ public class ExportVsmAnalysis extends GhidraScript {
         // the +0x150 export table and +0x238 module handle.
         String[] priorityOwnerLifecycleSeeds = {
             "180031800", "180039a80", "18003b8a0", "18003b6a0",
-            "18003b380", "180086750", "180031a60"
+            "18003b380", "180086750", "180031a60",
+            // Region-render callback chain that creates the S5API block handle.
+            "180081310", "180082380", "180082b80", "18009e3c0", "18009fef0"
         };
         for (String seedHex : priorityOwnerLifecycleSeeds) {
             Address seedAddress = toAddr(seedHex);
@@ -908,6 +910,97 @@ public class ExportVsmAnalysis extends GhidraScript {
             }
             if (slotUseCount == 0) out.println("| - | - | no immediate slot-offset uses found |");
             out.println();
+            out.println("## Region-render handle creation and callback callsite provenance");
+            out.println();
+            out.println("Trace both the direct callers and the target bodies for the VSM region worker, parameter builder, parent renderer and async callback. In particular, preserve the indirect provider +0xB0 invocation's register/stack inputs so the third argument passed to S5API Func_6b47c126 can be traced back to its float-array producer.");
+            out.println();
+            out.println("| Target | Function | Entry | Direct caller | Caller entry | Call site |");
+            out.println("|---:|---|---:|---|---:|---:|");
+            String[][] regionTargets = {
+                {"180081310", "region render worker"},
+                {"180082380", "region render coordinator"},
+                {"180082b80", "S5RendererParams builder"},
+                {"18009e3c0", "parent renderer / async callback capture"},
+                {"18009fef0", "renderAsyncRegion callback"}
+            };
+            for (String[] target : regionTargets) {
+                monitor.checkCancelled();
+                Address targetAddress = toAddr(target[0]);
+                Function targetFunction =
+                    currentProgram.getFunctionManager().getFunctionAt(targetAddress);
+                if (targetFunction == null) {
+                    targetFunction = currentProgram.getFunctionManager()
+                        .getFunctionContaining(targetAddress);
+                }
+                if (targetFunction != null &&
+                    !selected.containsKey(targetFunction.getEntryPoint()) &&
+                    selected.size() < MAX_FUNCTIONS) {
+                    selected.put(targetFunction.getEntryPoint(), targetFunction);
+                    queue.addLast(new Work(targetFunction, 0));
+                }
+                ReferenceIterator refs =
+                    currentProgram.getReferenceManager().getReferencesTo(targetAddress);
+                int callerCount = 0;
+                while (refs.hasNext()) {
+                    monitor.checkCancelled();
+                    Reference ref = refs.next();
+                    if (!ref.getReferenceType().isCall()) continue;
+                    Function caller = currentProgram.getFunctionManager()
+                        .getFunctionContaining(ref.getFromAddress());
+                    if (caller == null) continue;
+                    callerCount++;
+                    if (!selected.containsKey(caller.getEntryPoint()) &&
+                        selected.size() < MAX_FUNCTIONS) {
+                        selected.put(caller.getEntryPoint(), caller);
+                        queue.addLast(new Work(caller, 0));
+                    }
+                    out.printf("| %s at %s | %s | %s | %s | %s | %s |%n",
+                        target[1], targetAddress,
+                        targetFunction == null ? "not recovered" : targetFunction.getName(),
+                        targetFunction == null ? "-" : targetFunction.getEntryPoint(),
+                        caller.getName(), caller.getEntryPoint(), ref.getFromAddress());
+                    out.println();
+                    out.println("### Callsite window: " + caller.getName() + " -> " +
+                        target[1] + " at " + ref.getFromAddress());
+                    out.println();
+                    out.println("```asm");
+                    InstructionIterator callerInstructions =
+                        currentProgram.getListing().getInstructions(caller.getBody(), true);
+                    ArrayDeque<Instruction> preceding = new ArrayDeque<>();
+                    boolean foundCallsite = false;
+                    int afterCallsite = 0;
+                    while (callerInstructions.hasNext()) {
+                        monitor.checkCancelled();
+                        Instruction ins = callerInstructions.next();
+                        if (!foundCallsite) {
+                            if (ins.getAddress().equals(ref.getFromAddress())) {
+                                for (Instruction prior : preceding) {
+                                    out.println(prior.getAddress() + "  " + prior.toString());
+                                }
+                                out.println(ins.getAddress() + "  " + ins.toString() + "  ; <== call");
+                                foundCallsite = true;
+                            } else {
+                                preceding.addLast(ins);
+                                while (preceding.size() > 96) preceding.removeFirst();
+                            }
+                        } else {
+                            out.println(ins.getAddress() + "  " + ins.toString());
+                            afterCallsite++;
+                            if (afterCallsite >= 20) break;
+                        }
+                    }
+                    out.println("```");
+                    out.println();
+                }
+                if (callerCount == 0) {
+                    out.printf("| %s at %s | %s | %s | no direct callsite recovered | - | - |%n",
+                        target[1], targetAddress,
+                        targetFunction == null ? "not recovered" : targetFunction.getName(),
+                        targetFunction == null ? "-" : targetFunction.getEntryPoint());
+                }
+            }
+            out.println();
+
             while (!queue.isEmpty() && selected.size() < MAX_FUNCTIONS) {
                 monitor.checkCancelled();
                 Work w = queue.removeFirst();

@@ -328,8 +328,11 @@ word `0x16A` (byte offset `+0x5A8`). The native carrier affine formula
 then uses `adjustment[r] = -scale * amplitude * control166[r] + control162[r]`
 and `output[r,n] = output[r,n] * scale + adjustment[r]`. These fields
 are calculated from the current frame's feature matrix, not loaded directly
-from VTB2. The epsilon source at root word `0x15C` (byte `+0x570`)
-is being checked separately before implementing this statistic in Kotlin.
+from VTB2. The epsilon source is now resolved: `FUN_1800CED10` calls
+`FUN_1800D5A00` on this render root, and that initializer writes bit pattern
+`0x358637bd` to root word `0x15C` (byte `+0x570`), i.e. float32
+`1.0e-6`. The Android carrier statistics builder uses this as its native
+default; its epsilon override is retained only for controlled comparison.
 
 The history lag values are also derived in `FUN_1800CED10`, not arbitrary
 caller inputs:
@@ -341,8 +344,8 @@ caller inputs:
   referenced through word `0x16E`.
 
 The remaining source options for words `0x14/0x15`, the flags at
-`+0x5A/+0x5B`, the lag vector at word `0x16E`, and the epsilon at word
-`0x15C` still need their exact VTB2/constructor mapping.
+`+0x5A/+0x5B`, and the lag vector at word `0x16E` still need their
+exact VTB2/constructor mapping.
 
 
 ## AI Megpoid V7 actual reverse-transition tensor inventory — 2026-11-25
@@ -2297,3 +2300,128 @@ Unit tests cover the full gate predicate, file-output/golden-mode overrides,
 and equivalence of generated provider samples, history and cursors between
 the skip and non-skip branches. This does not implement the separate neural
 forward pass or final spectrum/PCM renderer.
+
+## Per-state phase-transform object construction and dispatch — 2026-12-19
+
+The render-root phase-transform object used by `FUN_1800c7ad0` is now
+traced to its actual creator. During render-root setup,
+`FUN_1800d5a00` calls the exported-wrapper target
+`FUN_1801292f0`; this wrapper allocates a 0xB8-byte concrete state and
+forwards the twelve constructor parameters to `FUN_180128ee0`.
+The pointer-wrapper destructor `FUN_180129a80` calls
+`FUN_180129910` on the concrete state before the wrapper releases it.
+
+The Windows x64 call setup at `FUN_1800d7e82` and
+`FUN_1800d8104` establishes the following constructor argument map.
+Argument 1 is the out-pointer wrapper and is not part of the concrete state
+configuration:
+
+| `FUN_1801292f0` argument | Source in `FUN_1800d5a00` | Source render-root byte offset | Current interpretation |
+|---:|---|---:|---|
+| 2 | `root[3]` | `+0x0C` | sample/output frame length |
+| 3 | `root[1]` | `+0x04` | native geometry value |
+| 4 | `root[1]` | `+0x04` | the same geometry value, passed a second time |
+| 5 | `float(root[4])` | `+0x10` | preserved native float scalar |
+| 6 | `root[0x187]` | `+0x61C` | frame-window core length |
+| 7 | `(byte)root[0x188]` | `+0x620` | alternating complex-bin sign flag |
+| 8 | `root[0xD06]` | `+0x3418` | frame-window shape mode |
+| 9 | `root[0xD00]` in multi-state mode, otherwise zero | `+0x3400` | state count |
+| 10 | next state index (wraps to zero), otherwise zero | local loop state | per-state selector/index |
+| 11 | `(float)*(double *)(root + 0x3560)` | `+0x3560` | an independent double converted to float; semantic name unresolved |
+| 12 | `root[0xD5A]` | `+0x3568` | an independent int32; semantic name unresolved |
+
+The single-state call at `0x1800d7e82` explicitly zeroes arguments 9
+and 10. In multi-state mode, the loop sets argument 9 to the number of
+states and argument 10 to the cyclic next-state index. The transform state
+pointers are stored in the render-root vector `+0x3420..+0x3428`;
+each output descriptor is 0x18 bytes and the descriptor vector is rooted
+at `+0x3438`. The single-state path stores its object pointer at
+`+0x3328` and creates the associated output descriptor at `+0x3330`.
+
+The root constructor `FUN_1800bca40` zero-initializes these state/vector
+pointers and initializes `+0x36C8` to zero. The render-state refresh and
+copy paths `FUN_1800d5a00`, `FUN_1800becd0`, `FUN_1800c47a0`, and
+`FUN_1800d8940` create, replace, copy or destroy these resources.
+`FUN_1800c7ad0` invokes the per-state scalar or batch phase transform
+using the object and output regions. Thus this transform is part of the
+active render-state forward path, not a detached diagnostic object.
+
+**Still unresolved:** the meanings of constructor arguments 11 and 12,
+the full field layout written by `FUN_180128ee0`, the exact role of its
+0xB8-byte allocation members, and whether all transform-state configurations
+can be reconstructed from the current VTB2 package alone. The follow-up
+Ghidra trace now includes `FUN_180128ee0` and `FUN_180129910`; until
+that report is inspected, the Android implementation must retain these
+fields explicitly rather than assigning guessed names or defaulting them.
+
+
+### Concrete `FUN_180128ee0` state fields recovered — 2026-12-19
+
+The follow-up decompilation of `FUN_180128ee0` now establishes the
+0xB8-byte object's state layout up to its embedded FFT executor boundary.
+Offsets below are byte offsets from the concrete state pointer (not the
+one-qword wrapper returned by `FUN_1801292f0`).
+
+| State offset | Native initialization/use | Android interpretation |
+|---:|---|---|
+| `+0x00` | constructor argument 2 | frame hop/sample count |
+| `+0x04` | constructor argument 3 | window geometry |
+| `+0x08` | constructor argument 4 | FFT size |
+| `+0x0C` | `(int)constructor argument 5` | frequency-geometry scalar for interpolation |
+| `+0x10` | `ceil(windowGeometry / frameSampleCount) + 1` | phase-history lag block count |
+| `+0x14` | `(fftSize - frameSampleCount) / 2` | centered history-window left padding |
+| `+0x18` | `fftSize / 2` | half-spectrum size |
+| `+0x20` | vector built by `FUN_18012a9a0` | frame-window coefficients |
+| `+0x38` | `FUN_18004e580(..., fftSize, fftSize)` | embedded FFT executor/plan object |
+| `+0x40` | passed as the output/work argument to `FUN_180040630` | FFT working/output descriptor; exact internal ownership pending |
+| `+0x48` | separately aligned allocation, released by destructor | FFT-owned aligned storage; semantic subrole pending |
+| `+0x58` | ring vector allocated with `mask + 1` float elements | raw phase history |
+| `+0x70` | mask from the native OR-shift expansion | phase-history ring mask |
+| `+0x78` | initialized to zero, advanced per frame | 64-bit logical sample cursor |
+| `+0x80` | constructor argument 7 | odd complex-bin sign inversion flag |
+| `+0x84` | constructor argument 9 | interpolation shape count |
+| `+0x88` | constructor argument 10, falling back to argument 9 when below one | interpolation offset |
+| `+0x8C` | zero, set when recursive mode is configured | recursive interpolation selector |
+| `+0x90` | recursive coefficient A (Double) | recursive interpolation coefficient A |
+| `+0x98` | recursive coefficient B (Double) | recursive interpolation coefficient B |
+| `+0xA0` | optional vector allocated to `windowGeometry` floats | recursive raw-kernel buffer |
+
+The exact phase-history ring mask seed is
+`(lagBlocks + 1) * frameSampleCount + leftPadding + fftSize + frameSampleCount - 1`,
+where `lagBlocks = ceil(windowGeometry / frameSampleCount) + 1`.
+The native code spreads the highest set bit through the unsigned word with
+OR-shifts by 1, 2, 4, 8 and 16. The ring capacity is then `mask + 1`.
+The Android `S5MegpoidNativePhaseTransformStateConfiguration` now ports
+this equation and the same bit expansion. Its 1024-point / 320-sample
+geometry yields lagBlocks 5, leftPadding 352, and mask 4095. The additional
+1024/512 test crosses the rounding boundary and also yields mask 4095.
+
+The frame window is created with
+`S5MegpoidFrameWindowBuilder.build(windowGeometry, windowCoreLength, windowShapeMode)`,
+matching `FUN_18012a9a0(state + 0x20, argument 3, argument 6, argument 8)`.
+The existing Android builder therefore supplies the concrete frame-window
+values to the new state-configuration object; it does not allocate the
+native vector descriptor or FFT executor.
+
+For the recursive branch, a positive argument 11 requires argument 12 to
+equal 1 or native raises `E101B`. The constructor computes:
+`t = tan(argument11 * pi / argument5)`,
+`A = 1 / (1/t + 1)`,
+and `B = -((1 - 1/t) / (1/t + 1))`.
+When argument 11 is not positive, the recursive flag and both coefficients
+remain zero. The Android config preserves that distinction and exposes the
+exact A/B values to the already ported recursive interpolation kernel.
+
+The batched path passes the state count as argument 9 and the cyclic next
+state index as argument 10. Native only replaces argument 10 with argument
+9 when the index is below one; otherwise the index is preserved. The
+effective interpolation offset is therefore the next-state index for
+indices 1..N-1, and N for the wrap-to-zero case. The Kotlin builder now
+models this fallback exactly rather than using `max(stateCount, index)`.
+
+**Remaining execution boundary:** `FUN_18004e580` constructs the embedded
+FFT plan/executor at state `+0x38`, and `FUN_18002ace0` destroys it.
+Their implementations are now included in the next focused Ghidra run.
+Until that report is inspected, the Android config describes the plan size
+but does not claim to allocate the same native plan object or reproduce its
+workspace ownership.

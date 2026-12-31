@@ -5,6 +5,17 @@ import kotlin.math.cos
 import kotlin.math.sin
 
 /**
+ * Injectable forward real-to-one-sided-complex transform contract used by
+ * the per-state phase pipeline. Implementations must return N/2+1 interleaved
+ * Float32 bins in [real0,imag0,real1,imag1,...] order.
+ */
+interface S5MegpoidForwardRealFftKernel {
+    val fftSize: Int
+    val binCount: Int
+    fun transform(realFrame: FloatArray): FloatArray
+}
+
+/**
  * Portable radix-2 real-to-complex FFT used as an Android reference for the
  * S5API forward excitation transform boundary.
  *
@@ -17,8 +28,8 @@ import kotlin.math.sin
  * mathematical transform only: native FFT-plan table layout, exact rounding,
  * frame-history construction, and vendor bit-parity remain unverified.
  */
-class S5MegpoidForwardRealFft(val fftSize: Int) {
-    val binCount: Int
+class S5MegpoidForwardRealFft(override val fftSize: Int) : S5MegpoidForwardRealFftKernel {
+    override val binCount: Int
 
     init {
         require(fftSize >= 2 && fftSize % 2 == 0) {
@@ -35,7 +46,7 @@ class S5MegpoidForwardRealFft(val fftSize: Int) {
      * normalization. Windowing belongs to the caller's frame/history stage;
      * the forward DFT convention is X[k] = sum(x[n] * exp(-j*2*pi*k*n/N)).
      */
-    fun transform(realFrame: FloatArray): FloatArray {
+    override fun transform(realFrame: FloatArray): FloatArray {
         require(realFrame.size == fftSize) {
             "The real input frame must contain exactly $fftSize samples."
         }

@@ -53,6 +53,33 @@ data class PreparedMegpoidExplicitPhoneSequenceResult(
             frameAlignment = timing
         )
     }
+
+    /**
+     * Builds the independent native F0, voicing-gate and Gaussian pitch tracks
+     * from the original timed phone events. The pitch helpers perform their
+     * own 0x58-event preprocessing, so they intentionally receive
+     * [alignment.events], not the separately prepared 0x38 feature rows.
+     *
+     * The pitch helpers use ceil(end / framePeriod), whereas the timed-phone
+     * ownership map uses a truncating frame count. Their lengths are retained
+     * independently; callers must use each native consumer's own bounds.
+     */
+    fun buildFramePitchInputs(
+        distributionWidth: Int,
+        minimumFrequencyHz: Float,
+        maximumFrequencyHz: Float
+    ): S5ApiFramePitchInputs {
+        val timing = checkNotNull(frameAlignment) {
+            "Frame pitch inputs require the captured phone descriptor +0x30 frame period."
+        }
+        return S5ApiFramePitchInputsBuilder.build(
+            sourceEvents = alignment.events,
+            framePeriodSeconds = timing.framePeriodSeconds,
+            distributionWidth = distributionWidth,
+            minimumFrequencyHz = minimumFrequencyHz,
+            maximumFrequencyHz = maximumFrequencyHz
+        )
+    }
 }
 
 /**
@@ -142,6 +169,10 @@ class PreparedMegpoidExplicitPhoneSequenceSession(
                 "but the loaded Megpoid Dense tensor requires ${pipeline.inputFeatures}."
         }
 
+        // The VTB2 sequence pipeline consumes the event-level phone matrix.
+        // The optional +0x30 timed-frame gather belongs to the separate generic
+        // FUN_18003AB70 -> FUN_180076080/FUN_180077520 frame graph; its binding
+        // to this VTB2 sequence head is not established by native call/dataflow.
         val output = pipeline.runPhoneFeatureMatrix(
             phoneMatrix = matrix,
             epsilon = epsilon,

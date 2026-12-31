@@ -127,6 +127,11 @@ data class S5VoicebankModelPackage(
         descriptor: S5ApiDefaultPhoneFeatureDescriptor,
         eventControlForCategories2To13: Float
     ): S5ApiFrameAlignedPhoneFeatureMatrix {
+        // The descriptor and category IDs must describe the same selected
+        // native phone map. A width mismatch would shift every one-hot segment
+        // even when the final flat row accidentally had the expected length.
+        nativePhoneCategoryIndex.requireCategoryWidthMatches(descriptor.categoryWidthAt10)
+
         val features = VsmAlignedPhoneFeaturePreparer.prepareWithNativeCategoryIndex(
             source = sourceEvents,
             minimumPhoneSeconds = descriptor.minimumPhoneSecondsAt14,
@@ -220,7 +225,9 @@ data class S5VoicebankModelPackage(
         float16KernelContext: S5ApiBlockMatrix16KernelContext =
             S5ApiBlockMatrixPortableKernels.float16Context(),
         float32KernelContext: S5ApiBlockMatrix32KernelContext =
-            S5ApiBlockMatrixPortableKernels.float32Context()
+            S5ApiBlockMatrixPortableKernels.float32Context(),
+        // Required when the selected model enables its optional pre-stage projection.
+        preStagePrefixFeatureCount: Int? = null
     ): S5ApiFrameModelFrameSession {
         val projectionStack = prepareNativeFrameProjectionStack(
             branchIndex = branchIndex,
@@ -235,6 +242,7 @@ data class S5VoicebankModelPackage(
         )
         return createNativeFrameModelSession(
             nativeTerminalMode = nativeTerminalMode,
+            preStagePrefixFeatureCount = preStagePrefixFeatureCount,
             storagePrecision = storagePrecision,
             float16Encoder = float16Encoder,
             tensorDecoder = tensorDecoder,
@@ -252,6 +260,10 @@ data class S5VoicebankModelPackage(
      * explicit and is not substituted with [nativeFrameModelMode], which only
      * selects the model-context subtree.
      *
+     * [preStagePrefixFeatureCount] is the caller-owned prefix width required
+     * when the selected frame model enables its optional pre-stage projection.
+     * This value belongs to the active render context, not the VTB2 tensor tree.
+     *
      * This session executes the generic S5API frame-feature graph. Its 128-wide
      * terminal output is not yet an audio waveform or final acoustic spectrum.
      */
@@ -265,7 +277,8 @@ data class S5VoicebankModelPackage(
             S5ApiBlockMatrixPortableKernels.float16Context(),
         float32KernelContext: S5ApiBlockMatrix32KernelContext =
             S5ApiBlockMatrixPortableKernels.float32Context(),
-        projectionStack: S5ApiFrameProjectionStack? = null
+        projectionStack: S5ApiFrameProjectionStack? = null,
+        preStagePrefixFeatureCount: Int? = null
     ): S5ApiFrameModelFrameSession {
         val banks = prepareNativeFrameOperatorBanks(
             storagePrecision = storagePrecision,
@@ -286,6 +299,7 @@ data class S5VoicebankModelPackage(
             layout = nativeFrameModelHistoryLayout,
             stagePlans = stagePlans,
             storagePrecision = storagePrecision,
+            preStagePrefixFeatureCount = preStagePrefixFeatureCount,
             float16Encoder = float16Encoder,
             tensorDecoder = tensorDecoder,
             float16KernelContext = float16KernelContext,
@@ -719,43 +733,33 @@ data class S5VoicebankModelPackage(
             "Dense output width ${denseDimensions.outputFeatures} does not match residual channels $channels."
         }
 
-        val temporalStages = buildList {
-            for (index in 0 until runtimeOptionsDescriptor.temporalTransitionCount) {
-                val weights = sequenceOperatorTensorIndex.requireTensor(
-                    S5MegpoidSequenceOperatorFactory.TEMPORAL_WEIGHTS, index
-                )
-                val bias = sequenceOperatorTensorIndex.requireTensor(
-                    S5MegpoidSequenceOperatorFactory.TEMPORAL_BIAS, index
-                )
-                require(weights.descriptorMetadata == listOf(channels, channels, 3, 1)) {
-                    "Temporal[$index] metadata does not match [32,32,3,1]."
-                }
-                require(bias.descriptorMetadata == listOf(channels)) {
-                    "Temporal[$index] bias metadata does not match [32]."
-                }
-                add(
-                    prepareTemporalProjection(
-                        sequenceIndex = index,
-                        inputFeatures = channels,
-                        outputFeatures = channels,
-                        kernelSize = 3,
-                        biasEnabled = true,
-                        tensorDecoder = tensorDecoder
-                    )
-                )
-            }
+        // Validate the complete VTB2 family inventory before decoding any
+        // transition weights. This rejects partial/mixed configurations and
+        // prevents the absent standard Banked family from being substituted.
+        val transitionInventory =
+            sequenceOperatorTensorIndex.requireMegpoidV7AlternateSequenceTransitionInventory(
+                channels = channels,
+                kernelWidth = 3,
+                transitionCount = runtimeOptionsDescriptor.temporalTransitionCount
+            )
+
+        val temporalStages = transitionInventory.transitions.map { transition ->
+            S5MegpoidTemporalStridedConvolution(
+                inputFeatures = channels,
+                outputFeatures = channels,
+                kernelSize = transitionInventory.kernelWidth,
+                weights = transition.temporalWeights.decodeFloatArray(tensorDecoder),
+                bias = transition.temporalBias.decodeFloatArray(tensorDecoder)
+            )
         }
 
-        val alternateStages = buildList {
-            for (index in 0 until runtimeOptionsDescriptor.temporalTransitionCount) {
-                add(
-                    prepareAlternateTemporalProjection(
-                        sequenceIndex = index,
-                        channels = channels,
-                        tensorDecoder = tensorDecoder
-                    )
-                )
-            }
+        val alternateStages = transitionInventory.transitions.map { transition ->
+            S5MegpoidAlternateTemporalProjection(
+                inputFeatures = channels,
+                outputFeatures = channels,
+                weights = transition.alternateWeights.decodeFloatArray(tensorDecoder),
+                bias = transition.alternateBias.decodeFloatArray(tensorDecoder)
+            )
         }
 
         return S5MegpoidAlternateSequenceTransitionPipeline.fromModelStages(
@@ -941,6 +945,23 @@ data class S5VoicebankModelPackage(
         tensorDecoder: S5TypedTensorDecoder = NativeS5TypedTensorDecoder
     ): S5MegpoidNativeParameterSet =
         namedLayerTensorIndex.prepareNativeParameterSet(tensorDecoder)
+
+    /**
+     * Prepares an operator-ready view of the shared VOCALOID7.vtmg graph
+     * using the package's already-indexed tensors. This remains separate from
+     * the AI_Megpoid.vtb2 Temporal/Alternate sequence pipeline: it does not
+     * assign these nine layers to the VSM sequence descriptors or execute a
+     * complete renderer graph.
+     */
+    fun prepareSharedVtmgProjectionPlan(
+        tensorDecoder: S5TypedTensorDecoder = NativeS5TypedTensorDecoder,
+        convertBanked: (FloatArray, Int, Int, Int, Int) -> FloatArray =
+            NativeS5TensorBridge::convertVtmgBankWeightsForV0Naive
+    ): S5VtmgMegpoidGraphPlan = S5VtmgMegpoidGraphPlanBuilder.build(
+        index = namedLayerTensorIndex,
+        tensorDecoder = tensorDecoder,
+        convertBanked = convertBanked
+    )
 }
 
 class S5VoicebankModelPackageAssembler(

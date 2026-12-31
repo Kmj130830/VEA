@@ -56,7 +56,21 @@ data class S5MegpoidOutputTransformInputs(
             flagAt92 = flagAtRoot1F75
         )
 
-    /** Creates the stateful inverse-FFT and overlap-add executor. */
-    fun createSpectralOverlapAdd(): S5MegpoidSpectralOverlapAdd =
-        S5MegpoidSpectralOverlapAdd(buildOverlapAddParameters())
+    /**
+     * Creates the stateful inverse-FFT and overlap-add executor.
+     *
+     * The normalized portable inverse remains the default. Callers may inject
+     * the trace-derived native inverse adapter for controlled parity testing.
+     */
+    fun createSpectralOverlapAdd(
+        inverseFftKernel: S5MegpoidInverseRealFftKernel? = null
+    ): S5MegpoidSpectralOverlapAdd {
+        val parameters = buildOverlapAddParameters()
+        val selectedKernel = inverseFftKernel
+            ?: S5MegpoidInverseRealFft(parameters.fftSize)
+        return S5MegpoidSpectralOverlapAdd(
+            parameters = parameters,
+            inverseFft = selectedKernel
+        )
+    }
 }

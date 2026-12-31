@@ -79,6 +79,12 @@ data class PreparedMegpoidRuntime(
         }
     }
 
+    internal fun requireOpenForOperatorBundle() {
+        synchronized(nativeParameterLock) {
+            check(!closed) { "Prepared Megpoid runtime is closed." }
+        }
+    }
+
     /**
      * Output-transform inputs populated from the same selected VTB2
      * runtime-options object and the verified S5API blank-root defaults.
@@ -105,6 +111,177 @@ data class PreparedMegpoidRuntime(
             channels = channels,
             tensorDecoder = tensorDecoder
         )
+
+    /**
+     * Prepares the separate shared VTMG base-graph projection plan.
+     *
+     * This is not automatically inserted into the active VTB2
+     * Dense/Temporal/Alternate/Residual sequence pipeline because the
+     * renderer descriptor-to-VTMG-stage binding is not yet established.
+     */
+    fun prepareSharedVtmgProjectionPlan(
+        tensorDecoder: S5TypedTensorDecoder = NativeS5TypedTensorDecoder,
+        convertBanked: (FloatArray, Int, Int, Int, Int) -> FloatArray =
+            NativeS5TensorBridge::convertVtmgBankWeightsForV0Naive
+    ): S5VtmgMegpoidGraphPlan = modelPackage.prepareSharedVtmgProjectionPlan(
+        tensorDecoder = tensorDecoder,
+        convertBanked = convertBanked
+    )
+
+    /**
+     * Eagerly prepares every operator-parameter domain currently identified
+     * in the supplied AI Megpoid V7 package:
+     *
+     * - VTB2 Dense/Temporal/Alternate/Residual sequence operators and 8 blocks;
+     * - the selected 32-to-multipart output head and optional carrier fusion;
+     * - all nine shared VTMG named-layer projections and their native descriptor table;
+     * - the separate model-selected 9-stage generic S5API frame graph.
+     *
+     * The frame graph and VTMG plans are intentionally retained as separate
+     * components. Their descriptor bindings to the VTB2 sequence output have
+     * not been established, so this method does not fabricate a unified
+     * forward schedule or claim audio/WAV readiness.
+     */
+    fun prepareAllKnownModelOperators(
+        options: S5MegpoidOperatorPreparationOptions,
+        tensorDecoder: S5TypedTensorDecoder = NativeS5TypedTensorDecoder,
+        firstInputWorkspace: S5MegpoidWorkspaceSlot = S5MegpoidWorkspaceSlot.FIRST,
+        convertVtmgBanked: (FloatArray, Int, Int, Int, Int) -> FloatArray =
+            NativeS5TensorBridge::convertVtmgBankWeightsForV0Naive
+    ): S5MegpoidModelOperatorPreparation {
+        requireOpenForOperatorBundle()
+        check(runtimeOptions.alternateTransitionEnabled) {
+            "This preparation path requires the model-selected Alternate transition graph."
+        }
+        check(runtimeOptions.usesMultiPartOutputHead) {
+            "This preparation path requires the model-selected multipart output head."
+        }
+        require(residualBlocks.size == 8) {
+            "AI Megpoid V7 operator preparation requires all eight compiled residual blocks."
+        }
+
+        // Build the active VTB2 sequence graph from model-owned parameters.
+        val sequencePipeline = createMegpoidV7AlternateSequenceTransitionPipeline(
+            tensorDecoder = tensorDecoder,
+            firstInputWorkspace = firstInputWorkspace
+        )
+        val activeOutputStage = prepareActiveMultipartProjectionStage(tensorDecoder)
+        require(activeOutputStage.inputFeatures == 32 &&
+            activeOutputStage.outputFeatures == runtimeOptions.postResidualHeadFeatureWidth) {
+            "The active output projection does not match the selected VTB2 multipart geometry."
+        }
+
+        // Carrier is an optional native branch. A disabled branch is reported
+        // as not enabled rather than counted as missing operator preparation.
+        val carrierParameters = if (runtimeOptions.carrierFusionEnabled) {
+            prepareCarrierFusionActiveParameters(tensorDecoder)
+        } else {
+            null
+        }
+
+        // Decode and validate the nine shared named VTMG layers as independent
+        // reusable projections; do not guess their active renderer stage slots.
+        val sharedVtmgPlan = prepareSharedVtmgProjectionPlan(
+            tensorDecoder = tensorDecoder,
+            convertBanked = convertVtmgBanked
+        )
+        require(sharedVtmgPlan.layerNames.size == 9) {
+            "The shared VTMG graph must contain all nine named layers."
+        }
+
+        // The mode-selected generic frame graph has its own caller controls.
+        val genericFrameSession = modelPackage.createNativeFrameModelSessionWithProjection(
+            nativeTerminalMode = options.nativeTerminalMode,
+            hiddenActivation = options.frameHiddenActivation,
+            clampLeakyReluToFour = options.clampLeakyReluToFour,
+            finalTanhEnabled = options.finalTanhEnabled,
+            branchIndex = options.frameProjectionBranchIndex,
+            storagePrecision = S5ApiBlockMatrixStoragePrecision.FLOAT32,
+            tensorDecoder = tensorDecoder
+        )
+        require(genericFrameSession.stageCount == 9) {
+            "The selected AI Megpoid generic frame graph must contain nine stages."
+        }
+
+        // Allocate the persistent native descriptor-pair table last. Its
+        // ownership remains with this PreparedMegpoidRuntime and is released
+        // by close().
+        val nativeParameterSet = nativeNamedLayerParameterSet
+
+        val groups = listOf(
+            S5MegpoidOperatorPreparationGroup(
+                S5MegpoidOperatorPreparationDomain.VTB2_SEQUENCE_TRANSITIONS,
+                S5MegpoidOperatorPreparationState.PREPARED,
+                1,
+                "Dense + normalization + Temporal + Alternate sequence pipeline"
+            ),
+            S5MegpoidOperatorPreparationGroup(
+                S5MegpoidOperatorPreparationDomain.VTB2_RESIDUAL_BLOCKS,
+                S5MegpoidOperatorPreparationState.PREPARED,
+                residualBlocks.size,
+                "All eight VTB2 residual block parameter records compiled"
+            ),
+            S5MegpoidOperatorPreparationGroup(
+                S5MegpoidOperatorPreparationDomain.VTB2_MULTIPART_OUTPUT_HEAD,
+                S5MegpoidOperatorPreparationState.PREPARED,
+                1,
+                "Active 32-to-${activeOutputStage.outputFeatures} output projection"
+            ),
+            S5MegpoidOperatorPreparationGroup(
+                S5MegpoidOperatorPreparationDomain.VTB2_CARRIER_FUSION,
+                if (carrierParameters != null) {
+                    S5MegpoidOperatorPreparationState.PREPARED
+                } else {
+                    S5MegpoidOperatorPreparationState.NOT_ENABLED
+                },
+                if (carrierParameters != null) 1 else 0,
+                if (carrierParameters != null) {
+                    "Active carrier Dense/fusion parameters prepared"
+                } else {
+                    "Carrier fusion is disabled by this model's runtime options"
+                }
+            ),
+            S5MegpoidOperatorPreparationGroup(
+                S5MegpoidOperatorPreparationDomain.VTMG_NAMED_LAYER_PROJECTIONS,
+                S5MegpoidOperatorPreparationState.PREPARED,
+                sharedVtmgPlan.layerNames.size,
+                "All nine named VTMG layers decoded into operator-ready projection plans"
+            ),
+            S5MegpoidOperatorPreparationGroup(
+                S5MegpoidOperatorPreparationDomain.VTMG_NATIVE_DESCRIPTOR_TABLE,
+                S5MegpoidOperatorPreparationState.PREPARED,
+                9,
+                "Nine native weight/bias descriptor pairs allocated and retained by the runtime"
+            ),
+            S5MegpoidOperatorPreparationGroup(
+                S5MegpoidOperatorPreparationDomain.VTB2_GENERIC_FRAME_GRAPH,
+                S5MegpoidOperatorPreparationState.PREPARED,
+                genericFrameSession.stageCount,
+                "Model-selected initial bank, nine stages, terminal banks and projection stack prepared"
+            )
+        )
+        val report = S5MegpoidOperatorPreparationReport(
+            groups = groups,
+            unresolvedBindings = listOf(
+                "The nine VTMG layer tensors are not yet mapped to active renderer stage descriptors.",
+                "The separate 9-stage generic frame graph is not yet proven to consume the VTB2 sequence output.",
+                "The generic frame graph's caller prefix, pitch-grid controls and frame-local state still require live render-state inputs.",
+                "The final 128-wide generic frame feature vector is not yet verified as the VTB2 acoustic spectrum input.",
+                "Full inverse-FFT/overlap-add PCM parity and a complete singing WAV remain unverified."
+            )
+        )
+        check(report.allKnownOperatorParametersPrepared)
+        return S5MegpoidModelOperatorPreparation(
+            ownerRuntime = this,
+            nativeParameterSet = nativeParameterSet,
+            sequencePipeline = sequencePipeline,
+            activeMultipartOutputStage = activeOutputStage,
+            carrierFusionActiveParameters = carrierParameters,
+            sharedVtmgGraphPlan = sharedVtmgPlan,
+            genericFrameSession = genericFrameSession,
+            report = report
+        )
+    }
 
     /**
      * Creates the complete model-backed AI Megpoid V7 Alternate sequence
@@ -232,6 +409,126 @@ data class PreparedMegpoidRuntime(
         )
 
     /**
+     * Creates the per-frame pitch-control bridge for the normal AI Megpoid path.
+     *
+     * Sample count and sample rate come from native root words +0x03/+0x04
+     * (VTB2 param[3]/param[4]). The delay at root word +0x180 remains explicit
+     * because it belongs to the active render state, not the VTB2 options tree.
+     */
+    fun createNativeMegpoidPitchControlSession(
+        historyDelayFrames: Int,
+        initialRawPhaseRadians: Float = 0f,
+        initialPreviousFrequencyHz: Float = 0f,
+        randomSeed: Int = S5MegpoidNativeMersenneTwister.DEFAULT_SEED
+    ): S5MegpoidNativePitchControlSession {
+        require(runtimeOptions.param3 > 0) {
+            "Megpoid param[3] must be positive for raw phase-track generation."
+        }
+        require(runtimeOptions.param4 > 0) {
+            "Megpoid param[4] must be positive for raw phase-track generation."
+        }
+        return S5MegpoidNativePitchControlSession(
+            excitationSession = createNativeMegpoidForwardExcitationSession(randomSeed),
+            phaseTrackAccumulator = S5MegpoidPhaseTrackAccumulator(
+                frameSamples = runtimeOptions.param3,
+                sampleRateHz = runtimeOptions.param4,
+                initialPhaseRadians = initialRawPhaseRadians,
+                initialPreviousFrequencyHz = initialPreviousFrequencyHz
+            ),
+            thetaHistory = S5MegpoidThetaCenterHistoryBuffer(historyDelayFrames),
+            pitchBounds = modelPackage.framePitchBounds
+        )
+    }
+
+    /**
+     * Creates the frame-aligned native pitch -> raw phase -> optional
+     * per-state phase-transform session using this voicebank's runtime data.
+     *
+     * The supplied phase configuration represents render-state constructor
+     * arguments, not a guessed VTB2 object. Its hop, FFT length and frequency
+     * geometry are checked against the selected model before any state is
+     * allocated. The render-root theta delay remains explicit.
+     */
+    /**
+     * Creates the recovered positive-direction forward real FFT path for the
+     * supplied Megpoid model size. The 1024-point path includes F170, the
+     * FUN_180081080/FUN_1800800C0 staged core, and the 1024 B930 reorder.
+     *
+     * Numeric parity against the vendor FFT executor remains under validation;
+     * callers must opt into this adapter explicitly.
+     */
+    fun createNativeMegpoidForwardRealFftKernel(): S5MegpoidForwardRealFftKernel {
+        val fftSize = spectrumOutputShape.fftSize
+        require(fftSize == 4 || fftSize == 8 || fftSize == 16 ||
+            fftSize == 32 || fftSize == 1024) {
+            "No composed native forward FFT kernel is registered for size $fftSize."
+        }
+        return S5MegpoidNativeForwardRealFftAdapter(
+            fftSize = fftSize,
+            plan = S5MegpoidNativeFftPlanDescriptorBuilder.build(fftSize),
+            complexKernel = S5MegpoidNativeFftComplexDirectionKernelSelector
+        )
+    }
+
+    /**
+     * Creates the opt-in native inverse real-FFT adapter for the loaded
+     * Megpoid spectrum size. Its returned samples retain native scaling;
+     * the default output path continues to use the normalized reference.
+     */
+    fun createNativeMegpoidInverseRealFftKernel(): S5MegpoidInverseRealFftKernel {
+        val fftSize = spectrumOutputShape.fftSize
+        require(fftSize == 4 || fftSize == 8 || fftSize == 16 ||
+            fftSize == 32 || fftSize == 1024) {
+            "No composed native inverse FFT kernel is registered for size $fftSize."
+        }
+        return S5MegpoidNativeInverseRealFftAdapter(
+            fftSize = fftSize,
+            plan = S5MegpoidNativeFftPlanDescriptorBuilder.build(fftSize),
+            complexKernel = S5MegpoidNativeFftComplexDirectionKernelSelector
+        )
+    }
+
+    fun createNativeMegpoidPitchPhasePipelineSession(
+        historyDelayFrames: Int,
+        phaseTransformConfiguration: S5MegpoidNativePhaseTransformStateConfiguration,
+        initialRawPhaseRadians: Float = 0f,
+        initialPreviousFrequencyHz: Float = 0f,
+        randomSeed: Int = S5MegpoidNativeMersenneTwister.DEFAULT_SEED,
+        forwardFftKernel: S5MegpoidForwardRealFftKernel =
+            S5MegpoidForwardRealFft(phaseTransformConfiguration.fftSize)
+    ): S5MegpoidNativePitchPhasePipelineSession {
+        require(phaseTransformConfiguration.frameSampleCount == runtimeOptions.param3) {
+            "Phase-transform frame hop does not match the selected VTB2 param[3]."
+        }
+        require(phaseTransformConfiguration.fftSize == spectrumOutputShape.fftSize) {
+            "Phase-transform FFT size does not match the selected Megpoid spectrum geometry."
+        }
+        require(phaseTransformConfiguration.frequencyGeometryScalar == runtimeOptions.param4) {
+            "Phase-transform frequency geometry does not match the selected VTB2 param[4]."
+        }
+
+        val pitchControl = createNativeMegpoidPitchControlSession(
+            historyDelayFrames = historyDelayFrames,
+            initialRawPhaseRadians = initialRawPhaseRadians,
+            initialPreviousFrequencyHz = initialPreviousFrequencyHz,
+            randomSeed = randomSeed
+        )
+        require(forwardFftKernel.fftSize == phaseTransformConfiguration.fftSize) {
+            "Injected forward FFT size must match the native phase-transform configuration."
+        }
+        val phaseTransform = S5MegpoidNativePerStatePhaseTransformSession(
+            configuration = phaseTransformConfiguration,
+            forwardFft = forwardFftKernel
+        )
+        return S5MegpoidNativePitchPhasePipelineSession(
+            pitchControlSession = pitchControl,
+            phaseTransformSession = phaseTransform,
+            nativePhaseActivationFlags =
+                runtimeOptions.buildNativePhaseTrackActivationFlags()
+        )
+    }
+
+    /**
      * Creates the separate FUN_18012b4a0 carrier/noise spectrum session.
      *
      * Native AI Megpoid primary-state construction supplies hopSamples from
@@ -287,22 +584,30 @@ data class PreparedMegpoidRuntime(
         return S5MegpoidForwardRealFft(spectrumOutputShape.fftSize).transform(windowedFrame)
     }
     /** Creates a fresh stateful output executor for one render/utterance. */
-    fun createSpectralOverlapAdd(): S5MegpoidSpectralOverlapAdd =
-        outputTransformInputs.createSpectralOverlapAdd()
+    fun createSpectralOverlapAdd(
+        inverseFftKernel: S5MegpoidInverseRealFftKernel? = null
+    ): S5MegpoidSpectralOverlapAdd =
+        outputTransformInputs.createSpectralOverlapAdd(inverseFftKernel)
 
     /**
      * Creates a checked output session that accepts one model-produced
      * interleaved complex spectrum per frame and preserves overlap history
      * until reset or utterance completion.
      */
-    fun createSpectralOutputSession(): PreparedMegpoidSpectralOutputSession {
+    fun createSpectralOutputSession(
+        inverseFftKernel: S5MegpoidInverseRealFftKernel? = null
+    ): PreparedMegpoidSpectralOutputSession {
         val transformInputs = outputTransformInputs
         return PreparedMegpoidSpectralOutputSession(
             spectrumShape = spectrumOutputShape,
             outputSamples = transformInputs.outputSamplesAtRoot0C,
-            overlapAdd = transformInputs.createSpectralOverlapAdd()
+            overlapAdd = transformInputs.createSpectralOverlapAdd(inverseFftKernel)
         )
     }
+
+    /** Creates a spectral output session with the trace-derived native inverse FFT selected. */
+    fun createNativeMegpoidSpectralOutputSession(): PreparedMegpoidSpectralOutputSession =
+        createSpectralOutputSession(createNativeMegpoidInverseRealFftKernel())
 
     /**
      * Consumes the last two output-head feature planes using the encoding
@@ -368,6 +673,21 @@ data class PreparedMegpoidRuntime(
             positionCount = spectrumOutputShape.complexBinCount,
             fundamentalFrequencyHz = fundamentalFrequencyHz,
             thetaCenterRadians = thetaCenterRadians,
+            coordinateKernel = coordinateKernel
+        )
+
+    /**
+     * Prepares one spectral-frame modulation table from the exact delayed
+     * theta_ctr/F0 pair selected by the native render-state history ring.
+     */
+    fun prepareMultipartOutputModulationForSpectralFrame(
+        delayedThetaAndF0: S5MegpoidDelayedThetaCenterFrame,
+        coordinateKernel: S5MegpoidMultipartCoordinateKernel =
+            S5MegpoidMultipartCoordinateKernel.SIMD_SSE_TABLE_TRUNCATION
+    ): S5MegpoidMultipartOutputModulation =
+        runtimeOptions.buildMultipartOutputModulation(
+            positionCount = spectrumOutputShape.complexBinCount,
+            delayedThetaAndF0 = delayedThetaAndF0,
             coordinateKernel = coordinateKernel
         )
 

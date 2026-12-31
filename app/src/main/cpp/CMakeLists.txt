@@ -33,6 +33,7 @@ add_library(veas5tensor SHARED
     vea_s5_normalization.cpp
     vea_s5_gemm.cpp
     vea_s5_banked_linear.cpp
+    vea_s5_projection.cpp
     vea_s5_block.cpp
     vea_s5_rnn_layout.cpp
     vea_s5_named_layer_set.cpp
@@ -69,4 +70,10 @@ else()
     target_compile_options(vea_s5_tensor_test PRIVATE -UNDEBUG)
     target_include_directories(vea_s5_tensor_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include)
     add_test(NAME vea_s5_tensor_test COMMAND vea_s5_tensor_test)
+
+    add_executable(vea_s5_projection_test tests/vea_s5_projection_test.cpp)
+    target_link_libraries(vea_s5_projection_test PRIVATE veas5tensor)
+    target_compile_options(vea_s5_projection_test PRIVATE -UNDEBUG)
+    target_include_directories(vea_s5_projection_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include)
+    add_test(NAME vea_s5_projection_test COMMAND vea_s5_projection_test)
 endif()
