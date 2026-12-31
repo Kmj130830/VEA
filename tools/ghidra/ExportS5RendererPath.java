@@ -49,7 +49,9 @@ public class ExportS5RendererPath extends GhidraScript {
             // extraction helpers in the bounded report before the broad closure.
             "1800ced10", "180131320", "1800be330", "1800c0960",
             "1800b6a20", "1800db910", "1800dbad0", "1800e7320",
-            "1800dc260", "18007b870"
+            "1800dc260", "18007b870",
+            // Per-row initializer used by Func_133d38ab before its K-lane copy.
+            "1800789f0", "18000d410"
         };
         for (String seedHex : priorityPhoneContextSeeds) {
             Function seed = currentProgram.getFunctionManager().getFunctionAt(toAddr(seedHex));
@@ -464,6 +466,7 @@ public class ExportS5RendererPath extends GhidraScript {
                 {"1800b6920", "part-record range destroy/reset", "payload lifetime"},
                 {"1800b0cb0", "part-record range move", "record copy/move semantics"},
                 {"18000d410", "float-vector resize fill helper", "whether default values are zeroed"},
+                {"1800789f0", "activation row initializer before +7 lane copy", "header/tail initialization"},
                 {"1800b2650", "part context-handle vector push", "handle storage"},
                 {"1801292f0", "per-part opaque context constructor", "record-to-context dependency"},
                 {"180129a80", "per-part context destructor", "handle lifetime"},
