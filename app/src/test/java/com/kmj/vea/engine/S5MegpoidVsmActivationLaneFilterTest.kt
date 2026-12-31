@@ -54,6 +54,32 @@ class S5MegpoidVsmActivationLaneFilterTest {
     }
 
     @Test
+    fun fillsMultipleFeaturesIndependentlyForEachDestinationLane() {
+        val stride = 11
+        val rows = floatArrayOf(
+            1f, 2f, 3f, 4f, 5f, 6f, 7f, 10f, 100f, 0f, 0f,
+            11f, 12f, 13f, 14f, 15f, 16f, 17f, 20f, 200f, 0f, 0f
+        )
+
+        S5MegpoidVsmActivationLaneFilterReference.fillSecondLaneFromFirstInPlace(
+            backingRows = rows,
+            frameCount = 2,
+            rowStride = stride,
+            laneWidth = 2
+        )
+
+        assertEquals(17.597767f, rows[9], 1.0e-3f)
+        assertEquals(175.97767f, rows[10], 1.0e-2f)
+        assertEquals(17.920347f, rows[stride + 9], 1.0e-3f)
+        assertEquals(179.20347f, rows[stride + 10], 1.0e-2f)
+
+        assertEquals(10f, rows[7], 0f)
+        assertEquals(100f, rows[8], 0f)
+        assertEquals(20f, rows[stride + 7], 0f)
+        assertEquals(200f, rows[stride + 8], 0f)
+    }
+
+    @Test
     fun singleFrameCopiesSourceLaneIntoSecondLaneThroughNormalizedWindow() {
         val row = floatArrayOf(
             0f, 0f, 0f, 0f, 0f, 0f, 0f,
