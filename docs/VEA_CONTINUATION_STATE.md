@@ -1112,8 +1112,14 @@ The VSM-to-activation producer chain is now traced:
   and zeroes the complete backing buffer before calling +0xa8. The row
   stride comes from the companion descriptor's +0xd4.
 - `Func_34c88d60` reports a row stride of `7 + 2*K` and a lane prefix
-  of 7 (mode-2 extension can increase K by K2). `Func_133d38ab` writes
-  seven header fields and the first K-wide lane A beginning at row offset 7.
+  of 7 (mode-2 extension can increase K by K2). `Func_133d38ab` converts
+  incoming 0x28-byte event rows into 0x38-byte internal records, transforms
+  that sequence, then passes it with the phone-context subobject at
+  `param_1 + 0x288` to `FUN_18003ab70`. That helper returns a float
+  frame-data buffer (`local_360`); `Func_133d38ab` copies K values from
+  the corresponding frame slice into lane A at row offset 7 and copies
+  seven header values from the companion 0x84-byte frame record. The
+  exact model-feature meaning of each returned lane index remains unnamed.
 - It then calls `FUN_1800789f0(output, rowStride, K, 7, frameCount)`.
   The destination starts at row offset `7+K`, not 7. The helper fills
   lane B from lane A using 31 normalized one-sided cosine-taper weights:
