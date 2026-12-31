@@ -280,6 +280,42 @@ class S5MegpoidModelOperatorPreparation internal constructor(
     }
 
     /**
+     * End-to-end preparation for the recovered VSM region activation input:
+     * the raw 7+2K backing rows are filtered using the native 31-tap lane
+     * operation, the first row is interpolated from frame-state +0x24, then
+     * the selected model's half-float phone panel is projected and appended
+     * after the native prefix lanes.
+     */
+    fun buildDenseInputFrameFromNativeVsmBackingRows(
+        positions: Int,
+        orderedPrefixPairsInNativeOrder: List<S5MegpoidDenseInputLanePair>,
+        activationFrameCount: Int,
+        activationBackingRows: FloatArray,
+        projectionWeights: S5MegpoidPhonePanelHalfProjectionWeights,
+        frameStateRecord: ByteArray,
+        paddedActivationTail: FloatArray =
+            FloatArray(projectionWeights.shape.paddedInputFeatures - projectionWeights.shape.inputFeatures),
+        additiveLaneEnabled: Boolean = false,
+        additiveLane: FloatArray? = null,
+        tanhEnabled: Boolean = false
+    ): S5MegpoidDenseInputFrame {
+        ownerRuntime.requireOpenForOperatorBundle()
+        return S5MegpoidDenseInputFrameBuilder.buildWithNativeVsmBackingRows(
+            positions = positions,
+            expectedInputFeatures = sequencePipeline.inputFeatures,
+            orderedPrefixPairsInNativeOrder = orderedPrefixPairsInNativeOrder,
+            projectionWeights = projectionWeights,
+            activationFrameCount = activationFrameCount,
+            activationBackingRows = activationBackingRows,
+            frameStateRecord = frameStateRecord,
+            paddedActivationTail = paddedActivationTail,
+            additiveLaneEnabled = additiveLaneEnabled,
+            additiveLane = additiveLane,
+            tanhEnabled = tanhEnabled
+        )
+    }
+
+    /**
      * Builds the native param[0xd00] >= 2 branch from already populated
      * per-part interleaved payloads. This does not create the opaque native
      * per-part contexts or populate the record payloads; those remain caller
