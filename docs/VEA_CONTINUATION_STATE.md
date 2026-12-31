@@ -1125,8 +1125,11 @@ The VSM-to-activation producer chain is now traced:
 - Android now has `S5MegpoidVsmActivationLaneFilterReference`, which
   writes lane B at `+7+K) from lane A at `+7) and preserves the other
   row fields. It is a scalar reference; native SIMD bit parity is not claimed.
-- `Func_6b47c126` copies the completed `7+2*K` row stride from the
-  provider's backing buffer into the render handle at +0x16a0.
+- `Func_6b47c126` copies exactly one completed `7+2*K` row
+  (the first row at the provider buffer base) into render handle +0x16a0.
+  It stores the accompanying provider descriptor scalars beside that
+  allocation. The complete multirow matrix has already been consumed by
+  `FUN_1800789f0` to generate lane B before this first-row snapshot.
 - At frame time, `Func_92864e29` reads lane A from handle
   `+0x16a0 + 7*4) and lane B from `+0x16a0 + (7+K)*4). It reads the
   frame-state float at +0x24 and calculates
