@@ -5,27 +5,27 @@ import kotlin.math.cos
 /**
  * Scalar reference for S5API FUN_1800789f0.
  *
- * The native helper creates a normalized 31-tap Hamming window and filters
- * the K-float lane beginning at offset +7 in each frame row. It writes back
- * into the same backing matrix, in ascending row order:
+ * Each row has [7 header floats][K source-lane floats][K destination-lane
+ * floats]. The helper creates 31 normalized coefficients using the native
+ * one-sided cosine taper:
  *
- *   dst[row, feature] = sum(tapWeight[t] * src[clamp(row - 15 + t), feature])
+ *   weight[t] = 0.54 - 0.46 * cos(pi * t / 30)
  *
- * The native routine clears each destination row before reading its taps.
- * Because source and destination alias, earlier rows have already been
- * filtered when later rows consume them; the center row is also cleared
- * before its own source contribution is read. This order is intentional in
- * this reference and must not be replaced with an out-of-place convolution.
+ * It clears the destination lane B at row offset 7+K and fills it from
+ * lane A at row offset 7:
  *
- * Bytes after the first K-wide lane (including the second lane) are preserved.
- * The implementation is a scalar reference, not a bit-exact x86 SIMD port.
+ *   laneB[row, feature] =
+ *       sum(tapWeight[t] * laneA[clamp(row - 15 + t), feature])
+ *
+ * The two lanes do not alias. Header bytes and lane A are preserved.
+ * This is a scalar comparison reference, not a bit-exact x86 SIMD port.
  */
 object S5MegpoidVsmActivationLaneFilterReference {
     const val HEADER_FLOATS = 7
     const val TAP_COUNT = 31
     const val CENTER_TAP = 15
 
-    fun filterFirstLaneInPlace(
+    fun fillSecondLaneFromFirstInPlace(
         backingRows: FloatArray,
         frameCount: Int,
         rowStride: Int,
@@ -33,8 +33,8 @@ object S5MegpoidVsmActivationLaneFilterReference {
     ) {
         require(frameCount >= 0) { "VSM activation frame count cannot be negative." }
         require(laneWidth > 0) { "VSM activation lane width must be positive." }
-        require(rowStride >= HEADER_FLOATS + laneWidth) {
-            "VSM activation row stride must contain the header and first lane."
+        require(rowStride.toLong() >= HEADER_FLOATS.toLong() + laneWidth.toLong() * 2L) {
+            "VSM activation row stride must contain the header and both K-wide lanes."
         }
 
         val required = frameCount.toLong() * rowStride.toLong()
@@ -44,9 +44,12 @@ object S5MegpoidVsmActivationLaneFilterReference {
         }
         if (frameCount == 0) return
 
-        val weights = normalizedHammingWeights()
+        val weights = normalizedNativeCosineWindowWeights()
         for (frame in 0 until frameCount) {
-            val destinationOffset = frame * rowStride + HEADER_FLOATS
+            val sourceOffset = frame * rowStride + HEADER_FLOATS
+            val destinationOffset = sourceOffset + laneWidth
+
+            // FUN_1800789f0 clears lane B before accumulating its taps.
             backingRows.fill(
                 0f,
                 destinationOffset,
@@ -56,17 +59,17 @@ object S5MegpoidVsmActivationLaneFilterReference {
             for (tap in 0 until TAP_COUNT) {
                 val sourceFrame = (frame - CENTER_TAP + tap)
                     .coerceIn(0, frameCount - 1)
-                val sourceOffset = sourceFrame * rowStride + HEADER_FLOATS
+                val tapSourceOffset = sourceFrame * rowStride + HEADER_FLOATS
                 val weight = weights[tap]
                 for (feature in 0 until laneWidth) {
                     val target = destinationOffset + feature
-                    backingRows[target] += backingRows[sourceOffset + feature] * weight
+                    backingRows[target] += backingRows[tapSourceOffset + feature] * weight
                 }
             }
         }
     }
 
-    fun normalizedHammingWeights(): FloatArray {
+    fun normalizedNativeCosineWindowWeights(): FloatArray {
         val weights = FloatArray(TAP_COUNT)
         var sum = 0f
         for (tap in 0 until TAP_COUNT) {
@@ -76,7 +79,7 @@ object S5MegpoidVsmActivationLaneFilterReference {
             sum += value
         }
         require(sum.isFinite() && sum > 0f) {
-            "Native VSM Hamming-window normalization sum is invalid."
+            "Native VSM cosine-window normalization sum is invalid."
         }
         for (tap in weights.indices) weights[tap] /= sum
         return weights
