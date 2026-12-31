@@ -179,6 +179,48 @@ object S5MegpoidDenseInputFrameBuilder {
     }
 
     /**
+     * Full VSM region-buffer route:
+     * 1. reproduce FUN_1800789f0 on the first K-wide lane of the provider's
+     *    row-major 7+2K activation backing buffer;
+     * 2. snapshot the first filtered row;
+     * 3. interpolate its two lanes using the frame-state +0x24 word;
+     * 4. run the half-float phone-panel projection and append it after the
+     *    ordered prefix pairs.
+     */
+    fun buildWithNativeVsmBackingRows(
+        positions: Int,
+        expectedInputFeatures: Int,
+        orderedPrefixPairsInNativeOrder: List<S5MegpoidDenseInputLanePair>,
+        projectionWeights: S5MegpoidPhonePanelHalfProjectionWeights,
+        activationFrameCount: Int,
+        activationBackingRows: FloatArray,
+        frameStateRecord: ByteArray,
+        paddedActivationTail: FloatArray =
+            FloatArray(projectionWeights.shape.paddedInputFeatures - projectionWeights.shape.inputFeatures),
+        additiveLaneEnabled: Boolean = false,
+        additiveLane: FloatArray? = null,
+        tanhEnabled: Boolean = false
+    ): S5MegpoidDenseInputFrame {
+        val activationRecord = S5MegpoidVsmPhonePanelActivationRecord.fromNativeRegionBackingRows(
+            inputFeatures = projectionWeights.shape.inputFeatures,
+            frameCount = activationFrameCount,
+            backingRows = activationBackingRows
+        )
+        return buildWithVsmFrameStateRecord(
+            positions = positions,
+            expectedInputFeatures = expectedInputFeatures,
+            orderedPrefixPairsInNativeOrder = orderedPrefixPairsInNativeOrder,
+            projectionWeights = projectionWeights,
+            activationRecord = activationRecord,
+            frameStateRecord = frameStateRecord,
+            paddedActivationTail = paddedActivationTail,
+            additiveLaneEnabled = additiveLaneEnabled,
+            additiveLane = additiveLane,
+            tanhEnabled = tanhEnabled
+        )
+    }
+
+    /**
      * Canonical VSM callback entry: obtains the interpolation offset from
      * the actual 0x28-byte frame-state record at +0x24. The region callback
      * writes that field from S5RendererContext +0xd8 only in render mode 3;
