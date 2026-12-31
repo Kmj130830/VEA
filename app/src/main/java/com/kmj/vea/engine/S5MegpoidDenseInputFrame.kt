@@ -179,6 +179,40 @@ object S5MegpoidDenseInputFrameBuilder {
     }
 
     /**
+     * Canonical VSM callback entry: obtains the interpolation offset from
+     * the actual 0x28-byte frame-state record at +0x24. The region callback
+     * writes that field from S5RendererContext +0xd8 only in render mode 3;
+     * other modes write zero.
+     */
+    fun buildWithVsmFrameStateRecord(
+        positions: Int,
+        expectedInputFeatures: Int,
+        orderedPrefixPairsInNativeOrder: List<S5MegpoidDenseInputLanePair>,
+        projectionWeights: S5MegpoidPhonePanelHalfProjectionWeights,
+        activationRecord: S5MegpoidVsmPhonePanelActivationRecord,
+        frameStateRecord: ByteArray,
+        paddedActivationTail: FloatArray =
+            FloatArray(projectionWeights.shape.paddedInputFeatures - activationRecord.inputFeatures),
+        additiveLaneEnabled: Boolean = false,
+        additiveLane: FloatArray? = null,
+        tanhEnabled: Boolean = false
+    ): S5MegpoidDenseInputFrame {
+        val frameState = S5MegpoidFrameStatePitchSnapshot(frameStateRecord)
+        return buildWithVsmActivationRecord(
+            positions = positions,
+            expectedInputFeatures = expectedInputFeatures,
+            orderedPrefixPairsInNativeOrder = orderedPrefixPairsInNativeOrder,
+            projectionWeights = projectionWeights,
+            activationRecord = activationRecord,
+            blendControlAtFrameState24 = frameState.interpolationOffset24,
+            paddedActivationTail = paddedActivationTail,
+            additiveLaneEnabled = additiveLaneEnabled,
+            additiveLane = additiveLane,
+            tanhEnabled = tanhEnabled
+        )
+    }
+
+    /**
      * Builds the native param[0xd00] >= 2 input branch.
      *
      * Each part record contributes two lanes in vector order. Native c7ad0
