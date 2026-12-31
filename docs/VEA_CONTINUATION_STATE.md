@@ -1112,19 +1112,28 @@ The VSM-to-activation producer chain is now traced:
   float slots are header/metadata; the row stride contains two K-wide
   activation lanes after that prefix. Their application-level meanings
   are still not named.
+- The parent `FUN_18009e3c0` calls provider +0xa0
+  (`Func_b2d96da8`) to obtain the frame count, allocates
+  `frameCount * rowStride` float32 values, and zeroes the entire backing
+  buffer before calling provider +0xa8 (`Func_133d38ab`) with that output
+  pointer. The row stride comes from the companion descriptor's +0xd4.
+- `Func_133d38ab` writes the seven header fields and the first K-wide lane
+  beginning at row offset 7. Its mode-2 extension branch can enlarge that
+  first lane by an extra K2 values; the final descriptor then treats each
+  lane width as K+K2.
 - Before the handle copy, `Func_133d38ab` calls
   `FUN_1800789f0(output, rowStride, K, 7, frameCount)`. The helper builds
   31 normalized Hamming coefficients
-  `0.54 - 0.46*cos(pi*t/30)` and applies them over the frame axis to the
-  K-float region beginning at row offset 7. It does not initialize or copy
-  the second K-wide lane. The output and source addresses alias the same
-  backing matrix, and the native loop processes rows in ascending order;
-  preserve that exact in-place behavior before porting it as a generic
-  finite impulse response filter.
-- The second lane at row offset `7+K` is therefore still an open producer
-  question. Its values must not be assumed to equal lane A or to be zero.
-  The callsite chain through provider +0xa0/+0xa8 and the backing-vector
-  allocation/population path must be traced to find its source.
+  `0.54 - 0.46*cos(pi*t/30)` and filters the K-float region beginning at
+  row offset 7 over the frame axis. It modifies that same lane in place,
+  processing rows in ascending order; it does not write the second lane.
+  Keep this in-place ordering explicit if porting the native filter later.
+- The second K-wide lane at row offset `7+K` is not written by
+  `Func_133d38ab` or `FUN_1800789f0`. In this region-render call path it
+  therefore remains at the zero values supplied by the parent buffer
+  memset. For this observed path, the native interpolation simplifies to
+  `activation[i] = laneA[i] * (frameState24 + 1.0)`; keep the generic
+  two-lane reader because other provider paths may supply a nonzero lane B.
 - `Func_34c88d60` reports the row stride as `7 + 2*K` and the lane
   prefix as 7. `Func_6b47c126` copies that full row stride from the
   provider's float buffer into the render handle at +0x16a0.
