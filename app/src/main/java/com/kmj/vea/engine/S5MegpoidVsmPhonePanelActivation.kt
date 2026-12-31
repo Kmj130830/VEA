@@ -40,8 +40,10 @@ class S5MegpoidVsmPhonePanelActivationRecord(
 
     /**
      * Converts the native K-wide result into the rounded-up workspace read by
-     * FUN_180131220. The tail is explicitly supplied by the caller because
-     * the kernel reads roundUp(K, 8) values, while Func_1800c7ad0 copies K.
+     * FUN_180131220. Native model setup resizes the +0x1a8 Float vector to
+     * roundUp(K, 8) using a zero fill value; Func_1800c7ad0 then overwrites
+     * only K entries, so the remaining padded tail stays zero unless an
+     * explicit alternative is supplied for controlled reference experiments.
      */
     fun copyPaddedActivationWorkspace(
         blendControlAtFrameState24: Float,
