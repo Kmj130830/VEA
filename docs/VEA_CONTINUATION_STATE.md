@@ -1107,78 +1107,56 @@ The VSM-to-activation producer chain is now traced:
 - The region callback invokes provider +0xa8 (`Func_133d38ab`) to populate
   a flat float backing buffer before it creates the render-block handle
   through provider +0xb0 (`Func_6b47c126`).
-- `Func_133d38ab` converts the incoming 0x28-byte event rows into an
-  internal sequence and writes activation backing rows. The first seven
-  float slots are header/metadata; the row stride contains two K-wide
-  activation lanes after that prefix. Their application-level meanings
-  are still not named.
-- The parent `FUN_18009e3c0` calls provider +0xa0
-  (`Func_b2d96da8`) to obtain the frame count, allocates
-  `frameCount * rowStride` float32 values, and zeroes the entire backing
-  buffer before calling provider +0xa8 (`Func_133d38ab`) with that output
-  pointer. The row stride comes from the companion descriptor's +0xd4.
-- `Func_133d38ab` writes the seven header fields and the first K-wide lane
-  beginning at row offset 7. Its mode-2 extension branch can enlarge that
-  first lane by an extra K2 values; the final descriptor then treats each
-  lane width as K+K2.
-- Before the handle copy, `Func_133d38ab` calls
-  `FUN_1800789f0(output, rowStride, K, 7, frameCount)`. The helper builds
-  31 normalized Hamming coefficients
-  `0.54 - 0.46*cos(pi*t/30)` and filters the K-float region beginning at
-  row offset 7 over the frame axis. It modifies that same lane in place,
-  processing rows in ascending order; it does not write the second lane.
-  Android now has `S5MegpoidVsmActivationLaneFilterReference`, a scalar
-  reference that preserves the clear-then-read aliasing and ascending-row
-  update order. Bit-exact native SIMD parity is not claimed.
 - The parent `FUN_18009e3c0` obtains the frame count through provider +0xa0
   (`Func_b2d96da8`), allocates `frameCount * rowStride` float32 values,
-  and zeroes the entire backing buffer before calling provider +0xa8
-  (`Func_133d38ab`) with that output pointer.
-- `Func_133d38ab` writes the seven header fields and the first K-wide lane
-  beginning at row offset 7. Its mode-2 extension branch can enlarge that
-  first lane by an additional K2 values; the final descriptor then treats
-  each lane width as K+K2.
-- The second K-wide lane at row offset `7+K` is not written by
-  `Func_133d38ab` or `FUN_1800789f0`. In this region-render path it
-  therefore remains at the zero values supplied by the parent buffer
-  memset. The native interpolation simplifies to
-  `activation[i] = laneA[i] * (frameState24 + 1.0)`; retain the generic
-  two-lane reader because other provider paths may supply nonzero lane B.
-- `Func_34c88d60` reports the row stride as `7 + 2*K` and the lane
-  prefix as 7. `Func_6b47c126` copies that full row stride from the
-  provider's float buffer into the render handle at +0x16a0.
-- At frame time, `Func_92864e29` derives K from that descriptor and reads
-  the first row's lane A from handle `+0x16a0 + 7*4), and lane B from
-  `+0x16a0 + (7+K)*4`. It reads the frame-state float at
-  `+0x24` and computes each activation value as
-  `(laneA - laneB) * (frameState24 + 1.0) + laneB`.
+  and zeroes the complete backing buffer before calling +0xa8. The row
+  stride comes from the companion descriptor's +0xd4.
+- `Func_34c88d60` reports a row stride of `7 + 2*K` and a lane prefix
+  of 7 (mode-2 extension can increase K by K2). `Func_133d38ab` writes
+  seven header fields and the first K-wide lane A beginning at row offset 7.
+- It then calls `FUN_1800789f0(output, rowStride, K, 7, frameCount)`.
+  The destination starts at row offset `7+K`, not 7. The helper fills
+  lane B from lane A using 31 normalized one-sided cosine-taper weights:
+  `0.54 - 0.46*cos(pi*t/30)`, for t=0..30. Source frame indices are
+  clamped at the sequence edges; each destination row is zeroed before
+  its weighted sum is accumulated. Lane A and the seven header floats
+  remain unchanged. The weights rise monotonically from about 0.004779
+  to 0.059737; this is not a symmetric classic Hamming window.
+- Android now has `S5MegpoidVsmActivationLaneFilterReference`, which
+  writes lane B at `+7+K) from lane A at `+7) and preserves the other
+  row fields. It is a scalar reference; native SIMD bit parity is not claimed.
+- `Func_6b47c126` copies the completed `7+2*K` row stride from the
+  provider's backing buffer into the render handle at +0x16a0.
+- At frame time, `Func_92864e29` reads lane A from handle
+  `+0x16a0 + 7*4) and lane B from `+0x16a0 + (7+K)*4). It reads the
+  frame-state float at +0x24 and calculates
+  `(laneA-laneB)*(frameState24+1.0)+laneB` for each activation element.
 - The resulting K-wide activation is forwarded through
   `FUN_180126c20 -> FUN_1800aec40`; the final render core receives it
   as the fourth argument in R9. `FUN_1800c7ad0` copies those K values
-  into the root +0x1a8 workspace before calling `FUN_180131220`.
-- VSM's frame-state writer only populates +0x24 in render mode 3, copying
-  the raw float word from `S5RendererContext +0xd8`. In other modes it
-  writes zero. The consumer uses the raw value plus 1.0; no clamp was
-  recovered.
+  into root +0x1a8 before calling `FUN_180131220`.
+- VSM's frame-state writer populates +0x24 from
+  `S5RendererContext +0xd8` in render mode 3 and writes zero in other
+  modes. The consumer adds 1.0; no clamp was recovered.
 - Optional additive vector root +0x120 remains unresolved. Root byte
   +0x10c gates the elementwise add, but its producer and shape source
   still require pointer provenance.
 
-Android now represents the native VSM activation row as
-`S5MegpoidVsmPhonePanelActivationRecord`, owns only the first
-`7+2*K` row from a possibly multirow source buffer, and reproduces the
-two-lane interpolation. `buildWithVsmFrameStateRecord()` obtains the
-offset from the real 0x28-byte frame-state record at +0x24 instead of
-requiring a separately supplied scalar. The model-preparation API exposes
-the same route as `buildDenseInputFrameFromVsmFrameStateRecord()`.
+Android represents the source as
+`S5MegpoidVsmPhonePanelActivationRecord`. Its
+`fromNativeRegionBackingRows()` applies the lane-B producer to a detached
+copy of the row-major backing matrix, then snapshots the first `7+2*K`
+row. `buildWithVsmFrameStateRecord()` reads the interpolation value from
+the actual 0x28-byte record at +0x24. The model-preparation API exposes this
+route as `buildDenseInputFrameFromVsmFrameStateRecord()` and, for the full
+provider backing matrix, `buildDenseInputFrameFromNativeVsmBackingRows()`.
 
 This establishes that +0x4b8 is a model-projected per-position feature panel,
 not simply the VSM `Func_417eec3e` event matrix. The remaining producer
-work is to identify the semantic meaning and exact write path of each
-header/feature lane, identify the optional +0x120 additive source, and map
-the alternate outer selector branch. Keep the panel distinct from the
-separate event-preparation path until a common owner or tensor pointer is
-proven.
+work is to bind the actual event-to-lane data source and model-tree projection
+weights, identify the optional +0x120 additive source, and map the alternate
+outer selector branch. Keep the panel distinct from the separate event-
+preparation path until a common owner or tensor pointer is proven.
 
 The downstream Dense call layout is also recovered. In
 `FUN_1800c5260`, the descriptor provides input width `K), output width
@@ -1202,57 +1180,56 @@ Android now has a native-layout input value boundary:
   activation workspace, computes each panel output row, then applies the
   optional additive vector and optional tanhf. It is scalar/reference-only;
   native SIMD reduction parity is not claimed.
-- `S5MegpoidVsmActivationLaneFilterReference` reproduces the 31-tap
-  Hamming operation over the first K-wide lane, preserving the native
-  in-place row order and untouched second lane.
+- `S5MegpoidVsmActivationLaneFilterReference` ports the recovered
+  `FUN_1800789f0` destination: it reads lane A at row offset 7 and fills
+  lane B at row offset `7+K) with the normalized 31-tap cosine taper.
 - `S5MegpoidVsmPhonePanelActivationRecord.fromNativeRegionBackingRows()`
-  filters the provider's row-major backing matrix and snapshots only the
-  first `7+2*K` row. It extracts the two lanes at offsets 7 and `7+K`,
-  retaining lane B as supplied by the backing buffer.
-- The region-render parent zeroes the complete backing buffer before
-  `Func_133d38ab`; for this path lane B remains zero, so interpolation
-  reduces to lane A times `frameState24+1`. The generic record reader
-  continues to support a nonzero second lane from other providers.
+  applies that lane-B fill to a detached copy of the full provider backing
+  matrix and snapshots the first `7+2*K` row. The activation record
+  preserves both lanes and reproduces
+  `(A-B)*(frameState24+1)+B) interpolation.
 - The VSM frame-state writer supplies +0x24 from context +0xd8 in mode 3
   and writes zero in other modes. `buildWithVsmFrameStateRecord()` reads
   this value from the actual 0x28-byte frame-state record. The default
   activation padding is zero, matching the native +0x1a8 workspace resize.
 - `S5MegpoidDenseInputFrameBuilder.buildWithNativeVsmBackingRows()`
-  composes provider-row filtering, first-row extraction, frame-state
-  interpolation, padded half projection and ordered prefix-pair assembly.
+  composes provider backing-row smoothing, first-row extraction,
+  frame-state interpolation, padded half projection and ordered prefix-pair
+  assembly into one Dense input frame.
 - `S5MegpoidDenseInputFrameBuilder.buildWithVsmFrameStateRecord()`
-  remains available when the caller already owns a filtered activation row.
+  remains available when the caller already owns the lane-complete activation
+  row.
 - `S5MegpoidModelOperatorPreparation` exposes
   `buildDenseInputFrame()`,
   `buildDenseInputFrameFromPartRecords()`,
   `buildDenseInputFrameWithHalfProjection()`,
   `buildDenseInputFrameFromVsmFrameStateRecord()), and
-  `buildDenseInputFrameFromNativeVsmBackingRows()`. Each obtains Dense K
+  `buildDenseInputFrameFromNativeVsmBackingRows()). Each obtains Dense K
   from the selected model's actual weight tensor rather than accepting a
   guessed width.
-- `runDenseInputFrameThroughVtb2()` preflights the temporal/alternate
-  position geometry and the selected 513-bin spectral minimum before
-  touching residual history, then executes the loaded Dense/Temporal/
-  Alternate/eight Residual blocks and validates the returned
-  `[32][positions]` tensor. This is a VTB2 graph execution entry point;
-  it does not yet run the multipart head, carrier fusion or PCM output.
+- `runDenseInputFrameThroughVtb2()` preflights temporal/alternate position
+  geometry and the selected 513-bin spectral minimum before touching
+  residual history, then executes the loaded Dense/Temporal/Alternate/eight
+  Residual blocks and validates the returned `[32][positions]` tensor.
+  This is a VTB2 graph execution entry point; it does not yet run the
+  multipart head, carrier fusion or PCM output.
 - `buildFromInterleavedPartRecords()` ports the +0xd00 >= 2 branch:
   it splits each interleaved part payload into even/odd lanes, applies the
   native scale only when the caller says the +0xd5b flag is enabled, appends
   any trailing native lane pairs, then appends the phone panel.
 - The composed builder can generate the +0x4b8 panel when supplied decoded
   projection weights and the VSM activation backing rows. The actual
-  model-tree property lookup for those weights, the event-to-lane producer,
+  model-tree property lookup for those weights, event-to-lane producer,
   optional +0x120 additive lane and alternate outer selector branch remain
   open integration tasks.
 
 Tests cover prefix-pair order, part-record deinterleaving, conditional scale,
-F32-to-F16 conversion, zero padded weight rows, frame-state-driven activation
-interpolation, native 31-tap in-place lane filtering, zero padded activation
-tail, phone-panel projection, trailing panel order, exact feature width,
-position lengths, detached ownership and execution through the model-backed
-VTB2 pipeline. This advances the input contract but does not prove
-end-to-end Megpoid PCM/WAV parity.
+F32-to-F16 conversion, zero padded weight rows, the 31-tap lane-B producer,
+frame-state-driven activation interpolation, zero padded activation tail,
+phone-panel projection, trailing panel order, exact feature width, position
+lengths, detached ownership and execution through the model-backed VTB2
+pipeline. This advances the input contract but does not prove end-to-end
+Megpoid PCM/WAV parity.
 
 ### B. Pitch/phase connection — 100%
 
