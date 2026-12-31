@@ -227,8 +227,8 @@ class S5MegpoidDenseInputFrameBuilderTest {
         val backingRows = FloatArray(2 * rowStride).apply {
             this[7] = 10f
             this[rowStride + 7] = 20f
-            // The parent VSM callback zeroes the complete backing buffer
-            // before Func_133d38ab writes lane A, so lane B remains zero.
+            // The parent zeroes the backing matrix; Func_133d38ab writes
+            // lane A and FUN_1800789f0 fills lane B from the 31-tap window.
         }
         val frameArrays = S5MegpoidRegionFrameContextArrays.snapshot(
             pitchContributionCents = floatArrayOf(0f),
@@ -255,11 +255,11 @@ class S5MegpoidDenseInputFrameBuilderTest {
             frameStateRecord = frameState
         )
 
-        // The native in-place Hamming helper turns row 0 into approximately
-        // 15.1955 from row 1's right-side taps. Frame-state +0x24=-0.5 then
-        // scales the zero-second-lane interpolation by 0.5.
+        // FUN_1800789f0 fills lane B from lane A. The first filtered
+        // row is about 17.5978; frame-state +0x24=-0.5 averages it with
+        // lane A (10), yielding about 13.7989 for each unit projection row.
         assertArrayEquals(
-            floatArrayOf(7.5978f, 7.5978f),
+            floatArrayOf(13.7989f, 13.7989f),
             frame.copyFeatureMajorValues(),
             1.0e-3f
         )
