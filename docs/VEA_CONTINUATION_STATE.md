@@ -1112,6 +1112,19 @@ The VSM-to-activation producer chain is now traced:
   float slots are header/metadata; the row stride contains two K-wide
   activation lanes after that prefix. Their application-level meanings
   are still not named.
+- Before the handle copy, `Func_133d38ab` calls
+  `FUN_1800789f0(output, rowStride, K, 7, frameCount)`. The helper builds
+  31 normalized Hamming coefficients
+  `0.54 - 0.46*cos(pi*t/30)` and applies them over the frame axis to the
+  K-float region beginning at row offset 7. It does not initialize or copy
+  the second K-wide lane. The output and source addresses alias the same
+  backing matrix, and the native loop processes rows in ascending order;
+  preserve that exact in-place behavior before porting it as a generic
+  finite impulse response filter.
+- The second lane at row offset `7+K` is therefore still an open producer
+  question. Its values must not be assumed to equal lane A or to be zero.
+  The callsite chain through provider +0xa0/+0xa8 and the backing-vector
+  allocation/population path must be traced to find its source.
 - `Func_34c88d60` reports the row stride as `7 + 2*K` and the lane
   prefix as 7. `Func_6b47c126` copies that full row stride from the
   provider's float buffer into the render handle at +0x16a0.
