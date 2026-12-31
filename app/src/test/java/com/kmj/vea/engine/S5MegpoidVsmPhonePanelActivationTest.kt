@@ -84,7 +84,7 @@ class S5MegpoidVsmPhonePanelActivationTest {
         assertEquals(first.size, activation.rowStride)
         assertArrayEquals(first, activation.copyRowValues(), 0f)
         assertArrayEquals(
-            floatArrayOf(3f, 4f),
+            floatArrayOf(1f, 2f),
             activation.copyInterpolatedActivation(0f),
             0f
         )
