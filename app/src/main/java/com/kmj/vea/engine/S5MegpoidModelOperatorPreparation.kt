@@ -214,6 +214,39 @@ class S5MegpoidModelOperatorPreparation internal constructor(
     }
 
     /**
+     * Builds the model-bound Dense frame from a VSM frame activation record.
+     * The frame-state +0x24 value is passed unchanged to the native-equivalent
+     * two-lane interpolation step; the activation K must match the selected
+     * projection tensor's input width.
+     */
+    fun buildDenseInputFrameFromVsmActivationRecord(
+        positions: Int,
+        orderedPrefixPairsInNativeOrder: List<S5MegpoidDenseInputLanePair>,
+        projectionWeights: S5MegpoidPhonePanelHalfProjectionWeights,
+        activationRecord: S5MegpoidVsmPhonePanelActivationRecord,
+        blendControlAtFrameState24: Float,
+        paddedActivationTail: FloatArray =
+            FloatArray(projectionWeights.shape.paddedInputFeatures - activationRecord.inputFeatures),
+        additiveLaneEnabled: Boolean = false,
+        additiveLane: FloatArray? = null,
+        tanhEnabled: Boolean = false
+    ): S5MegpoidDenseInputFrame {
+        ownerRuntime.requireOpenForOperatorBundle()
+        return S5MegpoidDenseInputFrameBuilder.buildWithVsmActivationRecord(
+            positions = positions,
+            expectedInputFeatures = sequencePipeline.inputFeatures,
+            orderedPrefixPairsInNativeOrder = orderedPrefixPairsInNativeOrder,
+            projectionWeights = projectionWeights,
+            activationRecord = activationRecord,
+            blendControlAtFrameState24 = blendControlAtFrameState24,
+            paddedActivationTail = paddedActivationTail,
+            additiveLaneEnabled = additiveLaneEnabled,
+            additiveLane = additiveLane,
+            tanhEnabled = tanhEnabled
+        )
+    }
+
+    /**
      * Builds the native param[0xd00] >= 2 branch from already populated
      * per-part interleaved payloads. This does not create the opaque native
      * per-part contexts or populate the record payloads; those remain caller
